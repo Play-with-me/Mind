@@ -40,6 +40,8 @@ var tick_count: int = 0
 var grid: SimGridMap = SimGridMap.new()
 var fog: FogOfWar = FogOfWar.new()
 var drone: PlayerDrone = PlayerDrone.new()
+var belts: SimBelts = SimBelts.new()
+var fluids: SimFluids = SimFluids.new()
 
 var core_entity_id: int = -1
 var core_origin: Vector2i = Vector2i.ZERO
@@ -102,7 +104,7 @@ func load_data(data_dir: String = "res://data") -> Error:
 	if bldg_json is Dictionary:
 		var b_list: Array = (bldg_json as Dictionary).get("buildings", []) as Array
 		for b_var: Variant in b_list:
-			var b: Dictionary = b_var as Dictionary
+			var b: Dictionary = _normalize_building_def(b_var as Dictionary)
 			var bid: String = str(b.get("building_id", b.get("id", "")))
 			if not bid.is_empty():
 				buildings_by_id[bid] = b
@@ -112,7 +114,7 @@ func load_data(data_dir: String = "res://data") -> Error:
 		var rec_list: Array = (rec_json as Dictionary).get("recipes", []) as Array
 		for rec_var: Variant in rec_list:
 			var rec: Dictionary = rec_var as Dictionary
-			var rid: String = str(rec.get("id", ""))
+			var rid: String = str(rec.get("recipe_id", rec.get("id", "")))
 			if not rid.is_empty():
 				recipes_by_id[rid] = rec
 
@@ -120,8 +122,8 @@ func load_data(data_dir: String = "res://data") -> Error:
 	if tech_json is Dictionary:
 		var t_list: Array = (tech_json as Dictionary).get("nodes", []) as Array
 		for t_var: Variant in t_list:
-			var t: Dictionary = t_var as Dictionary
-			var tid: String = str(t.get("id", ""))
+			var t: Dictionary = _normalize_tech_node(t_var as Dictionary)
+			var tid: String = str(t.get("node_id", t.get("id", "")))
 			if not tid.is_empty():
 				tech_nodes_by_id[tid] = t
 
@@ -141,15 +143,17 @@ func load_data(data_dir: String = "res://data") -> Error:
 
 
 func register_building_def(def: Dictionary) -> void:
-	var bid: String = str(def.get("building_id", def.get("id", "")))
+	var norm: Dictionary = _normalize_building_def(def)
+	var bid: String = str(norm.get("building_id", norm.get("id", "")))
 	if not bid.is_empty():
-		buildings_by_id[bid] = def
+		buildings_by_id[bid] = norm
 
 
 func register_tech_node(node: Dictionary) -> void:
-	var tid: String = str(node.get("id", ""))
+	var norm: Dictionary = _normalize_tech_node(node)
+	var tid: String = str(norm.get("node_id", norm.get("id", "")))
 	if not tid.is_empty():
-		tech_nodes_by_id[tid] = node
+		tech_nodes_by_id[tid] = norm
 
 
 func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> void:
@@ -163,6 +167,16 @@ func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> voi
 	discovered_resources.clear()
 	revealed_techs.clear()
 	unlocked_techs.clear()
+	belts.reset()
+	fluids.reset()
+
+	# Auto-reveal and auto-unlock all tech nodes enabled by default
+	for tid_var: Variant in tech_nodes_by_id.keys():
+		var tid: String = str(tid_var)
+		var node: Dictionary = tech_nodes_by_id[tid] as Dictionary
+		if bool(node.get("unlocked_by_default", false)):
+			revealed_techs[tid] = true
+			unlocked_techs[tid] = true
 
 	var biome_ids: Array[String] = []
 	for b_var: Variant in biomes_data:
@@ -200,6 +214,8 @@ func step_tick() -> void:
 	tick_count += 1
 	var world_bounds_px: Vector2 = Vector2(float(grid.width) * TILE_SIZE, float(grid.height) * TILE_SIZE)
 	drone.step(SIM_DT, world_bounds_px, self)
+	belts.step_tick(self, SIM_DT)
+	fluids.step_tick(self, SIM_DT)
 	_refresh_fog()
 
 	if combat_system != null and combat_system.has_method("step_tick"):
@@ -211,7 +227,9 @@ func can_place_building(building_id: String, origin: Vector2i, _dir: int) -> Dic
 		return { "ok": false, "reason": "UNKNOWN_BUILDING", "blocked_tiles": [] as Array[Vector2i] }
 
 	var def: Dictionary = buildings_by_id[building_id] as Dictionary
-	var tech_req: String = str(def.get("tech_node", ""))
+	if not bool(def.get("buildable", true)):
+		return { "ok": false, "reason": "NOT_BUILDABLE", "blocked_tiles": [] as Array[Vector2i] }
+	var tech_req: String = str(def.get("tech_node_id", def.get("tech_node", "")))
 	if not tech_req.is_empty() and not unlocked_techs.has(tech_req):
 		return { "ok": false, "reason": "TECH_LOCKED", "blocked_tiles": [] as Array[Vector2i] }
 
@@ -222,28 +240,89 @@ func can_place_building(building_id: String, origin: Vector2i, _dir: int) -> Dic
 		return { "ok": false, "reason": "TILE_OCCUPIED", "blocked_tiles": blocked }
 
 	# Check required resources in Core
-	var cost: Dictionary = def.get("cost", {}) as Dictionary
+	var cost: Dictionary = _get_cost_dict(def.get("build_cost", def.get("cost", {})))
 	for res_id_var: Variant in cost.keys():
 		var res_id: String = str(res_id_var)
 		var needed: int = int(cost[res_id_var])
 		if int(core_inventory.get(res_id, 0)) < needed:
 			return { "ok": false, "reason": "INSUFFICIENT_RESOURCES", "blocked_tiles": [] as Array[Vector2i] }
 
-	# Optional terrain checks driven by building definition flags
-	if bool(def.get("requires_water", false)):
-		for dy: int in range(size.y):
-			for dx: int in range(size.x):
-				if not grid.is_water_tile(Vector2i(origin.x + dx, origin.y + dy)):
-					return { "ok": false, "reason": "REQUIRES_WATER", "blocked_tiles": [] as Array[Vector2i] }
+	# Terrain & placement rules from buildings.json (or legacy flags)
+	var placement: Dictionary = def.get("placement", {}) as Dictionary
+	var terrain: Array = placement.get("terrain", []) as Array
+	if terrain.is_empty() and bool(def.get("requires_water", false)):
+		terrain = ["water"]
 
-	if bool(def.get("requires_deposit", false)):
+	var allow_ground: bool = terrain.is_empty() or terrain.has("ground")
+	var allow_water: bool = terrain.has("water")
+	var allow_water_edge: bool = terrain.has("water_edge")
+	var allow_lava: bool = terrain.has("lava")
+	var allow_lava_edge: bool = terrain.has("lava_edge")
+
+	var has_water_in_footprint: bool = false
+	var has_water_adj: bool = false
+	var has_lava_adj: bool = false
+
+	for dy: int in range(size.y):
+		for dx: int in range(size.x):
+			var t: Vector2i = Vector2i(origin.x + dx, origin.y + dy)
+			var t_water: bool = grid.is_water_tile(t)
+			var t_lava: bool = grid.is_lava_tile(t)
+			if t_water:
+				has_water_in_footprint = true
+				if not allow_water and not allow_water_edge:
+					return { "ok": false, "reason": "INVALID_TERRAIN_WATER", "blocked_tiles": [t] as Array[Vector2i] }
+			elif t_lava:
+				if not allow_lava:
+					return { "ok": false, "reason": "INVALID_TERRAIN_LAVA", "blocked_tiles": [t] as Array[Vector2i] }
+			else:
+				if allow_water and not allow_ground and not allow_water_edge:
+					return { "ok": false, "reason": "REQUIRES_WATER", "blocked_tiles": [t] as Array[Vector2i] }
+
+			for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nt: Vector2i = t + off
+				if grid.is_water_tile(nt):
+					has_water_adj = true
+				if grid.is_lava_tile(nt):
+					has_lava_adj = true
+
+	if allow_water_edge and not allow_ground and not has_water_in_footprint and not has_water_adj:
+		return { "ok": false, "reason": "REQUIRES_WATER_EDGE", "blocked_tiles": [] as Array[Vector2i] }
+
+	var adj_dep: String = str(placement.get("adjacent_deposit", ""))
+	if (allow_lava_edge and not allow_ground) or adj_dep == "lava":
+		if not has_lava_adj:
+			return { "ok": false, "reason": "REQUIRES_LAVA_EDGE", "blocked_tiles": [] as Array[Vector2i] }
+
+	var req_dep: bool = bool(placement.get("requires_deposit", def.get("requires_deposit", false)))
+	if req_dep:
+		var deposit_tags: Array = placement.get("deposit_tags", def.get("deposit_tags", [])) as Array
+		var has_hardness_cap: bool = def.has("mining_hardness_max")
+		var hardness_max: int = int(def.get("mining_hardness_max", 99))
 		var found_dep: bool = false
 		for dy: int in range(size.y):
 			for dx: int in range(size.x):
 				var dep: String = grid.get_deposit(Vector2i(origin.x + dx, origin.y + dy))
-				if not dep.is_empty() and dep != "water" and dep != "lava":
-					found_dep = true
-					break
+				if dep.is_empty() or dep == "water" or dep == "lava":
+					continue
+				if resources_by_id.has(dep):
+					var res_def: Dictionary = resources_by_id[dep] as Dictionary
+					var phys: Dictionary = res_def.get("physics", {}) as Dictionary
+					if has_hardness_cap and int(phys.get("mine_hardness", 1)) > hardness_max:
+						continue
+					if not deposit_tags.is_empty():
+						var r_tags: Array = res_def.get("tags", []) as Array
+						var tag_match: bool = false
+						for dt: Variant in deposit_tags:
+							if r_tags.has(dt):
+								tag_match = true
+								break
+						if not tag_match:
+							continue
+				found_dep = true
+				break
+			if found_dep:
+				break
 		if not found_dep:
 			return { "ok": false, "reason": "REQUIRES_DEPOSIT", "blocked_tiles": [] as Array[Vector2i] }
 
@@ -292,6 +371,8 @@ func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
 	var cost: Dictionary = def.get("cost", {}) as Dictionary
 
 	grid.clear_entity_rect(origin, size, layer, eid)
+	belts.on_entity_removed(eid)
+	fluids.on_entity_removed(eid)
 	entities.erase(eid)
 	building_warnings.erase(eid)
 
@@ -314,6 +395,8 @@ func set_building_recipe(entity_id: int, recipe_id: String) -> bool:
 	var buffer: Dictionary = ent.get("input_buffer", {}) as Dictionary
 	for res_id_var: Variant in buffer.keys():
 		var res_id: String = str(res_id_var)
+		if SimPorts.is_resource_fluid(self, res_id):
+			continue
 		var amt: int = int(buffer[res_id_var])
 		if amt > 0:
 			core_try_insert(res_id, amt)
@@ -328,6 +411,7 @@ func set_building_mode(entity_id: int, mode: String, filter_resource_id: String 
 	var ent: Dictionary = entities[entity_id] as Dictionary
 	ent["mode"] = mode
 	ent["filter_resource_id"] = filter_resource_id
+	belts.splitter_rr.erase(entity_id)
 	return true
 
 
@@ -361,6 +445,15 @@ func core_try_insert(resource_id: String, amount: int) -> int:
 	return inserted
 
 
+func core_consume_item(resource_id: String, amount: int) -> bool:
+	if resource_id.is_empty() or amount <= 0:
+		return false
+	if int(core_inventory.get(resource_id, 0)) < amount:
+		return false
+	_core_consume(resource_id, amount)
+	return true
+
+
 func _core_consume(resource_id: String, amount: int) -> void:
 	if amount <= 0:
 		return
@@ -379,7 +472,7 @@ func _on_resource_discovered(resource_id: String) -> void:
 		if revealed_techs.has(tid):
 			continue
 		var node: Dictionary = tech_nodes_by_id[tid] as Dictionary
-		var triggers: Array = node.get("reveal_resources", []) as Array
+		var triggers: Array = node.get("reveal_on_resources", node.get("reveal_resources", [])) as Array
 		if triggers.has(resource_id):
 			revealed_techs[tid] = true
 			tech_node_revealed.emit(tid)
@@ -394,12 +487,12 @@ func unlock_tech_node(node_id: String) -> bool:
 		return false
 
 	var node: Dictionary = tech_nodes_by_id[node_id] as Dictionary
-	var req_nodes: Array = node.get("requires", []) as Array
+	var req_nodes: Array = node.get("requires_nodes", node.get("requires", [])) as Array
 	for r_var: Variant in req_nodes:
 		if not unlocked_techs.has(str(r_var)):
 			return false
 
-	var cost: Dictionary = node.get("cost", {}) as Dictionary
+	var cost: Dictionary = _get_cost_dict(node.get("unlock_cost", node.get("cost", {})))
 	for res_id_var: Variant in cost.keys():
 		var res_id: String = str(res_id_var)
 		if int(core_inventory.get(res_id, 0)) < int(cost[res_id_var]):
@@ -449,6 +542,33 @@ func get_building_warnings(entity_id: int) -> Array[String]:
 	return (building_warnings[entity_id] as Array[String]).duplicate()
 
 
+func set_building_warning(entity_id: int, warning_code: String, active: bool) -> void:
+	if not entities.has(entity_id) or warning_code.is_empty():
+		return
+	var current: Array[String] = building_warnings.get(entity_id, [] as Array[String]) as Array[String]
+	var changed: bool = false
+	if active:
+		if not current.has(warning_code):
+			current.append(warning_code)
+			changed = true
+	else:
+		var idx: int = current.find(warning_code)
+		if idx != -1:
+			current.remove_at(idx)
+			changed = true
+	if changed:
+		building_warnings[entity_id] = current
+		building_warning_changed.emit(entity_id, current.duplicate())
+
+
+func get_belt_items_snapshot() -> Dictionary:
+	return belts.get_belt_items_snapshot(self)
+
+
+func get_fluid_snapshot() -> Dictionary:
+	return fluids.get_fluid_snapshot()
+
+
 func get_entity(entity_id: int) -> Dictionary:
 	if not entities.has(entity_id):
 		return {}
@@ -468,6 +588,9 @@ func _create_entity(building_id: String, origin: Vector2i, dir: int) -> int:
 	elif building_id == "T5":
 		vision_r = RADAR_VISION_RADIUS
 
+	var max_hp: float = float(def.get("hp", def.get("max_hp", 100.0)))
+	var default_recipe: String = SimPorts.find_default_recipe_id(self, building_id)
+
 	entities[eid] = {
 		"entity_id": eid,
 		"building_id": building_id,
@@ -475,10 +598,10 @@ func _create_entity(building_id: String, origin: Vector2i, dir: int) -> int:
 		"size": size,
 		"layer": layer,
 		"dir": dir,
-		"hp": float(def.get("max_hp", 100.0)),
-		"max_hp": float(def.get("max_hp", 100.0)),
+		"hp": max_hp,
+		"max_hp": max_hp,
 		"vision_radius": vision_r,
-		"recipe_id": "",
+		"recipe_id": default_recipe,
 		"mode": "",
 		"filter_resource_id": "",
 		"input_buffer": {},
@@ -529,6 +652,9 @@ func _refresh_fog() -> void:
 func _parse_size(raw_size: Variant) -> Vector2i:
 	if raw_size is Vector2i:
 		return raw_size as Vector2i
+	if raw_size is int or raw_size is float:
+		var s: int = maxi(1, int(raw_size))
+		return Vector2i(s, s)
 	if raw_size is Array:
 		var arr: Array = raw_size as Array
 		if arr.size() >= 2:
@@ -537,6 +663,49 @@ func _parse_size(raw_size: Variant) -> Vector2i:
 			var s: int = maxi(1, int(arr[0]))
 			return Vector2i(s, s)
 	return Vector2i.ONE
+
+
+func _get_cost_dict(raw_cost: Variant) -> Dictionary:
+	if raw_cost is Dictionary:
+		return (raw_cost as Dictionary).duplicate()
+	var out: Dictionary = {}
+	if raw_cost is Array:
+		for item_var: Variant in raw_cost as Array:
+			if item_var is Dictionary:
+				var item: Dictionary = item_var as Dictionary
+				var rid: String = str(item.get("resource_id", item.get("id", "")))
+				var amt: int = int(item.get("amount", 0))
+				if not rid.is_empty() and amt > 0:
+					out[rid] = int(out.get(rid, 0)) + amt
+	return out
+
+
+func _normalize_building_def(raw_def: Dictionary) -> Dictionary:
+	var def: Dictionary = raw_def.duplicate()
+	if not def.has("building_id") and def.has("id"):
+		def["building_id"] = def["id"]
+	if not def.has("cost"):
+		def["cost"] = _get_cost_dict(def.get("build_cost", {}))
+	if not def.has("tech_node") and def.has("tech_node_id"):
+		def["tech_node"] = def["tech_node_id"]
+	if not def.has("max_hp") and def.has("hp"):
+		def["max_hp"] = def["hp"]
+	return def
+
+
+func _normalize_tech_node(raw_node: Dictionary) -> Dictionary:
+	var node: Dictionary = raw_node.duplicate()
+	if not node.has("id") and node.has("node_id"):
+		node["id"] = node["node_id"]
+	if not node.has("node_id") and node.has("id"):
+		node["node_id"] = node["id"]
+	if not node.has("requires") and node.has("requires_nodes"):
+		node["requires"] = node["requires_nodes"]
+	if not node.has("reveal_resources") and node.has("reveal_on_resources"):
+		node["reveal_resources"] = node["reveal_on_resources"]
+	if not node.has("cost"):
+		node["cost"] = _get_cost_dict(node.get("unlock_cost", {}))
+	return node
 
 
 func _read_json_file(path: String) -> Variant:

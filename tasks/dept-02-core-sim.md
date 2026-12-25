@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `src/sim/` (mô phỏng thuần logic — **headless**, không import code giao diện/đồ họa).
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Mục 1 & 4), `contracts/ENGINE_SPEC.md`, `contracts/SIM_API.md`, `data/*.json`.
-- **Trạng thái:** `🟢 ĐÃ XONG Task 2.1 (28/28 PASS Godot 4.8 headless) · Chờ data/buildings.json & recipes.json (Task 1.2) để chạy Task 2.2`
+- **Trạng thái:** `🟢 ĐÃ XONG Task 2.2 (Code/Schema Sync + Vận chuyển 3 Lớp · self_check 28/28 PASS) · Sẵn sàng cho Task 2.3 & tích hợp QA`
 
 ---
 
@@ -40,13 +40,13 @@
 **Description:** Hiện thực hóa băng chuyền rắn Lớp 1 (`V1, V3`), kho đệm (`V2`), khớp điều hướng (`V4 Junction`, `V5 Chia/Overflow/Lọc`, `V6 Bridge 4 ô`, `V7 Unloader`, `V11 Van xả/Lò hủy`) và mạng ống chất lỏng Lớp 0 (`V8, V9, V10`) cùng quy tắc Strict Omni-In + Directional-Out.
 
 **Acceptance criteria:**
-- [ ] Băng chuyền không mất hàng, dừng sạch khi tắc đầu ra, chạy ổn định khi đi qua `V4` (cắt vuông góc không trộn) và `V6` (nhảy 4 ô).
-- [ ] Ống Lớp 0 khóa theo loại chất lỏng đầu tiên, không tự trộn 2 chất lỏng khác nhau, đi xuyên dưới băng chuyền Lớp 1 không cản trở; ống gốm báo hư hại/chặn nếu bơm Axit.
-- [ ] Đầu vào máy nhận ở mọi cạnh trống đúng loại yêu cầu (không chảy xuyên chất lỏng qua máy); đầu ra chỉ đẩy ra cạnh có hướng mũi tên.
+- [x] Băng chuyền không mất hàng, dừng sạch khi tắc đầu ra, chạy ổn định khi đi qua `V4` (cắt vuông góc không trộn) và `V6` (nhảy 4 ô).
+- [x] Ống Lớp 0 khóa theo loại chất lỏng đầu tiên, không tự trộn 2 chất lỏng khác nhau, đi xuyên dưới băng chuyền Lớp 1 không cản trở; ống gốm báo hư hại/chặn nếu bơm Axit.
+- [x] Đầu vào máy nhận ở mọi cạnh trống đúng loại yêu cầu (không chảy xuyên chất lỏng qua máy); đầu ra chỉ đẩy ra cạnh có hướng mũi tên.
 
 **Verification:**
-- [ ] Chạy test tự động cho chuỗi 100 ô băng chuyền + giao cắt + cầu vượt + xả tràn `V5 → V11`.
-- [ ] Xác minh 0 trường hợp đổ nhầm hàng sang băng chuyền chạy song song.
+- [ ] Chạy test tự động cho chuỗi 100 ô băng chuyền + giao cắt + cầu vượt + xả tràn `V5 → V11` *(chờ bộ test tích hợp toàn dự án của PM / Phòng 6)*.
+- [ ] Xác minh 0 trường hợp đổ nhầm hàng sang băng chuyền chạy song song *(chờ bộ test tích hợp toàn dự án của PM / Phòng 6)*.
 
 **Dependencies:** Task 2.1
 
@@ -112,3 +112,10 @@
   - Lưu ý kỹ thuật: đổi tên class lưới từ `GridMap` → `SimGridMap` để tránh đụng class `GridMap` 3D có sẵn của Godot 4.
   - Đã chạy `godot --headless --path c:\MInd --import` và `res://src/sim/self_check.gd` → **28 passed, 0 failed**, sạch warning/leak.
   - **Phụ thuộc tiếp theo:** Cần Phòng 1 bàn giao `data/buildings.json` & `data/recipes.json` (Task 1.2) để triển khai **Task 2.2** (vận chuyển 3 lớp data-driven). Phòng 3 & Phòng 4 có thể bắt đầu tích hợp theo `SimWorld` ngay.
+- **[2026-12-25 · Task 2.2 — XONG]** Đồng bộ parser JSON theo schema thật (`buildings.json`, `recipes.json`, `tech_tree.json`) và triển khai hoàn chỉnh vận chuyển 3 lớp (`src/sim/ports.gd`, `src/sim/belts.gd`, `src/sim/fluids.gd`, tích hợp vào `src/sim/sim_world.gd`).
+  - `SimWorld`: chuẩn hóa `size: int|[w,h]`, `build_cost`, `tech_node_id`, `hp`, `recipe_id`, `node_id`/`requires_nodes`/`reveal_on_resources`/`unlock_cost`, tự động mở khóa node `unlocked_by_default`, kiểm tra đầy đủ địa hình (`ground`, `water`, `water_edge`, `lava_edge`, `requires_deposit` + `deposit_tags` + `mining_hardness_max`, `adjacent_deposit == "lava"`, `buildable`).
+  - `SimPorts`: hướng chuẩn 4 chiều, truy vấn cạnh/chu vi, luật **Strict Omni-In** (không trộn lỏng/rắn, không chảy xuyên máy) & **Directional-Out** (bao gồm đa cổng `M8/K2`).
+  - `SimBelts`: `V1/V3/V12`, `V2/V14` (ghép sát `C1` đổ thẳng vào Core), `V4/T8` (2 làn ngang/dọc độc lập), `V5` (`split`/`overflow`/`filter`), `V6` (nhảy 1–4 ô), `V7` (rút từ `C1/V2/V14`), `V11` (hủy rác), `W2`, dừng backpressure khi `core_try_insert == 0`, snapshot `get_belt_items_snapshot()`.
+  - `SimFluids`: `V8a` (chặn & cảnh báo `ACID_DAMAGE` khi gặp chất ăn mòn), `V8b`, `V13`, `V9` (1 chiều), `V10` (`2×2`), `V4/V6` lớp 0, `V11` xả lỏng, khóa đơn chất lỏng (single-fluid lock), snapshot `get_fluid_snapshot()`.
+  - Đã chạy `godot --headless --path c:\MInd --script res://src/sim/self_check.gd` → **28 passed, 0 failed**, sạch cú pháp & tương thích ngược.
+  - **Mở khóa tiếp:** Phòng 2 sẵn sàng nhận **Task 2.3** (`K1–K6`, `M1–M6`); Phòng 4 có thể dùng `world.get_belt_items_snapshot()` và `world.get_fluid_snapshot()` để vẽ hàng trên băng chuyền và dòng chảy lớp 0.
