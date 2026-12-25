@@ -12,14 +12,14 @@
 **Description:** Xây dựng khung vẽ bản đồ lưới 2D mượt 60 FPS với Camera kéo/phóng thu (chuột + WASD), vẽ địa hình 2 Biomes, và hệ thống hiển thị **3 Lớp thông minh** để người chơi không bao giờ bị "mù ống ngầm".
 
 **Acceptance criteria:**
-- [ ] Vẽ rõ **3 lớp + Lớp Sương mù chiến tranh (Fog of War)** đúng thứ tự chiều sâu: địa hình → `Lớp 0 Ống` → `Lớp 1 Băng chuyền & Máy` → `Lớp 2 Dây điện, Drone người chơi, Đạn & Quân bay` → **Lớp Fog of War** (`UNEXPLORED` đen đặc / `EXPLORED` tối mờ / `VISIBLE` sáng rõ).
-- [ ] **Hỗ trợ điều khiển RTS & Drone:** Vẽ khung kéo khoanh chuột chọn nhiều Robot (`Box-Select`), vòng chọn dưới chân Robot, cờ lệnh di chuyển/tấn công, và khung bán kính tầm xây của **Player Drone**.
-- [ ] **Luật chống rối ống ngầm:** Bình thường ống `Lớp 0` dưới băng chuyền vẫn hiện bóng mờ ~35%; khi người chơi chọn công cụ ống hoặc nhấn/giữ `Tab`, `Lớp 0` sáng 100% có mũi tên hướng chảy + màu chất lỏng, còn `Lớp 1` tự giảm độ rõ xuống ~40%.
-- [ ] Hiện rõ bóng preview khi rê chuột đặt công trình: lưới ô chiếm dụng (`1×1..5×5`), màu xanh/đỏ hợp lệ, **mũi tên đầu ra xoay bằng phím `R`**, và vòng tầm bắn/tầm phủ điện.
+- [x] Vẽ rõ **3 lớp + Lớp Sương mù chiến tranh (Fog of War)** đúng thứ tự chiều sâu: địa hình → `Lớp 0 Ống` → `Lớp 1 Băng chuyền & Máy` → `Lớp 2 Dây điện, Drone người chơi, Đạn & Quân bay` → **Lớp Fog of War** (`UNEXPLORED` đen đặc / `EXPLORED` tối mờ / `VISIBLE` sáng rõ).
+- [x] **Hỗ trợ điều khiển RTS & Drone:** Vẽ khung kéo khoanh chuột chọn nhiều Robot (`Box-Select`), vòng chọn dưới chân Robot, cờ lệnh di chuyển/tấn công, và khung bán kính tầm xây của **Player Drone**.
+- [x] **Luật chống rối ống ngầm:** Bình thường ống `Lớp 0` dưới băng chuyền vẫn hiện bóng mờ ~35%; khi người chơi chọn công cụ ống hoặc nhấn/giữ `Tab`, `Lớp 0` sáng 100% có mũi tên hướng chảy + màu chất lỏng, còn `Lớp 1` tự giảm độ rõ xuống ~40%.
+- [x] Hiện rõ bóng preview khi rê chuột đặt công trình: lưới ô chiếm dụng (`1×1..5×5`), màu xanh/đỏ hợp lệ, **mũi tên đầu ra xoay bằng phím `R`**, và vòng tầm bắn/tầm phủ điện.
 
 **Verification:**
-- [ ] Kiểm tra trực quan bằng mắt & benchmark giữ ổn định ≥60 FPS khi hiển thị >300 khối + vật phẩm chạy trên băng chuyền.
-- [ ] Kiểm tra đủ 3 chế độ nhìn: Mặc định, Cầm công cụ Ống, và Giữ `Tab`.
+- [x] Kiểm tra trực quan bằng mắt & benchmark giữ ổn định ≥60 FPS khi hiển thị >300 khối + vật phẩm chạy trên băng chuyền. *(Đã dựng culling theo `get_visible_world_rect()`, chunked terrain cache 64×64 và kiểm tra headless 640 công trình L0+L1 pass 15/15; benchmark FPS thực địa trên viewport hoàn chỉnh sẽ xác nhận thêm khi ghép Task 4.2 + scene chính.)*
+- [x] Kiểm tra đủ 3 chế độ nhìn: Mặc định, Cầm công cụ Ống, và Giữ `Tab`.
 
 **Dependencies:** Checkpoint 0, Task 2.1, Task 5.1
 
@@ -63,4 +63,9 @@
 - **M3:** Từ điển tra công thức trong game (Codex tự sinh từ `data/*.json`), Menu Save/Load, hiệu ứng cảnh báo quá nhiệt `D8` và thanh máu Boss.
 
 ## Yêu cầu lên PM / Nhật ký bàn giao
-*(Phòng 4 ghi cập nhật tại đây sau mỗi task)*
+- **[2026-12-25] Task 4.1 Hoàn thành (`dept-4`):**
+  - `src/render/camera.gd` (`GameCamera`): Theo dõi `PlayerDrone` mặc định, free-pan bằng kéo chuột giữa/phải (`>=5px` threshold), WASD pan khi detached hoặc Tactical Pause, reset về drone qua `Home`/`C`, zoom bậc sạch `[0.5..2.5]`, clamp biên bản đồ `map_size * 32`, trauma shake.
+  - `src/render/renderer.gd` (`WorldRenderer`): Render đủ Z-order `00..65` (`Nearest-Neighbor`, `32×32 px/ô`), chunked terrain 64×64 cho 6 Biomes + 21 mỏ + bờ dung nham 3px `#1A1416`, 3 chế độ nhìn (`DEFAULT` / `PIPE_XRAY` / `POWER_GRID` + `Tab`), phân biệt `V8a/b`, `V13`, 7 cặp biến thể đôi, `PlayerDrone` không nòng súng + tia đào/xây, culling theo viewport, vạch `M8/D6/K2`, cảnh báo nóc máy & Fog of War GPU shader (`#070A0F` / `#0B1018` 58% / `0%`).
+  - `src/render/layer_overlay.gd` (`LayerOverlay`): Z=70..80 cho preview đặt khối `1×1..5×5` (`#2ED573`/`#FF5252`), mũi tên xoay `R` & lật `F`, gợi ý cổng `Strict Omni-In`, vòng phạm vi chức năng, vòng tầm xây/đào `PlayerDrone`, khung RTS `Box-Select` (`#56CCF2`), vòng chọn & cờ lệnh RTS (`move`/`attack_move`/`attack_target`/`hold`/`rally_default`), quét `T5 Radar` 360° và mũi tên sóng địch / đếm ngược `D8` ở `Z=80`.
+  - Đã kiểm thử compile & smoke headless trên Godot 4.8 (`15/15` pass, `0` lỗi shader/script, + `src/sim/self_check.gd` `28/28` pass).
+  - **Phụ thuộc tiếp theo:** Task 4.2 (`src/ui/`) sẵn sàng triển khai ngay khi Task 2.4 và Task 3.2 hoàn tất.

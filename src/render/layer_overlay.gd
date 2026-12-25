@@ -1,0 +1,578 @@
+class_name LayerOverlay
+extends Node2D
+
+# Z=70..80 Tactical Overlays for MInd (Godot 4.8 Pixel Art)
+# Implements DESIGN.md v1.1 §6.1, §6.2, §7.1, §7.4, §7.5:
+# - Building Placement Preview (Zero Blind Actions) + Strict-Omni-In Slot Hints
+# - PlayerDrone Build (10t) & Mine (6t) Dashed Range Rings
+# - RTS Box-Select, Unit Selection Ellipses & Command Flags/Lines
+# - T5 Radar 360° Scan Wedge (Z=70) & Wave Direction Edge Arrows + D8 Countdown (Z=80)
+
+const TILE_SIZE: float = 32.0
+const RADAR_SWEEP_PERIOD_S: float = 3.0
+const CMD_VISUAL_DURATION_S: float = 1.2
+
+const COL_VALID_FILL := Color(0.180, 0.835, 0.451, 0.25)   # #2ED573 25%
+const COL_VALID_BORDER := Color(0.180, 0.835, 0.451, 0.90) # #2ED573 90%
+const COL_INVALID_FILL := Color(1.000, 0.322, 0.322, 0.30) # #FF5252 30%
+const COL_INVALID_BORDER := Color(1.000, 0.322, 0.322, 0.90)
+const COL_BOX_FILL := Color(0.337, 0.800, 0.949, 0.14)     # #56CCF2 14%
+const COL_BOX_BORDER := Color(0.337, 0.800, 0.949, 0.90)   # #56CCF2 90%
+
+const COL_POWER := Color("#FFE047")
+const COL_TURRET := Color("#E64B4B")
+const COL_RADAR := Color("#2ED573")
+const COL_SUPPORT := Color("#38BDF8")
+const COL_SOLID_ARROW := Color("#F5B73B")
+const COL_HOLD := Color("#E2E8F0")
+
+var world: SimWorld = null
+var camera: GameCamera = null
+
+# Placement Preview state
+var preview_building_id: String = ""
+var preview_origin: Vector2i = Vector2i(-1, -1)
+var preview_dir: int = 0
+var preview_flipped: bool = false
+var deconstruct_mode_active: bool = false
+
+# Drone range ring visibility overrides
+var show_drone_build_range: bool = false
+var show_drone_mine_range: bool = false
+
+# RTS selection & command visuals
+var selection_box_active: bool = false
+var selection_box_rect: Rect2 = Rect2()
+var selected_unit_ids: Array[int] = []
+var selected_radar_eid: int = -1
+
+var _cmd_visuals: Array[Dictionary] = []
+var _anim_time: float = 0.0
+var _z80_node: _Z80OverlayNode = null
+
+
+func _ready() -> void:
+	z_index = 70
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ensure_z80_node()
+
+
+func set_world(p_world: SimWorld) -> void:
+	world = p_world
+	_ensure_z80_node()
+
+
+func set_camera(p_camera: GameCamera) -> void:
+	camera = p_camera
+
+
+func set_placement_preview(building_id: String, origin: Vector2i, dir: int, flipped: bool = false) -> void:
+	preview_building_id = building_id
+	preview_origin = origin
+	preview_dir = posmod(dir, 4)
+	preview_flipped = flipped
+
+
+func clear_placement_preview() -> void:
+	preview_building_id = ""
+	preview_origin = Vector2i(-1, -1)
+
+
+func set_selection_box(active: bool, world_rect: Rect2 = Rect2()) -> void:
+	selection_box_active = active
+	selection_box_rect = world_rect
+
+
+func set_selected_units(unit_ids: Array[int]) -> void:
+	selected_unit_ids = unit_ids.duplicate()
+
+
+func add_rts_command_visual(
+	cmd_type: String,
+	target_pos: Vector2,
+	source_positions: Array[Vector2] = [],
+	target_entity_id: int = -1
+) -> void:
+	_cmd_visuals.append({
+		"cmd_type": cmd_type,
+		"target_pos": target_pos,
+		"source_positions": source_positions.duplicate(),
+		"target_entity_id": target_entity_id,
+		"ttl": CMD_VISUAL_DURATION_S,
+	})
+
+
+func _ensure_z80_node() -> void:
+	if _z80_node != null and is_instance_valid(_z80_node):
+		return
+	_z80_node = _Z80OverlayNode.new()
+	_z80_node.name = "SpatialAlertsZ80"
+	_z80_node.z_index = 10 # 70 + 10 = Z=80
+	_z80_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_z80_node.draw_callback = _draw_z80_alerts
+	add_child(_z80_node)
+
+
+func _process(delta: float) -> void:
+	_anim_time += delta
+	var i: int = _cmd_visuals.size() - 1
+	while i >= 0:
+		var item: Dictionary = _cmd_visuals[i]
+		var ttl: float = float(item["ttl"]) - delta
+		if ttl <= 0.0:
+			_cmd_visuals.remove_at(i)
+		else:
+			item["ttl"] = ttl
+			_cmd_visuals[i] = item
+		i -= 1
+
+	queue_redraw()
+	if _z80_node != null:
+		_z80_node.queue_redraw()
+
+
+# ==============================================================================
+# Z=70 OVERLAYS
+# ==============================================================================
+func _draw() -> void:
+	if world == null:
+		return
+
+	_draw_radar_sweeps()
+	_draw_drone_ranges()
+	_draw_rts_selection_and_commands()
+	_draw_placement_preview()
+
+
+func _draw_placement_preview() -> void:
+	if preview_building_id.is_empty() or preview_origin.x < 0 or preview_origin.y < 0:
+		return
+	if not world.buildings_by_id.has(preview_building_id):
+		return
+
+	var def: Dictionary = world.buildings_by_id[preview_building_id] as Dictionary
+	var size: Vector2i = _parse_size(def.get("size", 1))
+	var check: Dictionary = world.can_place_building(preview_building_id, preview_origin, preview_dir)
+	var ok: bool = bool(check.get("ok", false))
+	var blocked_list: Array = check.get("blocked_tiles", []) as Array
+	var blocked_set: Dictionary = {}
+	for t_var: Variant in blocked_list:
+		blocked_set[t_var as Vector2i] = true
+
+	# Draw footprint tiles (1x1..5x5)
+	for dy: int in range(size.y):
+		for dx: int in range(size.x):
+			var tile := Vector2i(preview_origin.x + dx, preview_origin.y + dy)
+			var tile_rect := Rect2(Vector2(tile) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
+			var tile_bad: bool = (not ok) and (blocked_set.is_empty() or blocked_set.has(tile))
+			if tile_bad:
+				draw_rect(tile_rect, COL_INVALID_FILL)
+				draw_rect(tile_rect, COL_INVALID_BORDER, false, 1.5)
+				draw_line(tile_rect.position + Vector2(3, 3), tile_rect.end - Vector2(3, 3), COL_INVALID_BORDER, 1.5)
+				draw_line(tile_rect.position + Vector2(TILE_SIZE - 3, 3), tile_rect.position + Vector2(3, TILE_SIZE - 3), COL_INVALID_BORDER, 1.5)
+			else:
+				var fill_c: Color = COL_VALID_FILL if ok else Color(COL_INVALID_FILL, 0.14)
+				var bord_c: Color = COL_VALID_BORDER if ok else Color(COL_INVALID_BORDER, 0.65)
+				draw_rect(tile_rect, fill_c)
+				draw_rect(tile_rect, bord_c, false, 1.5)
+
+	var total_rect := Rect2(Vector2(preview_origin) * TILE_SIZE, Vector2(size) * TILE_SIZE)
+	var center: Vector2 = total_rect.get_center()
+
+	# Directional-out arrow (rotated by R)
+	var ports: Dictionary = def.get("ports", {}) as Dictionary
+	var out_mode: String = str(ports.get("output_mode", ""))
+	if not out_mode.is_empty() and out_mode != "none" and out_mode != "pass_through_orthogonal":
+		var outputs: Array = ports.get("outputs", []) as Array
+		var is_fluid_out: bool = false
+		if not outputs.is_empty():
+			var o0: Dictionary = outputs[0] as Dictionary
+			is_fluid_out = int(o0.get("layer", 1)) == SimWorld.Layer.LAYER_FLUID
+		var dv: Vector2 = _dir_to_vec(preview_dir)
+		var arrow_col: Color = COL_SUPPORT if is_fluid_out else COL_SOLID_ARROW
+		var edge_pt: Vector2 = center + dv * (total_rect.size.x * 0.5 + 8.0)
+		_draw_filled_arrow(edge_pt, dv, 8.0, arrow_col)
+
+		# Secondary indicator when flipped / multi-output
+		if out_mode == "multi_directional_out":
+			var side_dir: int = (preview_dir + (3 if preview_flipped else 1)) % 4
+			var s_dv: Vector2 = _dir_to_vec(side_dir)
+			_draw_filled_arrow(center + s_dv * (total_rect.size.x * 0.5 + 6.0), s_dv, 6.0, arrow_col)
+
+	# Functional dashed radius circles
+	var group: String = str(def.get("group", preview_building_id.substr(0, 1)))
+	if preview_building_id in ["D2a", "D2b", "D4"]:
+		var p_rad: float = float(def.get("power_range_tiles", 6.0)) * TILE_SIZE
+		_draw_dashed_circle(center, p_rad, Color(COL_POWER, 0.85), 1.5, 6.0, 5.0)
+		if def.has("wire_connect_range_tiles"):
+			var w_rad: float = float(def.get("wire_connect_range_tiles", 8.0)) * TILE_SIZE
+			_draw_dashed_circle(center, w_rad, Color(COL_POWER, 0.35), 1.0, 4.0, 6.0)
+	elif group == "W" and preview_building_id != "W2":
+		var t_rad: float = float(def.get("attack_range_tiles", def.get("vision_radius", 11.0))) * TILE_SIZE
+		_draw_dashed_circle(center, t_rad, Color(COL_TURRET, 0.80), 1.5, 8.0, 5.0)
+	elif preview_building_id == "T5":
+		var r_rad: float = float(def.get("vision_radius", 28.0)) * TILE_SIZE
+		_draw_dashed_circle(center, r_rad, Color(COL_RADAR, 0.70), 1.5, 10.0, 6.0)
+	elif preview_building_id == "T9":
+		var rep_rad: float = float(def.get("repair_radius_tiles", 9.0)) * TILE_SIZE
+		_draw_dashed_circle(center, rep_rad, Color(COL_SUPPORT, 0.80), 1.5, 6.0, 5.0)
+	elif preview_building_id == "T11":
+		var sh_rad: float = float(def.get("shield_radius_tiles", 10.0)) * TILE_SIZE
+		_draw_dashed_circle(center, sh_rad, Color(COL_SUPPORT, 0.85), 1.5, 8.0, 4.0)
+	elif preview_building_id == "M12":
+		var util: Dictionary = def.get("utility_effect", {}) as Dictionary
+		var u_rad: float = float(util.get("radius_tiles", 8.0)) * TILE_SIZE
+		_draw_dashed_circle(center, u_rad, Color(COL_SUPPORT, 0.75), 1.5, 6.0, 5.0)
+
+	# Strict-Omni-In slot hints on adjacent machines/pipes/belts
+	_draw_omni_in_slot_hints(def, preview_origin, size)
+
+
+func _draw_omni_in_slot_hints(preview_def: Dictionary, origin: Vector2i, size: Vector2i) -> void:
+	var p_layer: int = int(preview_def.get("layer", SimWorld.Layer.LAYER_GROUND))
+	var seen_neighbors: Dictionary = {}
+
+	for side_dir: int in range(4):
+		var step: Vector2i = _dir_to_tile_step(side_dir)
+		var count: int = size.y if (side_dir == 0 or side_dir == 2) else size.x
+		for k: int in range(count):
+			var edge_tile: Vector2i
+			match side_dir:
+				0: edge_tile = Vector2i(origin.x + size.x - 1, origin.y + k)
+				1: edge_tile = Vector2i(origin.x + k, origin.y + size.y - 1)
+				2: edge_tile = Vector2i(origin.x, origin.y + k)
+				_: edge_tile = Vector2i(origin.x + k, origin.y)
+
+			var nb_tile: Vector2i = edge_tile + step
+			if not world.grid.in_bounds(nb_tile):
+				continue
+
+			# Check matching layer entity on neighbor tile (and ground machines when placing L0 pipe)
+			var nb_eid: int = world.grid.get_entity_at(nb_tile, p_layer)
+			if nb_eid == -1 and p_layer == SimWorld.Layer.LAYER_FLUID:
+				nb_eid = world.grid.get_entity_at(nb_tile, SimWorld.Layer.LAYER_GROUND)
+			if nb_eid == -1:
+				continue
+
+			var nb_ent: Dictionary = world.get_entity(nb_eid)
+			var nb_bid: String = str(nb_ent.get("building_id", ""))
+			var nb_def: Dictionary = world.buildings_by_id.get(nb_bid, {}) as Dictionary
+			var nb_ports: Dictionary = nb_def.get("ports", {}) as Dictionary
+			var in_mode: String = str(nb_ports.get("input_mode", "none"))
+			if in_mode == "none" and str(nb_ports.get("output_mode", "none")) == "none":
+				continue
+
+			var key := "%d_%s" % [nb_eid, str(nb_tile)]
+			if seen_neighbors.has(key):
+				continue
+			seen_neighbors[key] = true
+
+			var compatible: bool = _check_port_compatibility(preview_def, nb_def, nb_ent)
+			var boundary_px: Vector2 = (Vector2(edge_tile) + Vector2(0.5, 0.5)) * TILE_SIZE + Vector2(step) * (TILE_SIZE * 0.5)
+			if compatible:
+				_draw_filled_arrow(boundary_px, Vector2(step), 5.0, COL_RADAR)
+			else:
+				draw_line(boundary_px - Vector2(4, 4), boundary_px + Vector2(4, 4), COL_INVALID_BORDER, 2.0)
+				draw_line(boundary_px + Vector2(-4, 4), boundary_px + Vector2(4, -4), COL_INVALID_BORDER, 2.0)
+
+
+func _check_port_compatibility(preview_def: Dictionary, nb_def: Dictionary, nb_ent: Dictionary) -> bool:
+	var p_layer: int = int(preview_def.get("layer", SimWorld.Layer.LAYER_GROUND))
+	var nb_layer: int = int(nb_def.get("layer", SimWorld.Layer.LAYER_GROUND))
+	if p_layer == SimWorld.Layer.LAYER_FLUID:
+		if nb_layer == SimWorld.Layer.LAYER_FLUID:
+			# Prevent incompatible acid fluid into ceramic V8a
+			var f_id: String = str(nb_ent.get("fluid_id", ""))
+			if str(preview_def.get("building_id", "")) == "V8a" and f_id in ["acid", "electrolyte"]:
+				return false
+			return true
+		# Check if ground building accepts/outputs any fluid
+		if nb_def.has("required_fluid_input") or nb_def.has("required_fluid_inputs") or nb_def.has("optional_boost_fluids") or nb_def.has("fluid_output_id"):
+			return true
+		var ports: Dictionary = nb_def.get("ports", {}) as Dictionary
+		for o_var: Variant in (ports.get("outputs", []) as Array):
+			if int((o_var as Dictionary).get("layer", 1)) == SimWorld.Layer.LAYER_FLUID:
+				return true
+		return false
+	else:
+		return nb_layer == SimWorld.Layer.LAYER_GROUND
+
+
+func _draw_drone_ranges() -> void:
+	if world.drone == null or not world.drone.alive:
+		return
+	var drone_pos: Vector2 = world.drone.position
+	var building_active: bool = show_drone_build_range or not preview_building_id.is_empty() or deconstruct_mode_active
+	var mining_active: bool = show_drone_mine_range or (world.drone.mine_tile.x >= 0 and world.drone.mine_tile.y >= 0)
+
+	if building_active:
+		var build_r_px: float = PlayerDrone.BUILD_RANGE_TILES * TILE_SIZE
+		_draw_dashed_circle(drone_pos, build_r_px, Color(COL_BOX_BORDER, 0.42), 1.5, 8.0, 6.0)
+	if mining_active:
+		var mine_r_px: float = PlayerDrone.MINE_RANGE_TILES * TILE_SIZE
+		_draw_dashed_circle(drone_pos, mine_r_px, Color(COL_POWER, 0.42), 1.5, 6.0, 5.0)
+
+
+func _draw_rts_selection_and_commands() -> void:
+	# 1. Drag Box-Select rectangle (#56CCF2 1.5px border, 14% fill)
+	if selection_box_active:
+		draw_rect(selection_box_rect, COL_BOX_FILL)
+		draw_rect(selection_box_rect, COL_BOX_BORDER, false, 1.5)
+
+	# 2. Unit selection ellipses (#2ED573) & thin HP bars
+	if world.combat_system != null and not selected_unit_ids.is_empty():
+		var unit_lookup: Dictionary = _get_friendly_units_by_id()
+		for uid: int in selected_unit_ids:
+			if not unit_lookup.has(uid):
+				continue
+			var u: Dictionary = unit_lookup[uid] as Dictionary
+			var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+			var size_px: float = float(u.get("size_px", 20.0))
+			_draw_ellipse_outline(pos + Vector2(0, size_px * 0.35), size_px * 0.65, size_px * 0.35, COL_RADAR, 1.5)
+
+			var hp: float = float(u.get("hp", 100.0))
+			var max_hp: float = maxf(1.0, float(u.get("max_hp", 100.0)))
+			var ratio: float = clampf(hp / max_hp, 0.0, 1.0)
+			var bar_rect := Rect2(pos - Vector2(size_px * 0.5, size_px * 0.65), Vector2(size_px, 2.0))
+			draw_rect(bar_rect, Color("#0E131A"))
+			draw_rect(Rect2(bar_rect.position, Vector2(size_px * ratio, 2.0)), COL_RADAR)
+
+	# 3. Persistent R2 Rally lines (if combat_system exposes rally points)
+	if world.combat_system != null:
+		var rallies: Array = _get_combat_array(world.combat_system, "get_rally_points", "rally_points")
+		for r_var: Variant in rallies:
+			var r: Dictionary = r_var as Dictionary
+			var src: Vector2 = r.get("source_pos", Vector2.ZERO) as Vector2
+			var dst: Vector2 = r.get("rally_pos", Vector2.ZERO) as Vector2
+			draw_dashed_line(src, dst, Color(COL_RADAR, 0.65), 1.5, 6.0)
+			_draw_rally_flag(dst, COL_RADAR)
+
+	# 4. Transient RTS command flags/lines (1.2s fade)
+	for cmd: Dictionary in _cmd_visuals:
+		var alpha: float = clampf(float(cmd["ttl"]) / CMD_VISUAL_DURATION_S, 0.0, 1.0)
+		var cmd_type: String = str(cmd["cmd_type"])
+		var target_pos: Vector2 = cmd["target_pos"] as Vector2
+		var col: Color = _rts_command_color(cmd_type)
+		var faded := Color(col, alpha)
+
+		for src_var: Variant in (cmd["source_positions"] as Array):
+			var src_p: Vector2 = src_var as Vector2
+			draw_dashed_line(src_p, target_pos, Color(col, alpha * 0.55), 1.0, 5.0)
+
+		match cmd_type:
+			"attack_target":
+				draw_arc(target_pos, 10.0, 0.0, TAU, 16, faded, 1.5)
+				draw_line(target_pos - Vector2(13, 0), target_pos + Vector2(13, 0), faded, 1.5)
+				draw_line(target_pos - Vector2(0, 13), target_pos + Vector2(0, 13), faded, 1.5)
+			"hold":
+				draw_rect(Rect2(target_pos - Vector2(7, 7), Vector2(14, 14)), faded, false, 1.5)
+			_:
+				_draw_rally_flag(target_pos, faded)
+				draw_arc(target_pos, (1.0 - alpha) * 18.0 + 4.0, 0.0, TAU, 16, Color(col, alpha * 0.7), 1.5)
+
+
+func _draw_radar_sweeps() -> void:
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if str(ent.get("building_id", "")) != "T5":
+			continue
+		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+		if world.fog != null and world.fog.get_state(origin) == FogOfWar.UNEXPLORED:
+			continue
+		var size: Vector2i = ent.get("size", Vector2i(2, 2)) as Vector2i
+		var center: Vector2 = (Vector2(origin) + Vector2(size) * 0.5) * TILE_SIZE
+		var rad_px: float = float(ent.get("vision_radius", 28)) * TILE_SIZE
+
+		var angle: float = fposmod((_anim_time / RADAR_SWEEP_PERIOD_S) * TAU, TAU)
+		var wedge_arc: float = deg_to_rad(32.0)
+		var pts := PackedVector2Array([center])
+		var steps: int = 8
+		for s: int in range(steps + 1):
+			var a: float = angle - wedge_arc * (float(s) / float(steps))
+			pts.append(center + Vector2(cos(a), sin(a)) * rad_px)
+		draw_colored_polygon(pts, Color(COL_RADAR, 0.18))
+		draw_line(center, center + Vector2(cos(angle), sin(angle)) * rad_px, Color(COL_RADAR, 0.45), 1.5)
+
+		if int(ent.get("entity_id", -1)) == selected_radar_eid:
+			_draw_dashed_circle(center, rad_px, Color(COL_RADAR, 0.45), 1.5, 10.0, 6.0)
+
+
+# ==============================================================================
+# Z=80 SPATIAL ALERTS: WAVE EDGE ARROWS & D8 OVERHEAT COUNTDOWN
+# ==============================================================================
+func _draw_z80_alerts(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var vis_rect: Rect2 = camera.get_visible_world_rect(0.0) if camera != null else Rect2(0, 0, 1920, 1080)
+
+	# 1. D8 Core Reactor Overheat countdown (9s..1s) + expanding pulse ring
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if str(ent.get("building_id", "")) != "D8":
+			continue
+		var timer_val: float = float(ent.get("overheat_timer", 0.0))
+		if timer_val <= 0.0:
+			continue
+		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+		var size: Vector2i = ent.get("size", Vector2i(4, 4)) as Vector2i
+		var center: Vector2 = (Vector2(origin) + Vector2(size) * 0.5) * TILE_SIZE
+		var wave_r: float = fposmod(_anim_time * 90.0, 96.0) + 28.0
+		canvas.draw_arc(center, wave_r, 0.0, TAU, 24, Color(COL_INVALID_BORDER, 0.75), 2.5)
+		var sec_left: int = maxi(1, int(ceil(10.0 - timer_val)))
+		var font: Font = ThemeDB.fallback_font
+		if font != null:
+			canvas.draw_string(font, center + Vector2(-12, -26), "%ds" % sec_left, HORIZONTAL_ALIGNMENT_CENTER, 32, 18, COL_INVALID_BORDER)
+
+	# 2. Wave direction edge arrows from CombatSystem / T5 Radar
+	if world.combat_system != null and world.combat_system.has_method("get_combat_snapshot"):
+		var snap: Dictionary = world.combat_system.call("get_combat_snapshot") as Dictionary
+		var wave_dir_v: Variant = snap.get("next_wave_direction", Vector2i.ZERO)
+		var countdown: float = float(snap.get("wave_countdown", 999.0))
+		var active_enemies: int = int(snap.get("active_enemies", 0))
+		if (countdown <= 30.0 or active_enemies > 0) and wave_dir_v is Vector2i:
+			var wdir_i: Vector2i = wave_dir_v as Vector2i
+			if wdir_i != Vector2i.ZERO:
+				var dir_f: Vector2 = Vector2(wdir_i).normalized()
+				var vp_center: Vector2 = vis_rect.get_center()
+				var half_ext: Vector2 = vis_rect.size * 0.5 - Vector2(48.0, 48.0)
+				if half_ext.x > 0.0 and half_ext.y > 0.0:
+					var tx: float = half_ext.x / maxf(0.001, absf(dir_f.x))
+					var ty: float = half_ext.y / maxf(0.001, absf(dir_f.y))
+					var edge_pos: Vector2 = vp_center + dir_f * minf(tx, ty)
+					var pulse: float = 0.65 + 0.35 * sin(_anim_time * 6.0)
+					var arrow_col := Color(COL_INVALID_BORDER if active_enemies > 0 else COL_SOLID_ARROW, pulse)
+					_draw_filled_arrow_on(canvas, edge_pos, -dir_f, 14.0, arrow_col)
+
+
+# ==============================================================================
+# DRAWING & QUERY HELPERS
+# ==============================================================================
+func _get_friendly_units_by_id() -> Dictionary:
+	var out: Dictionary = {}
+	var units: Array = _get_combat_array(world.combat_system, "get_units_snapshot", "units")
+	for u_var: Variant in units:
+		var u: Dictionary = u_var as Dictionary
+		var uid: int = int(u.get("unit_id", u.get("id", -1)))
+		if uid != -1:
+			out[uid] = u
+	return out
+
+
+func _get_combat_array(cs: Variant, method_name: String, prop_name: String) -> Array:
+	if cs is Object:
+		var obj: Object = cs as Object
+		if obj.has_method(method_name):
+			var res: Variant = obj.call(method_name)
+			if res is Array:
+				return res as Array
+		var prop_val: Variant = obj.get(prop_name)
+		if prop_val is Array:
+			return prop_val as Array
+		elif prop_val is Dictionary:
+			return (prop_val as Dictionary).values()
+	return []
+
+
+func _rts_command_color(cmd_type: String) -> Color:
+	match cmd_type:
+		"move": return COL_SUPPORT
+		"attack_move": return COL_SOLID_ARROW
+		"attack_target": return COL_INVALID_BORDER
+		"hold": return COL_HOLD
+		"rally_default": return COL_RADAR
+		_: return COL_SUPPORT
+
+
+func _draw_rally_flag(pos: Vector2, col: Color) -> void:
+	draw_line(pos, pos + Vector2(0, -16), col, 2.0)
+	var pts := PackedVector2Array([
+		pos + Vector2(0, -16),
+		pos + Vector2(10, -12),
+		pos + Vector2(0, -8),
+	])
+	draw_colored_polygon(pts, col)
+
+
+func _draw_dashed_circle(
+	center: Vector2,
+	radius: float,
+	col: Color,
+	width: float = 1.5,
+	dash_len: float = 6.0,
+	gap_len: float = 5.0
+) -> void:
+	if radius <= 1.0:
+		return
+	var circumference: float = TAU * radius
+	var step_len: float = maxf(2.0, dash_len + gap_len)
+	var count: int = maxi(8, int(floor(circumference / step_len)))
+	var dash_ratio: float = clampf(dash_len / step_len, 0.1, 0.9)
+	var step_rad: float = TAU / float(count)
+	for i: int in range(count):
+		var a0: float = float(i) * step_rad
+		var a1: float = a0 + step_rad * dash_ratio
+		draw_arc(center, radius, a0, a1, 3, col, width)
+
+
+func _draw_ellipse_outline(center: Vector2, rx: float, ry: float, col: Color, width: float) -> void:
+	var segs: int = 16
+	var pts := PackedVector2Array()
+	for i: int in range(segs + 1):
+		var a: float = (float(i) / float(segs)) * TAU
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, col, width)
+
+
+func _draw_filled_arrow(center: Vector2, fwd: Vector2, size_px: float, col: Color) -> void:
+	_draw_filled_arrow_on(self, center, fwd, size_px, col)
+
+
+func _draw_filled_arrow_on(canvas: CanvasItem, center: Vector2, fwd: Vector2, size_px: float, col: Color) -> void:
+	var perp := Vector2(-fwd.y, fwd.x)
+	var pts := PackedVector2Array([
+		center + fwd * size_px,
+		center - fwd * size_px * 0.65 + perp * size_px * 0.75,
+		center - fwd * size_px * 0.65 - perp * size_px * 0.75,
+	])
+	canvas.draw_colored_polygon(pts, col)
+
+
+func _dir_to_vec(dir: int) -> Vector2:
+	match posmod(dir, 4):
+		0: return Vector2(1.0, 0.0)
+		1: return Vector2(0.0, 1.0)
+		2: return Vector2(-1.0, 0.0)
+		_: return Vector2(0.0, -1.0)
+
+
+func _dir_to_tile_step(dir: int) -> Vector2i:
+	match posmod(dir, 4):
+		0: return Vector2i(1, 0)
+		1: return Vector2i(0, 1)
+		2: return Vector2i(-1, 0)
+		_: return Vector2i(0, -1)
+
+
+func _parse_size(raw_size: Variant) -> Vector2i:
+	if raw_size is Vector2i:
+		return raw_size as Vector2i
+	if raw_size is int or raw_size is float:
+		var s: int = maxi(1, int(raw_size))
+		return Vector2i(s, s)
+	if raw_size is Array:
+		var arr: Array = raw_size as Array
+		if arr.size() >= 2:
+			return Vector2i(maxi(1, int(arr[0])), maxi(1, int(arr[1])))
+		if arr.size() == 1:
+			var s: int = maxi(1, int(arr[0]))
+			return Vector2i(s, s)
+	return Vector2i.ONE
+
+
+class _Z80OverlayNode:
+	extends Node2D
+	var draw_callback: Callable
+
+	func _draw() -> void:
+		if draw_callback.is_valid():
+			draw_callback.call(self)

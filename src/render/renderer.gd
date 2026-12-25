@@ -1,0 +1,1427 @@
+class_name WorldRenderer
+extends Node2D
+
+# Godot 4.8 3-Layer + Fog of War Pixel Art Renderer (32x32 px/tile, Nearest-Neighbor)
+# Implements DESIGN.md v1.1 §1, §3, §4, §5, §6, §7 and contracts/SIM_API.md.
+
+const TILE_SIZE: float = 32.0
+const TILE_PX: int = 32
+const CHUNK_TILES: int = 64
+
+enum ViewMode { DEFAULT = 0, PIPE_XRAY = 1, POWER_GRID = 2 }
+
+# --- Palette Constants (DESIGN.md v1.1) ---
+const COL_OUTLINE := Color("#0E131A")
+const COL_LAVA_SHORE := Color("#1A1416")
+const COL_L1_SHADOW := Color(0.031, 0.047, 0.071, 0.38)
+const COL_L2_SHADOW := Color(0.031, 0.047, 0.071, 0.22)
+const COL_POWER := Color("#FFE047")
+const COL_FLUID := Color("#38BDF8")
+const COL_OK := Color("#2ED573")
+const COL_WARN := Color("#F5B73B")
+const COL_ERR := Color("#FF5252")
+const COL_DRONE_CORE := Color("#56CCF2")
+const COL_XRAY_VEIL := Color(0.043, 0.059, 0.078, 0.30)
+
+const BIOME_PALETTE: Dictionary = {
+	"plains_forest": { "a": Color("#4A5943"), "b": Color("#55664C"), "accent": Color("#3B4A37") },
+	"rocky_hills": { "a": Color("#4C515A"), "b": Color("#5A606B"), "accent": Color("#393E46") },
+	"desert_salt_flats": { "a": Color("#7D6B52"), "b": Color("#8C795E"), "accent": Color("#9E998C") },
+	"swamp_wetlands": { "a": Color("#374B45"), "b": Color("#425850"), "accent": Color("#29403C") },
+	"volcanic_belt": { "a": Color("#2E2A2D"), "b": Color("#3B3438"), "accent": Color("#4A3F40") },
+	"polar_tundra": { "a": Color("#6C7E8C"), "b": Color("#7C8F9E"), "accent": Color("#4B6173") },
+}
+
+const GROUP_ACCENTS: Dictionary = {
+	"C": Color("#38BDF8"),
+	"K": Color("#E5A93C"),
+	"V": Color("#7A93AC"),
+	"M": Color("#E87A3E"),
+	"D": Color("#FFE047"),
+	"T": Color("#94A3B8"),
+	"W": Color("#E64B4B"),
+	"R": Color("#38BDF8"),
+}
+
+const TIER_MATERIALS: Dictionary = {
+	0: { "base": Color("#7C5338"), "trim": Color("#70757D") },
+	1: { "base": Color("#596573"), "trim": Color("#8A4B3C") },
+	2: { "base": Color("#3D4856"), "trim": Color("#7A828C") },
+	3: { "base": Color("#2E3947"), "trim": Color("#C7D2DF") },
+}
+
+const FOG_SHADER_CODE: String = """
+shader_type canvas_item;
+uniform vec2 map_size_tiles = vec2(128.0, 128.0);
+
+void fragment() {
+	ivec2 max_tc = ivec2(map_size_tiles) - ivec2(1);
+	vec2 tile_pos = UV * map_size_tiles;
+	ivec2 tc = ivec2(floor(tile_pos));
+	int state = int(round(texelFetch(TEXTURE, clamp(tc, ivec2(0), max_tc), 0).r * 255.0));
+	if (state == 0) {
+		COLOR = vec4(0.027, 0.039, 0.059, 1.0); // #070A0F 100%
+	} else {
+		int s_l = int(round(texelFetch(TEXTURE, clamp(tc + ivec2(-1, 0), ivec2(0), max_tc), 0).r * 255.0));
+		int s_r = int(round(texelFetch(TEXTURE, clamp(tc + ivec2(1, 0), ivec2(0), max_tc), 0).r * 255.0));
+		int s_u = int(round(texelFetch(TEXTURE, clamp(tc + ivec2(0, -1), ivec2(0), max_tc), 0).r * 255.0));
+		int s_d = int(round(texelFetch(TEXTURE, clamp(tc + ivec2(0, 1), ivec2(0), max_tc), 0).r * 255.0));
+		vec2 sub = fract(tile_pos);
+		ivec2 sub_px = ivec2(floor(sub * 4.0));
+		int bayer = (sub_px.x + sub_px.y) & 1;
+		if (state == 1) {
+			float a = 0.58;
+			if (sub.x < 0.25 && s_l == 0 && bayer == 0) a = 0.85;
+			else if (sub.x > 0.75 && s_r == 0 && bayer == 0) a = 0.85;
+			else if (sub.y < 0.25 && s_u == 0 && bayer == 0) a = 0.85;
+			else if (sub.y > 0.75 && s_d == 0 && bayer == 0) a = 0.85;
+			COLOR = vec4(0.043, 0.063, 0.094, a); // #0B1018 58%
+		} else {
+			float a = 0.0;
+			if (sub.x < 0.20 && s_l == 1 && bayer == 0) a = 0.26;
+			else if (sub.x > 0.80 && s_r == 1 && bayer == 0) a = 0.26;
+			else if (sub.y < 0.20 && s_u == 1 && bayer == 0) a = 0.26;
+			else if (sub.y > 0.80 && s_d == 1 && bayer == 0) a = 0.26;
+			COLOR = vec4(0.043, 0.063, 0.094, a);
+		}
+	}
+}
+"""
+
+var world: SimWorld = null
+var camera: GameCamera = null
+var view_mode: int = ViewMode.DEFAULT
+var tab_xray_active: bool = false
+var selected_building_id: String = ""
+
+var _layers_ready: bool = false
+var _terrain_root: Node2D = null
+var _terrain_veil: ColorRect = null
+var _layer0_node: _DrawRelayNode = null
+var _l1_shadow_node: _DrawRelayNode = null
+var _layer1_node: _DrawRelayNode = null
+var _layer0_ghost_node: _DrawRelayNode = null
+var _layer1_actors_node: _DrawRelayNode = null
+var _top_gauges_node: _DrawRelayNode = null
+var _l2_shadow_node: _DrawRelayNode = null
+var _layer2_node: _DrawRelayNode = null
+var _fog_sprite: Sprite2D = null
+
+var _terrain_chunks: Array[Sprite2D] = []
+var _terrain_dirty: bool = true
+var _fog_image: Image = null
+var _fog_tex: ImageTexture = null
+var _fog_size: Vector2i = Vector2i.ZERO
+var _fog_shader_mat: ShaderMaterial = null
+
+var _texture_cache: Dictionary = {}
+var _missing_texture_cache: Dictionary = {}
+var _anim_time: float = 0.0
+
+# Precomputed power link cache (rebuilt when entity count changes)
+var _cached_power_links: Array[Dictionary] = []
+var _cached_power_entity_count: int = -1
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ensure_layers_created()
+
+
+func set_world(p_world: SimWorld) -> void:
+	world = p_world
+	_ensure_layers_created()
+	_terrain_dirty = true
+	_cached_power_entity_count = -1
+	if world != null and world.grid != null:
+		rebuild_terrain_cache()
+		_update_fog_texture()
+
+
+func set_camera(p_camera: GameCamera) -> void:
+	camera = p_camera
+
+
+func set_view_mode(mode: int) -> void:
+	view_mode = mode
+
+
+func set_tab_xray(active: bool) -> void:
+	tab_xray_active = active
+
+
+func set_selected_building_id(bid: String) -> void:
+	selected_building_id = bid
+
+
+func get_effective_view_mode() -> int:
+	if tab_xray_active or view_mode == ViewMode.PIPE_XRAY:
+		return ViewMode.PIPE_XRAY
+	if selected_building_id in ["V8a", "V8b", "V9", "V13"]:
+		return ViewMode.PIPE_XRAY
+	if view_mode == ViewMode.POWER_GRID or selected_building_id in ["D2a", "D2b", "D4"]:
+		return ViewMode.POWER_GRID
+	return ViewMode.DEFAULT
+
+
+func _process(delta: float) -> void:
+	_anim_time += delta
+	if world == null:
+		return
+	if _terrain_dirty:
+		rebuild_terrain_cache()
+	_apply_view_mode_modulation()
+	_update_fog_texture()
+	_queue_redraw_layers()
+
+
+func _ensure_layers_created() -> void:
+	if _layers_ready:
+		return
+	_layers_ready = true
+
+	_terrain_root = Node2D.new()
+	_terrain_root.name = "TerrainZ00"
+	_terrain_root.z_index = 0
+	_terrain_root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_terrain_root)
+
+	_terrain_veil = ColorRect.new()
+	_terrain_veil.name = "TerrainXRayVeil"
+	_terrain_veil.z_index = 1
+	_terrain_veil.color = COL_XRAY_VEIL
+	_terrain_veil.visible = false
+	_terrain_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_terrain_veil)
+
+	_layer0_node = _make_relay("Layer0PipesZ10", 10, _draw_layer0_exposed)
+	_l1_shadow_node = _make_relay("Layer1ShadowsZ20", 20, _draw_l1_shadows)
+	_layer1_node = _make_relay("Layer1GroundZ30", 30, _draw_layer1_ground)
+	_layer0_ghost_node = _make_relay("Layer0OverlayZ32", 32, _draw_layer0_under_or_xray)
+	_layer1_actors_node = _make_relay("Layer1ActorsZ35", 35, _draw_layer1_actors)
+	_top_gauges_node = _make_relay("TopGaugesZ40", 40, _draw_top_gauges_and_warnings)
+	_l2_shadow_node = _make_relay("Layer2ShadowsZ50", 50, _draw_l2_shadows)
+	_layer2_node = _make_relay("Layer2AirZ60", 60, _draw_layer2_air)
+
+	_fog_sprite = Sprite2D.new()
+	_fog_sprite.name = "FogOfWarZ65"
+	_fog_sprite.z_index = 65
+	_fog_sprite.centered = false
+	_fog_sprite.scale = Vector2(TILE_SIZE, TILE_SIZE)
+	_fog_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var shader := Shader.new()
+	shader.code = FOG_SHADER_CODE
+	_fog_shader_mat = ShaderMaterial.new()
+	_fog_shader_mat.shader = shader
+	_fog_sprite.material = _fog_shader_mat
+	add_child(_fog_sprite)
+
+
+func _make_relay(node_name: String, z_ord: int, cb: Callable) -> _DrawRelayNode:
+	var n := _DrawRelayNode.new()
+	n.name = node_name
+	n.z_index = z_ord
+	n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	n.draw_callback = cb
+	add_child(n)
+	return n
+
+
+func _queue_redraw_layers() -> void:
+	_layer0_node.queue_redraw()
+	_l1_shadow_node.queue_redraw()
+	_layer1_node.queue_redraw()
+	_layer0_ghost_node.queue_redraw()
+	_layer1_actors_node.queue_redraw()
+	_top_gauges_node.queue_redraw()
+	_l2_shadow_node.queue_redraw()
+	_layer2_node.queue_redraw()
+
+
+func _apply_view_mode_modulation() -> void:
+	var eff: int = get_effective_view_mode()
+	match eff:
+		ViewMode.PIPE_XRAY:
+			_terrain_root.modulate = Color(0.60, 0.60, 0.60, 1.0)
+			_terrain_veil.visible = true
+			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 0.35)
+			# Layer 1 dimmed to 40% & desaturated in PIPE_XRAY
+			_layer1_node.modulate = Color(0.65, 0.72, 0.80, 0.40)
+			_layer1_actors_node.modulate = Color(0.75, 0.80, 0.86, 0.55)
+			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_layer2_node.modulate = Color(1.0, 1.0, 1.0, 0.60)
+		ViewMode.POWER_GRID:
+			_terrain_root.modulate = Color(0.85, 0.85, 0.85, 1.0)
+			_terrain_veil.visible = false
+			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 0.35)
+			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 0.75)
+			_layer1_node.modulate = Color(0.90, 0.90, 0.92, 0.75)
+			_layer1_actors_node.modulate = Color(1.0, 1.0, 1.0, 0.85)
+			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 0.20)
+			_layer2_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		_:
+			_terrain_root.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_terrain_veil.visible = false
+			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 0.90)
+			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_layer1_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_layer1_actors_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_layer2_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+
+
+# ==============================================================================
+# TERRAIN & DEPOSITS CACHING (Z=00, Chunked 32x32 px/tile)
+# ==============================================================================
+func rebuild_terrain_cache() -> void:
+	_terrain_dirty = false
+	for sp: Sprite2D in _terrain_chunks:
+		if is_instance_valid(sp):
+			sp.queue_free()
+	_terrain_chunks.clear()
+
+	if world == null or world.grid == null or world.grid.width <= 0 or world.grid.height <= 0:
+		return
+
+	var gw: int = world.grid.width
+	var gh: int = world.grid.height
+	_terrain_veil.position = Vector2.ZERO
+	_terrain_veil.size = Vector2(float(gw) * TILE_SIZE, float(gh) * TILE_SIZE)
+
+	# Pre-build crisp 32x32 tile & deposit stamps once for ultra-fast C++ blit_rect
+	var biome_stamps: Dictionary = _build_biome_tile_stamps()
+	var deposit_stamps: Dictionary = _build_deposit_stamps()
+
+	var cx_count: int = int(ceil(float(gw) / float(CHUNK_TILES)))
+	var cy_count: int = int(ceil(float(gh) / float(CHUNK_TILES)))
+
+	for cy: int in range(cy_count):
+		for cx: int in range(cx_count):
+			var tx0: int = cx * CHUNK_TILES
+			var ty0: int = cy * CHUNK_TILES
+			var cw: int = mini(CHUNK_TILES, gw - tx0)
+			var ch: int = mini(CHUNK_TILES, gh - ty0)
+			var img: Image = Image.create(cw * TILE_PX, ch * TILE_PX, false, Image.FORMAT_RGBA8)
+
+			for ly: int in range(ch):
+				var ty: int = ty0 + ly
+				for lx: int in range(cw):
+					var tx: int = tx0 + lx
+					var tile := Vector2i(tx, ty)
+					var bid: String = world.grid.get_biome_id(tile)
+					var variant: int = (tx * 7 + ty * 13 + ((tx ^ ty) & 1)) & 1
+					var stamp_key: String = "%s_%d" % [bid, variant]
+					var b_stamp: Image = biome_stamps.get(stamp_key, biome_stamps["plains_forest_0"]) as Image
+					var dst := Vector2i(lx * TILE_PX, ly * TILE_PX)
+					img.blit_rect(b_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+
+					var dep: String = world.grid.get_deposit(tile)
+					if not dep.is_empty():
+						if dep == "water":
+							var w_stamp: Image = deposit_stamps["water"] as Image
+							img.blit_rect(w_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+						elif dep == "lava":
+							var l_stamp: Image = deposit_stamps["lava"] as Image
+							img.blit_rect(l_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+							# Mandatory 3px #1A1416 lava shore border against non-lava tiles (DESIGN.md §3)
+							if not world.grid.is_lava_tile(tile + Vector2i(-1, 0)):
+								img.fill_rect(Rect2i(dst.x, dst.y, 3, TILE_PX), COL_LAVA_SHORE)
+							if not world.grid.is_lava_tile(tile + Vector2i(1, 0)):
+								img.fill_rect(Rect2i(dst.x + TILE_PX - 3, dst.y, 3, TILE_PX), COL_LAVA_SHORE)
+							if not world.grid.is_lava_tile(tile + Vector2i(0, -1)):
+								img.fill_rect(Rect2i(dst.x, dst.y, TILE_PX, 3), COL_LAVA_SHORE)
+							if not world.grid.is_lava_tile(tile + Vector2i(0, 1)):
+								img.fill_rect(Rect2i(dst.x, dst.y + TILE_PX - 3, TILE_PX, 3), COL_LAVA_SHORE)
+						elif deposit_stamps.has(dep):
+							var d_stamp: Image = deposit_stamps[dep] as Image
+							img.blend_rect(d_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+
+			var tex: ImageTexture = ImageTexture.create_from_image(img)
+			var sp := Sprite2D.new()
+			sp.centered = false
+			sp.position = Vector2(float(tx0) * TILE_SIZE, float(ty0) * TILE_SIZE)
+			sp.texture = tex
+			sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_terrain_root.add_child(sp)
+			_terrain_chunks.append(sp)
+
+
+func _build_biome_tile_stamps() -> Dictionary:
+	var stamps: Dictionary = {}
+	for bid_var: Variant in BIOME_PALETTE.keys():
+		var bid: String = str(bid_var)
+		var pal: Dictionary = BIOME_PALETTE[bid] as Dictionary
+		var col_a: Color = pal["a"] as Color
+		var col_b: Color = pal["b"] as Color
+		var acc: Color = pal["accent"] as Color
+		for v: int in range(2):
+			var base_col: Color = col_a if v == 0 else col_b
+			var img: Image = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
+			img.fill(base_col)
+			# Subtle low-contrast pixel grain (<= 8% luminance diff per DESIGN.md §3)
+			var grain: Color = base_col.lerp(acc, 0.25)
+			for py: int in range(0, TILE_PX, 8):
+				for px: int in range(0, TILE_PX, 8):
+					if ((px + py + v * 8) % 16) == 0:
+						img.fill_rect(Rect2i(px + 2, py + 3, 2, 2), grain)
+			stamps["%s_%d" % [bid, v]] = img
+	return stamps
+
+
+func _build_deposit_stamps() -> Dictionary:
+	var stamps: Dictionary = {}
+
+	# Water tile (full 32x32 calm river/lake water)
+	var water_img: Image = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
+	water_img.fill(Color("#2C5970"))
+	water_img.fill_rect(Rect2i(4, 8, 10, 2), Color("#3A7CA0"))
+	water_img.fill_rect(Rect2i(16, 20, 10, 2), Color("#3A7CA0"))
+	stamps["water"] = water_img
+
+	# Lava tile (bright core + #D94E1F + #FF9A2E streaks)
+	var lava_img: Image = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
+	lava_img.fill(Color("#D94E1F"))
+	lava_img.fill_rect(Rect2i(6, 6, 12, 8), Color("#FF9A2E"))
+	lava_img.fill_rect(Rect2i(14, 18, 10, 7), Color("#FF9A2E"))
+	lava_img.fill_rect(Rect2i(8, 8, 5, 3), Color("#FFD23F"))
+	stamps["lava"] = lava_img
+
+	# Solid/hydrocarbon deposits (transparent background, crisp mineral/organic clusters)
+	for res_id_var: Variant in world.resources_by_id.keys():
+		var res_id: String = str(res_id_var)
+		if res_id == "water" or res_id == "lava":
+			continue
+		var col: Color = _get_resource_color(res_id)
+		var dark: Color = col.darkened(0.32)
+		var light: Color = col.lightened(0.25)
+		var img: Image = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+
+		if res_id in ["crude_oil", "natural_gas"]:
+			# Pool / vent marker
+			img.fill_rect(Rect2i(4, 6, 24, 20), COL_OUTLINE)
+			img.fill_rect(Rect2i(6, 8, 20, 16), dark)
+			img.fill_rect(Rect2i(9, 11, 14, 10), col)
+			img.fill_rect(Rect2i(12, 13, 6, 4), light)
+		elif res_id in ["wood", "plant_fiber", "resin", "seeds", "algae"]:
+			# Organic cluster / canopy / tuft
+			img.fill_rect(Rect2i(6, 6, 20, 20), COL_OUTLINE)
+			img.fill_rect(Rect2i(8, 8, 16, 16), dark)
+			img.fill_rect(Rect2i(10, 9, 12, 12), col)
+			img.fill_rect(Rect2i(12, 11, 5, 5), light)
+		else:
+			# Mineral / Ore jagged crystal cluster (3 sub-rocks with 1px dark rim)
+			var rects: Array[Rect2i] = [Rect2i(5, 8, 10, 10), Rect2i(16, 6, 11, 11), Rect2i(10, 17, 12, 10)]
+			for r: Rect2i in rects:
+				img.fill_rect(Rect2i(r.position.x - 1, r.position.y - 1, r.size.x + 2, r.size.y + 2), COL_OUTLINE)
+				img.fill_rect(r, col)
+				img.fill_rect(Rect2i(r.position.x, r.position.y, maxi(2, r.size.x / 2), maxi(2, r.size.y / 2)), light)
+				img.fill_rect(Rect2i(r.position.x + r.size.x / 2, r.position.y + r.size.y / 2, r.size.x / 2, r.size.y / 2), dark)
+		stamps[res_id] = img
+
+	return stamps
+
+
+# ==============================================================================
+# FOG OF WAR UPDATE (Z=65)
+# ==============================================================================
+func _update_fog_texture() -> void:
+	if world == null or world.grid == null:
+		return
+	var gw: int = world.grid.width
+	var gh: int = world.grid.height
+	var fog_bytes: PackedByteArray = world.get_fog_grid()
+	if fog_bytes.size() != gw * gh or gw <= 0 or gh <= 0:
+		return
+
+	if _fog_size != Vector2i(gw, gh) or _fog_image == null:
+		_fog_size = Vector2i(gw, gh)
+		_fog_image = Image.create_from_data(gw, gh, false, Image.FORMAT_L8, fog_bytes)
+		_fog_tex = ImageTexture.create_from_image(_fog_image)
+		_fog_sprite.texture = _fog_tex
+		_fog_shader_mat.set_shader_parameter("map_size_tiles", Vector2(float(gw), float(gh)))
+	else:
+		_fog_image.set_data(gw, gh, false, Image.FORMAT_L8, fog_bytes)
+		_fog_tex.update(_fog_image)
+
+
+# ==============================================================================
+# VISIBILITY CULLING HELPERS
+# ==============================================================================
+func _get_cull_rect() -> Rect2:
+	if camera != null:
+		return camera.get_visible_world_rect(96.0)
+	var vp: Vector2 = get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1920.0, 1080.0)
+	return Rect2(Vector2(-128.0, -128.0), vp + Vector2(256.0, 256.0))
+
+
+func _entity_world_rect(ent: Dictionary) -> Rect2:
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	return Rect2(Vector2(origin) * TILE_SIZE, Vector2(size) * TILE_SIZE)
+
+
+func _is_entity_revealed(ent: Dictionary) -> bool:
+	if world == null or world.fog == null:
+		return true
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	for dy: int in range(size.y):
+		for dx: int in range(size.x):
+			if world.fog.get_state(Vector2i(origin.x + dx, origin.y + dy)) != FogOfWar.UNEXPLORED:
+				return true
+	return false
+
+
+func _is_tile_visible(tile: Vector2i) -> bool:
+	if world == null or world.fog == null:
+		return true
+	return world.fog.get_state(tile) == FogOfWar.VISIBLE
+
+
+func _is_tile_explored_or_visible(tile: Vector2i) -> bool:
+	if world == null or world.fog == null:
+		return true
+	return world.fog.get_state(tile) != FogOfWar.UNEXPLORED
+
+
+# ==============================================================================
+# LAYER 0 RENDERING (Z=10 Exposed & Z=32 Ghosted/X-Ray)
+# ==============================================================================
+func _draw_layer0_exposed(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	var eff: int = get_effective_view_mode()
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_FLUID:
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		_draw_pipe_entity(canvas, ent, rect, 1.0, eff == ViewMode.PIPE_XRAY)
+
+
+func _draw_layer0_under_or_xray(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var eff: int = get_effective_view_mode()
+	var cull: Rect2 = _get_cull_rect()
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_FLUID:
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+		var has_ground_above: bool = world.grid.get_entity_at(origin, SimWorld.Layer.LAYER_GROUND) != -1
+		if eff == ViewMode.PIPE_XRAY:
+			# Full 100% X-Ray over dimmed Layer 1 with flow arrows + fluid color
+			_draw_pipe_entity(canvas, ent, rect, 1.0, true)
+		elif has_ground_above:
+			# Ghosted ~35% desaturated silhouette over Layer 1 belts (NO arrows in DEFAULT)
+			var alpha: float = 0.20 if eff == ViewMode.POWER_GRID else 0.35
+			_draw_pipe_entity(canvas, ent, rect, alpha, false, true)
+
+
+func _draw_pipe_entity(
+	canvas: CanvasItem,
+	ent: Dictionary,
+	rect: Rect2,
+	alpha: float,
+	show_arrows: bool,
+	ghost_desaturated: bool = false
+) -> void:
+	var bid: String = str(ent.get("building_id", "V8a"))
+	var dir: int = int(ent.get("dir", 0)) % 4
+	var fluid_id: String = str(ent.get("fluid_id", ent.get("filter_resource_id", "")))
+	var fluid_col: Color = _get_resource_color(fluid_id) if not fluid_id.is_empty() else Color("#38BDF8")
+	if ghost_desaturated:
+		fluid_col = fluid_col.lerp(Color("#94A3B8"), 0.55)
+
+	var center: Vector2 = rect.get_center()
+	var dir_vec: Vector2 = _dir_to_vec(dir)
+	var pipe_half: float = 7.0
+	var is_horiz: bool = (dir == 0 or dir == 2)
+
+	# Outer outline
+	var body_rect: Rect2 = Rect2(rect.position.x + 2, center.y - pipe_half - 1, TILE_SIZE - 4, pipe_half * 2.0 + 2) if is_horiz else Rect2(center.x - pipe_half - 1, rect.position.y + 2, pipe_half * 2.0 + 2, TILE_SIZE - 4)
+	if not ghost_desaturated:
+		canvas.draw_rect(body_rect, Color(COL_OUTLINE, alpha))
+
+	var inner_rect: Rect2 = body_rect.grow(-1.0)
+	if bid == "V8a":
+		# Ceramic opaque terracotta (#A86446)
+		var col_c: Color = Color("#A86446") if not ghost_desaturated else Color("#9E887E")
+		canvas.draw_rect(inner_rect, Color(col_c, alpha))
+		# Grey ceramic joint bands
+		canvas.draw_rect(Rect2(center - Vector2(3, 3), Vector2(6, 6)), Color(Color("#6E747B"), alpha))
+	elif bid == "V8b":
+		# Transparent glass pipe (#B8EEFF) revealing fluid core inside
+		var glass_col := Color("#B8EEFF")
+		canvas.draw_rect(inner_rect, Color(glass_col, alpha * (0.45 if ghost_desaturated else 0.72)))
+		var core_rect: Rect2 = inner_rect.grow(-3.0)
+		if not fluid_id.is_empty() or show_arrows:
+			canvas.draw_rect(core_rect, Color(fluid_col, alpha * 0.90))
+		# Specular glass highlight
+		canvas.draw_line(inner_rect.position + Vector2(2, 2), inner_rect.position + Vector2(inner_rect.size.x - 2, 2), Color(1, 1, 1, alpha * 0.65), 1.0)
+	elif bid == "V13":
+		# Pressure conduit: dark steel + bright silver collars + fluid sight slit
+		canvas.draw_rect(inner_rect, Color(Color("#3D4856"), alpha))
+		canvas.draw_rect(inner_rect.grow(-4.0), Color(fluid_col, alpha * 0.95))
+		canvas.draw_rect(Rect2(center - Vector2(5, 5), Vector2(10, 10)), Color(Color("#C7D2DF"), alpha * 0.85))
+	elif bid == "V9":
+		# Check valve & booster pump
+		canvas.draw_rect(inner_rect, Color(Color("#596573"), alpha))
+		canvas.draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), Color(Color("#B6843E"), alpha))
+		_draw_chevron_arrow(canvas, center, dir_vec, 5.0, Color(fluid_col, alpha))
+	else:
+		# Generic / L0 V4/V6 variant
+		canvas.draw_rect(inner_rect, Color(fluid_col.darkened(0.25), alpha))
+
+	if show_arrows:
+		var pulse: float = fposmod(_anim_time * 1.8, 1.0)
+		var arrow_pos: Vector2 = center + dir_vec * ((pulse - 0.5) * 10.0)
+		_draw_chevron_arrow(canvas, arrow_pos, dir_vec, 4.5, Color(Color("#FFFFFF"), alpha))
+		canvas.draw_rect(body_rect, Color(COL_FLUID, 0.75), false, 1.0)
+
+
+# ==============================================================================
+# LAYER 1 SHADOWS & GROUND BUILDINGS (Z=20, Z=30)
+# ==============================================================================
+func _draw_l1_shadows(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_GROUND:
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		var bid: String = str(ent.get("building_id", ""))
+		if bid in ["V1", "V3", "V12", "T4a", "T4b"]:
+			continue
+		canvas.draw_rect(Rect2(rect.position + Vector2(1.0, 2.0), rect.size), COL_L1_SHADOW)
+
+
+func _draw_layer1_ground(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_GROUND:
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		_draw_ground_building(canvas, ent, rect)
+
+
+func _draw_ground_building(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
+	var bid: String = str(ent.get("building_id", ""))
+	var dir: int = int(ent.get("dir", 0)) % 4
+	var is_active: bool = bool(ent.get("active", false))
+
+	# Use Dept 5 PNG sprite if present on disk
+	var tex: Texture2D = _get_building_texture(bid, is_active)
+	if tex != null:
+		canvas.draw_texture_rect(tex, rect, false)
+		_draw_building_directional_arrow(canvas, bid, rect, dir)
+		return
+
+	# Procedural Pixel Art fallback (100% faithful to DESIGN.md §5)
+	var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+	var group: String = str(def.get("group", bid.substr(0, 1)))
+	var tier: int = int(def.get("tier", 0))
+	var mat: Dictionary = TIER_MATERIALS.get(tier, TIER_MATERIALS[0]) as Dictionary
+	var base_col: Color = mat["base"] as Color
+	var trim_col: Color = mat["trim"] as Color
+	var accent: Color = GROUP_ACCENTS.get(group, Color("#94A3B8")) as Color
+
+	# Specialized silhouettes for Belts, Split Pairs & Key Buildings
+	if bid in ["V1", "V3", "V12"]:
+		_draw_conveyor_belt(canvas, bid, rect, dir)
+		return
+	if bid in ["T1a", "T1b", "T2", "T3", "T4a", "T4b", "T6a", "T6b", "T7a", "T7b", "T8", "T10a", "T10b"]:
+		_draw_wall_or_trap(canvas, bid, rect, base_col, trim_col)
+		return
+
+	# Standard machine / facility hull with 1px #0E131A outline & 315° top-left highlight
+	canvas.draw_rect(rect, COL_OUTLINE)
+	var inner: Rect2 = rect.grow(-1.0)
+	canvas.draw_rect(inner, base_col)
+	# Top-left 315° key-light bevel (+18% light top/left, -22% bottom/right)
+	canvas.draw_line(inner.position, inner.position + Vector2(inner.size.x, 0), base_col.lightened(0.18), 1.0)
+	canvas.draw_line(inner.position, inner.position + Vector2(0, inner.size.y), base_col.lightened(0.18), 1.0)
+	canvas.draw_line(inner.end, inner.position + Vector2(inner.size.x, 0), base_col.darkened(0.22), 1.0)
+	canvas.draw_line(inner.end, inner.position + Vector2(0, inner.size.y), base_col.darkened(0.22), 1.0)
+
+	# 4 corner structural lugs for <=50% edge rule on >=2x2
+	if rect.size.x >= 60.0:
+		var lug: float = 6.0
+		var lug_col: Color = trim_col
+		canvas.draw_rect(Rect2(inner.position, Vector2(lug, lug)), lug_col)
+		canvas.draw_rect(Rect2(inner.position + Vector2(inner.size.x - lug, 0), Vector2(lug, lug)), lug_col)
+		canvas.draw_rect(Rect2(inner.position + Vector2(0, inner.size.y - lug), Vector2(lug, lug)), lug_col)
+		canvas.draw_rect(Rect2(inner.end - Vector2(lug, lug), Vector2(lug, lug)), lug_col)
+
+	# Group accent inner frame
+	canvas.draw_rect(inner.grow(-3.0), accent, false, 1.0)
+
+	var center: Vector2 = rect.get_center()
+	if bid == "C1":
+		# 5x5 Command Core octagonal fortress + pulsing cyan core
+		var pulse: float = 0.75 + 0.25 * sin(_anim_time * PI)
+		canvas.draw_rect(inner.grow(-16.0), Color("#1A2330"))
+		canvas.draw_rect(inner.grow(-28.0), Color("#38BDF8", pulse))
+		canvas.draw_rect(inner.grow(-40.0), Color("#F8FAFC", pulse))
+	elif group == "K":
+		# Drills / Pumps / Harvesters: open frame + rotating drill bit / piston
+		canvas.draw_rect(inner.grow(-8.0), Color("#1A2330"))
+		var rot: float = _anim_time * (3.0 if is_active else 0.4)
+		var r_len: float = inner.size.x * 0.24
+		var p1: Vector2 = center + Vector2(cos(rot), sin(rot)) * r_len
+		var p2: Vector2 = center - Vector2(cos(rot), sin(rot)) * r_len
+		canvas.draw_line(p1, p2, accent, 3.0)
+		canvas.draw_circle(center, 6.0, trim_col)
+	elif group == "M":
+		# Processing machine: exposed functional center
+		if bid == "M8":
+			# 3-stage distillation tower
+			canvas.draw_rect(Rect2(center - Vector2(18, 18), Vector2(36, 36)), Color("#1A2330"))
+			canvas.draw_circle(center + Vector2(-8, 0), 6.0, Color("#FF6B2B"))
+			canvas.draw_circle(center + Vector2(8, 0), 6.0, Color("#B5C43B"))
+			canvas.draw_circle(center + Vector2(0, -10), 6.0, Color("#E2E8F0"))
+		else:
+			var glow: Color = Color("#FF6B2B") if is_active else Color("#2B3440")
+			canvas.draw_rect(inner.grow(-10.0), Color("#121821"))
+			canvas.draw_rect(inner.grow(-15.0), glow)
+	elif group == "D":
+		# Power plants / Battery
+		if bid == "D8":
+			canvas.draw_circle(center, inner.size.x * 0.28, Color("#121821"))
+			var ring_col: Color = COL_ERR if float(ent.get("overheat_timer", 0.0)) > 0.0 else COL_FLUID
+			canvas.draw_arc(center, inner.size.x * 0.24, 0.0, TAU, 24, ring_col, 3.0)
+			canvas.draw_circle(center, 10.0, COL_POWER)
+		elif bid == "D3":
+			canvas.draw_rect(Rect2(center - Vector2(12, 10), Vector2(24, 20)), Color("#22C55E"))
+			canvas.draw_rect(Rect2(center - Vector2(6, 4), Vector2(12, 8)), COL_POWER)
+		else:
+			canvas.draw_circle(center, inner.size.x * 0.22, COL_POWER)
+			canvas.draw_circle(center, inner.size.x * 0.12, Color("#121821"))
+	elif bid == "T5":
+		# Radar station
+		canvas.draw_circle(center, 14.0, Color("#121821"))
+		canvas.draw_arc(center, 12.0, 0.0, TAU, 16, COL_OK, 1.5)
+	elif bid == "T9":
+		# Repair station cross
+		canvas.draw_rect(Rect2(center - Vector2(3, 10), Vector2(6, 20)), COL_OK)
+		canvas.draw_rect(Rect2(center - Vector2(10, 3), Vector2(20, 6)), COL_OK)
+	elif bid == "T11":
+		# Shield projector cyan dome emitter
+		canvas.draw_circle(center, 16.0, Color("#121821"))
+		canvas.draw_circle(center, 10.0, COL_FLUID)
+	elif group == "W":
+		# Turret octagonal base (barrel drawn at Z=35)
+		canvas.draw_rect(inner.grow(-6.0), Color("#262D38"))
+		canvas.draw_circle(center, inner.size.x * 0.26, trim_col)
+	elif group == "R":
+		# Robot bay: hazard stripes + blueprint center
+		canvas.draw_rect(inner.grow(-8.0), Color("#1A2330"))
+		canvas.draw_rect(inner.grow(-10.0), Color("#F5B73B"), false, 1.5)
+		canvas.draw_circle(center, 8.0, Color("#38BDF8"))
+	elif bid == "V5":
+		canvas.draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), Color("#F5B73B"))
+	elif bid == "V7":
+		canvas.draw_rect(Rect2(center - Vector2(5, 5), Vector2(10, 10)), Color("#38BDF8"))
+	elif bid == "V10":
+		var f_id: String = str(ent.get("fluid_id", ""))
+		var f_col: Color = _get_resource_color(f_id) if not f_id.is_empty() else Color("#1A2330")
+		canvas.draw_rect(inner.grow(-8.0), f_col)
+	elif bid == "V11":
+		canvas.draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), Color("#FF4D1A"))
+	elif bid == "V14":
+		canvas.draw_rect(inner.grow(-10.0), Color("#2A3647"))
+		canvas.draw_rect(inner.grow(-20.0), Color("#56CCF2"), false, 1.5)
+
+	_draw_building_directional_arrow(canvas, bid, rect, dir)
+
+
+func _draw_conveyor_belt(canvas: CanvasItem, bid: String, rect: Rect2, dir: int) -> void:
+	var belt_col: Color = Color("#6B523B")
+	var rail_col: Color = Color("#8C6C4F")
+	var speed: float = 2.0
+	if bid == "V3":
+		belt_col = Color("#4E5A68")
+		rail_col = Color("#94A3B8")
+		speed = 4.5
+	elif bid == "V12":
+		belt_col = Color("#2E3B4E")
+		rail_col = Color("#38F2D6")
+		speed = 9.0
+
+	canvas.draw_rect(rect, COL_OUTLINE)
+	var inner: Rect2 = rect.grow(-1.0)
+	canvas.draw_rect(inner, belt_col)
+	var dv: Vector2 = _dir_to_vec(dir)
+	var is_horiz: bool = (dir == 0 or dir == 2)
+	if is_horiz:
+		canvas.draw_line(inner.position + Vector2(0, 2), inner.position + Vector2(inner.size.x, 2), rail_col, 2.0)
+		canvas.draw_line(inner.position + Vector2(0, inner.size.y - 2), inner.position + Vector2(inner.size.x, inner.size.y - 2), rail_col, 2.0)
+	else:
+		canvas.draw_line(inner.position + Vector2(2, 0), inner.position + Vector2(2, inner.size.y), rail_col, 2.0)
+		canvas.draw_line(inner.position + Vector2(inner.size.x - 2, 0), inner.position + Vector2(inner.size.x - 2, inner.size.y), rail_col, 2.0)
+
+	var phase: float = fposmod(_anim_time * speed * 0.5, 1.0)
+	for k: int in range(-1, 2):
+		var offset_px: float = (float(k) + phase - 0.5) * 10.0
+		var p: Vector2 = rect.get_center() + dv * offset_px
+		if rect.grow(-4.0).has_point(p):
+			_draw_chevron_arrow(canvas, p, dv, 4.0, rail_col)
+
+
+func _draw_wall_or_trap(canvas: CanvasItem, bid: String, rect: Rect2, base_col: Color, trim_col: Color) -> void:
+	# 96% tile coverage for seamless wall tiling (DESIGN.md §1.2)
+	var wall_rect: Rect2 = rect.grow(-0.5)
+	canvas.draw_rect(wall_rect, COL_OUTLINE)
+	var inner: Rect2 = wall_rect.grow(-1.0)
+	var c: Vector2 = inner.get_center()
+
+	match bid:
+		"T1a":
+			# Wood Wall: brown vertical planks + X brace
+			canvas.draw_rect(inner, Color("#8C5832"))
+			canvas.draw_line(inner.position, inner.end, Color("#5E3A20"), 1.5)
+			canvas.draw_line(inner.position + Vector2(inner.size.x, 0), inner.position + Vector2(0, inner.size.y), Color("#5E3A20"), 1.5)
+		"T1b":
+			# Stone Wall: staggered stone blocks
+			canvas.draw_rect(inner, Color("#70757D"))
+			canvas.draw_line(Vector2(inner.position.x, c.y), Vector2(inner.end.x, c.y), Color("#4A4F57"), 1.0)
+			canvas.draw_line(Vector2(c.x, inner.position.y), Vector2(c.x, c.y), Color("#4A4F57"), 1.0)
+		"T2":
+			canvas.draw_rect(inner, Color("#7A4942"))
+			canvas.draw_rect(inner.grow(-4.0), Color("#596573"), false, 2.0)
+		"T3":
+			# Mechanical Door
+			canvas.draw_rect(inner, Color("#596573"))
+			canvas.draw_rect(Rect2(c - Vector2(6, 10), Vector2(12, 20)), Color("#B6843E"))
+		"T4a":
+			# Resin Slow Trap: iron grate + glowing amber resin pool
+			canvas.draw_rect(inner, Color("#333B45"))
+			canvas.draw_circle(c, 9.0, Color("#E8921F"))
+			canvas.draw_circle(c - Vector2(2, 2), 3.0, Color("#FFD580"))
+		"T4b":
+			# Gunpowder Landmine: dark steel disc + blinking red LED
+			canvas.draw_rect(inner, Color("#262D38"))
+			canvas.draw_circle(c, 10.0, Color("#3D4856"))
+			var blink: float = 0.4 + 0.6 * absf(sin(_anim_time * 3.0))
+			canvas.draw_circle(c, 3.5, Color(COL_ERR, blink))
+		"T6a":
+			# 1x1 Concrete Wall
+			canvas.draw_rect(inner, Color("#8C949E"))
+			canvas.draw_rect(inner.grow(-3.0), Color("#6E7680"), false, 1.0)
+		"T6b":
+			# 2x2 Large Concrete Wall: cross ribs + corner chamfers
+			canvas.draw_rect(inner, Color("#8C949E"))
+			canvas.draw_line(Vector2(c.x, inner.position.y), Vector2(c.x, inner.end.y), Color("#59616B"), 3.0)
+			canvas.draw_line(Vector2(inner.position.x, c.y), Vector2(inner.end.x, c.y), Color("#59616B"), 3.0)
+			canvas.draw_rect(inner.grow(-5.0), Color("#464E58"), false, 2.0)
+		"T7a":
+			# 1x1 Steel Lightning Wall: 1 copper lightning pin
+			canvas.draw_rect(inner, Color("#465566"))
+			canvas.draw_circle(c, 4.0, Color("#FF9F5A"))
+			canvas.draw_circle(c, 1.5, COL_POWER)
+		"T7b":
+			# 2x2 Large Steel Lightning Wall: V-ribs + 4 copper rods
+			canvas.draw_rect(inner, Color("#465566"))
+			canvas.draw_rect(inner.grow(-4.0), Color("#38BDF8"), false, 1.0)
+			for off: Vector2 in [Vector2(-12, -12), Vector2(12, -12), Vector2(-12, 12), Vector2(12, 12)]:
+				canvas.draw_circle(c + off, 3.5, Color("#FF9F5A"))
+		"T8":
+			# Pass-through fortified wall
+			canvas.draw_rect(inner, Color("#6C7580"))
+			canvas.draw_rect(Rect2(c - Vector2(6, 6), Vector2(12, 12)), Color("#1A2330"))
+		"T10a":
+			# 1x1 Super Frame Wall: dark titanium + silver rim + 1 cyan core
+			canvas.draw_rect(inner, Color("#2E3947"))
+			canvas.draw_rect(inner.grow(-2.0), Color("#C7D2DF"), false, 1.5)
+			canvas.draw_rect(Rect2(c - Vector2(4, 4), Vector2(8, 8)), Color("#38F2D6"))
+		"T10b":
+			# 2x2 Large Super Frame Wall: 4 diagonal fins + cyan energy bar
+			canvas.draw_rect(inner, Color("#2E3947"))
+			canvas.draw_rect(inner.grow(-3.0), Color("#C7D2DF"), false, 2.0)
+			canvas.draw_line(inner.position + Vector2(4, 4), inner.end - Vector2(4, 4), Color("#38F2D6"), 2.0)
+			canvas.draw_line(inner.position + Vector2(inner.size.x - 4, 4), inner.position + Vector2(4, inner.size.y - 4), Color("#38F2D6"), 2.0)
+			canvas.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 14)), Color("#38F2D6"))
+		_:
+			canvas.draw_rect(inner, base_col)
+			canvas.draw_rect(inner.grow(-3.0), trim_col, false, 1.0)
+
+
+func _draw_building_directional_arrow(canvas: CanvasItem, bid: String, rect: Rect2, dir: int) -> void:
+	var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+	var ports: Dictionary = def.get("ports", {}) as Dictionary
+	var out_mode: String = str(ports.get("output_mode", ""))
+	if out_mode.is_empty() or out_mode == "none" or out_mode == "pass_through_orthogonal":
+		return
+	var outputs: Array = ports.get("outputs", []) as Array
+	var is_fluid_out: bool = false
+	if not outputs.is_empty():
+		var first_out: Dictionary = outputs[0] as Dictionary
+		if int(first_out.get("layer", 1)) == SimWorld.Layer.LAYER_FLUID:
+			is_fluid_out = true
+
+	var dv: Vector2 = _dir_to_vec(dir)
+	var edge_pt: Vector2 = rect.get_center() + dv * (rect.size.x * 0.5 - 5.0)
+	var arrow_col: Color = COL_FLUID if is_fluid_out else COL_WARN
+	_draw_filled_triangle(canvas, edge_pt, dv, 5.0, arrow_col)
+
+
+# ==============================================================================
+# LAYER 1 ACTORS: BELT ITEMS, ROTATING TURRETS, GROUND UNITS (Z=35)
+# ==============================================================================
+func _draw_layer1_actors(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var cull: Rect2 = _get_cull_rect()
+
+	# 1. Belt items from optional Dept 2 snapshot or entity belt_items
+	var belt_items: Array = _query_belt_items()
+	for item_var: Variant in belt_items:
+		var item: Dictionary = item_var as Dictionary
+		var wpos: Vector2 = item.get("world_pos", Vector2.ZERO) as Vector2
+		if not cull.has_point(wpos):
+			continue
+		var tile := Vector2i(int(floor(wpos.x / TILE_SIZE)), int(floor(wpos.y / TILE_SIZE)))
+		if not _is_tile_explored_or_visible(tile):
+			continue
+		var rid: String = str(item.get("resource_id", "stone"))
+		_draw_resource_icon(canvas, wpos, rid, 12.0)
+
+	# 2. Rotating Turret Barrels (W1..W9)
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		var bid: String = str(ent.get("building_id", ""))
+		if not bid.begins_with("W") or bid == "W2":
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		var angle: float = float(ent.get("turret_angle", float(int(ent.get("dir", 0))) * PI * 0.5))
+		_draw_turret_barrel(canvas, bid, rect.get_center(), angle)
+
+	# 3. Ground Combat Units & Ground Enemies (if CombatSystem is attached)
+	if world.combat_system != null:
+		_draw_combat_actors(canvas, cull, false)
+
+
+func _query_belt_items() -> Array:
+	if world.has_method("get_belt_items_snapshot"):
+		return world.call("get_belt_items_snapshot") as Array
+	var belts_prop: Variant = world.get("belts")
+	if belts_prop != null and belts_prop is Object and (belts_prop as Object).has_method("get_items_snapshot"):
+		return (belts_prop as Object).call("get_items_snapshot") as Array
+	return []
+
+
+func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float) -> void:
+	var dir_v := Vector2(cos(angle), sin(angle))
+	var perp := Vector2(-dir_v.y, dir_v.x)
+	var barrel_len: float = 12.0 if bid == "W1" else (24.0 if bid == "W9" else 16.0)
+	var barrel_w: float = 4.0 if bid == "W1" else (8.0 if bid == "W9" else 5.5)
+
+	canvas.draw_line(center, center + dir_v * barrel_len, COL_OUTLINE, barrel_w + 2.0)
+	canvas.draw_line(center, center + dir_v * (barrel_len - 1.0), Color("#E64B4B"), barrel_w)
+	if bid == "W3" or bid == "W4":
+		# Twin barrel repeater / flak
+		canvas.draw_line(center + perp * 3.0, center + perp * 3.0 + dir_v * (barrel_len - 2.0), Color("#CBD5E1"), 2.0)
+		canvas.draw_line(center - perp * 3.0, center - perp * 3.0 + dir_v * (barrel_len - 2.0), Color("#CBD5E1"), 2.0)
+	canvas.draw_circle(center, barrel_w + 1.0, COL_OUTLINE)
+	canvas.draw_circle(center, barrel_w - 0.5, Color("#94A3B8"))
+
+
+# ==============================================================================
+# TOP GAUGES, RECIPE ICONS & WARNING PILLS (Z=40)
+# ==============================================================================
+func _draw_top_gauges_and_warnings(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		var eid: int = int(ent.get("entity_id", -1))
+		var bid: String = str(ent.get("building_id", ""))
+		var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+
+		# Multi-output fill gauges (M8, D6, K2) per DESIGN.md §7.2
+		if bid == "M8":
+			_draw_multi_gauge_bars(canvas, rect, ent, [
+				{ "key": "liquid_fuel", "col": Color("#FF6B2B") },
+				{ "key": "lubricant", "col": Color("#B5C43B") },
+				{ "key": "plastic", "col": Color("#E2E8F0") },
+			])
+		elif bid == "D6":
+			_draw_multi_gauge_bars(canvas, rect, ent, [
+				{ "key": "stone", "col": Color("#9AA0A6") },
+			])
+		elif bid == "K2":
+			_draw_multi_gauge_bars(canvas, rect, ent, [
+				{ "key": "primary", "col": Color("#8C5832") },
+				{ "key": "secondary", "col": Color("#E8921F") },
+			])
+
+		# Recipe lock indicator (M1, M2, M3, M5, M9, K5) per DESIGN.md §7.3
+		if bool(def.get("supports_recipe_lock", false)):
+			var rec_id: String = str(ent.get("recipe_id", ""))
+			var badge_pos: Vector2 = rect.position + Vector2(rect.size.x - 10.0, 10.0)
+			canvas.draw_rect(Rect2(badge_pos - Vector2(7, 7), Vector2(14, 14)), COL_OUTLINE)
+			if rec_id.is_empty():
+				var blink: float = 0.5 + 0.5 * sin(_anim_time * 4.0)
+				canvas.draw_rect(Rect2(badge_pos - Vector2(6, 6), Vector2(12, 12)), Color(COL_WARN, blink), false, 1.5)
+				canvas.draw_circle(badge_pos + Vector2(0, 3), 1.5, COL_WARN)
+				canvas.draw_arc(badge_pos + Vector2(0, -1), 3.0, PI, TAU * 0.9, 6, COL_WARN, 1.5)
+			else:
+				var out_res: String = _resolve_recipe_primary_output(rec_id)
+				_draw_resource_icon(canvas, badge_pos, out_res, 10.0)
+
+		# Building warning pills (DESIGN.md §7.3)
+		var warnings: Array[String] = world.get_building_warnings(eid)
+		if not warnings.is_empty():
+			var pill_y: float = rect.position.y - 6.0
+			var start_x: float = rect.get_center().x - float(warnings.size() - 1) * 9.0
+			for i: int in range(warnings.size()):
+				var w_code: String = warnings[i]
+				_draw_warning_pill(canvas, Vector2(start_x + float(i) * 18.0, pill_y), w_code)
+
+
+func _draw_multi_gauge_bars(canvas: CanvasItem, rect: Rect2, ent: Dictionary, specs: Array[Dictionary]) -> void:
+	var out_buf: Dictionary = ent.get("output_buffer", {}) as Dictionary
+	var max_buf: float = maxf(1.0, float(ent.get("output_capacity", 20.0)))
+	var bar_w: float = 5.0
+	var bar_h: float = 16.0
+	var base_pos := Vector2(rect.position.x + 6.0, rect.position.y + 6.0)
+	for i: int in range(specs.size()):
+		var sp: Dictionary = specs[i]
+		var key: String = str(sp["key"])
+		var ratio: float = clampf(float(out_buf.get(key, 0.0)) / max_buf, 0.0, 1.0)
+		var r := Rect2(base_pos + Vector2(float(i) * 7.0, 0.0), Vector2(bar_w, bar_h))
+		canvas.draw_rect(r.grow(1.0), COL_OUTLINE)
+		canvas.draw_rect(r, Color("#121821"))
+		if ratio > 0.0:
+			var fill_h: float = bar_h * ratio
+			var col: Color = sp["col"] as Color
+			if ratio >= 1.0:
+				col = COL_ERR
+			elif ratio >= 0.85:
+				col = COL_WARN
+			canvas.draw_rect(Rect2(r.position.x, r.end.y - fill_h, bar_w, fill_h), col)
+
+
+func _draw_warning_pill(canvas: CanvasItem, center: Vector2, w_code: String) -> void:
+	var pulse: float = 0.72 + 0.28 * sin(_anim_time * 5.2)
+	var border_col: Color = COL_ERR
+	var glyph_col: Color = COL_ERR
+	match w_code:
+		"NO_POWER":
+			border_col = COL_ERR
+			glyph_col = COL_POWER
+		"NO_WATER":
+			border_col = COL_ERR
+			glyph_col = COL_FLUID
+		"NO_FUEL":
+			border_col = Color("#FF6B2B")
+			glyph_col = Color("#FF6B2B")
+		"OUTPUT_FULL":
+			border_col = COL_WARN
+			glyph_col = COL_WARN
+		"OVERHEAT":
+			border_col = COL_ERR
+			glyph_col = COL_ERR
+		"ACID_DAMAGE":
+			border_col = COL_ERR
+			glyph_col = Color("#76FF03")
+
+	var pill := Rect2(center - Vector2(7, 7), Vector2(14, 14))
+	canvas.draw_rect(pill, COL_OUTLINE)
+	canvas.draw_rect(pill, Color(border_col, pulse), false, 1.5)
+	# Crisp miniature symbol
+	if w_code == "NO_POWER":
+		canvas.draw_line(center + Vector2(1, -4), center + Vector2(-2, 0), glyph_col, 1.5)
+		canvas.draw_line(center + Vector2(-2, 0), center + Vector2(2, 0), glyph_col, 1.5)
+		canvas.draw_line(center + Vector2(2, 0), center + Vector2(-1, 4), glyph_col, 1.5)
+	elif w_code == "NO_WATER":
+		canvas.draw_circle(center + Vector2(0, 1), 3.0, glyph_col)
+		canvas.draw_line(center - Vector2(4, 4), center + Vector2(4, 4), COL_ERR, 1.5)
+	else:
+		canvas.draw_line(center - Vector2(0, 4), center + Vector2(0, 1), glyph_col, 2.0)
+		canvas.draw_circle(center + Vector2(0, 3.5), 1.5, glyph_col)
+
+
+# ==============================================================================
+# LAYER 2 SHADOWS & AIR LAYER: WIRES, PLAYER DRONE, AIR UNITS (Z=50, Z=60)
+# ==============================================================================
+func _draw_l2_shadows(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	var shadow_off := Vector2(4.0, 7.0)
+
+	# Power pole shadows
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_AIR:
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		canvas.draw_rect(Rect2(rect.position + shadow_off, rect.size), COL_L2_SHADOW)
+
+	# PlayerDrone shadow
+	if world.drone != null and world.drone.alive and cull.has_point(world.drone.position):
+		canvas.draw_circle(world.drone.position + shadow_off, 10.0, COL_L2_SHADOW)
+
+
+func _draw_layer2_air(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	var eff: int = get_effective_view_mode()
+
+	# 1. Layer 2 Power Poles & Diodes (D2a, D2b, D4) + Power Wires
+	_draw_power_network(canvas, cull, eff)
+
+	# 2. PlayerDrone (22x22 rounded shuttle, 2 claws, NO weapon barrel)
+	if world.drone != null and world.drone.alive and cull.has_point(world.drone.position):
+		_draw_player_drone(canvas)
+
+	# 3. Combat air drones, air enemies, projectiles & T11 shield domes
+	if world.combat_system != null:
+		_draw_combat_actors(canvas, cull, true)
+
+
+func _draw_power_network(canvas: CanvasItem, cull: Rect2, eff: int) -> void:
+	var wire_alpha: float = 0.65
+	var wire_width: float = 1.5
+	if eff == ViewMode.PIPE_XRAY:
+		wire_alpha = 0.20
+	elif eff == ViewMode.POWER_GRID:
+		wire_alpha = 1.0
+		wire_width = 2.0
+
+	var links: Array[Dictionary] = _get_power_links()
+	var wire_col := Color(COL_POWER, wire_alpha)
+	for lnk: Dictionary in links:
+		var p1: Vector2 = lnk["a"] as Vector2
+		var p2: Vector2 = lnk["b"] as Vector2
+		var seg_rect: Rect2 = Rect2(p1, Vector2.ZERO).expand(p2).grow(16.0)
+		if not seg_rect.intersects(cull):
+			continue
+		canvas.draw_line(p1, p2, wire_col, wire_width)
+
+	# Draw D2a, D2b, D4 structures + coverage rings in POWER_GRID mode
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_AIR:
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		var bid: String = str(ent.get("building_id", ""))
+		var c: Vector2 = rect.get_center()
+		var dir: int = int(ent.get("dir", 0)) % 4
+
+		if bid == "D2a":
+			# 1x1 Power Pole: single steel post + 2 yellow ceramic insulators
+			canvas.draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), COL_OUTLINE)
+			canvas.draw_rect(Rect2(c - Vector2(4, 4), Vector2(8, 8)), Color("#596573"))
+			canvas.draw_circle(c + Vector2(-4, -3), 2.5, COL_POWER)
+			canvas.draw_circle(c + Vector2(4, 3), 2.5, COL_POWER)
+		elif bid == "D2b":
+			# 2x2 Transmission Tower: X lattice + 4 insulators + yellow power ring
+			canvas.draw_rect(rect.grow(-6.0), COL_OUTLINE, false, 2.0)
+			canvas.draw_line(rect.position + Vector2(8, 8), rect.end - Vector2(8, 8), Color("#94A3B8"), 2.5)
+			canvas.draw_line(rect.position + Vector2(rect.size.x - 8, 8), rect.position + Vector2(8, rect.size.y - 8), Color("#94A3B8"), 2.5)
+			for off: Vector2 in [Vector2(-14, -14), Vector2(14, -14), Vector2(-14, 14), Vector2(14, 14)]:
+				canvas.draw_circle(c + off, 3.5, COL_POWER)
+			canvas.draw_arc(c, 12.0, 0.0, TAU, 16, Color(COL_POWER, wire_alpha), 1.5)
+		elif bid == "D4":
+			# 1x1 Switch & One-Way Diode
+			var mode_s: String = str(ent.get("mode", "diode"))
+			canvas.draw_rect(Rect2(c - Vector2(9, 9), Vector2(18, 18)), COL_OUTLINE)
+			var body_c: Color = COL_ERR if mode_s == "switch_off" else Color("#2E3947")
+			canvas.draw_rect(Rect2(c - Vector2(8, 8), Vector2(16, 16)), body_c)
+			if mode_s == "diode":
+				_draw_filled_triangle(canvas, c, _dir_to_vec(dir), 5.0, COL_POWER)
+			else:
+				canvas.draw_circle(c, 4.0, COL_OK if mode_s == "switch_on" else COL_ERR)
+
+		if eff == ViewMode.POWER_GRID:
+			var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+			var p_rad: float = float(def.get("power_range_tiles", 6.0)) * TILE_SIZE
+			canvas.draw_arc(c, p_rad, 0.0, TAU, 40, Color(COL_POWER, 0.35), 1.0)
+
+
+func _get_power_links() -> Array[Dictionary]:
+	if world.has_method("get_power_links"):
+		return world.call("get_power_links") as Array[Dictionary]
+
+	# Fallback visual graph between D2a/D2b/D4 nodes within wire_connect_range_tiles
+	if _cached_power_entity_count == world.entities.size():
+		return _cached_power_links
+	_cached_power_entity_count = world.entities.size()
+	_cached_power_links.clear()
+
+	var nodes: Array[Dictionary] = []
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		var bid: String = str(ent.get("building_id", ""))
+		if bid in ["D2a", "D2b", "D4", "D1", "D3", "D5", "D6", "D7", "D8"]:
+			var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+			var range_tiles: float = float(def.get("wire_connect_range_tiles", 8.0))
+			nodes.append({
+				"pos": _entity_world_rect(ent).get_center(),
+				"range_px": range_tiles * TILE_SIZE,
+				"is_pole": bid in ["D2a", "D2b", "D4"],
+			})
+
+	for i: int in range(nodes.size()):
+		var na: Dictionary = nodes[i]
+		if not bool(na["is_pole"]):
+			continue
+		for j: int in range(i + 1, nodes.size()):
+			var nb: Dictionary = nodes[j]
+			var max_r: float = maxf(float(na["range_px"]), float(nb["range_px"]))
+			var pa: Vector2 = na["pos"] as Vector2
+			var pb: Vector2 = nb["pos"] as Vector2
+			if pa.distance_to(pb) <= max_r:
+				_cached_power_links.append({ "a": pa, "b": pb })
+
+	return _cached_power_links
+
+
+func _draw_player_drone(canvas: CanvasItem) -> void:
+	var pos: Vector2 = world.drone.position
+	var fwd: Vector2 = world.drone.move_dir.normalized() if world.drone.move_dir.length_squared() > 0.01 else Vector2(0.0, -1.0)
+	var perp := Vector2(-fwd.y, fwd.x)
+
+	# Mining beam (#FFE047) or Build beam (#38BDF8) — NEVER a weapon barrel
+	if world.drone.mine_tile.x >= 0 and world.drone.mine_tile.y >= 0 and world.drone.is_in_mine_range(world.drone.mine_tile):
+		var target_px := Vector2((float(world.drone.mine_tile.x) + 0.5) * TILE_SIZE, (float(world.drone.mine_tile.y) + 0.5) * TILE_SIZE)
+		canvas.draw_line(pos + fwd * 8.0, target_px, Color(COL_POWER, 0.78), 2.0)
+		canvas.draw_circle(target_px, 4.0 + sin(_anim_time * 12.0) * 1.5, Color(COL_POWER, 0.65))
+	elif not world.drone.build_queue.is_empty():
+		var plan: Dictionary = world.drone.build_queue[0]
+		var target_tile: Vector2i = plan.get("origin", plan.get("tile", Vector2i(-1, -1))) as Vector2i
+		if target_tile.x >= 0 and world.drone.is_in_build_range(target_tile):
+			var target_px := Vector2((float(target_tile.x) + 0.5) * TILE_SIZE, (float(target_tile.y) + 0.5) * TILE_SIZE)
+			var beam_col: Color = Color("#FF6B6B") if str(plan.get("action", "")) == "deconstruct" else COL_FLUID
+			canvas.draw_line(pos + fwd * 8.0, target_px, Color(beam_col, 0.80), 2.0)
+
+	var tex: Texture2D = _load_optional_texture("res://assets/sprites/units/player_drone.png")
+	if tex != null:
+		canvas.draw_texture(tex, pos - Vector2(11, 11))
+		return
+
+	# Procedural 22x22 rounded scout shuttle + 2 front claws + #56CCF2 core light
+	canvas.draw_circle(pos, 11.0, COL_OUTLINE)
+	canvas.draw_circle(pos, 9.5, Color("#CBD5E1"))
+	canvas.draw_circle(pos - fwd * 2.0, 6.5, Color("#475569"))
+	# 2 mining/build claws at front (distinct from gun barrels)
+	var claw_l: Vector2 = pos + fwd * 7.0 + perp * 5.0
+	var claw_r: Vector2 = pos + fwd * 7.0 - perp * 5.0
+	canvas.draw_line(claw_l, claw_l + fwd * 5.0 - perp * 1.5, Color("#F5B73B"), 2.0)
+	canvas.draw_line(claw_r, claw_r + fwd * 5.0 + perp * 1.5, Color("#F5B73B"), 2.0)
+	# Core light
+	canvas.draw_circle(pos, 4.0, COL_DRONE_CORE)
+	canvas.draw_circle(pos, 2.0, Color("#F8FAFC"))
+
+
+func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> void:
+	var cs: Variant = world.combat_system
+	if cs == null:
+		return
+
+	# Friendly RTS units
+	var units_list: Array = _get_combat_array(cs, "get_units_snapshot", "units")
+	for u_var: Variant in units_list:
+		var u: Dictionary = u_var as Dictionary
+		var is_air: bool = bool(u.get("is_air", false))
+		if is_air != air_pass:
+			continue
+		var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+		if not cull.has_point(pos):
+			continue
+		var size_px: float = float(u.get("size_px", 20.0))
+		var half: float = size_px * 0.5
+		canvas.draw_rect(Rect2(pos - Vector2(half + 1, half + 1), Vector2(size_px + 2, size_px + 2)), COL_OUTLINE)
+		canvas.draw_rect(Rect2(pos - Vector2(half, half), Vector2(size_px, size_px)), Color("#38BDF8"))
+		canvas.draw_circle(pos, half * 0.45, Color("#F5B73B"))
+
+	# Enemy units — HIDDEN outside FogState.VISIBLE (DESIGN.md §6.2)
+	var enemies_list: Array = _get_combat_array(cs, "get_enemies_snapshot", "enemies")
+	for e_var: Variant in enemies_list:
+		var e: Dictionary = e_var as Dictionary
+		var is_air: bool = bool(e.get("is_air", false))
+		if is_air != air_pass:
+			continue
+		var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+		if not cull.has_point(pos):
+			continue
+		var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+		if not _is_tile_visible(tile):
+			continue
+		var size_px: float = float(e.get("size_px", 18.0))
+		var half: float = size_px * 0.5
+		canvas.draw_circle(pos, half + 1.0, COL_OUTLINE)
+		canvas.draw_circle(pos, half, Color("#C0392B"))
+		canvas.draw_circle(pos, half * 0.45, Color("#2B1B24"))
+
+	# Projectiles (Layer 2 air pass)
+	if air_pass:
+		var projs: Array = _get_combat_array(cs, "get_projectiles_snapshot", "projectiles")
+		for p_var: Variant in projs:
+			var p: Dictionary = p_var as Dictionary
+			var pos: Vector2 = p.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			var is_enemy: bool = bool(p.get("is_enemy", false))
+			if is_enemy and not _is_tile_visible(tile):
+				continue
+			var col: Color = COL_ERR if is_enemy else COL_POWER
+			canvas.draw_circle(pos, 3.0, COL_OUTLINE)
+			canvas.draw_circle(pos, 2.0, col)
+
+
+func _get_combat_array(cs: Variant, method_name: String, prop_name: String) -> Array:
+	if cs is Object:
+		var obj: Object = cs as Object
+		if obj.has_method(method_name):
+			var res: Variant = obj.call(method_name)
+			if res is Array:
+				return res as Array
+		var prop_val: Variant = obj.get(prop_name)
+		if prop_val is Array:
+			return prop_val as Array
+		elif prop_val is Dictionary:
+			return (prop_val as Dictionary).values()
+	return []
+
+
+# ==============================================================================
+# RESOURCE SILHOUETTES & TEXTURE CACHE
+# ==============================================================================
+func _draw_resource_icon(canvas: CanvasItem, center: Vector2, resource_id: String, size_px: float) -> void:
+	var tex: Texture2D = _load_optional_texture("res://assets/icons/resources/%s.png" % resource_id)
+	var half: float = size_px * 0.5
+	if tex != null:
+		canvas.draw_texture_rect(tex, Rect2(center - Vector2(half, half), Vector2(size_px, size_px)), false)
+		return
+
+	var col: Color = _get_resource_color(resource_id)
+	canvas.draw_rect(Rect2(center - Vector2(half + 1.0, half + 1.0), Vector2(size_px + 2.0, size_px + 2.0)), COL_OUTLINE)
+	if resource_id == "steel":
+		# H-beam silhouette (distinct from iron ingot)
+		canvas.draw_rect(Rect2(center - Vector2(half, half), Vector2(size_px, 3.0)), col)
+		canvas.draw_rect(Rect2(center + Vector2(-half, half - 3.0), Vector2(size_px, 3.0)), col)
+		canvas.draw_rect(Rect2(center - Vector2(1.5, half), Vector2(3.0, size_px)), col)
+	elif resource_id == "tin_ore" or resource_id == "tin_ingot":
+		# 3 bright round pebbles
+		canvas.draw_circle(center + Vector2(-2.5, 2.0), 2.5, col)
+		canvas.draw_circle(center + Vector2(2.5, 2.0), 2.5, col)
+		canvas.draw_circle(center + Vector2(0.0, -2.5), 2.5, col)
+	elif resource_id == "copper_wire" or resource_id == "lubricant":
+		canvas.draw_arc(center, half - 1.0, 0.0, TAU, 12, col, 2.5)
+	elif resource_id in ["water", "coolant", "acid", "crude_oil", "liquid_fuel"]:
+		canvas.draw_circle(center, half - 0.5, col)
+	else:
+		canvas.draw_rect(Rect2(center - Vector2(half, half), Vector2(size_px, size_px)), col)
+		canvas.draw_rect(Rect2(center - Vector2(half, half), Vector2(half, half)), col.lightened(0.25))
+
+
+func _get_resource_color(resource_id: String) -> Color:
+	if world != null and world.resources_by_id.has(resource_id):
+		var r: Dictionary = world.resources_by_id[resource_id] as Dictionary
+		var hex_s: String = str(r.get("color_hex", ""))
+		if not hex_s.is_empty():
+			return Color(hex_s)
+	return Color("#9AA0A6")
+
+
+func _resolve_recipe_primary_output(recipe_id: String) -> String:
+	if world != null and world.recipes_by_id.has(recipe_id):
+		var rec: Dictionary = world.recipes_by_id[recipe_id] as Dictionary
+		var outs: Array = rec.get("outputs", []) as Array
+		if not outs.is_empty():
+			var first: Dictionary = outs[0] as Dictionary
+			return str(first.get("resource_id", ""))
+	return ""
+
+
+func _get_building_texture(building_id: String, is_active: bool) -> Texture2D:
+	if is_active:
+		var act_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_active.png" % building_id)
+		if act_tex != null:
+			return act_tex
+	return _load_optional_texture("res://assets/sprites/buildings/%s_idle.png" % building_id)
+
+
+func _load_optional_texture(path: String) -> Texture2D:
+	if _texture_cache.has(path):
+		return _texture_cache[path] as Texture2D
+	if _missing_texture_cache.has(path):
+		return null
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is Texture2D:
+			_texture_cache[path] = res
+			return res as Texture2D
+	_missing_texture_cache[path] = true
+	return null
+
+
+func _dir_to_vec(dir: int) -> Vector2:
+	match dir % 4:
+		0: return Vector2(1.0, 0.0)
+		1: return Vector2(0.0, 1.0)
+		2: return Vector2(-1.0, 0.0)
+		_: return Vector2(0.0, -1.0)
+
+
+func _draw_chevron_arrow(canvas: CanvasItem, center: Vector2, fwd: Vector2, size_px: float, col: Color) -> void:
+	var perp := Vector2(-fwd.y, fwd.x)
+	var tip: Vector2 = center + fwd * size_px * 0.6
+	var left: Vector2 = center - fwd * size_px * 0.4 + perp * size_px * 0.6
+	var right: Vector2 = center - fwd * size_px * 0.4 - perp * size_px * 0.6
+	canvas.draw_line(left, tip, col, 1.5)
+	canvas.draw_line(right, tip, col, 1.5)
+
+
+func _draw_filled_triangle(canvas: CanvasItem, center: Vector2, fwd: Vector2, size_px: float, col: Color) -> void:
+	var perp := Vector2(-fwd.y, fwd.x)
+	var pts := PackedVector2Array([
+		center + fwd * size_px,
+		center - fwd * size_px * 0.6 + perp * size_px * 0.75,
+		center - fwd * size_px * 0.6 - perp * size_px * 0.75,
+	])
+	canvas.draw_colored_polygon(pts, col)
+
+
+class _DrawRelayNode:
+	extends Node2D
+	var draw_callback: Callable
+
+	func _draw() -> void:
+		if draw_callback.is_valid():
+			draw_callback.call(self)
