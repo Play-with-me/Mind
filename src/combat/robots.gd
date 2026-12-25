@@ -1,0 +1,681 @@
+class_name RobotManager
+extends RefCounted
+
+# Manages all friendly support & combat robots/drones (R1-R6) and RTS commands.
+# 100% headless Typed GDScript.
+
+const MINE_HARVEST_ORDER: Array[String] = [
+	"iron_ore", "copper_ore", "coal", "stone", "clay", "sand", "tin_ore", "lead_ore", "wood"
+]
+
+var unit_defs: Dictionary = {}
+var units: Dictionary = {} # unit_id (int) -> Dictionary
+var _next_unit_id: int = 1
+
+
+func load_from_robots_json(robots_json: Dictionary) -> void:
+	unit_defs.clear()
+	for u_var: Variant in (robots_json.get("units", []) as Array):
+		var u: Dictionary = u_var as Dictionary
+		var uid: String = str(u.get("unit_id", ""))
+		if not uid.is_empty():
+			unit_defs[uid] = u
+
+
+func reset() -> void:
+	units.clear()
+	_next_unit_id = 1
+
+
+func get_unit_count() -> int:
+	return units.size()
+
+
+func spawn_unit(world: SimWorld, unit_id_str: String, pos_px: Vector2, stations: RobotStations = null) -> int:
+	if not unit_defs.has(unit_id_str):
+		return -1
+	var udef: Dictionary = unit_defs[unit_id_str] as Dictionary
+	var uid: int = _next_unit_id
+	_next_unit_id += 1
+
+	var rally_pos: Vector2 = pos_px
+	if stations != null and world != null:
+		rally_pos = stations.get_nearest_rally_point(world, pos_px)
+
+	var max_hp: float = float(udef.get("hp", 100.0))
+	var bat_max: float = float(udef.get("battery_max", 100.0))
+	var range_tiles: float = float(udef.get("range_tiles", 0.0))
+	var fire_rate: float = float(udef.get("fire_rate_per_s", 1.0))
+
+	units[uid] = {
+		"unit_id": uid,
+		"unit_id_str": unit_id_str,
+		"role": str(udef.get("role", "combat_ground")),
+		"layer": int(udef.get("layer", 1)),
+		"position": pos_px,
+		"hp": max_hp,
+		"max_hp": max_hp,
+		"armor": float(udef.get("armor", 0.0)),
+		"speed_px_s": float(udef.get("speed_tiles_per_s", 2.4)) * SimWorld.TILE_SIZE,
+		"affected_by_gravel": bool(udef.get("affected_by_gravel", false)),
+		"gravel_speed_mult": float(udef.get("gravel_speed_mult", 1.0)),
+		"damage": float(udef.get("damage", 0.0)),
+		"armor_pierce": float(udef.get("armor_pierce", 0.0)),
+		"range_tiles": range_tiles,
+		"range_px": range_tiles * SimWorld.TILE_SIZE,
+		"fire_interval_s": 1.0 / maxf(0.05, fire_rate),
+		"splash_radius_px": float(udef.get("splash_radius_tiles", 0.0)) * SimWorld.TILE_SIZE,
+		"target_layers": (udef.get("target_layers", [1]) as Array).duplicate(),
+		"mine_rate_per_s": float(udef.get("mine_rate_per_s", 0.9)),
+		"repair_hp_per_s": float(udef.get("repair_hp_per_s", 14.0)),
+		"build_speed_mult": float(udef.get("build_speed_mult", 1.0)),
+		"carry_capacity": int(udef.get("carry_capacity", 8)),
+		"battery": bat_max,
+		"battery_max": bat_max,
+		"battery_drain_per_s": float(udef.get("battery_drain_per_s", 0.8)),
+		"size_px": float(udef.get("size_px", 20.0)),
+		"cmd_type": "rally_default",
+		"target_pos": rally_pos,
+		"target_entity_id": -1,
+		"attack_cd": 0.0,
+		"carry_res": "",
+		"carry_amt": 0,
+		"mine_tile": Vector2i(-1, -1),
+		"mine_acc": 0.0,
+		"build_timer": 0.0,
+		"returning_to_charge": false,
+	}
+	return uid
+
+
+func upgrade_unit(unit_id: int, new_unit_id_str: String) -> bool:
+	if not units.has(unit_id) or not unit_defs.has(new_unit_id_str):
+		return false
+	var u: Dictionary = units[unit_id] as Dictionary
+	var udef: Dictionary = unit_defs[new_unit_id_str] as Dictionary
+	var max_hp: float = float(udef.get("hp", 1000.0))
+	var bat_max: float = float(udef.get("battery_max", 280.0))
+	var range_tiles: float = float(udef.get("range_tiles", 9.0))
+	var fire_rate: float = float(udef.get("fire_rate_per_s", 1.0))
+
+	u["unit_id_str"] = new_unit_id_str
+	u["role"] = str(udef.get("role", u["role"]))
+	u["layer"] = int(udef.get("layer", u["layer"]))
+	u["hp"] = max_hp
+	u["max_hp"] = max_hp
+	u["armor"] = float(udef.get("armor", 8.0))
+	u["speed_px_s"] = float(udef.get("speed_tiles_per_s", 2.0)) * SimWorld.TILE_SIZE
+	u["affected_by_gravel"] = bool(udef.get("affected_by_gravel", false))
+	u["gravel_speed_mult"] = float(udef.get("gravel_speed_mult", 1.0))
+	u["damage"] = float(udef.get("damage", 100.0))
+	u["armor_pierce"] = float(udef.get("armor_pierce", 10.0))
+	u["range_tiles"] = range_tiles
+	u["range_px"] = range_tiles * SimWorld.TILE_SIZE
+	u["fire_interval_s"] = 1.0 / maxf(0.05, fire_rate)
+	u["splash_radius_px"] = float(udef.get("splash_radius_tiles", 0.0)) * SimWorld.TILE_SIZE
+	u["target_layers"] = (udef.get("target_layers", [1, 2]) as Array).duplicate()
+	u["battery_max"] = bat_max
+	u["battery"] = bat_max
+	u["battery_drain_per_s"] = float(udef.get("battery_drain_per_s", 1.5))
+	u["size_px"] = float(udef.get("size_px", 40.0))
+	return true
+
+
+func select_units_in_rect(world_rect: Rect2) -> Array[int]:
+	var selected: Array[int] = []
+	for uid_var: Variant in units.keys():
+		var uid: int = int(uid_var)
+		var u: Dictionary = units[uid] as Dictionary
+		if float(u.get("hp", 0.0)) <= 0.0:
+			continue
+		var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+		if world_rect.has_point(pos):
+			selected.append(uid)
+	return selected
+
+
+func issue_rts_command(unit_ids: Array[int], cmd_type: String, target_pos: Vector2, target_entity_id: int = -1) -> void:
+	for uid: int in unit_ids:
+		if not units.has(uid):
+			continue
+		var u: Dictionary = units[uid] as Dictionary
+		u["cmd_type"] = cmd_type
+		u["target_pos"] = target_pos
+		u["target_entity_id"] = target_entity_id
+		u["returning_to_charge"] = false
+
+
+func get_snapshot() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for uid_var: Variant in units.keys():
+		var u: Dictionary = units[uid_var] as Dictionary
+		var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+		var layer_val: int = int(u.get("layer", 1))
+		out.append({
+			"unit_id": int(uid_var),
+			"unit_id_str": str(u.get("unit_id_str", "")),
+			"type_id": str(u.get("unit_id_str", "")),
+			"role": str(u.get("role", "")),
+			"layer": layer_val,
+			"is_air": layer_val == 2,
+			"pos": pos,
+			"position": pos,
+			"hp": float(u.get("hp", 0.0)),
+			"max_hp": float(u.get("max_hp", 100.0)),
+			"battery": float(u.get("battery", 0.0)),
+			"battery_max": float(u.get("battery_max", 100.0)),
+			"cmd_type": str(u.get("cmd_type", "rally_default")),
+			"target_pos": u.get("target_pos", pos) as Vector2,
+			"selected_ring": false,
+			"size_px": float(u.get("size_px", 20.0)),
+		})
+	return out
+
+
+func step_tick(
+	world: SimWorld,
+	stations: RobotStations,
+	enemy_mgr: EnemyManager,
+	projectile_mgr: ProjectileManager,
+	defense_blocks: DefenseBlocks,
+	dt: float
+) -> void:
+	if world == null or world.grid == null:
+		return
+
+	var dead_uids: Array[int] = []
+	for uid_var: Variant in units.keys():
+		var uid: int = int(uid_var)
+		var u: Dictionary = units[uid] as Dictionary
+		if float(u.get("hp", 0.0)) <= 0.0:
+			dead_uids.append(uid)
+			continue
+
+		u["attack_cd"] = maxf(0.0, float(u.get("attack_cd", 0.0)) - dt)
+
+		# Battery check & auto-return to R2/R5 when low
+		var bat: float = float(u.get("battery", 0.0))
+		var bat_max: float = maxf(1.0, float(u.get("battery_max", 100.0)))
+		var returning: bool = bool(u.get("returning_to_charge", false))
+		if bat <= bat_max * 0.15 and stations != null:
+			var st_info: Dictionary = stations.get_nearest_service_station(world, u["position"] as Vector2)
+			if not st_info.is_empty():
+				returning = true
+				u["returning_to_charge"] = true
+		elif returning and bat >= bat_max * 0.85:
+			returning = false
+			u["returning_to_charge"] = false
+
+		if returning and stations != null:
+			var st_info: Dictionary = stations.get_nearest_service_station(world, u["position"] as Vector2)
+			if not st_info.is_empty():
+				var st_pos: Vector2 = st_info["pos"] as Vector2
+				_move_unit_toward(world, u, st_pos, defense_blocks, dt)
+				continue
+
+		var role: String = str(u.get("role", "combat_ground"))
+		var cmd: String = str(u.get("cmd_type", "rally_default"))
+
+		if role == "support_miner" and not (cmd in ["move", "hold"]):
+			_step_support_miner(world, stations, u, dt)
+		elif role == "support_builder" and not (cmd in ["move", "hold"]):
+			_step_support_builder(world, stations, u, dt)
+		elif role == "logistics_air" and not (cmd in ["move", "hold"]):
+			_step_logistics_cargo(world, stations, u, dt)
+		else:
+			_step_combat_or_rts_unit(world, stations, u, enemy_mgr, projectile_mgr, defense_blocks, dt)
+
+	for uid: int in dead_uids:
+		units.erase(uid)
+
+
+func _step_support_miner(world: SimWorld, stations: RobotStations, u: Dictionary, dt: float) -> void:
+	var pos: Vector2 = u["position"] as Vector2
+	var carry_amt: int = int(u.get("carry_amt", 0))
+	var carry_cap: int = int(u.get("carry_capacity", 8))
+	var carry_res: String = str(u.get("carry_res", ""))
+
+	# Deliver to C1 Core when full
+	if carry_amt >= carry_cap and not carry_res.is_empty():
+		var core_center := Vector2(
+			(float(world.core_origin.x) + float(world.core_size.x) * 0.5) * SimWorld.TILE_SIZE,
+			(float(world.core_origin.y) + float(world.core_size.y) * 0.5) * SimWorld.TILE_SIZE
+		)
+		if pos.distance_to(core_center) <= 3.5 * SimWorld.TILE_SIZE:
+			var inserted: int = world.core_try_insert(carry_res, carry_amt)
+			u["carry_amt"] = carry_amt - inserted
+			if int(u["carry_amt"]) <= 0:
+				u["carry_res"] = ""
+		else:
+			_move_unit_toward(world, u, core_center, null, dt)
+			_drain_battery(u, dt)
+		return
+
+	# Find or validate deposit tile
+	var mine_tile: Vector2i = u.get("mine_tile", Vector2i(-1, -1)) as Vector2i
+	if not world.grid.in_bounds(mine_tile) or world.grid.get_deposit(mine_tile).is_empty():
+		mine_tile = _find_nearest_solid_deposit(world, pos)
+		u["mine_tile"] = mine_tile
+
+	if not world.grid.in_bounds(mine_tile):
+		# Idle: return to R2 rally point
+		if stations != null:
+			_move_unit_toward(world, u, stations.get_nearest_rally_point(world, pos), null, dt)
+		return
+
+	var dep_px := Vector2((float(mine_tile.x) + 0.5) * SimWorld.TILE_SIZE, (float(mine_tile.y) + 0.5) * SimWorld.TILE_SIZE)
+	if pos.distance_to(dep_px) > 1.5 * SimWorld.TILE_SIZE:
+		_move_unit_toward(world, u, dep_px, null, dt)
+		_drain_battery(u, dt)
+		return
+
+	# Mine deposit
+	var dep_res: String = world.grid.get_deposit(mine_tile)
+	if carry_res.is_empty():
+		carry_res = dep_res
+		u["carry_res"] = carry_res
+	elif carry_res != dep_res:
+		# Deliver existing cargo first if switching ore
+		u["carry_amt"] = carry_cap
+		return
+
+	var acc: float = float(u.get("mine_acc", 0.0)) + float(u.get("mine_rate_per_s", 0.9)) * dt
+	while acc >= 1.0 and int(u["carry_amt"]) < carry_cap:
+		acc -= 1.0
+		u["carry_amt"] = int(u["carry_amt"]) + 1
+	u["mine_acc"] = acc
+	_drain_battery(u, dt)
+
+
+func _step_support_builder(world: SimWorld, stations: RobotStations, u: Dictionary, dt: float) -> void:
+	var pos: Vector2 = u["position"] as Vector2
+
+	# Priority 1: Repair nearest damaged friendly building
+	var damaged_eid: int = _find_nearest_damaged_building(world, pos)
+	if damaged_eid != -1:
+		var ent: Dictionary = world.entities[damaged_eid] as Dictionary
+		var target_px: Vector2 = _entity_center_px(ent)
+		if pos.distance_to(target_px) > 2.5 * SimWorld.TILE_SIZE:
+			_move_unit_toward(world, u, target_px, null, dt)
+			_drain_battery(u, dt)
+		else:
+			var max_hp: float = float(ent.get("max_hp", 100.0))
+			var cur_hp: float = float(ent.get("hp", max_hp))
+			ent["hp"] = minf(max_hp, cur_hp + float(u.get("repair_hp_per_s", 14.0)) * dt)
+			_drain_battery(u, dt)
+		return
+
+	# Priority 2: Assist build_queue if PlayerDrone has queued plans
+	if world.drone != null and not world.drone.build_queue.is_empty():
+		var plan: Dictionary = world.drone.build_queue[0]
+		var target_tile: Vector2i = plan.get("origin", plan.get("tile", Vector2i(-1, -1))) as Vector2i
+		if world.grid.in_bounds(target_tile):
+			var target_px := Vector2((float(target_tile.x) + 0.5) * SimWorld.TILE_SIZE, (float(target_tile.y) + 0.5) * SimWorld.TILE_SIZE)
+			if pos.distance_to(target_px) > 3.0 * SimWorld.TILE_SIZE:
+				_move_unit_toward(world, u, target_px, null, dt)
+				_drain_battery(u, dt)
+			else:
+				var bt: float = float(u.get("build_timer", 0.0)) + dt * float(u.get("build_speed_mult", 1.25))
+				if bt >= 0.2:
+					bt = 0.0
+					var action: String = str(plan.get("action", ""))
+					var handled: bool = false
+					if action == "build":
+						handled = world.execute_build_plan(str(plan["building_id"]), plan["origin"] as Vector2i, int(plan["dir"])) != -1
+					elif action == "deconstruct":
+						handled = world.execute_deconstruct_plan(plan["tile"] as Vector2i, int(plan["layer"]))
+					if handled and not world.drone.build_queue.is_empty() and int(world.drone.build_queue[0].get("plan_id", -1)) == int(plan.get("plan_id", -2)):
+						world.drone.build_queue.remove_at(0)
+				u["build_timer"] = bt
+				_drain_battery(u, dt)
+			return
+
+	# Idle: return to nearest R2 rally point
+	if stations != null:
+		var rp: Vector2 = stations.get_nearest_rally_point(world, pos)
+		if pos.distance_to(rp) > 1.5 * SimWorld.TILE_SIZE:
+			_move_unit_toward(world, u, rp, null, dt)
+
+
+func _step_logistics_cargo(world: SimWorld, stations: RobotStations, u: Dictionary, dt: float) -> void:
+	var pos: Vector2 = u["position"] as Vector2
+	var carry_amt: int = int(u.get("carry_amt", 0))
+	var carry_cap: int = int(u.get("carry_capacity", 20))
+	var carry_res: String = str(u.get("carry_res", ""))
+	var core_center := Vector2(
+		(float(world.core_origin.x) + float(world.core_size.x) * 0.5) * SimWorld.TILE_SIZE,
+		(float(world.core_origin.y) + float(world.core_size.y) * 0.5) * SimWorld.TILE_SIZE
+	)
+
+	if carry_amt > 0 and not carry_res.is_empty():
+		if pos.distance_to(core_center) <= 3.5 * SimWorld.TILE_SIZE:
+			var inserted: int = world.core_try_insert(carry_res, carry_amt)
+			u["carry_amt"] = carry_amt - inserted
+			if int(u["carry_amt"]) <= 0:
+				u["carry_res"] = ""
+		else:
+			_move_unit_toward(world, u, core_center, null, dt)
+			_drain_battery(u, dt)
+		return
+
+	# Find remote extractor/storage with buffered solid items
+	var src_eid: int = -1
+	var best_dist: float = INF
+	for eid_var: Variant in world.entities.keys():
+		var eid: int = int(eid_var)
+		var ent: Dictionary = world.entities[eid] as Dictionary
+		var bid: String = str(ent.get("building_id", ""))
+		if not (bid in ["K1", "K2", "K4", "K5", "K9", "V2"]):
+			continue
+		var c: Vector2 = _entity_center_px(ent)
+		if c.distance_to(core_center) < 18.0 * SimWorld.TILE_SIZE:
+			continue
+		var buf: Dictionary = ent.get("storage", ent.get("output_buffer", {})) as Dictionary
+		var has_solid: bool = false
+		for k_var: Variant in buf.keys():
+			if not SimPorts.is_resource_fluid(world, str(k_var)) and int(buf[k_var]) > 0:
+				has_solid = true
+				break
+		if has_solid:
+			var d: float = pos.distance_to(c)
+			if d < best_dist:
+				best_dist = d
+				src_eid = eid
+
+	if src_eid != -1:
+		var ent: Dictionary = world.entities[src_eid] as Dictionary
+		var c: Vector2 = _entity_center_px(ent)
+		if pos.distance_to(c) > 2.5 * SimWorld.TILE_SIZE:
+			_move_unit_toward(world, u, c, null, dt)
+			_drain_battery(u, dt)
+		else:
+			var is_storage: bool = ent.has("storage")
+			var buf: Dictionary = (ent["storage"] if is_storage else ent.get("output_buffer", {})) as Dictionary
+			for k_var: Variant in buf.keys():
+				var k: String = str(k_var)
+				if not SimPorts.is_resource_fluid(world, k) and int(buf[k_var]) > 0:
+					var take: int = mini(carry_cap, int(buf[k_var]))
+					u["carry_res"] = k
+					u["carry_amt"] = take
+					var rem: int = int(buf[k_var]) - take
+					if rem <= 0:
+						buf.erase(k)
+					else:
+						buf[k] = rem
+					if is_storage:
+						ent["storage"] = buf
+						ent["storage_total"] = maxi(0, int(ent.get("storage_total", take)) - take)
+					else:
+						ent["output_buffer"] = buf
+					break
+	elif stations != null:
+		var rp: Vector2 = stations.get_nearest_rally_point(world, pos)
+		if pos.distance_to(rp) > 1.5 * SimWorld.TILE_SIZE:
+			_move_unit_toward(world, u, rp, null, dt)
+
+
+func _step_combat_or_rts_unit(
+	world: SimWorld,
+	stations: RobotStations,
+	u: Dictionary,
+	enemy_mgr: EnemyManager,
+	projectile_mgr: ProjectileManager,
+	defense_blocks: DefenseBlocks,
+	dt: float
+) -> void:
+	var pos: Vector2 = u["position"] as Vector2
+	var cmd: String = str(u.get("cmd_type", "rally_default"))
+	var target_pos: Vector2 = u.get("target_pos", pos) as Vector2
+	var range_px: float = float(u.get("range_px", 0.0))
+	var target_layers: Array = u.get("target_layers", [1]) as Array
+	var can_fight: bool = float(u.get("damage", 0.0)) > 0.0 and enemy_mgr != null
+
+	if cmd == "rally_default" and stations != null:
+		target_pos = stations.get_nearest_rally_point(world, pos)
+		u["target_pos"] = target_pos
+
+	# 1. Explicit "hold" command: stay put, fire at enemies inside range_px
+	if cmd == "hold":
+		if can_fight:
+			var enemy: Dictionary = _find_nearest_enemy(enemy_mgr.enemies, pos, range_px, target_layers)
+			if not enemy.is_empty():
+				_fire_unit_weapon(u, enemy, projectile_mgr)
+		return
+
+	# 2. Explicit "move" command: move to target_pos without stopping; fire only if arrived
+	if cmd == "move":
+		if pos.distance_to(target_pos) > 14.0:
+			_move_unit_toward(world, u, target_pos, defense_blocks, dt)
+			_drain_battery(u, dt)
+		elif can_fight:
+			var enemy: Dictionary = _find_nearest_enemy(enemy_mgr.enemies, pos, range_px, target_layers)
+			if not enemy.is_empty():
+				_fire_unit_weapon(u, enemy, projectile_mgr)
+		return
+
+	# 3. Explicit "attack_target" command: pursue specific enemy uid
+	if cmd == "attack_target":
+		var tgt_uid: int = int(u.get("target_entity_id", -1))
+		var target_enemy: Dictionary = _find_enemy_by_uid(enemy_mgr.enemies, tgt_uid) if (can_fight and tgt_uid != -1) else {}
+		if not target_enemy.is_empty():
+			var epos: Vector2 = target_enemy["position"] as Vector2
+			u["target_pos"] = epos
+			if pos.distance_to(epos) <= range_px:
+				_fire_unit_weapon(u, target_enemy, projectile_mgr)
+			else:
+				_move_unit_toward(world, u, epos, defense_blocks, dt)
+				_drain_battery(u, dt)
+			return
+		else:
+			# Target died -> fallback to attack_move toward last target_pos
+			cmd = "attack_move"
+			u["cmd_type"] = "attack_move"
+
+	# 4. "attack_move" or "rally_default": engage enemies in range/aggro, else move to target_pos
+	if can_fight:
+		var aggro_px: float = range_px + (3.5 * SimWorld.TILE_SIZE if cmd == "rally_default" else 2.0 * SimWorld.TILE_SIZE)
+		var enemy: Dictionary = _find_nearest_enemy(enemy_mgr.enemies, pos, aggro_px, target_layers)
+		if not enemy.is_empty():
+			var epos: Vector2 = enemy["position"] as Vector2
+			if pos.distance_to(epos) <= range_px:
+				_fire_unit_weapon(u, enemy, projectile_mgr)
+			else:
+				_move_unit_toward(world, u, epos, defense_blocks, dt)
+				_drain_battery(u, dt)
+			return
+
+	if pos.distance_to(target_pos) > 16.0:
+		_move_unit_toward(world, u, target_pos, defense_blocks, dt)
+		_drain_battery(u, dt)
+
+
+func _fire_unit_weapon(u: Dictionary, enemy: Dictionary, projectile_mgr: ProjectileManager) -> void:
+	if float(u.get("attack_cd", 0.0)) > 0.0:
+		return
+	u["attack_cd"] = float(u.get("fire_interval_s", 0.5))
+
+	var dmg: float = float(u.get("damage", 16.0))
+	var pierce: float = float(u.get("armor_pierce", 0.0))
+	var range_tiles: float = float(u.get("range_tiles", 1.0))
+	var splash_px: float = float(u.get("splash_radius_px", 0.0))
+
+	if range_tiles <= 2.5 and splash_px <= 0.0 or projectile_mgr == null:
+		var e_armor: float = float(enemy.get("armor", 0.0))
+		var actual: float = maxf(1.0, dmg - maxf(0.0, e_armor - pierce))
+		enemy["hp"] = float(enemy.get("hp", 0.0)) - actual
+	else:
+		var t_layers: Array = u.get("target_layers", [1]) as Array
+		var layer_filter: int = int(t_layers[0]) if t_layers.size() == 1 else 0
+		projectile_mgr.spawn_projectile({
+			"is_enemy": false,
+			"target_layer": layer_filter,
+			"position": u["position"] as Vector2,
+			"target_pos": enemy["position"] as Vector2,
+			"target_enemy_uid": int(enemy["uid"]),
+			"speed_px_s": 620.0,
+			"damage": dmg,
+			"armor_pierce": pierce,
+			"splash_radius_px": splash_px,
+		})
+
+
+func _move_unit_toward(
+	world: SimWorld,
+	u: Dictionary,
+	target_px: Vector2,
+	defense_blocks: DefenseBlocks,
+	dt: float
+) -> void:
+	var pos: Vector2 = u["position"] as Vector2
+	var delta: Vector2 = target_px - pos
+	var dist: float = delta.length()
+	if dist <= 0.5:
+		return
+
+	var speed: float = float(u.get("speed_px_s", 76.0))
+	if float(u.get("battery", 0.0)) <= 0.0:
+		speed *= 0.40
+
+	var gw: int = world.grid.width
+	var gh: int = world.grid.height
+	var cur_tile := Vector2i(
+		clampi(int(floor(pos.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+		clampi(int(floor(pos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+	)
+
+	# Gravel road bonus (+25% speed for ground units affected_by_gravel)
+	if int(u.get("layer", 1)) == 1 and bool(u.get("affected_by_gravel", false)):
+		if _is_tile_gravel(world, cur_tile):
+			speed *= float(u.get("gravel_speed_mult", 1.25))
+
+	var step_dist: float = minf(dist, speed * dt)
+	var dir_v: Vector2 = delta / dist
+	var next_pos: Vector2 = pos + dir_v * step_dist
+	next_pos.x = clampf(next_pos.x, 4.0, float(gw) * SimWorld.TILE_SIZE - 4.0)
+	next_pos.y = clampf(next_pos.y, 4.0, float(gh) * SimWorld.TILE_SIZE - 4.0)
+
+	# Layer 2 air units fly freely over all ground obstacles
+	if int(u.get("layer", 1)) == 2:
+		u["position"] = next_pos
+		return
+
+	# Layer 1 ground units pass through T3 mechanical gates & traps, slide past solid walls
+	if _can_ground_unit_stand_at(world, next_pos, defense_blocks):
+		u["position"] = next_pos
+		return
+
+	var try_x := Vector2(next_pos.x, pos.y)
+	if absf(dir_v.x) > 0.1 and _can_ground_unit_stand_at(world, try_x, defense_blocks):
+		u["position"] = try_x
+		return
+	var try_y := Vector2(pos.x, next_pos.y)
+	if absf(dir_v.y) > 0.1 and _can_ground_unit_stand_at(world, try_y, defense_blocks):
+		u["position"] = try_y
+
+
+func _can_ground_unit_stand_at(world: SimWorld, pos_px: Vector2, defense_blocks: DefenseBlocks) -> bool:
+	var t := Vector2i(
+		clampi(int(floor(pos_px.x / SimWorld.TILE_SIZE)), 0, world.grid.width - 1),
+		clampi(int(floor(pos_px.y / SimWorld.TILE_SIZE)), 0, world.grid.height - 1)
+	)
+	var eid: int = world.grid.get_entity_at(t, SimWorld.Layer.LAYER_GROUND)
+	if eid == -1 or not world.entities.has(eid):
+		return true
+	var ent: Dictionary = world.entities[eid] as Dictionary
+	var bid: String = str(ent.get("building_id", ""))
+	if defense_blocks != null and defense_blocks.is_passable_by_friendly_ground(bid):
+		return true
+	return bid in ["T3", "T4a", "T4b"]
+
+
+func _is_tile_gravel(world: SimWorld, tile: Vector2i) -> bool:
+	if world.grid.has_method("is_gravel_tile"):
+		return bool(world.grid.call("is_gravel_tile", tile))
+	var gravel_prop: Variant = world.grid.get("gravel")
+	if gravel_prop is PackedByteArray:
+		var arr: PackedByteArray = gravel_prop as PackedByteArray
+		var idx: int = world.grid.idx(tile)
+		if idx >= 0 and idx < arr.size():
+			return arr[idx] == 1
+	return false
+
+
+func _drain_battery(u: Dictionary, dt: float) -> void:
+	var bat: float = float(u.get("battery", 0.0))
+	var drain: float = float(u.get("battery_drain_per_s", 0.8))
+	u["battery"] = maxf(0.0, bat - drain * dt)
+
+
+func _find_nearest_solid_deposit(world: SimWorld, from_pos: Vector2) -> Vector2i:
+	var start_tile := Vector2i(
+		clampi(int(floor(from_pos.x / SimWorld.TILE_SIZE)), 0, world.grid.width - 1),
+		clampi(int(floor(from_pos.y / SimWorld.TILE_SIZE)), 0, world.grid.height - 1)
+	)
+	var best_tile := Vector2i(-1, -1)
+	var best_dist_sq: float = INF
+	var max_r: int = 40
+	var x0: int = maxi(0, start_tile.x - max_r)
+	var x1: int = mini(world.grid.width - 1, start_tile.x + max_r)
+	var y0: int = maxi(0, start_tile.y - max_r)
+	var y1: int = mini(world.grid.height - 1, start_tile.y + max_r)
+
+	for y: int in range(y0, y1 + 1):
+		for x: int in range(x0, x1 + 1):
+			var t := Vector2i(x, y)
+			var dep: String = world.grid.get_deposit(t)
+			if dep.is_empty() or dep == "water" or dep == "lava":
+				continue
+			if not MINE_HARVEST_ORDER.has(dep):
+				continue
+			var d_sq: float = Vector2(float(x - start_tile.x), float(y - start_tile.y)).length_squared()
+			if d_sq < best_dist_sq:
+				best_dist_sq = d_sq
+				best_tile = t
+	return best_tile
+
+
+func _find_nearest_damaged_building(world: SimWorld, from_pos: Vector2) -> int:
+	var best_eid: int = -1
+	var best_dist_sq: float = INF
+	for eid_var: Variant in world.entities.keys():
+		var eid: int = int(eid_var)
+		var ent: Dictionary = world.entities[eid] as Dictionary
+		var hp: float = float(ent.get("hp", 0.0))
+		var max_hp: float = float(ent.get("max_hp", 0.0))
+		if hp > 0.0 and hp < max_hp - 0.01:
+			var d_sq: float = from_pos.distance_squared_to(_entity_center_px(ent))
+			if d_sq < best_dist_sq:
+				best_dist_sq = d_sq
+				best_eid = eid
+	return best_eid
+
+
+func _find_nearest_enemy(enemies: Array[Dictionary], from_pos: Vector2, range_px: float, target_layers: Array) -> Dictionary:
+	var best: Dictionary = {}
+	var best_dist_sq: float = range_px * range_px
+	for e: Dictionary in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if not target_layers.has(int(e.get("layer", 1))):
+			continue
+		var d_sq: float = from_pos.distance_squared_to(e.get("position", Vector2.ZERO) as Vector2)
+		if d_sq <= best_dist_sq:
+			best_dist_sq = d_sq
+			best = e
+	return best
+
+
+func _find_enemy_by_uid(enemies: Array[Dictionary], uid: int) -> Dictionary:
+	for e: Dictionary in enemies:
+		if int(e.get("uid", -1)) == uid and float(e.get("hp", 0.0)) > 0.0:
+			return e
+	return {}
+
+
+func _entity_center_px(ent: Dictionary) -> Vector2:
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	return Vector2(
+		(float(origin.x) + float(size.x) * 0.5) * SimWorld.TILE_SIZE,
+		(float(origin.y) + float(size.y) * 0.5) * SimWorld.TILE_SIZE
+	)

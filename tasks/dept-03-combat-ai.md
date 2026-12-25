@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `src/combat/` (sóng địch, tìm đường, chiến đấu, tháp pháo, tường, robot/drone).
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Bảng 5, 6, 7), `contracts/SIM_API.md`, `data/combat.json`, `data/robots.json`, `data/waves.json`.
-- **Trạng thái:** `🟢 HOÀN THÀNH Task 3.1 & Task 3.2 · CHỜ Task 3.3 (sau khi Task 2.4 PowerGrid sẵn sàng)`
+- **Trạng thái:** `🟢 HOÀN THÀNH M1–M3 Combat & AI (Task 3.1, 3.2, 3.3 — Sẵn sàng Kiểm thử Tích hợp)`
 
 ---
 
@@ -60,9 +60,9 @@
 **Description:** Xây dựng xưởng đúc Robot hỗ trợ (`R1`), Trạm Chỉ huy/Tập kết/Sửa Robot (`R2`, cộng `+6` Unit Cap/trạm), 2 loại Drone hỗ trợ ở Lớp 2 (đào mỏ & xây/sửa), **VÀ kiến trúc điều khiển khoanh chuột chọn quân kiểu RTS** (`select_units_in_rect`, `issue_rts_command`: di chuyển / tấn công mục tiêu / giữ vị trí / quay về điểm tập kết `R2`) sẵn sàng dùng ngay cho Robot chiến đấu `R3–R6`.
 
 **Acceptance criteria:**
-- [ ] `R1` tiêu thụ đúng nguyên liệu & điện để đúc Drone; tôn trọng giới hạn quân số từ tổng số `R2`.
-- [ ] Drone Đào mỏ tự tìm mỏ gần nhất, đào và chở về `C1 Core`; Drone Xây/Sửa tự bay tới công trình hỏng để hồi máu (tốn tài nguyên từ Core nếu cần).
-- [ ] Khi hết pin/năng lượng hoặc rảnh, Drone tự quay về vùng tập kết của `R2` để sạc/sửa.
+- [x] `R1` tiêu thụ đúng nguyên liệu & điện để đúc Drone; tôn trọng giới hạn quân số từ tổng số `R2`.
+- [x] Drone Đào mỏ tự tìm mỏ gần nhất, đào và chở về `C1 Core`; Drone Xây/Sửa tự bay tới công trình hỏng để hồi máu (tốn tài nguyên từ Core nếu cần).
+- [x] Khi hết pin/năng lượng hoặc rảnh, Drone tự quay về vùng tập kết của `R2` để sạc/sửa.
 
 **Verification:**
 - [ ] Test tự động: làm hỏng 1 tường xuống 50% HP → Drone sửa tự bay tới hồi về 100% HP rồi quay về `R2`.
@@ -93,3 +93,7 @@
   - `src/combat/turrets.gd` (`TurretManager`) — Nạp `W1–W9` từ `data/combat.json`; hỗ trợ đầy đủ `W1` (không cần điện), `W3` (`water` 1.45x), `W4` (chỉ nhắm Lớp 2 + burst 2 mảnh chùm), cùng M2–M3 `W5` (phun lửa/dầu `burn_dps` + `slow_factor`), `W6` (pháo nổ AoE), `W7` (laser xuyên giáp dùng điện), `W8` (đánh chặn đạn `interceptable` trên không), `W9` (pháo hạng nặng bắt buộc `coolant`); đồng bộ `ent["turret_angle"]` cho `WorldRenderer`.
   - `src/combat/projectiles.gd` (`ProjectileManager`) — Quản lý tập trung đạn phe mình & địch, hỗ trợ splash AoE theo lớp mục tiêu, `armor_pierce`, `slow`, `burn`, `T11` shield absorb và đánh chặn bởi `W8`.
   - Cập nhật `src/combat/enemies.gd` & `src/combat/combat_system.gd` tích hợp đầy đủ `AmmoRelay`, `TurretManager`, `ProjectileManager` và `get_turrets_snapshot()`.
+- **[Task 3.3 · Completed]:** Đã triển khai hệ thống Robot hỗ trợ & chiến đấu `R1–R6` + RTS Box-Select & Command System:
+  - `src/combat/robot_stations.gd` (`RobotStations`) — Tính `unit_cap` (`base_unit_cap 4 + 6*R2`), vận hành xưởng đúc `R1` (`drone_miner`, `drone_builder`), `R3` (`bot_gunner`, `bot_vanguard`), `R4` (`drone_fighter`, `drone_cargo`) theo điện & tài nguyên Core/buffer; `R2` đặt điểm tập kết (`set_rally_point`) & sửa chữa `12 HP/s` + sạc nhẹ; `R5` sạc nhanh `25/s` bằng điện + `liquid_fuel`; `R6` nâng cấp `bot_vanguard -> tank_t2` & `drone_fighter -> gunship_t3` (`40×40 px`) bằng `coolant` & `upgrade_cost`.
+  - `src/combat/robots.gd` (`RobotManager`) — Đầy đủ AI cho `drone_miner` (tự tìm mỏ, đào & giao Core), `drone_builder` (ưu tiên sửa công trình hỏng `hp < max_hp`, hỗ trợ `build_queue`, về `R2` khi rảnh/hết pin), `drone_cargo` (chở hàng mỏ xa về Core), các đơn vị chiến đấu Layer 1 (đi qua cổng `T3`, tăng tốc +25% trên đường Sỏi) & Layer 2; State machine RTS 5 lệnh (`move`, `attack_move`, `attack_target`, `hold`, `rally_default`) + `select_units_in_rect` (không chọn `PlayerDrone`).
+  - Cập nhật `src/combat/combat_system.gd` & `src/combat/enemies.gd`: nối `RobotStations` + `RobotManager`, bổ sung `set_rally_point`, `get_unit_cap_summary`, `get_units_snapshot`, và cho phép địch phản công Robot phe mình trong tầm.

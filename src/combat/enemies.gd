@@ -182,6 +182,8 @@ func step(
 				if atk_cd <= 0.0:
 					_perform_attack_on_entity(world, e, target_eid, projectile_mgr, combat_sys)
 					e["attack_cd"] = float(e["attack_interval_s"])
+			elif _try_attack_friendly_unit(e, pos, range_px, layer, atk_cd, combat_sys):
+				pass
 			else:
 				# Move along FlowField
 				var slow_mult: float = 1.0 - clampf(float(e["slow_factor"]), 0.0, 0.85)
@@ -221,6 +223,8 @@ func step(
 				if atk_cd <= 0.0:
 					_perform_attack_on_entity(world, e, target_eid, projectile_mgr, combat_sys)
 					e["attack_cd"] = float(e["attack_interval_s"])
+			elif _try_attack_friendly_unit(e, pos, range_px, layer, atk_cd, combat_sys):
+				pass
 			else:
 				# Fly toward nearest high-value outpost within extended aggro radius or Core
 				var dest_px: Vector2 = core_center_px
@@ -377,6 +381,50 @@ func _entity_rect_px(ent: Dictionary) -> Rect2:
 		float(size.x) * SimWorld.TILE_SIZE,
 		float(size.y) * SimWorld.TILE_SIZE
 	)
+
+
+func _try_attack_friendly_unit(
+	enemy: Dictionary,
+	pos_px: Vector2,
+	range_px: float,
+	enemy_layer: int,
+	atk_cd: float,
+	combat_sys: RefCounted
+) -> bool:
+	if combat_sys == null:
+		return false
+	var units_var: Variant = combat_sys.get("units")
+	if not (units_var is Dictionary):
+		return false
+	var units_dict: Dictionary = units_var as Dictionary
+	if units_dict.is_empty():
+		return false
+
+	var best_u: Dictionary = {}
+	var best_dist_sq: float = (range_px + 8.0) * (range_px + 8.0)
+	for u_var: Variant in units_dict.values():
+		var u: Dictionary = u_var as Dictionary
+		if float(u.get("hp", 0.0)) <= 0.0:
+			continue
+		# Ground-only melee enemies cannot hit Layer 2 air drones unless ranged (> 2 tiles)
+		if enemy_layer == 1 and int(u.get("layer", 1)) == 2 and float(enemy["attack_range_tiles"]) <= MELEE_RANGE_THRESHOLD_TILES:
+			continue
+		var upos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+		var d_sq: float = pos_px.distance_squared_to(upos)
+		if d_sq <= best_dist_sq:
+			best_dist_sq = d_sq
+			best_u = u
+
+	if best_u.is_empty():
+		return false
+
+	if atk_cd <= 0.0:
+		var dmg: float = float(enemy["attack_damage"])
+		var u_armor: float = float(best_u.get("armor", 0.0))
+		var actual: float = maxf(1.0, dmg - u_armor)
+		best_u["hp"] = float(best_u.get("hp", 0.0)) - actual
+		enemy["attack_cd"] = float(enemy["attack_interval_s"])
+	return true
 
 
 func _dist_point_to_rect(p: Vector2, r: Rect2) -> float:

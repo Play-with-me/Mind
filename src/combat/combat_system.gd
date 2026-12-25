@@ -11,13 +11,15 @@ var defense_blocks: DefenseBlocks = DefenseBlocks.new()
 var ammo_relay: AmmoRelay = AmmoRelay.new()
 var turret_manager: TurretManager = TurretManager.new()
 var projectile_manager: ProjectileManager = ProjectileManager.new()
+var robot_stations: RobotStations = RobotStations.new()
+var robot_manager: RobotManager = RobotManager.new()
 
 var combat_data: Dictionary = {}
 var robot_definitions: Dictionary = {}
-var robot_stations: Dictionary = {}
+var robot_stations_data: Dictionary = {}
 var base_unit_cap: int = 4
 
-var units: Dictionary = {} # unit_id (int) -> Dictionary (populated in Task 3.3)
+var units: Dictionary = {} # Aliased to robot_manager.units
 var game_result: String = "PLAYING" # "PLAYING" | "VICTORY" | "DEFEAT"
 
 var _world_ref: SimWorld = null
@@ -25,6 +27,10 @@ var _data_loaded: bool = false
 var _last_has_radar: bool = false
 var _last_synced_entity_count: int = -1
 var _last_synced_obstacle_version: int = -1
+
+
+func _init() -> void:
+	units = robot_manager.units
 
 
 static func compute_damage(damage: float, target_armor: float, armor_pierce: float = 0.0) -> float:
@@ -51,18 +57,21 @@ func load_data(data_dir: String = "res://data") -> Error:
 		return ERR_FILE_CANT_OPEN
 	var rdict: Dictionary = robots_json as Dictionary
 	base_unit_cap = int(rdict.get("base_unit_cap", 4))
+	robot_stations.load_from_robots_json(rdict)
+	robot_manager.load_from_robots_json(rdict)
+
 	robot_definitions.clear()
 	for u_var: Variant in (rdict.get("units", []) as Array):
 		var u: Dictionary = u_var as Dictionary
 		var uid: String = str(u.get("unit_id", ""))
 		if not uid.is_empty():
 			robot_definitions[uid] = u
-	robot_stations.clear()
+	robot_stations_data.clear()
 	for s_var: Variant in (rdict.get("stations", []) as Array):
 		var s: Dictionary = s_var as Dictionary
 		var sid: String = str(s.get("building_id", ""))
 		if not sid.is_empty():
-			robot_stations[sid] = s
+			robot_stations_data[sid] = s
 
 	_data_loaded = true
 	return OK
@@ -73,12 +82,14 @@ func init(world: SimWorld) -> void:
 		load_data("res://data")
 	_world_ref = world
 	game_result = "PLAYING"
-	units.clear()
 	projectile_manager.reset()
 	enemy_manager.reset()
 	defense_blocks.reset()
 	ammo_relay.reset()
 	turret_manager.reset()
+	robot_stations.reset()
+	robot_manager.reset()
+	units = robot_manager.units
 	flow_field.invalidate()
 	_last_synced_entity_count = -1
 	_last_synced_obstacle_version = -1
@@ -111,6 +122,8 @@ func step_tick(world: SimWorld) -> void:
 	wave_manager.step(world, enemy_manager, dt)
 	ammo_relay.step_tick(world, turret_manager, dt)
 	turret_manager.step_tick(world, enemy_manager, projectile_manager, dt)
+	robot_stations.step_tick(world, robot_manager, dt)
+	robot_manager.step_tick(world, robot_stations, enemy_manager, projectile_manager, defense_blocks, dt)
 	enemy_manager.step(world, flow_field, defense_blocks, projectile_manager, self, dt)
 	defense_blocks.step_traps_and_mines(world, enemy_manager.enemies, self)
 	defense_blocks.step_burning_entities(world, dt, self)
@@ -130,26 +143,22 @@ func step_tick(world: SimWorld) -> void:
 
 
 func select_units_in_rect(world_rect: Rect2) -> Array[int]:
-	var selected: Array[int] = []
-	for uid_var: Variant in units.keys():
-		var uid: int = int(uid_var)
-		var u: Dictionary = units[uid] as Dictionary
-		if float(u.get("hp", 0.0)) <= 0.0:
-			continue
-		var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
-		if world_rect.has_point(pos):
-			selected.append(uid)
-	return selected
+	return robot_manager.select_units_in_rect(world_rect)
 
 
 func issue_rts_command(unit_ids: Array[int], cmd_type: String, target_pos: Vector2, target_entity_id: int = -1) -> void:
-	for uid: int in unit_ids:
-		if not units.has(uid):
-			continue
-		var u: Dictionary = units[uid] as Dictionary
-		u["cmd_type"] = cmd_type
-		u["cmd_target_pos"] = target_pos
-		u["cmd_target_entity_id"] = target_entity_id
+	robot_manager.issue_rts_command(unit_ids, cmd_type, target_pos, target_entity_id)
+
+
+func set_rally_point(r2_entity_id: int, world_pos: Vector2) -> bool:
+	return robot_stations.set_rally_point(_world_ref, r2_entity_id, world_pos)
+
+
+func get_unit_cap_summary() -> Dictionary:
+	return {
+		"count": robot_manager.get_unit_count(),
+		"cap": robot_stations.get_unit_cap(_world_ref),
+	}
 
 
 func call_next_wave_early() -> bool:
@@ -175,20 +184,7 @@ func get_enemies_snapshot() -> Array[Dictionary]:
 
 
 func get_units_snapshot() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for uid_var: Variant in units.keys():
-		var u: Dictionary = units[uid_var] as Dictionary
-		out.append({
-			"unit_id": int(uid_var),
-			"type_id": str(u.get("unit_id", "")),
-			"is_air": int(u.get("layer", 1)) == 2,
-			"position": u.get("position", Vector2.ZERO) as Vector2,
-			"size_px": float(u.get("size_px", 20.0)),
-			"hp": float(u.get("hp", 100.0)),
-			"max_hp": float(u.get("max_hp", 100.0)),
-			"cmd_type": str(u.get("cmd_type", "rally_default")),
-		})
-	return out
+	return robot_manager.get_snapshot()
 
 
 func get_projectiles_snapshot() -> Array[Dictionary]:
