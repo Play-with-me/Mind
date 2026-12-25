@@ -958,7 +958,7 @@
       "hp": 460, "armor": 4, "vision_radius": 18,
       "build_cost": [{ "resource_id": "concrete", "amount": 14 }, { "resource_id": "steel", "amount": 16 }, { "resource_id": "bronze", "amount": 10 }], "build_time_s": 4.0,
       "power_kw": -18, "power_role": "consumer", "requires_power": true,
-      "accepted_ammo": ["explosive"],
+      "accepted_ammo": ["explosive", "gunpowder"],
       "optional_boost_fluids": [{ "resource_id": "water", "rate_per_s": 2.0, "speed_mult": 1.35 }],
       "placement": { "terrain": ["ground"], "requires_deposit": false },
       "tech_node_id": "t2_ordnance",
