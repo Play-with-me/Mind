@@ -1,0 +1,386 @@
+class_name EnemyManager
+extends RefCounted
+
+# Manages enemy definitions (data/combat.json), Layer 1/Layer 2 movement,
+# path-blocking & outpost targeting, status effects, and enemy attacks.
+# 100% headless Typed GDScript.
+
+const ENEMY_PROJECTILE_SPEED_PX: float = 360.0
+const MELEE_RANGE_THRESHOLD_TILES: float = 2.0
+
+var enemy_defs: Dictionary = {}
+var enemies: Array[Dictionary] = []
+var _next_enemy_uid: int = 1
+
+var _cached_targets_version: int = -1
+var _cached_targets: Array[Dictionary] = []
+var _cached_non_wall_targets: Array[Dictionary] = []
+
+
+func load_from_combat_data(combat_json: Dictionary) -> void:
+	enemy_defs.clear()
+	var list: Array = combat_json.get("enemies", []) as Array
+	for item_var: Variant in list:
+		var item: Dictionary = item_var as Dictionary
+		var eid: String = str(item.get("enemy_id", ""))
+		if not eid.is_empty():
+			enemy_defs[eid] = item
+
+
+func reset() -> void:
+	enemies.clear()
+	_next_enemy_uid = 1
+	_cached_targets_version = -1
+	_cached_targets.clear()
+	_cached_non_wall_targets.clear()
+
+
+func get_active_count() -> int:
+	return enemies.size()
+
+
+func get_snapshot() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.resize(enemies.size())
+	for i: int in range(enemies.size()):
+		var e: Dictionary = enemies[i]
+		out[i] = {
+			"uid": int(e["uid"]),
+			"enemy_id": str(e["enemy_id"]),
+			"is_air": int(e["layer"]) == 2,
+			"layer": int(e["layer"]),
+			"position": e["position"] as Vector2,
+			"size_px": float(e["size_px"]),
+			"hp": float(e["hp"]),
+			"max_hp": float(e["max_hp"]),
+			"slow_timer": float(e["slow_timer"]),
+		}
+	return out
+
+
+func spawn_enemy(world: SimWorld, enemy_id: String, pos_px: Vector2) -> int:
+	if not enemy_defs.has(enemy_id):
+		return -1
+	var def: Dictionary = enemy_defs[enemy_id] as Dictionary
+	var uid: int = _next_enemy_uid
+	_next_enemy_uid += 1
+
+	var max_hp: float = float(def.get("hp", 75.0))
+	enemies.append({
+		"uid": uid,
+		"enemy_id": enemy_id,
+		"layer": int(def.get("layer", 1)),
+		"position": pos_px,
+		"hp": max_hp,
+		"max_hp": max_hp,
+		"armor": float(def.get("armor", 0.0)),
+		"speed_px_s": float(def.get("speed_tiles_per_s", 2.0)) * SimWorld.TILE_SIZE,
+		"attack_damage": float(def.get("attack_damage", 10.0)),
+		"attack_range_tiles": float(def.get("attack_range_tiles", 1.2)),
+		"attack_range_px": float(def.get("attack_range_tiles", 1.2)) * SimWorld.TILE_SIZE,
+		"attack_interval_s": 1.0 / maxf(0.05, float(def.get("attack_rate_per_s", 1.0))),
+		"attack_cd": 0.0,
+		"size_px": float(def.get("size_px", 18.0)),
+		"attacks_buildings": bool(def.get("attacks_buildings_in_path", true)),
+		"projectile_interceptable": bool(def.get("projectile_interceptable", false)),
+		"slow_factor": 0.0,
+		"slow_timer": 0.0,
+		"burn_dps": 0.0,
+		"burn_timer": 0.0,
+		"target_eid": -1,
+	})
+	return uid
+
+
+func step(
+	world: SimWorld,
+	flow_field: FlowField,
+	defense_blocks: DefenseBlocks,
+	projectiles: Array[Dictionary],
+	combat_sys: RefCounted,
+	dt: float
+) -> void:
+	if world == null or world.grid == null:
+		return
+
+	_ensure_target_cache(world, defense_blocks)
+
+	var gw: int = world.grid.width
+	var gh: int = world.grid.height
+	var max_x_px: float = float(gw) * SimWorld.TILE_SIZE - 2.0
+	var max_y_px: float = float(gh) * SimWorld.TILE_SIZE - 2.0
+	var core_rect_px: Rect2 = _get_core_rect_px(world)
+	var core_center_px: Vector2 = core_rect_px.get_center()
+	var tick_val: int = world.tick_count
+
+	var alive_write: int = 0
+	for i: int in range(enemies.size()):
+		var e: Dictionary = enemies[i]
+		# Tick burn status
+		var burn_t: float = float(e["burn_timer"])
+		if burn_t > 0.0:
+			e["burn_timer"] = maxf(0.0, burn_t - dt)
+			e["hp"] = float(e["hp"]) - float(e["burn_dps"]) * dt
+
+		if float(e["hp"]) <= 0.0:
+			continue
+
+		# Tick slow status
+		var slow_t: float = float(e["slow_timer"])
+		if slow_t > 0.0:
+			slow_t = maxf(0.0, slow_t - dt)
+			e["slow_timer"] = slow_t
+			if slow_t <= 0.0:
+				e["slow_factor"] = 0.0
+
+		var atk_cd: float = maxf(0.0, float(e["attack_cd"]) - dt)
+		e["attack_cd"] = atk_cd
+
+		var pos: Vector2 = e["position"] as Vector2
+		var layer: int = int(e["layer"])
+		var range_px: float = float(e["attack_range_px"])
+		var range_tiles: float = float(e["attack_range_tiles"])
+		var target_eid: int = int(e["target_eid"])
+
+		# Validate cached building target
+		if target_eid != -1:
+			if not world.entities.has(target_eid):
+				target_eid = -1
+			else:
+				var trect: Rect2 = _entity_rect_px(world.entities[target_eid] as Dictionary)
+				if _dist_point_to_rect(pos, trect) > range_px + 6.0:
+					target_eid = -1
+
+		if layer == 1:
+			# --- LAYER 1 GROUND UNIT ---
+			var cur_tile := Vector2i(
+				clampi(int(floor(pos.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+				clampi(int(floor(pos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+			)
+			var flow_dir: Vector2 = flow_field.get_flow_vec(cur_tile)
+			if flow_dir.length_squared() < 0.001:
+				var to_core: Vector2 = core_center_px - pos
+				if to_core.length_squared() > 1.0:
+					flow_dir = to_core.normalized()
+
+			# 1. Check Core in attack range
+			if _dist_point_to_rect(pos, core_rect_px) <= range_px + 4.0:
+				target_eid = world.core_entity_id
+
+			# 2. Check obstacle blocking directly along the flow path within attack range
+			if target_eid == -1:
+				target_eid = _find_blocking_entity_on_flow(world, flow_field, defense_blocks, cur_tile, pos, range_px, range_tiles)
+
+			# 3. Opportunistic attack on non-wall buildings/mines/turrets in range
+			if target_eid == -1 and bool(e["attacks_buildings"]) and ((int(e["uid"]) + tick_val) % 4 == 0):
+				target_eid = _find_nearest_non_wall_in_range(pos, range_px)
+
+			e["target_eid"] = target_eid
+
+			if target_eid != -1 and world.entities.has(target_eid):
+				# Attack in-range building/wall/core
+				if atk_cd <= 0.0:
+					_perform_attack_on_entity(world, e, target_eid, projectiles, combat_sys)
+					e["attack_cd"] = float(e["attack_interval_s"])
+			else:
+				# Move along FlowField
+				var slow_mult: float = 1.0 - clampf(float(e["slow_factor"]), 0.0, 0.85)
+				var step_dist: float = float(e["speed_px_s"]) * slow_mult * dt
+				var next_pos: Vector2 = pos + flow_dir * step_dist
+				next_pos.x = clampf(next_pos.x, 2.0, max_x_px)
+				next_pos.y = clampf(next_pos.y, 2.0, max_y_px)
+
+				# Prevent stepping inside a solid Layer 1 obstacle; stop and engage it instead
+				var next_tile := Vector2i(
+					clampi(int(floor(next_pos.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+					clampi(int(floor(next_pos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+				)
+				var block_eid: int = world.grid.get_entity_at(next_tile, SimWorld.Layer.LAYER_GROUND)
+				if block_eid != -1 and world.entities.has(block_eid):
+					var bent: Dictionary = world.entities[block_eid] as Dictionary
+					var bbid: String = str(bent.get("building_id", ""))
+					if not defense_blocks.is_passable_by_enemy(bbid):
+						e["target_eid"] = block_eid
+						if atk_cd <= 0.0:
+							_perform_attack_on_entity(world, e, block_eid, projectiles, combat_sys)
+							e["attack_cd"] = float(e["attack_interval_s"])
+					else:
+						e["position"] = next_pos
+				else:
+					e["position"] = next_pos
+		else:
+			# --- LAYER 2 AIR UNIT (ignores Layer 1 walls) ---
+			if _dist_point_to_rect(pos, core_rect_px) <= range_px + 4.0:
+				target_eid = world.core_entity_id
+			elif target_eid == -1 and bool(e["attacks_buildings"]) and ((int(e["uid"]) + tick_val) % 4 == 0):
+				target_eid = _find_nearest_non_wall_in_range(pos, range_px)
+
+			e["target_eid"] = target_eid
+
+			if target_eid != -1 and world.entities.has(target_eid):
+				if atk_cd <= 0.0:
+					_perform_attack_on_entity(world, e, target_eid, projectiles, combat_sys)
+					e["attack_cd"] = float(e["attack_interval_s"])
+			else:
+				# Fly toward nearest high-value outpost within extended aggro radius or Core
+				var dest_px: Vector2 = core_center_px
+				var aggro_eid: int = _find_nearest_non_wall_in_range(pos, range_px + 5.0 * SimWorld.TILE_SIZE)
+				if aggro_eid != -1 and world.entities.has(aggro_eid):
+					dest_px = _entity_rect_px(world.entities[aggro_eid] as Dictionary).get_center()
+
+				var delta: Vector2 = dest_px - pos
+				var dist: float = delta.length()
+				if dist > 1.0:
+					var slow_mult: float = 1.0 - clampf(float(e["slow_factor"]), 0.0, 0.85)
+					var step_dist: float = minf(dist, float(e["speed_px_s"]) * slow_mult * dt)
+					var next_pos: Vector2 = pos + (delta / dist) * step_dist
+					next_pos.x = clampf(next_pos.x, 2.0, max_x_px)
+					next_pos.y = clampf(next_pos.y, 2.0, max_y_px)
+					e["position"] = next_pos
+
+		if alive_write != i:
+			enemies[alive_write] = e
+		alive_write += 1
+
+	if alive_write < enemies.size():
+		enemies.resize(alive_write)
+
+
+func _ensure_target_cache(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
+	var ver: int = world.grid.grid_obstacle_version
+	if ver == _cached_targets_version and not _cached_targets.is_empty():
+		return
+	_cached_targets_version = ver
+	_cached_targets.clear()
+	_cached_non_wall_targets.clear()
+
+	for eid_var: Variant in world.entities.keys():
+		var eid: int = int(eid_var)
+		var ent: Dictionary = world.entities[eid] as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_GROUND:
+			continue
+		var bid: String = str(ent.get("building_id", ""))
+		if defense_blocks.is_passable_by_enemy(bid):
+			continue
+		var rect_px: Rect2 = _entity_rect_px(ent)
+		var rec: Dictionary = {
+			"eid": eid,
+			"bid": bid,
+			"rect_px": rect_px,
+			"center_px": rect_px.get_center(),
+			"is_wall": defense_blocks.is_wall_or_gate(bid),
+		}
+		_cached_targets.append(rec)
+		if not bool(rec["is_wall"]):
+			_cached_non_wall_targets.append(rec)
+
+
+func _find_blocking_entity_on_flow(
+	world: SimWorld,
+	flow_field: FlowField,
+	defense_blocks: DefenseBlocks,
+	start_tile: Vector2i,
+	pos_px: Vector2,
+	range_px: float,
+	range_tiles: float
+) -> int:
+	var max_steps: int = maxi(1, int(ceil(range_tiles)) + 1)
+	var cur: Vector2i = start_tile
+	for _s: int in range(max_steps):
+		var fv: Vector2 = flow_field.get_flow_vec(cur)
+		if fv.length_squared() < 0.001:
+			break
+		var step_x: int = 0
+		if fv.x > 0.35:
+			step_x = 1
+		elif fv.x < -0.35:
+			step_x = -1
+		var step_y: int = 0
+		if fv.y > 0.35:
+			step_y = 1
+		elif fv.y < -0.35:
+			step_y = -1
+		var nxt := Vector2i(cur.x + step_x, cur.y + step_y)
+		if not world.grid.in_bounds(nxt):
+			break
+		var eid: int = world.grid.get_entity_at(nxt, SimWorld.Layer.LAYER_GROUND)
+		if eid != -1 and world.entities.has(eid):
+			var ent: Dictionary = world.entities[eid] as Dictionary
+			var bid: String = str(ent.get("building_id", ""))
+			if not defense_blocks.is_passable_by_enemy(bid):
+				var trect: Rect2 = _entity_rect_px(ent)
+				if _dist_point_to_rect(pos_px, trect) <= range_px + 6.0:
+					return eid
+				return -1
+		cur = nxt
+	return -1
+
+
+func _find_nearest_non_wall_in_range(pos_px: Vector2, range_px: float) -> int:
+	var best_eid: int = -1
+	var best_dist: float = range_px + 4.0
+	for rec: Dictionary in _cached_non_wall_targets:
+		var rect_px: Rect2 = rec["rect_px"] as Rect2
+		var d: float = _dist_point_to_rect(pos_px, rect_px)
+		if d <= best_dist:
+			best_dist = d
+			best_eid = int(rec["eid"])
+	return best_eid
+
+
+func _perform_attack_on_entity(
+	world: SimWorld,
+	enemy: Dictionary,
+	target_eid: int,
+	projectiles: Array[Dictionary],
+	combat_sys: RefCounted
+) -> void:
+	if not world.entities.has(target_eid):
+		return
+	var dmg: float = float(enemy["attack_damage"])
+	var range_tiles: float = float(enemy["attack_range_tiles"])
+	if range_tiles <= MELEE_RANGE_THRESHOLD_TILES:
+		if combat_sys != null and combat_sys.has_method("damage_entity"):
+			combat_sys.call("damage_entity", world, target_eid, dmg, 0.0, false, false)
+	else:
+		var ent: Dictionary = world.entities[target_eid] as Dictionary
+		var target_pos: Vector2 = _entity_rect_px(ent).get_center()
+		projectiles.append({
+			"is_enemy": true,
+			"position": enemy["position"] as Vector2,
+			"target_pos": target_pos,
+			"target_eid": target_eid,
+			"target_uid": -1,
+			"speed_px_s": ENEMY_PROJECTILE_SPEED_PX,
+			"damage": dmg,
+			"armor_pierce": 0.0,
+			"splash_radius_px": 0.0,
+			"interceptable": bool(enemy["projectile_interceptable"]),
+			"hp": 25.0,
+		})
+
+
+func _get_core_rect_px(world: SimWorld) -> Rect2:
+	return Rect2(
+		float(world.core_origin.x) * SimWorld.TILE_SIZE,
+		float(world.core_origin.y) * SimWorld.TILE_SIZE,
+		float(world.core_size.x) * SimWorld.TILE_SIZE,
+		float(world.core_size.y) * SimWorld.TILE_SIZE
+	)
+
+
+func _entity_rect_px(ent: Dictionary) -> Rect2:
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	return Rect2(
+		float(origin.x) * SimWorld.TILE_SIZE,
+		float(origin.y) * SimWorld.TILE_SIZE,
+		float(size.x) * SimWorld.TILE_SIZE,
+		float(size.y) * SimWorld.TILE_SIZE
+	)
+
+
+func _dist_point_to_rect(p: Vector2, r: Rect2) -> float:
+	var cx: float = clampf(p.x, r.position.x, r.end.x)
+	var cy: float = clampf(p.y, r.position.y, r.end.y)
+	return p.distance_to(Vector2(cx, cy))

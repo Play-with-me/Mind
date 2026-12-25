@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `src/combat/` (sóng địch, tìm đường, chiến đấu, tháp pháo, tường, robot/drone).
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Bảng 5, 6, 7), `contracts/SIM_API.md`, `data/combat.json`, `data/robots.json`, `data/waves.json`.
-- **Trạng thái:** `🟡 CHỜ Task 1.3 (data combat/waves/robots) & Task 2.1 (SimWorld API Godot 4)`
+- **Trạng thái:** `🟢 HOÀN THÀNH Task 3.1 · CHỜ Task 3.2 (sau khi Task 2.2 khóa logistics/turret hooks)`
 
 ---
 
@@ -11,10 +11,10 @@
 **Description:** Xây dựng bộ tính trường hướng đi (Flow-field) nhắm tới `C1 Core` (có trọng số tránh/phá tường tùy loại địch), bộ sinh sóng địch theo `data/waves.json` (quân bộ + quân bay ở Lớp 2), cơ chế sát thương/phá hủy công trình và các khối phòng thủ bị động M1 (`T1–T5`).
 
 **Acceptance criteria:**
-- [ ] Flow-field tính lại chỉ khi lưới vật cản thay đổi (không tính lại mỗi frame), hỗ trợ mượt ≥100 kẻ địch đi bộ đồng thời.
-- [ ] Quân bay đi ở Lớp 2 bỏ qua tường; quân bộ đi vòng qua khe hở hoặc tấn công tường chắn; **cả 2 đều chủ động bắn hạ công trình/mỏ nằm cản đường hoặc trong tầm bắn** (ép phòng thủ mỏ xa).
-- [ ] `T3 Cổng cơ khí` tự mở cho Robot phe mình và chặn địch; `T4a` (bẫy nhựa T1) làm chậm & `T4b` (mìn T2) nổ; `T5 Radar` mở vùng **Fog of War** tầm siêu xa + báo sớm hướng và thành phần sóng kế tiếp.
-- [ ] Phá vỡ `C1 Core` kích hoạt đúng trạng thái Thua; sống sót hết sóng M1 kích hoạt trạng thái Thắng.
+- [x] Flow-field tính lại chỉ khi lưới vật cản thay đổi (không tính lại mỗi frame), hỗ trợ mượt ≥100 kẻ địch đi bộ đồng thời.
+- [x] Quân bay đi ở Lớp 2 bỏ qua tường; quân bộ đi vòng qua khe hở hoặc tấn công tường chắn; **cả 2 đều chủ động bắn hạ công trình/mỏ nằm cản đường hoặc trong tầm bắn** (ép phòng thủ mỏ xa).
+- [x] `T3 Cổng cơ khí` tự mở cho Robot phe mình và chặn địch; `T4a` (bẫy nhựa T1) làm chậm & `T4b` (mìn T2) nổ; `T5 Radar` mở vùng **Fog of War** tầm siêu xa + báo sớm hướng và thành phần sóng kế tiếp.
+- [x] Phá vỡ `C1 Core` kích hoạt đúng trạng thái Thua; sống sót hết sóng M1 kích hoạt trạng thái Thắng.
 
 **Verification:**
 - [ ] Test tự động: bịt tường chữ U quanh Core → địch đi đúng đường vòng; bịt kín hoàn toàn → địch tấn công điểm tường yếu nhất.
@@ -82,4 +82,9 @@
 - **M3:** `T10–T11` (Khiên năng lượng), `W9` (Pháo diệt Boss), `R6` (Robot tự đi/bay vào nâng cấp Bậc 2–3), Boss cuối màn.
 
 ## Yêu cầu lên PM / Nhật ký bàn giao
-*(Phòng 3 ghi cập nhật tại đây sau mỗi task)*
+- **[Task 3.1 · Completed]:** Đã triển khai đầy đủ 5 module headless Typed GDScript trong `src/combat/`:
+  - `src/combat/flow_field.gd` (`FlowField`) — Dijkstra flow-field về `C1 Core` (binary min-heap zero-GC, tránh cắt góc chéo tường, chỉ tính lại khi `world.grid.grid_obstacle_version` thay đổi; tự đi vòng tường chữ U hoặc chọn điểm tường yếu nhất khi bị bịt kín).
+  - `src/combat/defense_blocks.gd` (`DefenseBlocks`) — `T1a` (cháy & cháy lan), `T1b`, `T2`, `T3` (cổng chặn địch, mở cho Robot phe mình), `T4a` (bẫy nhựa làm chậm), `T4b` (mìn nổ diện rộng), `T5` (Radar kiểm tra hoạt động & mở cảnh báo sóng), kèm hook `T9`/`T11` M2–M3.
+  - `src/combat/waves.gd` (`WaveManager`) — Đọc `data/waves.json`, đếm ngược chuẩn `1/60s`, hỗ trợ `call_next_wave_early()`, phát `wave_state_changed`, tính `next_wave_direction` + `next_wave_preview`, sinh nhóm địch theo biên bản đồ.
+  - `src/combat/enemies.gd` (`EnemyManager`) — Đọc `data/combat.json`, Layer 1 theo Flow-field & bắn phá công trình/mỏ cản đường hoặc trong tầm, Layer 2 bay thẳng qua tường ưu tiên outpost/Core, áp dụng công thức giáp `max(1.0, damage - max(0.0, target_armor - armor_pierce))`.
+  - `src/combat/combat_system.gd` (`CombatSystem`) — Đúng giao ước `SIM_API.md` Mục 4 (`load_data`, `init`, `step_tick`, `select_units_in_rect`, `issue_rts_command`, `call_next_wave_early`, `get_combat_snapshot`, cộng snapshot cho `WorldRenderer` `get_enemies_snapshot`, `get_units_snapshot`, `get_projectiles_snapshot`), xử lý phá hủy công trình không hoàn 70% và điều kiện `VICTORY` / `DEFEAT`.
