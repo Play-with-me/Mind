@@ -24,6 +24,7 @@ var game_result: String = "PLAYING" # "PLAYING" | "VICTORY" | "DEFEAT"
 
 var _world_ref: SimWorld = null
 var _data_loaded: bool = false
+var _state_imported: bool = false
 var _last_has_radar: bool = false
 var _last_synced_entity_count: int = -1
 var _last_synced_obstacle_version: int = -1
@@ -81,6 +82,7 @@ func init(world: SimWorld) -> void:
 	if not _data_loaded:
 		load_data("res://data")
 	_world_ref = world
+	_state_imported = false
 	game_result = "PLAYING"
 	projectile_manager.reset()
 	enemy_manager.reset()
@@ -109,7 +111,15 @@ func step_tick(world: SimWorld) -> void:
 	if world == null:
 		return
 	if _world_ref != world:
-		init(world)
+		if _state_imported:
+			_world_ref = world
+			_state_imported = false
+			_sync_world_entities(world)
+			flow_field.ensure_up_to_date(world, defense_blocks)
+			_last_has_radar = defense_blocks.has_active_radar(world)
+			wave_manager._cached_seed = world.seed_val
+		else:
+			init(world)
 
 	if game_result != "PLAYING":
 		return
@@ -280,6 +290,227 @@ func _sync_world_entities(world: SimWorld) -> void:
 	_last_synced_obstacle_version = cur_ver
 	for ent_var: Variant in world.entities.values():
 		defense_blocks.sync_entity_combat_stats(world, ent_var as Dictionary)
+
+
+func export_state() -> Dictionary:
+	var spawners_out: Array[Dictionary] = []
+	for sp: Dictionary in wave_manager._active_spawners:
+		var sp_c: Dictionary = sp.duplicate(true)
+		var ed: Vector2i = sp_c.get("edge_dir", Vector2i(1, 0)) as Vector2i
+		sp_c["edge_dir"] = [ed.x, ed.y]
+		spawners_out.append(sp_c)
+
+	var wave_state: Dictionary = {
+		"current_wave_index": wave_manager.current_wave_index,
+		"campaign_max_wave": wave_manager.campaign_max_wave,
+		"wave_countdown": wave_manager.wave_countdown,
+		"in_prep": wave_manager.in_prep,
+		"is_spawning": wave_manager.is_spawning,
+		"next_wave_ptr": wave_manager._next_wave_ptr,
+		"spawn_serial": wave_manager._spawn_serial,
+		"last_emitted_sec": wave_manager._last_emitted_sec,
+		"cached_seed": wave_manager._cached_seed,
+		"active_spawns": spawners_out,
+	}
+
+	var units_out: Dictionary = {}
+	for uid_var: Variant in robot_manager.units.keys():
+		var u: Dictionary = (robot_manager.units[uid_var] as Dictionary).duplicate(true)
+		var p: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+		var tp: Vector2 = u.get("target_pos", Vector2.ZERO) as Vector2
+		var mt: Vector2i = u.get("mine_tile", Vector2i(-1, -1)) as Vector2i
+		u["position"] = [p.x, p.y]
+		u["target_pos"] = [tp.x, tp.y]
+		u["mine_tile"] = [mt.x, mt.y]
+		units_out[str(int(uid_var))] = u
+
+	var rally_out: Dictionary = {}
+	for eid_var: Variant in robot_stations.rally_points.keys():
+		var rp: Vector2 = robot_stations.rally_points[eid_var] as Vector2
+		rally_out[str(int(eid_var))] = [rp.x, rp.y]
+
+	var enemies_out: Array[Dictionary] = []
+	for e: Dictionary in enemy_manager.enemies:
+		var ec: Dictionary = e.duplicate(true)
+		var ep: Vector2 = ec.get("position", Vector2.ZERO) as Vector2
+		ec["position"] = [ep.x, ep.y]
+		enemies_out.append(ec)
+
+	var projs_out: Array[Dictionary] = []
+	for pr: Dictionary in projectile_manager.projectiles:
+		var pc: Dictionary = pr.duplicate(true)
+		var pp: Vector2 = pc.get("position", Vector2.ZERO) as Vector2
+		var ptp: Vector2 = pc.get("target_pos", Vector2.ZERO) as Vector2
+		pc["position"] = [pp.x, pp.y]
+		pc["target_pos"] = [ptp.x, ptp.y]
+		projs_out.append(pc)
+
+	return {
+		"game_result": game_result,
+		"last_has_radar": _last_has_radar,
+		"wave_manager": wave_state,
+		"units": {
+			"next_unit_id": robot_manager._next_unit_id,
+			"items": units_out,
+		},
+		"stations": {
+			"rally_points": rally_out,
+			"factory_progress": _dict_int_keys_to_str(robot_stations._factory_progress),
+			"factory_paid": _dict_int_keys_to_str(robot_stations._factory_paid),
+			"factory_alt_idx": _dict_int_keys_to_str(robot_stations._factory_alt_idx),
+			"factory_target_unit": _dict_int_keys_to_str(robot_stations._factory_target_unit),
+			"upgrade_progress": _dict_int_keys_to_str(robot_stations._upgrade_progress),
+		},
+		"enemies": {
+			"next_enemy_uid": enemy_manager._next_enemy_uid,
+			"items": enemies_out,
+		},
+		"projectiles": {
+			"next_proj_uid": projectile_manager._next_proj_uid,
+			"items": projs_out,
+		},
+		"defense_blocks": {
+			"burning_entities": _dict_int_keys_to_str(defense_blocks.burning_entities),
+			"shields": _dict_int_keys_to_str(defense_blocks.shields),
+		},
+	}
+
+
+func import_state(state: Dictionary) -> void:
+	if not _data_loaded:
+		load_data("res://data")
+
+	game_result = str(state.get("game_result", "PLAYING"))
+	_last_has_radar = bool(state.get("last_has_radar", false))
+	flow_field.invalidate()
+	_last_synced_entity_count = -1
+	_last_synced_obstacle_version = -1
+
+	# Restore WaveManager
+	var wm: Dictionary = state.get("wave_manager", {}) as Dictionary
+	wave_manager.current_wave_index = int(wm.get("current_wave_index", 0))
+	if wm.has("campaign_max_wave"):
+		wave_manager.campaign_max_wave = int(wm["campaign_max_wave"])
+	wave_manager.wave_countdown = float(wm.get("wave_countdown", 0.0))
+	wave_manager.in_prep = bool(wm.get("in_prep", true))
+	wave_manager.is_spawning = bool(wm.get("is_spawning", false))
+	wave_manager._next_wave_ptr = int(wm.get("next_wave_ptr", 0))
+	wave_manager._spawn_serial = int(wm.get("spawn_serial", 0))
+	wave_manager._last_emitted_sec = int(wm.get("last_emitted_sec", -1))
+	wave_manager._cached_seed = int(wm.get("cached_seed", 0))
+	wave_manager._active_spawners.clear()
+	for sp_var: Variant in (wm.get("active_spawns", []) as Array):
+		var sp: Dictionary = (sp_var as Dictionary).duplicate(true)
+		sp["remaining"] = int(sp.get("remaining", 0))
+		sp["interval_s"] = float(sp.get("interval_s", 1.0))
+		sp["timer"] = float(sp.get("timer", 0.0))
+		sp["edge_dir"] = _parse_vec2i(sp.get("edge_dir", [1, 0]), Vector2i(1, 0))
+		wave_manager._active_spawners.append(sp)
+
+	# Restore RobotManager units
+	robot_manager.reset()
+	var u_block: Dictionary = state.get("units", {}) as Dictionary
+	robot_manager._next_unit_id = int(u_block.get("next_unit_id", 1))
+	var raw_units: Dictionary = u_block.get("items", {}) as Dictionary
+	for uid_key: Variant in raw_units.keys():
+		var uid: int = int(uid_key)
+		var u: Dictionary = (raw_units[uid_key] as Dictionary).duplicate(true)
+		u["unit_id"] = uid
+		u["layer"] = int(u.get("layer", 1))
+		u["carry_amt"] = int(u.get("carry_amt", 0))
+		u["carry_capacity"] = int(u.get("carry_capacity", 8))
+		u["target_entity_id"] = int(u.get("target_entity_id", -1))
+		u["position"] = _parse_vec2(u.get("position", [0.0, 0.0]), Vector2.ZERO)
+		u["target_pos"] = _parse_vec2(u.get("target_pos", [0.0, 0.0]), Vector2.ZERO)
+		u["mine_tile"] = _parse_vec2i(u.get("mine_tile", [-1, -1]), Vector2i(-1, -1))
+		robot_manager.units[uid] = u
+	units = robot_manager.units
+
+	# Restore RobotStations
+	robot_stations.reset()
+	var st_block: Dictionary = state.get("stations", {}) as Dictionary
+	var raw_rally: Dictionary = st_block.get("rally_points", {}) as Dictionary
+	for eid_key: Variant in raw_rally.keys():
+		robot_stations.rally_points[int(eid_key)] = _parse_vec2(raw_rally[eid_key], Vector2.ZERO)
+	for eid_key: Variant in (st_block.get("factory_progress", {}) as Dictionary).keys():
+		robot_stations._factory_progress[int(eid_key)] = float((st_block["factory_progress"] as Dictionary)[eid_key])
+	for eid_key: Variant in (st_block.get("factory_paid", {}) as Dictionary).keys():
+		robot_stations._factory_paid[int(eid_key)] = bool((st_block["factory_paid"] as Dictionary)[eid_key])
+	for eid_key: Variant in (st_block.get("factory_alt_idx", {}) as Dictionary).keys():
+		robot_stations._factory_alt_idx[int(eid_key)] = int((st_block["factory_alt_idx"] as Dictionary)[eid_key])
+	for eid_key: Variant in (st_block.get("factory_target_unit", {}) as Dictionary).keys():
+		robot_stations._factory_target_unit[int(eid_key)] = str((st_block["factory_target_unit"] as Dictionary)[eid_key])
+	for eid_key: Variant in (st_block.get("upgrade_progress", {}) as Dictionary).keys():
+		var up: Dictionary = ((st_block["upgrade_progress"] as Dictionary)[eid_key] as Dictionary).duplicate(true)
+		up["unit_id"] = int(up.get("unit_id", -1))
+		up["timer"] = float(up.get("timer", 0.0))
+		robot_stations._upgrade_progress[int(eid_key)] = up
+
+	# Restore EnemyManager
+	enemy_manager.reset()
+	var e_block: Dictionary = state.get("enemies", {}) as Dictionary
+	enemy_manager._next_enemy_uid = int(e_block.get("next_enemy_uid", 1))
+	for e_var: Variant in (e_block.get("items", []) as Array):
+		var ec: Dictionary = (e_var as Dictionary).duplicate(true)
+		ec["uid"] = int(ec.get("uid", 1))
+		ec["layer"] = int(ec.get("layer", 1))
+		ec["target_eid"] = int(ec.get("target_eid", -1))
+		ec["position"] = _parse_vec2(ec.get("position", [0.0, 0.0]), Vector2.ZERO)
+		enemy_manager.enemies.append(ec)
+
+	# Restore ProjectileManager
+	projectile_manager.reset()
+	var p_block: Dictionary = state.get("projectiles", {}) as Dictionary
+	projectile_manager._next_proj_uid = int(p_block.get("next_proj_uid", 1))
+	for p_var: Variant in (p_block.get("items", []) as Array):
+		var pc: Dictionary = (p_var as Dictionary).duplicate(true)
+		pc["uid"] = int(pc.get("uid", 1))
+		pc["target_layer"] = int(pc.get("target_layer", 0))
+		pc["target_eid"] = int(pc.get("target_eid", -1))
+		pc["target_enemy_uid"] = int(pc.get("target_enemy_uid", -1))
+		pc["position"] = _parse_vec2(pc.get("position", [0.0, 0.0]), Vector2.ZERO)
+		pc["target_pos"] = _parse_vec2(pc.get("target_pos", [0.0, 0.0]), Vector2.ZERO)
+		projectile_manager.projectiles.append(pc)
+
+	# Restore DefenseBlocks
+	defense_blocks.reset()
+	var db_block: Dictionary = state.get("defense_blocks", {}) as Dictionary
+	var raw_burn: Dictionary = db_block.get("burning_entities", {}) as Dictionary
+	for eid_key: Variant in raw_burn.keys():
+		defense_blocks.burning_entities[int(eid_key)] = (raw_burn[eid_key] as Dictionary).duplicate(true)
+	var raw_shields: Dictionary = db_block.get("shields", {}) as Dictionary
+	for eid_key: Variant in raw_shields.keys():
+		defense_blocks.shields[int(eid_key)] = (raw_shields[eid_key] as Dictionary).duplicate(true)
+
+	_state_imported = true
+
+
+func _dict_int_keys_to_str(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k_var: Variant in d.keys():
+		var val: Variant = d[k_var]
+		out[str(int(k_var))] = (val as Dictionary).duplicate(true) if val is Dictionary else val
+	return out
+
+
+func _parse_vec2i(raw: Variant, fallback: Vector2i) -> Vector2i:
+	if raw is Vector2i:
+		return raw as Vector2i
+	if raw is Array:
+		var a: Array = raw as Array
+		if a.size() >= 2:
+			return Vector2i(int(a[0]), int(a[1]))
+	return fallback
+
+
+func _parse_vec2(raw: Variant, fallback: Vector2) -> Vector2:
+	if raw is Vector2:
+		return raw as Vector2
+	if raw is Array:
+		var a: Array = raw as Array
+		if a.size() >= 2:
+			return Vector2(float(a[0]), float(a[1]))
+	return fallback
 
 
 func _read_json_file(path: String) -> Variant:

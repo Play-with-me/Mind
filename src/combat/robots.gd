@@ -589,15 +589,7 @@ func _can_ground_unit_stand_at(world: SimWorld, pos_px: Vector2, defense_blocks:
 
 
 func _is_tile_gravel(world: SimWorld, tile: Vector2i) -> bool:
-	if world.grid.has_method("is_gravel_tile"):
-		return bool(world.grid.call("is_gravel_tile", tile))
-	var gravel_prop: Variant = world.grid.get("gravel")
-	if gravel_prop is PackedByteArray:
-		var arr: PackedByteArray = gravel_prop as PackedByteArray
-		var idx: int = world.grid.idx(tile)
-		if idx >= 0 and idx < arr.size():
-			return arr[idx] == 1
-	return false
+	return world.grid.is_gravel_road(tile)
 
 
 func _drain_battery(u: Dictionary, dt: float) -> void:
