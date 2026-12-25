@@ -21,8 +21,13 @@ func load_from_combat_data(combat_json: Dictionary) -> void:
 		var bid: String = str(t.get("building_id", ""))
 		if bid.is_empty() or bool(t.get("is_ammo_relay", false)):
 			continue
-		turret_defs[bid] = t
-		var ammo_opts: Array = t.get("ammo_options", []) as Array
+		var norm_t: Dictionary = t.duplicate(true)
+		var norm_layers: Array[int] = []
+		for l_var: Variant in (norm_t.get("target_layers", [1]) as Array):
+			norm_layers.append(int(l_var))
+		norm_t["target_layers"] = norm_layers
+		turret_defs[bid] = norm_t
+		var ammo_opts: Array = norm_t.get("ammo_options", []) as Array
 		for a_var: Variant in ammo_opts:
 			var a: Dictionary = a_var as Dictionary
 			var aid: String = str(a.get("ammo_id", ""))
@@ -97,9 +102,6 @@ func step_tick(
 	for eid: int in stale_eids:
 		_turret_state.erase(eid)
 
-	var power_summary: Dictionary = world.get_power_summary()
-	var power_eff: float = clampf(float(power_summary.get("efficiency", 1.0)), 0.0, 1.0)
-
 	for eid_var: Variant in world.entities.keys():
 		var eid: int = int(eid_var)
 		var ent: Dictionary = world.entities[eid] as Dictionary
@@ -115,10 +117,11 @@ func step_tick(
 		var cd: float = maxf(0.0, float(st["cooldown_s"]) - dt)
 		st["cooldown_s"] = cd
 
-		# 1. Check Power Requirement (W1/W3/W4/W5 require 0 power; W6/W7/W8/W9 use grid)
+		# 1. Check Per-Entity Power Requirement (supports D4 Diode sub-grid isolation)
 		var needs_power: bool = int(tdef.get("power_kw", 0)) < 0 or bool(bdef.get("requires_power", false))
 		var speed_mult: float = 1.0
 		if needs_power:
+			var power_eff: float = world.get_entity_power_efficiency(eid)
 			if power_eff <= 0.01:
 				world.set_building_warning(eid, "NO_POWER", true)
 				continue
@@ -337,7 +340,12 @@ func _find_nearest_enemy(
 		if float(e.get("hp", 0.0)) <= 0.0:
 			continue
 		var layer_val: int = int(e.get("layer", 1))
-		if not target_layers.has(layer_val):
+		var layer_ok: bool = false
+		for l_var: Variant in target_layers:
+			if int(l_var) == layer_val:
+				layer_ok = true
+				break
+		if not layer_ok:
 			continue
 		var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
 		var d_sq: float = center_px.distance_squared_to(pos)

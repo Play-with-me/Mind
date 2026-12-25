@@ -100,3 +100,7 @@
 - **[Save/Load & Gravel Hook Sync · Completed]:**
   - Cập nhật `src/combat/robots.gd` (`_is_tile_gravel`): gọi trực tiếp `world.grid.is_gravel_road(tile)` cho đơn vị bộ binh `affected_by_gravel == true` (`1.25x`).
   - Cập nhật `src/combat/combat_system.gd`: triển khai đầy đủ `export_state() -> Dictionary` và `import_state(state: Dictionary) -> void` đồng bộ với `SimSaveLoad` (lưu/khôi phục `game_result`, `WaveManager`, `RobotManager`, `RobotStations`, `EnemyManager`, `ProjectileManager`, `DefenseBlocks`, kèm cờ `_state_imported` tránh ghi đè khi nạp vào `CombatSystem` mới).
+- **[QA-B02 Fix & Full JSON Float-vs-Int Audit · Completed]:**
+  - `src/combat/robots.gd`: chuẩn hóa `target_layers` thành `Array[int]` trong `load_from_robots_json()` và thay `.has(int(...))` bằng vòng lặp so sánh `int(l_var) == layer_val` trong `_find_nearest_enemy()` (khớp chuẩn `src/combat/turrets.gd`).
+  - Đã kiểm toán toàn bộ `src/combat/` (`turrets.gd`, `enemies.gd`, `waves.gd`, `defense_blocks.gd`, `projectiles.gd`, `ammo_relay.gd`, `robot_stations.gd`, `flow_field.gd`): `turrets.gd` đã có bản sửa chuẩn `QA-B01`; các file còn lại không có lỗi `.has()` trên mảng số parse từ JSON.
+  - `src/combat/combat_system.gd`: bổ sung helper `get_friendly_vision_sources() -> Array[Dictionary]` trả về `{ "tile": Vector2i, "radius": int }` cho các robot phe mình còn sống.

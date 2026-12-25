@@ -205,6 +205,19 @@ func get_turrets_snapshot() -> Array[Dictionary]:
 	return turret_manager.get_turrets_snapshot()
 
 
+func get_friendly_vision_sources() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for u_var: Variant in robot_manager.units.values():
+		var u: Dictionary = u_var as Dictionary
+		if float(u.get("hp", 0.0)) <= 0.0:
+			continue
+		var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+		var tile := Vector2i(int(floor(pos.x / SimWorld.TILE_SIZE)), int(floor(pos.y / SimWorld.TILE_SIZE)))
+		var radius: int = maxi(5, int(ceil(float(u.get("range_tiles", 5.0)))))
+		out.append({ "tile": tile, "radius": radius })
+	return out
+
+
 func damage_entity(
 	world: SimWorld,
 	entity_id: int,

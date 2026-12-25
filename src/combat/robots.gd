@@ -19,7 +19,12 @@ func load_from_robots_json(robots_json: Dictionary) -> void:
 		var u: Dictionary = u_var as Dictionary
 		var uid: String = str(u.get("unit_id", ""))
 		if not uid.is_empty():
-			unit_defs[uid] = u
+			var norm_u: Dictionary = u.duplicate(true)
+			var norm_layers: Array[int] = []
+			for l_var: Variant in (norm_u.get("target_layers", [1]) as Array):
+				norm_layers.append(int(l_var))
+			norm_u["target_layers"] = norm_layers
+			unit_defs[uid] = norm_u
 
 
 func reset() -> void:
@@ -648,7 +653,13 @@ func _find_nearest_enemy(enemies: Array[Dictionary], from_pos: Vector2, range_px
 	for e: Dictionary in enemies:
 		if float(e.get("hp", 0.0)) <= 0.0:
 			continue
-		if not target_layers.has(int(e.get("layer", 1))):
+		var layer_val: int = int(e.get("layer", 1))
+		var layer_ok: bool = false
+		for l_var: Variant in target_layers:
+			if int(l_var) == layer_val:
+				layer_ok = true
+				break
+		if not layer_ok:
 			continue
 		var d_sq: float = from_pos.distance_squared_to(e.get("position", Vector2.ZERO) as Vector2)
 		if d_sq <= best_dist_sq:
