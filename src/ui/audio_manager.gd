@@ -42,6 +42,32 @@ func _ready() -> void:
 	_ensure_initialized()
 
 
+func _exit_tree() -> void:
+	cleanup_audio()
+
+
+func cleanup_audio() -> void:
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	_bgm_tween = null
+	for p: AudioStreamPlayer in _global_pool:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	for p2d: AudioStreamPlayer2D in _spatial_pool:
+		if is_instance_valid(p2d):
+			p2d.stop()
+			p2d.stream = null
+	if _bgm_a != null and is_instance_valid(_bgm_a):
+		_bgm_a.stop()
+		_bgm_a.stream = null
+	if _bgm_b != null and is_instance_valid(_bgm_b):
+		_bgm_b.stop()
+		_bgm_b.stream = null
+	_pool_tags.clear()
+	_streams_cache.clear()
+
+
 func _ensure_initialized() -> void:
 	if _initialized:
 		return

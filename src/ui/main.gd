@@ -62,6 +62,11 @@ func _ready() -> void:
 	_show_main_menu()
 
 
+func _exit_tree() -> void:
+	if audio != null and is_instance_valid(audio):
+		audio.cleanup_audio()
+
+
 func _process(delta: float) -> void:
 	if not _game_active or world == null:
 		return
@@ -126,12 +131,13 @@ func continue_saved_game() -> void:
 
 	var loaded_ok: bool = false
 	if world.has_method("load_game"):
-		loaded_ok = bool(world.call("load_game", SAVE_PATH))
+		loaded_ok = (int(world.call("load_game", SAVE_PATH)) == OK)
 	if not loaded_ok:
 		start_new_game(false)
 		hud.show_toast("Không thể đọc file lưu — đã khởi tạo màn mới", COL_ERR)
 		return
 
+	_is_sandbox = bool(world.get("sandbox_mode"))
 	_bind_world_to_subsystems()
 	_set_gameplay_ui_visible(true)
 	_main_menu.visible = false
@@ -151,8 +157,8 @@ func save_current_game() -> void:
 	if world == null:
 		return
 	if world.has_method("save_game"):
-		var ok: bool = bool(world.call("save_game", SAVE_PATH))
-		if ok:
+		var err: int = int(world.call("save_game", SAVE_PATH))
+		if err == OK:
 			hud.show_toast("Đã lưu game thành công!", COL_OK)
 			audio.play_sfx("ui_click")
 			return
