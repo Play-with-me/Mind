@@ -44,6 +44,8 @@ var belts: SimBelts = SimBelts.new()
 var fluids: SimFluids = SimFluids.new()
 var extractors: SimExtractors = SimExtractors.new()
 var crafters: SimCrafters = SimCrafters.new()
+var generators: SimGenerators = SimGenerators.new()
+var power_grid: SimPowerGrid = SimPowerGrid.new()
 
 var core_entity_id: int = -1
 var core_origin: Vector2i = Vector2i.ZERO
@@ -173,6 +175,8 @@ func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> voi
 	fluids.reset()
 	extractors.reset()
 	crafters.reset()
+	generators.reset()
+	power_grid.reset()
 
 	# Auto-reveal and auto-unlock all tech nodes enabled by default
 	for tid_var: Variant in tech_nodes_by_id.keys():
@@ -218,6 +222,8 @@ func step_tick() -> void:
 	tick_count += 1
 	var world_bounds_px: Vector2 = Vector2(float(grid.width) * TILE_SIZE, float(grid.height) * TILE_SIZE)
 	drone.step(SIM_DT, world_bounds_px, self)
+	generators.step_tick(self, SIM_DT)
+	power_grid.step_tick(self, SIM_DT)
 	extractors.step_tick(self, SIM_DT)
 	belts.step_tick(self, SIM_DT)
 	fluids.step_tick(self, SIM_DT)
@@ -381,6 +387,8 @@ func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
 	fluids.on_entity_removed(eid)
 	extractors.on_entity_removed(eid)
 	crafters.on_entity_removed(eid)
+	generators.on_entity_removed(eid)
+	power_grid.on_entity_removed(eid)
 	entities.erase(eid)
 	building_warnings.erase(eid)
 
@@ -391,6 +399,26 @@ func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
 		if refund > 0:
 			core_try_insert(res_id, refund)
 
+	_recompute_core_capacity()
+	return true
+
+
+func destroy_entity(eid: int) -> bool:
+	if eid == -1 or eid == core_entity_id or not entities.has(eid):
+		return false
+	var ent: Dictionary = entities[eid] as Dictionary
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	var layer: int = int(ent.get("layer", Layer.LAYER_GROUND))
+	grid.clear_entity_rect(origin, size, layer, eid)
+	belts.on_entity_removed(eid)
+	fluids.on_entity_removed(eid)
+	extractors.on_entity_removed(eid)
+	crafters.on_entity_removed(eid)
+	generators.on_entity_removed(eid)
+	power_grid.on_entity_removed(eid)
+	entities.erase(eid)
+	building_warnings.erase(eid)
 	_recompute_core_capacity()
 	return true
 
@@ -429,6 +457,7 @@ func set_building_mode(entity_id: int, mode: String, filter_resource_id: String 
 	ent["mode"] = mode
 	ent["filter_resource_id"] = filter_resource_id
 	belts.splitter_rr.erase(entity_id)
+	power_grid.mark_dirty()
 	return true
 
 
@@ -586,6 +615,14 @@ func get_fluid_snapshot() -> Dictionary:
 	return fluids.get_fluid_snapshot()
 
 
+func get_power_links_snapshot() -> Array[Dictionary]:
+	return power_grid.get_power_links_snapshot()
+
+
+func set_power_summary(summary: Dictionary) -> void:
+	_power_summary = summary.duplicate()
+
+
 func get_entity_power_efficiency(eid: int) -> float:
 	if entities.has(eid):
 		var ent: Dictionary = entities[eid] as Dictionary
@@ -623,6 +660,8 @@ func get_entity_status_snapshot(eid: int) -> Dictionary:
 		"warnings": get_building_warnings(eid),
 		"input_buffer": (ent.get("input_buffer", {}) as Dictionary).duplicate(),
 		"output_buffer": (ent.get("output_buffer", {}) as Dictionary).duplicate(),
+		"power_efficiency": float(ent.get("power_efficiency", 0.0)),
+		"overheat_countdown": float(ent.get("overheat_countdown", 0.0)),
 	}
 
 
@@ -648,6 +687,8 @@ func _create_entity(building_id: String, origin: Vector2i, dir: int) -> int:
 	var max_hp: float = float(def.get("hp", def.get("max_hp", 100.0)))
 	var default_recipe: String = SimPorts.find_default_recipe_id(self, building_id)
 
+	var default_mode: String = "diode" if building_id == "D4" else ""
+
 	entities[eid] = {
 		"entity_id": eid,
 		"building_id": building_id,
@@ -659,18 +700,23 @@ func _create_entity(building_id: String, origin: Vector2i, dir: int) -> int:
 		"max_hp": max_hp,
 		"vision_radius": vision_r,
 		"recipe_id": default_recipe,
-		"mode": "",
+		"mode": default_mode,
 		"filter_resource_id": "",
 		"is_crafting": false,
 		"craft_progress": 0.0,
 		"work_progress": 0.0,
 		"fuel_energy": 0.0,
+		"active_power_kw": 0.0,
+		"stored_kj": 0.0,
+		"power_efficiency": 0.0,
+		"overheat_countdown": float(def.get("overheat_explode_s", 0.0)),
 		"output_fill_ratios": [] as Array[float],
 		"input_buffer": {},
 		"output_buffer": {},
 	}
 	building_warnings[eid] = [] as Array[String]
 	grid.set_entity_rect(origin, size, layer, eid)
+	power_grid.mark_dirty()
 	return eid
 
 

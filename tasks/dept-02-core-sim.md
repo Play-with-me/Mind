@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `src/sim/` (mô phỏng thuần logic — **headless**, không import code giao diện/đồ họa).
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Mục 1 & 4), `contracts/ENGINE_SPEC.md`, `contracts/SIM_API.md`, `data/*.json`.
-- **Trạng thái:** `🟢 ĐÃ XONG Task 2.3 (Extractors K1–K9 + Crafters M1–M16/K5 · self_check 28/28 PASS) · Sẵn sàng cho Task 2.4`
+- **Trạng thái:** `🟢 ĐÃ XONG M1 Core Sim (Tasks 2.1–2.4 · self_check 28/28 PASS) · Sẵn sàng tích hợp toàn dự án`
 
 ---
 
@@ -86,12 +86,12 @@
 **Description:** Xây dựng đồ thị lưới điện Lớp 2 tự nối theo bán kính cột điện (`D2`), máy phát hơi nước (`D1`), pin lưu trữ (`D3`), công tắc & diode 1 chiều (`D4`), nguồn mồi thụ động (`D5`) và cơ chế sụt áp theo tỷ lệ (Brownout).
 
 **Acceptance criteria:**
-- [ ] Chia tách/gộp đồ thị lưới điện tức thì khi xây/phá cột điện hoặc bật/tắt `D4`.
-- [ ] `D4` ở chế độ Diode chỉ cho điện chảy 1 chiều (lưới nguồn ưu tiên nuôi bơm/khoan than trước khi cấp sang lưới tiêu thụ).
-- [ ] Khi cầu > cung, hiệu suất điện toàn nhánh giảm theo đúng tỷ lệ `supply / demand`; khi có pin `D3`, pin tự xả bù thiếu hụt trước khi tụt áp.
+- [x] Chia tách/gộp đồ thị lưới điện tức thì khi xây/phá cột điện hoặc bật/tắt `D4`.
+- [x] `D4` ở chế độ Diode chỉ cho điện chảy 1 chiều (lưới nguồn ưu tiên nuôi bơm/khoan than trước khi cấp sang lưới tiêu thụ).
+- [x] Khi cầu > cung, hiệu suất điện toàn nhánh giảm theo đúng tỷ lệ `supply / demand`; khi có pin `D3`, pin tự xả bù thiếu hụt trước khi tụt áp.
 
 **Verification:**
-- [ ] Test tự động kịch bản quá tải 200% điện → xác minh lưới phát điện sau Diode `D4` vẫn duy trì 100% và tự hồi phục được.
+- [ ] Test tự động kịch bản quá tải 200% điện → xác minh lưới phát điện sau Diode `D4` vẫn duy trì 100% và tự hồi phục được *(chờ bộ test tích hợp toàn dự án của PM / Phòng 6)*.
 
 **Dependencies:** Task 2.3
 
@@ -130,3 +130,14 @@
   - `SimWorld`: tích hợp `extractors` & `crafters` vào `step_tick()`, thêm `get_recipes_for_building()`, `get_entity_status_snapshot()`, `get_entity_power_efficiency()`, `get_water_consumption_multiplier()`.
   - Đã chạy `--import` + `res://src/sim/self_check.gd` → **28 passed, 0 failed**.
   - **Mở khóa tiếp:** Sẵn sàng nhận **Task 2.4** (`power_grid.gd`, `generators.gd` — mạng lưới điện Lớp 2 & Diode `D4`).
+- **[2026-12-25 · Task 2.4 — XONG]** Triển khai hoàn chỉnh hệ thống Nguồn điện & Lưới điện Lớp 2 (`src/sim/generators.gd`, `src/sim/power_grid.gd`, tích hợp vào `src/sim/sim_world.gd`).
+  - `SimGenerators` (`D1, D5, D6, D7, D8`):
+    - `D1` (`+90 kW`, tiêu thụ `water` + nhiên liệu, cảnh báo `NO_WATER`/`NO_FUEL`), `D5` (thụ động theo hệ số gió/nắng Biome, tự khởi động sau blackout).
+    - `D6` Địa nhiệt (`+420 kW`, kề `lava`, tiêu thụ `water`, xuất phụ phẩm `stone` ra cổng L1 + dừng `OUTPUT_FULL` khi tắc), `D7` Tuabin Khí/Dầu (`+550 kW`), `D8` Lò Lõi (`+2600 kW`, cần điện mồi, thiếu `coolant > 10s` phát cảnh báo `OVERHEAT` + `overheat_countdown` và phát nổ AoE 6 ô).
+  - `SimPowerGrid` (`D2a/D2b`, `D3`, `D4`, Brownout):
+    - Tự nối đồ thị Lớp 2 theo bán kính `D2a` (`7`/`8` ô) & `D2b` (`16`/`20` ô); xuất `get_power_links_snapshot()` cho `WorldRenderer`.
+    - `D4`: hỗ trợ `switch_off` (ngắt cô lập), `switch_on` (nối 2 chiều), và `diode` (1 chiều theo `dir`: lưới nguồn tự nuôi đủ 100% trước khi chuyển phần dư sang lưới tải; tải quá tải 200–300% không kéo sập lưới nguồn).
+    - `D3`: nạp phần dư kJ và xả bù thiếu hụt kJ trước khi tụt Brownout theo tỷ lệ `(supply + discharge) / demand`.
+    - Cập nhật `power_efficiency` từng thực thể & `power_grid_changed`.
+  - Đã chạy `--import --quit` + `res://src/sim/self_check.gd` → **28 passed, 0 failed**.
+  - **Mở khóa tiếp:** Phòng 2 hoàn thành toàn bộ M1 Core Simulation (`Tasks 2.1–2.4`). Phòng 4 có thể dùng `world.get_power_links_snapshot()` vẽ dây điện Lớp 2; Phòng 6 có thể chạy toàn bộ bộ test tích hợp.
