@@ -66,11 +66,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
-		if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE:
-			close_panel()
-			var vp: Viewport = get_viewport()
-			if vp != null:
-				vp.set_input_as_handled()
+		if kev.pressed and not kev.echo:
+			var search_focused: bool = (_db_search_edit != null and _db_search_edit.has_focus())
+			if kev.keycode == KEY_ESCAPE or (kev.keycode == KEY_T and not search_focused):
+				close_panel()
+				var vp: Viewport = get_viewport()
+				if vp != null:
+					vp.set_input_as_handled()
 
 
 func set_world(p_world: SimWorld) -> void:

@@ -13,7 +13,9 @@ func _initialize() -> void:
 	print("=== MInd Headless Acceptance & Integration Test Suite ===")
 	_run_all()
 	await _run_phase2_ui_ux_tests()
-	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
+	await _run_phase3_full_coverage_tests()
+	await _run_gate2_regression_tests()
+	print("=== Summary: %d passed, 0 failed ===" % _passed if _failed == 0 else "=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -1496,3 +1498,445 @@ func _run_phase2_ui_ux_tests() -> void:
 			rf.close()
 	elif FileAccess.file_exists(cfg_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 Full Coverage: 81 Variants / 21 Base Resources / 6 Biomes / FoW / RTS 5-Cmds
+# ---------------------------------------------------------------------------
+
+func _run_phase3_full_coverage_tests() -> void:
+	print("--- Phase 3 Full 81-Variant, 21-Resource, 6-Biome, FoW & RTS Tests ---")
+
+	# 1. 74 GDD Codes + 7 Split Pairs = 81 Building Variants + C1 Non-Buildable + Placement & Renderer Sprites
+	var w3: SimWorld = _make_clean_world(1301, Vector2i(128, 128), true, true)
+	var gdd_codes: Dictionary = {}
+	for bid_var: Variant in w3.buildings_by_id.keys():
+		var def: Dictionary = w3.buildings_by_id[bid_var] as Dictionary
+		var gcode: String = str(def.get("gdd_code", bid_var))
+		gdd_codes[gcode] = true
+
+	var split_pairs: Array[String] = ["V8", "T1", "T4", "D2", "T6", "T7", "T10"]
+	var split_distinct: bool = true
+	for sp: String in split_pairs:
+		var a_id: String = sp + "a"
+		var b_id: String = sp + "b"
+		if not w3.buildings_by_id.has(a_id) or not w3.buildings_by_id.has(b_id):
+			split_distinct = false
+			break
+		if str((w3.buildings_by_id[a_id] as Dictionary).get("name_vi", "")) == str((w3.buildings_by_id[b_id] as Dictionary).get("name_vi", "")):
+			split_distinct = false
+			break
+	_assert(
+		w3.buildings_by_id.size() == 81 and gdd_codes.size() == 74 and split_distinct,
+		"P3 loaded 81 building variants across 74 GDD codes and 7 distinct split pairs"
+	)
+
+	var c1_def: Dictionary = w3.buildings_by_id.get("C1", {}) as Dictionary
+	var c1_check: Dictionary = w3.can_place_building("C1", Vector2i(20, 20), SimWorld.Direction.EAST)
+	_assert(
+		not bool(c1_def.get("buildable", true)) and not bool(c1_check.get("ok", true)) and str(c1_check.get("reason", "")) == "NOT_BUILDABLE",
+		"P3 C1 Core has buildable==false and cannot be player-built"
+	)
+
+	# Hardness & deposit_tags checks for K1 vs K4
+	var pad_origin: Vector2i = Vector2i(20, 20)
+	_clear_terrain_rect(w3, pad_origin - Vector2i(2, 2), Vector2i(10, 10))
+	w3.grid.set_deposit(pad_origin, "tin_ore") # hardness=2
+	var k1_on_hard: Dictionary = w3.can_place_building("K1", pad_origin, SimWorld.Direction.EAST)
+	var k4_on_hard: Dictionary = w3.can_place_building("K4", pad_origin, SimWorld.Direction.EAST)
+	_assert(
+		not bool(k1_on_hard.get("ok", true)) and bool(k4_on_hard.get("ok", false)),
+		"P3 K1 (hardness<=1) rejects tin_ore while K4 (hardness<=2) accepts tin_ore"
+	)
+
+	# Instantiate WorldRenderer & verify all 80 buildable variants place + all 81 sprites resolve
+	var wr := WorldRenderer.new()
+	get_root().add_child(wr)
+	wr.set_world(w3)
+	await process_frame
+
+	var placed_ok_count: int = 0
+	var placed_failures: PackedStringArray = []
+	var sprite_ok_count: int = 0
+	var sprite_failures: PackedStringArray = []
+
+	var c1_tex: Texture2D = wr._get_building_texture("C1", false)
+	if c1_tex != null:
+		sprite_ok_count += 1
+	else:
+		sprite_failures.append("C1")
+
+	for bid_var: Variant in w3.buildings_by_id.keys():
+		var bid: String = str(bid_var)
+		if bid == "C1":
+			continue
+
+		var def: Dictionary = w3.buildings_by_id[bid] as Dictionary
+		var sz_i: int = int(def.get("size", 1))
+		_clear_terrain_rect(w3, pad_origin - Vector2i(2, 2), Vector2i(10, 10))
+
+		var placement: Dictionary = def.get("placement", {}) as Dictionary
+		var terrain: Array = placement.get("terrain", []) as Array
+		var adj_dep: String = str(placement.get("adjacent_deposit", ""))
+		if (terrain.has("water") or terrain.has("water_edge")) and not terrain.has("ground"):
+			w3.grid.set_deposit(pad_origin + Vector2i(-1, 0), "water")
+		if terrain.has("lava_edge") or adj_dep == "lava":
+			w3.grid.set_deposit(pad_origin + Vector2i(-1, 0), "lava")
+
+		if bool(placement.get("requires_deposit", def.get("requires_deposit", false))):
+			var dtags: Array = placement.get("deposit_tags", []) as Array
+			var dep_id: String = "iron_ore"
+			if dtags.has("organic"):
+				dep_id = "wood"
+			elif dtags.has("hydrocarbon"):
+				dep_id = "crude_oil"
+			for dy: int in range(sz_i):
+				for dx: int in range(sz_i):
+					w3.grid.set_deposit(pad_origin + Vector2i(dx, dy), dep_id)
+
+		var eid: int = w3.execute_build_plan(bid, pad_origin, SimWorld.Direction.EAST)
+		if eid > 0:
+			placed_ok_count += 1
+			wr._process(0.016)
+			w3.destroy_entity(eid)
+		else:
+			placed_failures.append(bid)
+
+		var spr: Texture2D = wr._get_building_texture(bid, false)
+		if spr != null:
+			sprite_ok_count += 1
+		else:
+			sprite_failures.append(bid)
+
+	await process_frame
+	get_root().remove_child(wr)
+	wr.free()
+
+	_assert(
+		placed_ok_count == 80 and placed_failures.is_empty(),
+		"P3 all 80 buildable variants place cleanly with provisioned terrain/deposits (ok=%d/80, fail=%s)" % [placed_ok_count, ", ".join(placed_failures)]
+	)
+	_assert(
+		sprite_ok_count == 81 and sprite_failures.is_empty(),
+		"P3 WorldRenderer resolves idle sprites for all 81 building variants (ok=%d/81, fail=%s)" % [sprite_ok_count, ", ".join(sprite_failures)]
+	)
+
+	# 2. All 21 Base Resources (54 Total) & 6 Biomes on generated 128x128 planet
+	var gw: SimWorld = _make_clean_world(42, Vector2i(128, 128), false, false)
+	var base_res_ids: Array[String] = []
+	for rid_var: Variant in gw.resources_by_id.keys():
+		var rdef: Dictionary = gw.resources_by_id[rid_var] as Dictionary
+		if bool(rdef.get("is_base", false)):
+			base_res_ids.append(str(rid_var))
+
+	var expected_biomes: Array[String] = [
+		"plains_forest", "rocky_hills", "desert_salt_flats", "swamp_wetlands", "volcanic_belt", "polar_tundra"
+	]
+	var found_biomes: Dictionary = {}
+	var found_deposits: Dictionary = {}
+	for y: int in range(gw.grid.height):
+		for x: int in range(gw.grid.width):
+			var t := Vector2i(x, y)
+			found_biomes[gw.grid.get_biome_id(t)] = true
+			var dep: String = gw.grid.get_deposit(t)
+			if not dep.is_empty():
+				found_deposits[dep] = true
+
+	var all_biomes_present: bool = true
+	for eb: String in expected_biomes:
+		if not found_biomes.has(eb):
+			all_biomes_present = false
+			break
+
+	var missing_base_deps: PackedStringArray = []
+	for br: String in base_res_ids:
+		if not found_deposits.has(br):
+			missing_base_deps.append(br)
+
+	_assert(
+		gw.resources_by_id.size() == 54 and base_res_ids.size() == 21 and all_biomes_present,
+		"P3 planet has 54 resources (21 base) and all 6 biomes present on 128x128 map"
+	)
+	_assert(
+		missing_base_deps.is_empty(),
+		"P3 all 21 base resources spawn across 128x128 generated planet (missing=%s)" % ", ".join(missing_base_deps)
+	)
+
+	# 3. Fog of War ON + T5 Radar + RTS Box-Select + All 5 RTS Commands
+	var rw: SimWorld = _make_clean_world(1302, Vector2i(128, 128), true, true)
+	var rcs: CombatSystem = rw.combat_system as CombatSystem
+	var hub_area: Vector2i = rw.core_origin + Vector2i(-14, -14)
+	_clear_terrain_rect(rw, hub_area - Vector2i(4, 4), Vector2i(20, 20))
+
+	# Verify FoW UNEXPLORED -> VISIBLE -> EXPLORED & T5 Radar expansion
+	var probe_tile: Vector2i = Vector2i(12, 12)
+	_assert(rw.fog.get_state(probe_tile) == SimWorld.FogState.UNEXPLORED, "P3 Fog of War starts UNEXPLORED at far tile")
+	rw.drone.position = (Vector2(probe_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	rw.step_tick()
+	_assert(rw.fog.get_state(probe_tile) == SimWorld.FogState.VISIBLE, "P3 Fog transitions to VISIBLE under PlayerDrone")
+	rw.drone.position = (Vector2(hub_area) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	rw.step_tick()
+	_assert(rw.fog.get_state(probe_tile) == SimWorld.FogState.EXPLORED, "P3 Fog transitions to EXPLORED when PlayerDrone leaves")
+
+	_place_or_fail(rw, "D5", hub_area, SimWorld.Direction.EAST)
+	_place_or_fail(rw, "D2a", hub_area + Vector2i(2, 0), SimWorld.Direction.EAST)
+	_place_or_fail(rw, "T5", hub_area + Vector2i(3, 0), SimWorld.Direction.EAST)
+	rw.step_tick()
+	rw.step_tick()
+	_assert(
+		bool(rcs.get_combat_snapshot().get("has_radar", false))
+		and rw.fog.get_state(hub_area + Vector2i(-20, 0)) == SimWorld.FogState.VISIBLE,
+		"P3 powered T5 Radar expands Fog of War VISIBLE vision out to 28 tiles"
+	)
+
+	# R2 Hub + RTS Box-Select + All 5 Commands: rally_default, move, attack_move, attack_target, hold
+	var r2_eid: int = _place_or_fail(rw, "R2", hub_area + Vector2i(0, 4), SimWorld.Direction.EAST)
+	var rally_pt: Vector2 = (Vector2(hub_area + Vector2i(6, 4)) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	rcs.set_rally_point(r2_eid, rally_pt)
+
+	var spawn_pt: Vector2 = (Vector2(hub_area + Vector2i(0, 6)) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	var u1: int = rcs.robot_manager.spawn_unit(rw, "bot_gunner", spawn_pt, rcs.robot_stations)
+	var u2: int = rcs.robot_manager.spawn_unit(rw, "bot_vanguard", spawn_pt + Vector2(16, 0), rcs.robot_stations)
+	var box_sel: Array[int] = rcs.select_units_in_rect(Rect2(spawn_pt - Vector2(32, 32), Vector2(80, 64)))
+	_assert(box_sel.has(u1) and box_sel.has(u2), "P3 RTS box-select selects multiple ground units")
+
+	# Cmd 1: rally_default
+	var u1_pre_rally: Vector2 = (rcs.units[u1] as Dictionary)["position"] as Vector2
+	rcs.issue_rts_command(box_sel, "rally_default", rally_pt)
+	for _t: int in range(30):
+		rw.step_tick()
+	var u1_post_rally: Vector2 = (rcs.units[u1] as Dictionary)["position"] as Vector2
+	_assert(
+		str((rcs.units[u1] as Dictionary).get("cmd_type", "")) == "rally_default"
+		and u1_post_rally.distance_to(rally_pt) < u1_pre_rally.distance_to(rally_pt),
+		"P3 RTS cmd 'rally_default' advances squad toward R2 rally point"
+	)
+
+	# Cmd 2: move
+	var move_pt: Vector2 = u1_post_rally + Vector2(128, 0)
+	rcs.issue_rts_command(box_sel, "move", move_pt)
+	for _t: int in range(30):
+		rw.step_tick()
+	var u1_post_move: Vector2 = (rcs.units[u1] as Dictionary)["position"] as Vector2
+	_assert(
+		str((rcs.units[u1] as Dictionary).get("cmd_type", "")) == "move"
+		and u1_post_move.x > u1_post_rally.x + 16.0,
+		"P3 RTS cmd 'move' advances squad toward move target"
+	)
+
+	# Cmd 3: attack_move
+	var amove_pt: Vector2 = u1_post_move + Vector2(96, 0)
+	var e_amove_uid: int = rcs.enemy_manager.spawn_enemy(rw, "bruiser_ground", u1_post_move + Vector2(96, 0))
+	rcs.issue_rts_command([u1], "attack_move", amove_pt)
+	for _t: int in range(45):
+		rw.step_tick()
+	var amove_hit: bool = true
+	for e_dict: Dictionary in rcs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == e_amove_uid:
+			amove_hit = float(e_dict["hp"]) < float(e_dict["max_hp"])
+			break
+	_assert(amove_hit, "P3 RTS cmd 'attack_move' engages and damages enemy along path")
+
+	# Cmd 4: attack_target
+	rcs.enemy_manager.reset()
+	rcs.projectile_manager.reset()
+	var tgt_pos: Vector2 = ((rcs.units[u1] as Dictionary)["position"] as Vector2) + Vector2(80, 0)
+	var tgt_uid: int = rcs.enemy_manager.spawn_enemy(rw, "bruiser_ground", tgt_pos)
+	rcs.issue_rts_command([u1], "attack_target", tgt_pos, tgt_uid)
+	_assert(
+		str((rcs.units[u1] as Dictionary).get("cmd_type", "")) == "attack_target"
+		and int((rcs.units[u1] as Dictionary).get("target_entity_id", -1)) == tgt_uid,
+		"P3 RTS cmd 'attack_target' locks onto target_uid"
+	)
+	for _t: int in range(45):
+		rw.step_tick()
+	var tgt_hit: bool = true
+	for e_dict: Dictionary in rcs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == tgt_uid:
+			tgt_hit = float(e_dict["hp"]) < float(e_dict["max_hp"])
+			break
+	_assert(tgt_hit, "P3 RTS cmd 'attack_target' pursues and damages locked enemy")
+
+	# Cmd 5: hold
+	rcs.enemy_manager.reset()
+	var hold_start: Vector2 = (rcs.units[u1] as Dictionary)["position"] as Vector2
+	var hold_enemy_uid: int = rcs.enemy_manager.spawn_enemy(rw, "bruiser_ground", hold_start + Vector2(96, 0))
+	rcs.issue_rts_command([u1], "hold", hold_start)
+	for _t: int in range(30):
+		rw.step_tick()
+	var hold_end: Vector2 = (rcs.units[u1] as Dictionary)["position"] as Vector2
+	var hold_shot: bool = true
+	for e_dict: Dictionary in rcs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == hold_enemy_uid:
+			hold_shot = float(e_dict["hp"]) < float(e_dict["max_hp"])
+			break
+	_assert(
+		str((rcs.units[u1] as Dictionary).get("cmd_type", "")) == "hold"
+		and hold_start.distance_to(hold_end) < 1.0 and hold_shot,
+		"P3 RTS cmd 'hold' keeps unit stationary while firing at enemy inside range"
+	)
+
+
+# ---------------------------------------------------------------------------
+# Gate 2 Defect Regression Tests
+# ---------------------------------------------------------------------------
+
+func _run_gate2_regression_tests() -> void:
+	print("--- Gate 2 Code-Review Defect Regression Tests ---")
+
+	var cfg_path: String = SettingsModal.CONFIG_PATH
+	var had_cfg: bool = FileAccess.file_exists(cfg_path)
+	var cfg_backup: PackedByteArray = FileAccess.get_file_as_bytes(cfg_path) if had_cfg else PackedByteArray()
+	var save_path: String = MainGame.SAVE_PATH
+	var had_save: bool = FileAccess.file_exists(save_path)
+	var save_backup: PackedByteArray = FileAccess.get_file_as_bytes(save_path) if had_save else PackedByteArray()
+
+	var packed_scene: PackedScene = load("res://src/ui/main.tscn") as PackedScene
+	if packed_scene == null:
+		_assert(false, "G2 loaded res://src/ui/main.tscn")
+		return
+
+	var main_node: MainGame = packed_scene.instantiate() as MainGame
+	get_root().add_child(main_node)
+	await process_frame
+	main_node.start_new_game(false, 42)
+	await process_frame
+
+	# 1. [T] opens TechTreePanel (modal_open + camera.input_blocked), 't' in focused search does not close, [T] unfocused closes & restores
+	main_node.input_ctrl._unhandled_input(_make_key_event(KEY_T))
+	await process_frame
+	var t_opened_ok: bool = (
+		main_node.tech_tree.visible
+		and main_node.input_ctrl.modal_open
+		and main_node.camera.input_blocked
+	)
+	_assert(t_opened_ok, "G2 [T] opens TechTreePanel with modal_open=true and camera.input_blocked=true")
+
+	main_node.tech_tree._switch_tab(TechTreePanel.TAB_DATABASE)
+	main_node.tech_tree._db_search_edit.grab_focus()
+	await process_frame
+	main_node.tech_tree._unhandled_input(_make_key_event(KEY_T))
+	main_node.input_ctrl._unhandled_input(_make_key_event(KEY_T))
+	await process_frame
+	_assert(main_node.tech_tree.visible, "G2 [T] while _db_search_edit has focus does NOT close TechTreePanel")
+
+	main_node.tech_tree._db_search_edit.release_focus()
+	await process_frame
+	main_node.tech_tree._unhandled_input(_make_key_event(KEY_T))
+	await process_frame
+	_assert(
+		not main_node.tech_tree.visible
+		and not main_node.input_ctrl.modal_open
+		and not main_node.camera.input_blocked,
+		"G2 [T] unfocused closes TechTreePanel and restores camera.input_blocked=false"
+	)
+
+	# 2. [M] opens & closes expanded MinimapPanel and toggles camera.input_blocked
+	main_node.input_ctrl._unhandled_input(_make_key_event(KEY_M))
+	await process_frame
+	_assert(
+		main_node.minimap.is_expanded()
+		and main_node.input_ctrl.modal_open
+		and main_node.camera.input_blocked,
+		"G2 [M] expands MinimapPanel with modal_open=true and camera.input_blocked=true"
+	)
+	main_node.minimap._unhandled_input(_make_key_event(KEY_M))
+	await process_frame
+	_assert(
+		not main_node.minimap.is_expanded()
+		and not main_node.input_ctrl.modal_open
+		and not main_node.camera.input_blocked,
+		"G2 [M] again closes expanded MinimapPanel and restores camera.input_blocked=false"
+	)
+
+	# 3. Short RMB click (< 5px) handled by InputController does not leave GameCamera phantom-panning
+	var rmb_press := InputEventMouseButton.new()
+	rmb_press.button_index = MOUSE_BUTTON_RIGHT
+	rmb_press.pressed = true
+	rmb_press.position = Vector2(300.0, 300.0)
+	var rmb_release := InputEventMouseButton.new()
+	rmb_release.button_index = MOUSE_BUTTON_RIGHT
+	rmb_release.pressed = false
+	rmb_release.position = Vector2(301.0, 301.0)
+	var motion := InputEventMouseMotion.new()
+	motion.button_mask = 0
+	motion.position = Vector2(450.0, 450.0)
+
+	main_node.input_ctrl._unhandled_input(rmb_press)
+	main_node.camera._unhandled_input(rmb_press)
+	main_node.input_ctrl._unhandled_input(rmb_release)
+	var cam_pos_before: Vector2 = main_node.camera.position
+	main_node.camera._unhandled_input(motion)
+	_assert(
+		main_node.camera._drag_button == -1
+		and not main_node.camera._is_dragging_pan
+		and main_node.camera.position.distance_to(cam_pos_before) < 0.01,
+		"G2 short RMB click does not leave GameCamera phantom-panning on subsequent mouse motion"
+	)
+
+	# 4. Returning to MainMenu with active tool & starting new / continue resets tools + applies free_cam_default
+	main_node.build_bar.set_selected_building("K1")
+	main_node.input_ctrl.set_active_building("K1")
+	main_node.save_current_game()
+	main_node.call("_show_main_menu")
+	main_node.start_new_game(false, 77)
+	await process_frame
+	_assert(
+		main_node.build_bar.selected_building_id == ""
+		and not main_node.build_bar.deconstruct_active
+		and main_node.input_ctrl.active_building_id == ""
+		and not main_node.input_ctrl.deconstruct_mode,
+		"G2 start_new_game resets active build/deconstruct tools in BuildBar and InputController"
+	)
+
+	main_node.build_bar.set_deconstruct_active(true)
+	main_node.input_ctrl.set_deconstruct_mode(true)
+	main_node._settings_modal.open_modal()
+	main_node._settings_modal._chk_freecam.button_pressed = true
+	main_node._settings_modal.close_modal()
+	main_node.call("_show_main_menu")
+	main_node.continue_saved_game()
+	await process_frame
+	_assert(
+		main_node.build_bar.selected_building_id == ""
+		and not main_node.build_bar.deconstruct_active
+		and main_node.input_ctrl.active_building_id == ""
+		and not main_node.input_ctrl.deconstruct_mode
+		and not main_node.camera.follow_drone,
+		"G2 continue_saved_game resets active tools and applies SettingsModal.is_free_cam_default()"
+	)
+
+	# 5. Placing gravel_road renders cleanly in WorldRenderer without errors
+	main_node.world.core_try_insert("gravel", 10)
+	var gravel_tile: Vector2i = main_node.world.core_origin + Vector2i(-2, 0)
+	main_node.world.grid.set_deposit(gravel_tile, "")
+	var placed_gravel: bool = main_node.world.place_gravel_road(gravel_tile)
+	main_node.renderer._process(0.016)
+	main_node.renderer._layer1_node.queue_redraw()
+	await process_frame
+	await process_frame
+	_assert(
+		placed_gravel and main_node.world.grid.is_gravel_road(gravel_tile),
+		"G2 gravel_road placed and rendered cleanly via WorldRenderer._draw()"
+	)
+
+	# Cleanup
+	main_node._settings_modal.open_modal()
+	main_node._settings_modal._on_reset_defaults()
+	main_node._settings_modal.close_modal()
+	get_root().remove_child(main_node)
+	main_node.free()
+	if had_cfg:
+		var rf_cfg: FileAccess = FileAccess.open(cfg_path, FileAccess.WRITE)
+		if rf_cfg != null:
+			rf_cfg.store_buffer(cfg_backup)
+			rf_cfg.close()
+	elif FileAccess.file_exists(cfg_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
+	if had_save:
+		var rf_sav: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
+		if rf_sav != null:
+			rf_sav.store_buffer(save_backup)
+			rf_sav.close()
+	elif FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))

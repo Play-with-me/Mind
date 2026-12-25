@@ -79,9 +79,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
-		if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE:
-			set_expanded(false)
-			get_viewport().set_input_as_handled()
+		if kev.pressed and not kev.echo:
+			var is_toggle_map: bool = kev.keycode == KEY_M or (InputMap.has_action("toggle_map") and kev.is_action_pressed("toggle_map"))
+			if kev.keycode == KEY_ESCAPE or is_toggle_map:
+				set_expanded(false)
+				var vp: Viewport = get_viewport()
+				if vp != null:
+					vp.set_input_as_handled()
 
 
 func set_world(p_world: SimWorld) -> void:

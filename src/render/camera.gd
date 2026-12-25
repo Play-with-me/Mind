@@ -217,6 +217,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	elif event is InputEventMouseMotion:
 		if _drag_button != -1:
+			if not Input.is_mouse_button_pressed(_drag_button as MouseButton):
+				_drag_button = -1
+				_is_dragging_pan = false
+				return
 			var mm: InputEventMouseMotion = event as InputEventMouseMotion
 			if not _is_dragging_pan:
 				if mm.position.distance_to(_drag_start_screen) >= DRAG_THRESHOLD_PX:

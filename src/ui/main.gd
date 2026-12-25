@@ -165,6 +165,8 @@ func continue_saved_game() -> void:
 	input_ctrl.gameplay_active = true
 	input_ctrl.set_paused(false)
 	hud.set_paused_state(false)
+	if _settings_modal != null and camera != null:
+		camera.set_free_cam(_settings_modal.is_free_cam_default())
 	_sync_hud_freecam_state(not camera.follow_drone)
 	_sync_hud_auto_combat_state(input_ctrl.auto_combat_enabled)
 	_sync_build_bar_orientation()
@@ -220,9 +222,12 @@ func _bind_world_to_subsystems() -> void:
 	tech_tree.close_panel()
 
 	input_ctrl.world = world
-	input_ctrl.active_building_id = ""
-	input_ctrl.deconstruct_mode = false
+	input_ctrl.set_active_building("")
+	input_ctrl.set_deconstruct_mode(false)
+	input_ctrl.pending_rally_r2_eid = -1
 	input_ctrl.selected_unit_ids.clear()
+	build_bar.set_selected_building("")
+	build_bar.set_deconstruct_active(false)
 	overlay.set_selected_units([])
 
 	audio.set_camera(camera)
@@ -424,6 +429,7 @@ func _build_scene_graph() -> void:
 	# Connect InputController signals
 	input_ctrl.pause_toggle_requested.connect(_toggle_tactical_pause)
 	input_ctrl.pause_menu_requested.connect(_toggle_pause_menu)
+	input_ctrl.tech_tree_toggle_requested.connect(_toggle_tech_tree)
 	input_ctrl.minimap_toggle_requested.connect(func() -> void: minimap.toggle_expanded())
 	input_ctrl.freecam_state_changed.connect(_sync_hud_freecam_state)
 	input_ctrl.auto_combat_changed.connect(_sync_hud_auto_combat_state)

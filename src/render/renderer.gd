@@ -696,19 +696,23 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 		return
 	var cull: Rect2 = _get_cull_rect()
 
-	# Gravel roads decal on terrain (if SimGridMap exposes gravel_roads)
-	var gravel_prop: Variant = world.grid.get("gravel_roads")
-	if gravel_prop is Dictionary and not (gravel_prop as Dictionary).is_empty():
+	# Gravel roads decal on terrain (PackedByteArray queried via is_gravel_road)
+	if world.grid != null and world.grid.width > 0 and world.grid.height > 0 and world.grid.gravel_roads.size() == world.grid.width * world.grid.height:
+		var min_tx: int = clampi(int(floor(cull.position.x / TILE_SIZE)), 0, world.grid.width - 1)
+		var max_tx: int = clampi(int(floor(cull.end.x / TILE_SIZE)), 0, world.grid.width - 1)
+		var min_ty: int = clampi(int(floor(cull.position.y / TILE_SIZE)), 0, world.grid.height - 1)
+		var max_ty: int = clampi(int(floor(cull.end.y / TILE_SIZE)), 0, world.grid.height - 1)
 		var g_tex: Texture2D = _load_optional_texture("res://assets/tiles/gravel_road.png")
-		for g_tile_var: Variant in (gravel_prop as Dictionary).keys():
-			var gt: Vector2i = g_tile_var as Vector2i
-			var gr := Rect2(Vector2(gt) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
-			if not gr.intersects(cull) or not _is_tile_explored_or_visible(gt):
-				continue
-			if g_tex != null:
-				canvas.draw_texture_rect(g_tex, gr, false)
-			else:
-				canvas.draw_rect(gr.grow(-4.0), Color("#888E96", 0.72))
+		for ty: int in range(min_ty, max_ty + 1):
+			for tx: int in range(min_tx, max_tx + 1):
+				var gt := Vector2i(tx, ty)
+				if not world.grid.is_gravel_road(gt) or not _is_tile_explored_or_visible(gt):
+					continue
+				var gr := Rect2(Vector2(gt) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
+				if g_tex != null:
+					canvas.draw_texture_rect(g_tex, gr, false)
+				else:
+					canvas.draw_rect(gr.grow(-4.0), Color("#888E96", 0.72))
 
 	for ent_var: Variant in world.entities.values():
 		var ent: Dictionary = ent_var as Dictionary
@@ -1097,8 +1101,8 @@ func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle
 	var t_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_turret.png" % bid)
 	if t_tex != null:
 		var t_size: Vector2 = t_tex.get_size()
-		canvas.draw_set_transform(center, angle + PI * 0.5, Vector2.ONE)
-		canvas.draw_texture(t_tex, -t_size * 0.5)
+		canvas.draw_set_transform(center, angle, Vector2.ONE)
+		canvas.draw_texture_rect(t_tex, Rect2(-t_size * 0.5, t_size), false)
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var dir_v := Vector2(cos(angle), sin(angle))
@@ -1144,10 +1148,21 @@ func _draw_top_gauges_and_warnings(canvas: CanvasItem) -> void:
 				{ "key": "stone", "col": Color("#9AA0A6") },
 			])
 		elif bid == "K2":
-			_draw_multi_gauge_bars(canvas, rect, ent, [
-				{ "key": "primary", "col": Color("#8C5832") },
-				{ "key": "secondary", "col": Color("#E8921F") },
-			])
+			var pfilters: Dictionary = ent.get("port_filters", {}) as Dictionary
+			var p_res: String = str(pfilters.get("out_primary", ""))
+			var s_res: String = str(pfilters.get("out_secondary", ""))
+			var k2_specs: Array[Dictionary] = [
+				{
+					"key": p_res if not p_res.is_empty() else "primary",
+					"col": _get_resource_color(p_res) if not p_res.is_empty() else Color("#8C5832"),
+				},
+			]
+			if s_res != "__none__":
+				k2_specs.append({
+					"key": s_res if not s_res.is_empty() else "secondary",
+					"col": _get_resource_color(s_res) if not s_res.is_empty() else Color("#E8921F"),
+				})
+			_draw_multi_gauge_bars(canvas, rect, ent, k2_specs)
 
 		# Recipe lock indicator (M1, M2, M3, M5, M9, K5) per DESIGN.md §7.3
 		if bool(def.get("supports_recipe_lock", false)):
@@ -1240,6 +1255,7 @@ func _draw_queued_blueprints(canvas: CanvasItem, cull: Rect2) -> void:
 
 func _draw_multi_gauge_bars(canvas: CanvasItem, rect: Rect2, ent: Dictionary, specs: Array[Dictionary]) -> void:
 	var out_buf: Dictionary = ent.get("output_buffer", {}) as Dictionary
+	var fill_ratios: Array = ent.get("output_fill_ratios", []) as Array
 	var max_buf: float = maxf(1.0, float(ent.get("output_capacity", 20.0)))
 	var bar_w: float = 5.0
 	var bar_h: float = 16.0
@@ -1247,7 +1263,7 @@ func _draw_multi_gauge_bars(canvas: CanvasItem, rect: Rect2, ent: Dictionary, sp
 	for i: int in range(specs.size()):
 		var sp: Dictionary = specs[i]
 		var key: String = str(sp["key"])
-		var ratio: float = clampf(float(out_buf.get(key, 0.0)) / max_buf, 0.0, 1.0)
+		var ratio: float = clampf(float(fill_ratios[i]), 0.0, 1.0) if i < fill_ratios.size() else clampf(float(out_buf.get(key, 0.0)) / max_buf, 0.0, 1.0)
 		var r := Rect2(base_pos + Vector2(float(i) * 7.0, 0.0), Vector2(bar_w, bar_h))
 		canvas.draw_rect(r.grow(1.0), COL_OUTLINE)
 		canvas.draw_rect(r, Color("#121821"))
@@ -1372,9 +1388,23 @@ func _draw_power_network(canvas: CanvasItem, cull: Rect2, eff: int) -> void:
 			continue
 		var bid: String = str(ent.get("building_id", ""))
 		var c: Vector2 = rect.get_center()
-		var dir: int = int(ent.get("dir", 0)) % 4
+		var dir: int = posmod(int(ent.get("dir", 0)), 4)
+		var mode_s: String = str(ent.get("mode", "diode"))
+		var is_active_node: bool = (bid != "D4") or (mode_s != "switch_off")
+		var tex: Texture2D = _get_building_texture(bid, is_active_node)
 
-		if bid == "D2a":
+		if tex != null:
+			if bid == "D4":
+				var tint: Color = Color(1.0, 0.55, 0.55, 1.0) if mode_s == "switch_off" else Color.WHITE
+				var rot_rad: float = float(dir) * PI * 0.5 if mode_s == "diode" else 0.0
+				canvas.draw_set_transform(c, rot_rad, Vector2.ONE)
+				canvas.draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false, tint)
+				canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				if mode_s != "diode":
+					canvas.draw_circle(c, 3.5, COL_OK if mode_s == "switch_on" else COL_ERR)
+			else:
+				canvas.draw_texture_rect(tex, rect, false)
+		elif bid == "D2a":
 			# 1x1 Power Pole: single steel post + 2 yellow ceramic insulators
 			canvas.draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), COL_OUTLINE)
 			canvas.draw_rect(Rect2(c - Vector2(4, 4), Vector2(8, 8)), Color("#596573"))
@@ -1390,7 +1420,6 @@ func _draw_power_network(canvas: CanvasItem, cull: Rect2, eff: int) -> void:
 			canvas.draw_arc(c, 12.0, 0.0, TAU, 16, Color(COL_POWER, wire_alpha), 1.5)
 		elif bid == "D4":
 			# 1x1 Switch & One-Way Diode
-			var mode_s: String = str(ent.get("mode", "diode"))
 			canvas.draw_rect(Rect2(c - Vector2(9, 9), Vector2(18, 18)), COL_OUTLINE)
 			var body_c: Color = COL_ERR if mode_s == "switch_off" else Color("#2E3947")
 			canvas.draw_rect(Rect2(c - Vector2(8, 8), Vector2(16, 16)), body_c)
@@ -1579,8 +1608,34 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		canvas.draw_circle(pos, half, Color("#C0392B"))
 		canvas.draw_circle(pos, half * 0.45, Color("#2B1B24"))
 
-	# Projectiles (Layer 2 air pass)
+	# Projectiles & T11 Shield Domes (Layer 2 air pass)
 	if air_pass:
+		if cs is Object:
+			var db_var: Variant = (cs as Object).get("defense_blocks")
+			if db_var is Object:
+				var shields_var: Variant = (db_var as Object).get("shields")
+				if shields_var is Dictionary:
+					for s_eid_var: Variant in (shields_var as Dictionary).keys():
+						var s_eid: int = int(s_eid_var)
+						if not world.entities.has(s_eid):
+							continue
+						var s_ent: Dictionary = world.entities[s_eid] as Dictionary
+						if not _is_entity_revealed(s_ent):
+							continue
+						var sh: Dictionary = (shields_var as Dictionary)[s_eid_var] as Dictionary
+						var sh_hp: float = float(sh.get("hp", 0.0))
+						var sh_max: float = maxf(1.0, float(sh.get("max_hp", 1.0)))
+						var sh_rad: float = float(sh.get("radius_px", 320.0))
+						if sh_hp <= 0.0 or sh_rad <= 0.0:
+							continue
+						var sh_center: Vector2 = _entity_world_rect(s_ent).get_center()
+						var sh_rect := Rect2(sh_center - Vector2(sh_rad, sh_rad), Vector2(sh_rad * 2.0, sh_rad * 2.0))
+						if not sh_rect.intersects(cull):
+							continue
+						var hp_ratio: float = clampf(sh_hp / sh_max, 0.2, 1.0)
+						canvas.draw_circle(sh_center, sh_rad, Color(COL_FLUID, 0.06 * hp_ratio))
+						canvas.draw_arc(sh_center, sh_rad, 0.0, TAU, 40, Color(COL_FLUID, 0.42 * hp_ratio), 1.5)
+
 		var projs: Array = _get_combat_array(cs, "get_projectiles_snapshot", "projectiles")
 		for p_var: Variant in projs:
 			var p: Dictionary = p_var as Dictionary
@@ -1624,7 +1679,11 @@ func _get_combat_array(cs: Variant, method_name: String, prop_name: String) -> A
 # RESOURCE SILHOUETTES & TEXTURE CACHE
 # ==============================================================================
 func _draw_resource_icon(canvas: CanvasItem, center: Vector2, resource_id: String, size_px: float) -> void:
-	var tex: Texture2D = _load_optional_texture("res://assets/icons/resources/%s.png" % resource_id)
+	var tex: Texture2D = null
+	if size_px <= 14.0:
+		tex = _load_optional_texture("res://assets/icons/resources/%s_belt.png" % resource_id)
+	if tex == null:
+		tex = _load_optional_texture("res://assets/icons/resources/%s.png" % resource_id)
 	var half: float = size_px * 0.5
 	if tex != null:
 		canvas.draw_texture_rect(tex, Rect2(center - Vector2(half, half), Vector2(size_px, size_px)), false)

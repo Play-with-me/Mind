@@ -11,6 +11,7 @@ signal minimap_toggle_requested
 signal freecam_state_changed(is_free: bool)
 signal auto_combat_changed(enabled: bool)
 signal quick_slot_requested(slot_index: int)
+signal tech_tree_toggle_requested
 
 const TILE_SIZE: float = 32.0
 const BOX_DRAG_THRESHOLD_PX: float = 6.0
@@ -254,7 +255,9 @@ func _handle_key_press(kev: InputEventKey) -> bool:
 		return true
 
 	if kev.keycode == KEY_T:
-		if tech_tree != null:
+		if not tech_tree_toggle_requested.get_connections().is_empty():
+			tech_tree_toggle_requested.emit()
+		elif tech_tree != null:
 			if tech_tree.visible:
 				tech_tree.close_panel()
 			else:
