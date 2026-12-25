@@ -27,7 +27,7 @@
 - [ ] **D4-1:** Bộ vẽ 3 Lớp + **Fog of War** + Camera Pan/Zoom + đặt khối xoay `R` + Player Drone + khung RTS *(🟢 Đang mở giao việc)*
 - [ ] **D4-2:** Thanh công cụ xây dựng theo 8 nhóm + Cây công nghệ A+B + HUD + Inspector
 - [ ] **D5-3:** Xuất bộ tài sản hình ảnh Pixel Art & âm thanh M1–M3 theo `MANIFEST.json` *(🟢 Đang mở giao việc)*
-- [ ] **D6-1:** Bộ test tự động toàn vẹn `data/*.json` (`validate_data.ps1`) + khung `tests/run_tests.gd` kiểm chứng `SimWorld` *(🟢 Đang mở giao việc)*
+- [x] **D6-1:** Bộ test tự động toàn vẹn `data/*.json` (`validate_data.ps1`) + khung `tests/run_tests.gd` kiểm chứng `SimWorld` *(PASS — validate_data -RunMutationCheck 5/5 RED+GREEN, run_tests.gd syntax clean)*
 - [ ] **D6-2:** Nghiệm thu chơi thử toàn luồng M1 (15 phút đầu → thủ xong sóng 5) & xuất `qa-reports/m1-report.md`
 
 ### Checkpoint 1: Nghiệm thu MVP (M1)
