@@ -121,6 +121,8 @@ var _anim_time: float = 0.0
 # Precomputed power link cache (rebuilt when entity count changes)
 var _cached_power_links: Array[Dictionary] = []
 var _cached_power_entity_count: int = -1
+var _frame_fluid_snap: Dictionary = {}
+var _frame_turret_angles: Dictionary = {}
 
 
 func _ready() -> void:
@@ -172,6 +174,15 @@ func _process(delta: float) -> void:
 		rebuild_terrain_cache()
 	_apply_view_mode_modulation()
 	_update_fog_texture()
+	if world.has_method("get_fluid_snapshot"):
+		_frame_fluid_snap = world.call("get_fluid_snapshot") as Dictionary
+	else:
+		_frame_fluid_snap.clear()
+	_frame_turret_angles.clear()
+	if world.combat_system != null and world.combat_system.has_method("get_turrets_snapshot"):
+		for t_var: Variant in (world.combat_system.call("get_turrets_snapshot") as Array):
+			var t: Dictionary = t_var as Dictionary
+			_frame_turret_angles[int(t.get("entity_id", -1))] = float(t.get("aim_angle", 0.0))
 	_queue_redraw_layers()
 
 
@@ -356,6 +367,18 @@ func _build_biome_tile_stamps() -> Dictionary:
 		var col_b: Color = pal["b"] as Color
 		var acc: Color = pal["accent"] as Color
 		for v: int in range(2):
+			var suffix: String = "a" if v == 0 else "b"
+			var asset_path: String = "res://assets/tiles/biome_%s_%s.png" % [bid, suffix]
+			var tex: Texture2D = _load_optional_texture(asset_path)
+			if tex != null:
+				var tex_img: Image = tex.get_image()
+				if tex_img != null:
+					if tex_img.get_format() != Image.FORMAT_RGBA8:
+						tex_img.convert(Image.FORMAT_RGBA8)
+					if tex_img.get_size() != Vector2i(TILE_PX, TILE_PX):
+						tex_img.resize(TILE_PX, TILE_PX, Image.INTERPOLATE_NEAREST)
+					stamps["%s_%d" % [bid, v]] = tex_img
+					continue
 			var base_col: Color = col_a if v == 0 else col_b
 			var img: Image = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
 			img.fill(base_col)
@@ -539,7 +562,13 @@ func _draw_pipe_entity(
 ) -> void:
 	var bid: String = str(ent.get("building_id", "V8a"))
 	var dir: int = int(ent.get("dir", 0)) % 4
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
 	var fluid_id: String = str(ent.get("fluid_id", ent.get("filter_resource_id", "")))
+	if fluid_id.is_empty() and _frame_fluid_snap.has(origin):
+		var f_snap: Dictionary = _frame_fluid_snap[origin] as Dictionary
+		fluid_id = str(f_snap.get("fluid_id", ""))
+		if int(f_snap.get("flow_dir", -1)) >= 0:
+			dir = int(f_snap.get("flow_dir", dir)) % 4
 	var fluid_col: Color = _get_resource_color(fluid_id) if not fluid_id.is_empty() else Color("#38BDF8")
 	if ghost_desaturated:
 		fluid_col = fluid_col.lerp(Color("#94A3B8"), 0.55)
@@ -615,6 +644,21 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 	if world == null:
 		return
 	var cull: Rect2 = _get_cull_rect()
+
+	# Gravel roads decal on terrain (if SimGridMap exposes gravel_roads)
+	var gravel_prop: Variant = world.grid.get("gravel_roads")
+	if gravel_prop is Dictionary and not (gravel_prop as Dictionary).is_empty():
+		var g_tex: Texture2D = _load_optional_texture("res://assets/tiles/gravel_road.png")
+		for g_tile_var: Variant in (gravel_prop as Dictionary).keys():
+			var gt: Vector2i = g_tile_var as Vector2i
+			var gr := Rect2(Vector2(gt) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
+			if not gr.intersects(cull) or not _is_tile_explored_or_visible(gt):
+				continue
+			if g_tex != null:
+				canvas.draw_texture_rect(g_tex, gr, false)
+			else:
+				canvas.draw_rect(gr.grow(-4.0), Color("#888E96", 0.72))
+
 	for ent_var: Variant in world.entities.values():
 		var ent: Dictionary = ent_var as Dictionary
 		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_GROUND:
@@ -628,7 +672,7 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 func _draw_ground_building(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
 	var bid: String = str(ent.get("building_id", ""))
 	var dir: int = int(ent.get("dir", 0)) % 4
-	var is_active: bool = bool(ent.get("active", false))
+	var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
 
 	# Use Dept 5 PNG sprite if present on disk
 	var tex: Texture2D = _get_building_texture(bid, is_active)
@@ -893,7 +937,7 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		return
 	var cull: Rect2 = _get_cull_rect()
 
-	# 1. Belt items from optional Dept 2 snapshot or entity belt_items
+	# 1. Belt items from optional Dept 2 snapshot (Dictionary or Array)
 	var belt_items: Array = _query_belt_items()
 	for item_var: Variant in belt_items:
 		var item: Dictionary = item_var as Dictionary
@@ -915,7 +959,8 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		var rect: Rect2 = _entity_world_rect(ent)
 		if not rect.intersects(cull) or not _is_entity_revealed(ent):
 			continue
-		var angle: float = float(ent.get("turret_angle", float(int(ent.get("dir", 0))) * PI * 0.5))
+		var eid: int = int(ent.get("entity_id", -1))
+		var angle: float = float(_frame_turret_angles.get(eid, ent.get("turret_angle", float(int(ent.get("dir", 0))) * PI * 0.5)))
 		_draw_turret_barrel(canvas, bid, rect.get_center(), angle)
 
 	# 3. Ground Combat Units & Ground Enemies (if CombatSystem is attached)
@@ -925,7 +970,33 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 
 func _query_belt_items() -> Array:
 	if world.has_method("get_belt_items_snapshot"):
-		return world.call("get_belt_items_snapshot") as Array
+		var raw: Variant = world.call("get_belt_items_snapshot")
+		if raw is Array:
+			return raw as Array
+		elif raw is Dictionary:
+			var list: Array = []
+			var dict_snap: Dictionary = raw as Dictionary
+			for origin_var: Variant in dict_snap.keys():
+				var origin: Vector2i = origin_var as Vector2i
+				var entry: Dictionary = dict_snap[origin_var] as Dictionary
+				var center: Vector2 = (Vector2(origin) + Vector2(0.5, 0.5)) * TILE_SIZE
+				if entry.has("lanes"):
+					for lane_var: Variant in (entry["lanes"] as Array):
+						var lane: Dictionary = lane_var as Dictionary
+						var d: int = int(lane.get("dir", 0))
+						var prog: float = float(lane.get("progress", 0.5))
+						list.append({
+							"world_pos": center + _dir_to_vec(d) * ((prog - 0.5) * TILE_SIZE * 0.75),
+							"resource_id": str(lane.get("resource_id", "stone")),
+						})
+				else:
+					var d: int = int(entry.get("dir", 0))
+					var prog: float = float(entry.get("progress", 0.5))
+					list.append({
+						"world_pos": center + _dir_to_vec(d) * ((prog - 0.5) * TILE_SIZE * 0.75),
+						"resource_id": str(entry.get("resource_id", "stone")),
+					})
+			return list
 	var belts_prop: Variant = world.get("belts")
 	if belts_prop != null and belts_prop is Object and (belts_prop as Object).has_method("get_items_snapshot"):
 		return (belts_prop as Object).call("get_items_snapshot") as Array
@@ -933,6 +1004,13 @@ func _query_belt_items() -> Array:
 
 
 func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float) -> void:
+	var t_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_turret.png" % bid)
+	if t_tex != null:
+		var t_size: Vector2 = t_tex.get_size()
+		canvas.draw_set_transform(center, angle + PI * 0.5, Vector2.ONE)
+		canvas.draw_texture(t_tex, -t_size * 0.5)
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var dir_v := Vector2(cos(angle), sin(angle))
 	var perp := Vector2(-dir_v.y, dir_v.x)
 	var barrel_len: float = 12.0 if bid == "W1" else (24.0 if bid == "W9" else 16.0)
@@ -1173,8 +1251,21 @@ func _draw_power_network(canvas: CanvasItem, cull: Rect2, eff: int) -> void:
 
 
 func _get_power_links() -> Array[Dictionary]:
-	if world.has_method("get_power_links"):
-		return world.call("get_power_links") as Array[Dictionary]
+	if world.has_method("get_power_links_snapshot"):
+		var raw_links: Array = world.call("get_power_links_snapshot") as Array
+		var resolved: Array[Dictionary] = []
+		for lnk_var: Variant in raw_links:
+			var lnk: Dictionary = lnk_var as Dictionary
+			if lnk.has("a") and lnk.has("b"):
+				resolved.append(lnk)
+			elif lnk.has("from") and lnk.has("to"):
+				var ta: Vector2i = lnk["from"] as Vector2i
+				var tb: Vector2i = lnk["to"] as Vector2i
+				resolved.append({
+					"a": (Vector2(ta) + Vector2(0.5, 0.5)) * TILE_SIZE,
+					"b": (Vector2(tb) + Vector2(0.5, 0.5)) * TILE_SIZE,
+				})
+		return resolved
 
 	# Fallback visual graph between D2a/D2b/D4 nodes within wire_connect_range_tiles
 	if _cached_power_entity_count == world.entities.size():
@@ -1262,6 +1353,12 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
 		if not cull.has_point(pos):
 			continue
+		var uid_str: String = str(u.get("unit_id_str", u.get("type_id", "")))
+		var u_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % uid_str) if not uid_str.is_empty() else null
+		if u_tex != null:
+			var sz: Vector2 = u_tex.get_size()
+			canvas.draw_texture(u_tex, pos - sz * 0.5)
+			continue
 		var size_px: float = float(u.get("size_px", 20.0))
 		var half: float = size_px * 0.5
 		canvas.draw_rect(Rect2(pos - Vector2(half + 1, half + 1), Vector2(size_px + 2, size_px + 2)), COL_OUTLINE)
@@ -1280,6 +1377,12 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 			continue
 		var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
 		if not _is_tile_visible(tile):
+			continue
+		var eid_str: String = str(e.get("enemy_id", ""))
+		var e_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % eid_str) if not eid_str.is_empty() else null
+		if e_tex != null:
+			var esz: Vector2 = e_tex.get_size()
+			canvas.draw_texture(e_tex, pos - esz * 0.5)
 			continue
 		var size_px: float = float(e.get("size_px", 18.0))
 		var half: float = size_px * 0.5

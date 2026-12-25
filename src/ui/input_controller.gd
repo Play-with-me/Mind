@@ -1,0 +1,497 @@
+class_name InputController
+extends Node
+
+# Central Tactical Input Controller (Keyboard + Mouse + RTS Box-Select + Build/Mine/Inspect)
+# Works in PROCESS_MODE_ALWAYS so camera/pause/build-queueing work during Tactical Pause.
+
+signal pause_toggle_requested
+signal pause_menu_requested
+signal xray_state_changed(active: bool)
+
+const TILE_SIZE: float = 32.0
+const BOX_DRAG_THRESHOLD_PX: float = 6.0
+
+var world: SimWorld = null
+var camera: GameCamera = null
+var renderer: WorldRenderer = null
+var overlay: LayerOverlay = null
+var hud: GameHUD = null
+var build_bar: BuildBar = null
+var tech_tree: TechTreePanel = null
+var inspector: BuildingInspector = null
+var audio: AudioManager = null
+
+var gameplay_active: bool = false
+var paused: bool = false
+
+var active_building_id: String = ""
+var placement_dir: int = 0
+var placement_flipped: bool = false
+var deconstruct_mode: bool = false
+var xray_active: bool = false
+var pending_rally_r2_eid: int = -1
+var selected_unit_ids: Array[int] = []
+
+var _hover_tile: Vector2i = Vector2i(-1, -1)
+var _lmb_down: bool = false
+var _lmb_start_screen: Vector2 = Vector2.ZERO
+var _lmb_start_world: Vector2 = Vector2.ZERO
+var _box_selecting: bool = false
+var _last_drag_tile: Vector2i = Vector2i(-999, -999)
+var _mining_tile: Vector2i = Vector2i(-1, -1)
+var _rmb_down_screen: Vector2 = Vector2.ZERO
+var _rmb_tracking: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func set_paused(p_paused: bool) -> void:
+	paused = p_paused
+	if camera != null:
+		camera.set_paused(p_paused)
+
+
+func set_active_building(bid: String) -> void:
+	active_building_id = bid
+	if not bid.is_empty():
+		deconstruct_mode = false
+		pending_rally_r2_eid = -1
+	if renderer != null:
+		renderer.set_selected_building_id(bid)
+	_sync_overlay_preview()
+
+
+func set_deconstruct_mode(active: bool) -> void:
+	deconstruct_mode = active
+	if active:
+		active_building_id = ""
+		pending_rally_r2_eid = -1
+	if renderer != null:
+		renderer.set_selected_building_id("")
+	if overlay != null:
+		overlay.deconstruct_mode_active = active
+	_sync_overlay_preview()
+
+
+func start_rally_targeting(r2_eid: int) -> void:
+	pending_rally_r2_eid = r2_eid
+	active_building_id = ""
+	deconstruct_mode = false
+	if hud != null:
+		hud.show_toast("Click trên bản đồ để đặt Điểm Tập kết cho R2")
+
+
+func toggle_xray() -> void:
+	xray_active = not xray_active
+	if renderer != null:
+		renderer.set_tab_xray(xray_active)
+	if hud != null:
+		hud.set_xray_state(xray_active)
+	if audio != null:
+		audio.play_sfx("ui_xray_toggle")
+	xray_state_changed.emit(xray_active)
+
+
+func _process(_delta: float) -> void:
+	if not gameplay_active or world == null:
+		return
+
+	if camera != null:
+		var mpos: Vector2 = get_viewport().get_mouse_position()
+		_hover_tile = camera.screen_to_tile(mpos)
+		_sync_overlay_preview()
+
+	# PlayerDrone WASD + Manual Mining (only when simulation is running and TechTree closed)
+	if not paused and (tech_tree == null or not tech_tree.visible):
+		var move_vec := Vector2.ZERO
+		if camera == null or camera.follow_drone:
+			move_vec = _read_move_vector()
+		world.set_player_drone_input(move_vec, _mining_tile)
+	else:
+		world.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not gameplay_active or world == null:
+		return
+
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo:
+			if _handle_key_press(kev):
+				get_viewport().set_input_as_handled()
+				return
+
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_on_lmb_pressed(mb.position)
+			else:
+				_on_lmb_released(mb.position, mb.shift_pressed)
+			get_viewport().set_input_as_handled()
+			return
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			if mb.pressed:
+				_rmb_down_screen = mb.position
+				_rmb_tracking = true
+			elif _rmb_tracking:
+				_rmb_tracking = false
+				if mb.position.distance_to(_rmb_down_screen) < 5.0:
+					_on_rmb_clicked(mb.position, mb.shift_pressed)
+					get_viewport().set_input_as_handled()
+			return
+
+	if event is InputEventMouseMotion and _lmb_down:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_on_lmb_drag(mm.position)
+
+
+func _handle_key_press(kev: InputEventKey) -> bool:
+	if kev.keycode == KEY_ESCAPE:
+		if tech_tree != null and tech_tree.visible:
+			tech_tree.close_panel()
+			return true
+		if not active_building_id.is_empty() or deconstruct_mode or pending_rally_r2_eid != -1:
+			_cancel_tools()
+			return true
+		if inspector != null and inspector.visible:
+			inspector.close_inspector()
+			return true
+		if not selected_unit_ids.is_empty():
+			selected_unit_ids.clear()
+			if overlay != null:
+				overlay.set_selected_units([])
+			return true
+		pause_menu_requested.emit()
+		return true
+
+	if kev.keycode == KEY_T:
+		if tech_tree != null:
+			if tech_tree.visible:
+				tech_tree.close_panel()
+			else:
+				tech_tree.open_panel()
+		return true
+
+	if kev.keycode == KEY_SPACE or kev.is_action_pressed("toggle_pause"):
+		pause_toggle_requested.emit()
+		return true
+
+	if kev.keycode == KEY_TAB or kev.is_action_pressed("toggle_layer_xray"):
+		toggle_xray()
+		return true
+
+	if kev.keycode == KEY_R or kev.is_action_pressed("rotate_building"):
+		placement_dir = (placement_dir + 1) % 4
+		_sync_overlay_preview()
+		if audio != null:
+			audio.play_sfx("ui_rotate_toggle")
+		return true
+
+	if kev.keycode == KEY_F:
+		placement_flipped = not placement_flipped
+		_sync_overlay_preview()
+		if audio != null:
+			audio.play_sfx("ui_rotate_toggle")
+		return true
+
+	if kev.keycode == KEY_X:
+		var next_d: bool = not deconstruct_mode
+		set_deconstruct_mode(next_d)
+		if build_bar != null:
+			build_bar.set_deconstruct_active(next_d)
+		return true
+
+	if kev.keycode == KEY_H and not selected_unit_ids.is_empty() and world.combat_system != null:
+		if world.combat_system.has_method("issue_rts_command"):
+			world.combat_system.call("issue_rts_command", selected_unit_ids, "hold", Vector2.ZERO, -1)
+			if overlay != null:
+				var pos_list: Array[Vector2] = _get_selected_unit_positions()
+				for p: Vector2 in pos_list:
+					overlay.add_rts_command_visual("hold", p, [])
+			if audio != null:
+				audio.play_sfx("rts_order_hold")
+		return true
+
+	return false
+
+
+func _on_lmb_pressed(screen_pos: Vector2) -> void:
+	_lmb_down = true
+	_lmb_start_screen = screen_pos
+	_lmb_start_world = camera.screen_to_world(screen_pos) if camera != null else screen_pos
+	_box_selecting = false
+	_last_drag_tile = Vector2i(-999, -999)
+
+	var tile: Vector2i = camera.screen_to_tile(screen_pos) if camera != null else Vector2i.ZERO
+	_hover_tile = tile
+
+	if pending_rally_r2_eid != -1:
+		if world.combat_system != null and world.combat_system.has_method("set_rally_point"):
+			if bool(world.combat_system.call("set_rally_point", pending_rally_r2_eid, _lmb_start_world)):
+				if overlay != null:
+					overlay.add_rts_command_visual("rally_default", _lmb_start_world, [])
+				if audio != null:
+					audio.play_sfx("rts_order_move")
+		pending_rally_r2_eid = -1
+		_lmb_down = false
+		return
+
+	if not active_building_id.is_empty():
+		_try_place_at(tile)
+		_last_drag_tile = tile
+		return
+
+	if deconstruct_mode:
+		_try_deconstruct_at(tile)
+		_last_drag_tile = tile
+		return
+
+	# Check manual mining when clicking a T0 deposit within PlayerDrone range & no ground building
+	if world.grid.in_bounds(tile):
+		var dep: String = world.grid.get_deposit(tile)
+		var g_eid: int = world.grid.get_entity_at(tile, SimWorld.Layer.LAYER_GROUND)
+		if g_eid == -1 and not dep.is_empty() and world.can_drone_mine_resource(dep):
+			if world.drone.is_in_mine_range(tile):
+				_mining_tile = tile
+
+
+func _on_lmb_drag(screen_pos: Vector2) -> void:
+	if camera == null:
+		return
+	var tile: Vector2i = camera.screen_to_tile(screen_pos)
+	_hover_tile = tile
+
+	if not active_building_id.is_empty():
+		if tile != _last_drag_tile and active_building_id in ["V1", "V3", "V12", "V8a", "V8b", "V13", "T1a", "T1b", "T2", "gravel_road"]:
+			_try_place_at(tile)
+			_last_drag_tile = tile
+		return
+
+	if deconstruct_mode:
+		if tile != _last_drag_tile:
+			_try_deconstruct_at(tile)
+			_last_drag_tile = tile
+		return
+
+	if not _box_selecting and screen_pos.distance_to(_lmb_start_screen) >= BOX_DRAG_THRESHOLD_PX:
+		_box_selecting = true
+		_mining_tile = Vector2i(-1, -1)
+
+	if _box_selecting and overlay != null:
+		var cur_world: Vector2 = camera.screen_to_world(screen_pos)
+		var rect := Rect2(_lmb_start_world, Vector2.ZERO).expand(cur_world)
+		overlay.set_selection_box(true, rect)
+
+
+func _on_lmb_released(screen_pos: Vector2, _shift: bool) -> void:
+	_lmb_down = false
+	_mining_tile = Vector2i(-1, -1)
+
+	if _box_selecting:
+		_box_selecting = false
+		if overlay != null:
+			overlay.set_selection_box(false)
+		if camera != null and world.combat_system != null and world.combat_system.has_method("select_units_in_rect"):
+			var end_world: Vector2 = camera.screen_to_world(screen_pos)
+			var rect := Rect2(_lmb_start_world, Vector2.ZERO).expand(end_world)
+			var picked: Array = world.combat_system.call("select_units_in_rect", rect) as Array
+			selected_unit_ids.clear()
+			for uid_var: Variant in picked:
+				selected_unit_ids.append(int(uid_var))
+			if overlay != null:
+				overlay.set_selected_units(selected_unit_ids)
+			if not selected_unit_ids.is_empty() and audio != null:
+				audio.play_sfx("rts_select")
+		return
+
+	if not active_building_id.is_empty() or deconstruct_mode:
+		return
+
+	# Single-click inspect building (L1 priority unless X-Ray active -> L0 first)
+	if camera != null:
+		var tile: Vector2i = camera.screen_to_tile(screen_pos)
+		var eid: int = _pick_entity_at_tile(tile)
+		if eid != -1:
+			if inspector != null:
+				inspector.inspect_entity(eid)
+			if overlay != null:
+				var ent: Dictionary = world.get_entity(eid)
+				overlay.selected_radar_eid = eid if str(ent.get("building_id", "")) == "T5" else -1
+			if audio != null:
+				audio.play_sfx("ui_click")
+		else:
+			if inspector != null and inspector.visible:
+				inspector.close_inspector()
+			if overlay != null:
+				overlay.selected_radar_eid = -1
+			if not selected_unit_ids.is_empty():
+				selected_unit_ids.clear()
+				if overlay != null:
+					overlay.set_selected_units([])
+
+
+func _on_rmb_clicked(screen_pos: Vector2, shift_pressed: bool) -> void:
+	if not active_building_id.is_empty() or deconstruct_mode or pending_rally_r2_eid != -1:
+		_cancel_tools()
+		return
+
+	if selected_unit_ids.is_empty() or world.combat_system == null or camera == null:
+		return
+	if not world.combat_system.has_method("issue_rts_command"):
+		return
+
+	var wpos: Vector2 = camera.screen_to_world(screen_pos)
+	var target_enemy_uid: int = _find_visible_enemy_near(wpos, 28.0)
+	var cmd_type: String = "move"
+	if target_enemy_uid != -1:
+		cmd_type = "attack_target"
+	elif shift_pressed:
+		cmd_type = "attack_move"
+
+	world.combat_system.call("issue_rts_command", selected_unit_ids, cmd_type, wpos, target_enemy_uid)
+	if overlay != null:
+		overlay.add_rts_command_visual(cmd_type, wpos, _get_selected_unit_positions(), target_enemy_uid)
+	if audio != null:
+		audio.play_sfx("rts_order_attack" if cmd_type != "move" else "rts_order_move")
+
+
+func _try_place_at(tile: Vector2i) -> void:
+	if active_building_id == "gravel_road":
+		if world.has_method("place_gravel_road"):
+			var ok_g: bool = bool(world.call("place_gravel_road", tile))
+			if ok_g:
+				if audio != null:
+					audio.play_sfx("build_place", Vector2(tile) * TILE_SIZE)
+			else:
+				if audio != null:
+					audio.play_sfx("ui_error")
+				if hud != null:
+					hud.show_toast("Không thể rải sỏi (Cần 1 Sỏi trong Core & ô đất trống)", GameHUD.COL_ERR)
+		return
+
+	var check: Dictionary = world.can_place_building(active_building_id, tile, placement_dir)
+	if not bool(check.get("ok", false)):
+		if audio != null:
+			audio.play_sfx("ui_error")
+		if hud != null:
+			hud.show_toast(_translate_place_error(str(check.get("reason", ""))), GameHUD.COL_ERR)
+		return
+
+	var pid: int = world.queue_build(active_building_id, tile, placement_dir)
+	if pid > 0 and audio != null:
+		audio.play_sfx("build_place", Vector2(tile) * TILE_SIZE)
+
+
+func _try_deconstruct_at(tile: Vector2i) -> void:
+	for lyr: int in [SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_AIR]:
+		if world.queue_deconstruct(tile, lyr):
+			if audio != null:
+				audio.play_sfx("deconstruct_start", Vector2(tile) * TILE_SIZE)
+			return
+
+
+func _pick_entity_at_tile(tile: Vector2i) -> int:
+	if not world.grid.in_bounds(tile):
+		return -1
+	var order: Array[int] = [SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR] if xray_active else [SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR, SimWorld.Layer.LAYER_FLUID]
+	for lyr: int in order:
+		var eid: int = world.grid.get_entity_at(tile, lyr)
+		if eid != -1:
+			return eid
+	return -1
+
+
+func _find_visible_enemy_near(wpos: Vector2, radius_px: float) -> int:
+	if world.combat_system == null or not world.combat_system.has_method("get_enemies_snapshot"):
+		return -1
+	var enemies: Array = world.combat_system.call("get_enemies_snapshot") as Array
+	var best_uid: int = -1
+	var best_d2: float = radius_px * radius_px
+	for e_var: Variant in enemies:
+		var e: Dictionary = e_var as Dictionary
+		var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+		var etile := Vector2i(int(floor(epos.x / TILE_SIZE)), int(floor(epos.y / TILE_SIZE)))
+		if world.fog != null and world.fog.get_state(etile) != FogOfWar.VISIBLE:
+			continue
+		var d2: float = wpos.distance_squared_to(epos)
+		if d2 <= best_d2:
+			best_d2 = d2
+			best_uid = int(e.get("uid", -1))
+	return best_uid
+
+
+func _get_selected_unit_positions() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if world.combat_system == null or not world.combat_system.has_method("get_units_snapshot"):
+		return out
+	var unit_set: Dictionary = {}
+	for uid: int in selected_unit_ids:
+		unit_set[uid] = true
+	for u_var: Variant in (world.combat_system.call("get_units_snapshot") as Array):
+		var u: Dictionary = u_var as Dictionary
+		if unit_set.has(int(u.get("unit_id", -1))):
+			out.append(u.get("position", Vector2.ZERO) as Vector2)
+	return out
+
+
+func _cancel_tools() -> void:
+	active_building_id = ""
+	deconstruct_mode = false
+	pending_rally_r2_eid = -1
+	if renderer != null:
+		renderer.set_selected_building_id("")
+	if build_bar != null:
+		build_bar.set_selected_building("")
+		build_bar.set_deconstruct_active(false)
+	if overlay != null:
+		overlay.deconstruct_mode_active = false
+		overlay.clear_placement_preview()
+
+
+func _sync_overlay_preview() -> void:
+	if overlay == null:
+		return
+	if not active_building_id.is_empty() and _hover_tile.x >= 0 and _hover_tile.y >= 0:
+		overlay.set_placement_preview(active_building_id, _hover_tile, placement_dir, placement_flipped)
+	else:
+		overlay.clear_placement_preview()
+
+
+func _read_move_vector() -> Vector2:
+	var v := Vector2.ZERO
+	if InputMap.has_action("move_left") and Input.is_action_pressed("move_left"):
+		v.x -= 1.0
+	elif Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		v.x -= 1.0
+
+	if InputMap.has_action("move_right") and Input.is_action_pressed("move_right"):
+		v.x += 1.0
+	elif Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		v.x += 1.0
+
+	if InputMap.has_action("move_up") and Input.is_action_pressed("move_up"):
+		v.y -= 1.0
+	elif Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		v.y -= 1.0
+
+	if InputMap.has_action("move_down") and Input.is_action_pressed("move_down"):
+		v.y += 1.0
+	elif Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		v.y += 1.0
+	return v.normalized() if v.length_squared() > 1.0 else v
+
+
+func _translate_place_error(reason: String) -> String:
+	match reason:
+		"TECH_LOCKED": return "Công trình chưa mở khóa trên Cây Công nghệ [T]"
+		"INSUFFICIENT_RESOURCES": return "Không đủ tài nguyên trong C1 Core"
+		"TILE_OCCUPIED": return "Vị trí bị vướng công trình khác"
+		"REQUIRES_WATER", "REQUIRES_WATER_EDGE": return "Phải đặt trên hoặc sát mặt Nước"
+		"REQUIRES_LAVA_EDGE": return "Phải đặt sát hồ Dung nham"
+		"REQUIRES_DEPOSIT": return "Phải đặt trực tiếp lên mỏ tài nguyên phù hợp"
+		"INVALID_TERRAIN_WATER", "INVALID_TERRAIN_LAVA": return "Không thể xây trên mặt Nước / Dung nham"
+		_: return "Không thể đặt tại vị trí này (%s)" % reason

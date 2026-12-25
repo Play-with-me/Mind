@@ -147,6 +147,12 @@ func _draw() -> void:
 func _draw_placement_preview() -> void:
 	if preview_building_id.is_empty() or preview_origin.x < 0 or preview_origin.y < 0:
 		return
+	if preview_building_id == "gravel_road":
+		var tile_rect := Rect2(Vector2(preview_origin) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
+		var valid_g: bool = world.grid.in_bounds(preview_origin) and not world.grid.is_water_tile(preview_origin) and not world.grid.is_lava_tile(preview_origin) and int(world.core_inventory.get("gravel", 0)) >= 1
+		draw_rect(tile_rect, COL_VALID_FILL if valid_g else COL_INVALID_FILL)
+		draw_rect(tile_rect, COL_VALID_BORDER if valid_g else COL_INVALID_BORDER, false, 1.5)
+		return
 	if not world.buildings_by_id.has(preview_building_id):
 		return
 
@@ -337,15 +343,23 @@ func _draw_rts_selection_and_commands() -> void:
 			draw_rect(bar_rect, Color("#0E131A"))
 			draw_rect(Rect2(bar_rect.position, Vector2(size_px * ratio, 2.0)), COL_RADAR)
 
-	# 3. Persistent R2 Rally lines (if combat_system exposes rally points)
+	# 3. Persistent R2 Rally lines (from combat_system.robot_stations.rally_points or get_rally_points)
 	if world.combat_system != null:
-		var rallies: Array = _get_combat_array(world.combat_system, "get_rally_points", "rally_points")
-		for r_var: Variant in rallies:
-			var r: Dictionary = r_var as Dictionary
-			var src: Vector2 = r.get("source_pos", Vector2.ZERO) as Vector2
-			var dst: Vector2 = r.get("rally_pos", Vector2.ZERO) as Vector2
-			draw_dashed_line(src, dst, Color(COL_RADAR, 0.65), 1.5, 6.0)
-			_draw_rally_flag(dst, COL_RADAR)
+		var rs_prop: Variant = (world.combat_system as Object).get("robot_stations")
+		if rs_prop is Object:
+			var r_dict: Variant = (rs_prop as Object).get("rally_points")
+			if r_dict is Dictionary:
+				for r2_eid_var: Variant in (r_dict as Dictionary).keys():
+					var r2_eid: int = int(r2_eid_var)
+					var ent: Dictionary = world.get_entity(r2_eid)
+					if ent.is_empty():
+						continue
+					var org: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+					var sz: Vector2i = ent.get("size", Vector2i(2, 2)) as Vector2i
+					var src: Vector2 = (Vector2(org) + Vector2(sz) * 0.5) * TILE_SIZE
+					var dst: Vector2 = (r_dict as Dictionary)[r2_eid_var] as Vector2
+					draw_dashed_line(src, dst, Color(COL_RADAR, 0.65), 1.5, 6.0)
+					_draw_rally_flag(dst, COL_RADAR)
 
 	# 4. Transient RTS command flags/lines (1.2s fade)
 	for cmd: Dictionary in _cmd_visuals:
@@ -410,15 +424,16 @@ func _draw_z80_alerts(canvas: CanvasItem) -> void:
 		var ent: Dictionary = ent_var as Dictionary
 		if str(ent.get("building_id", "")) != "D8":
 			continue
-		var timer_val: float = float(ent.get("overheat_timer", 0.0))
-		if timer_val <= 0.0:
+		var eid: int = int(ent.get("entity_id", -1))
+		var warnings: Array[String] = world.get_building_warnings(eid)
+		if not warnings.has("OVERHEAT") and float(ent.get("overheat_timer", 0.0)) <= 0.0:
 			continue
 		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
 		var size: Vector2i = ent.get("size", Vector2i(4, 4)) as Vector2i
 		var center: Vector2 = (Vector2(origin) + Vector2(size) * 0.5) * TILE_SIZE
 		var wave_r: float = fposmod(_anim_time * 90.0, 96.0) + 28.0
 		canvas.draw_arc(center, wave_r, 0.0, TAU, 24, Color(COL_INVALID_BORDER, 0.75), 2.5)
-		var sec_left: int = maxi(1, int(ceil(10.0 - timer_val)))
+		var sec_left: int = maxi(1, int(ceil(float(ent.get("overheat_countdown", 10.0 - float(ent.get("overheat_timer", 0.0)))))))
 		var font: Font = ThemeDB.fallback_font
 		if font != null:
 			canvas.draw_string(font, center + Vector2(-12, -26), "%ds" % sec_left, HORIZONTAL_ALIGNMENT_CENTER, 32, 18, COL_INVALID_BORDER)

@@ -1,0 +1,351 @@
+class_name AudioManager
+extends Node
+
+# Data-driven Audio Manager reading assets/MANIFEST.json & assets/AUDIO_SPEC.md
+# Implements voice pooling (24 SFX), per-ID cooldown_ms, max_polyphony,
+# distance attenuation, pitch jitter, and smooth BGM crossfading.
+
+const MANIFEST_PATH: String = "res://assets/MANIFEST.json"
+const DEFAULT_POOL_SIZE: int = 24
+const BGM_CROSSFADE_S: float = 1.5
+
+var sfx_defs: Dictionary = {}
+var bgm_defs: Dictionary = {}
+var _streams_cache: Dictionary = {}
+
+var _global_pool: Array[AudioStreamPlayer] = []
+var _spatial_pool: Array[AudioStreamPlayer2D] = []
+var _pool_tags: Dictionary = {} # instance_id -> sfx_id
+var _last_played_ms: Dictionary = {} # sfx_id -> int
+
+var _bgm_a: AudioStreamPlayer = null
+var _bgm_b: AudioStreamPlayer = null
+var _bgm_active_is_a: bool = true
+var _current_bgm_id: String = ""
+var _bgm_tween: Tween = null
+
+var _muted: bool = false
+var _master_volume_linear: float = 0.85
+var _camera: Camera2D = null
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+var _initialized: bool = false
+
+
+func _init() -> void:
+	_load_manifest()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_initialized()
+
+
+func _ensure_initialized() -> void:
+	if _initialized:
+		return
+	_initialized = true
+	_rng.randomize()
+	_setup_buses()
+	if sfx_defs.is_empty() and bgm_defs.is_empty():
+		_load_manifest()
+	_build_pools()
+
+
+func set_camera(cam: Camera2D) -> void:
+	_camera = cam
+
+
+func set_muted(muted: bool) -> void:
+	_muted = muted
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		AudioServer.set_bus_mute(master_idx, _muted)
+
+
+func is_muted() -> bool:
+	return _muted
+
+
+func toggle_mute() -> bool:
+	set_muted(not _muted)
+	return _muted
+
+
+func set_paused_ducking(paused: bool) -> void:
+	var amb_idx: int = AudioServer.get_bus_index("Ambience")
+	if amb_idx >= 0:
+		AudioServer.set_bus_volume_db(amb_idx, -14.0 if paused else -6.0)
+	var sfx_idx: int = AudioServer.get_bus_index("SFX")
+	if sfx_idx >= 0:
+		AudioServer.set_bus_volume_db(sfx_idx, -10.0 if paused else -2.0)
+
+
+func bind_world_signals(world: SimWorld) -> void:
+	if world == null:
+		return
+	if not world.tech_node_revealed.is_connected(_on_tech_revealed):
+		world.tech_node_revealed.connect(_on_tech_revealed)
+	if not world.tech_node_unlocked.is_connected(_on_tech_unlocked):
+		world.tech_node_unlocked.connect(_on_tech_unlocked)
+	if not world.power_grid_changed.is_connected(_on_power_changed):
+		world.power_grid_changed.connect(_on_power_changed)
+	if not world.building_warning_changed.is_connected(_on_building_warning):
+		world.building_warning_changed.connect(_on_building_warning)
+	if not world.wave_state_changed.is_connected(_on_wave_state_changed):
+		world.wave_state_changed.connect(_on_wave_state_changed)
+	if not world.game_over.is_connected(_on_game_over):
+		world.game_over.connect(_on_game_over)
+
+
+func play_sfx(sfx_id: String, world_pos: Vector2 = Vector2.INF) -> void:
+	_ensure_initialized()
+	if _muted or not is_inside_tree() or not sfx_defs.has(sfx_id):
+		return
+	var def: Dictionary = sfx_defs[sfx_id] as Dictionary
+	var now_ms: int = Time.get_ticks_msec()
+	var cooldown_ms: int = int(def.get("cooldown_ms", 60))
+	var last_ms: int = int(_last_played_ms.get(sfx_id, -100000))
+	if now_ms - last_ms < cooldown_ms:
+		return
+
+	var max_poly: int = int(def.get("max_polyphony", 4))
+	if _count_active_voices(sfx_id) >= max_poly:
+		return
+
+	var atten_px: float = float(def.get("distance_attenuation_px", 0.0))
+	var vol_db: float = 0.0
+	var use_spatial: bool = (world_pos != Vector2.INF and atten_px > 0.0)
+	if use_spatial and _camera != null:
+		var dist: float = _camera.get_screen_center_position().distance_to(world_pos)
+		if dist > atten_px:
+			return
+		var ratio: float = clampf(1.0 - dist / atten_px, 0.0, 1.0)
+		vol_db = linear_to_db(maxf(0.05, ratio))
+
+	var stream: AudioStream = _get_stream(str(def.get("path", "")))
+	if stream == null:
+		return
+
+	var bus_name: String = str(def.get("bus", "SFX"))
+	if AudioServer.get_bus_index(bus_name) < 0:
+		bus_name = "Master"
+
+	var pitch: float = 1.0
+	if sfx_id.begins_with("turret_") or sfx_id == "enemy_hit":
+		pitch = _rng.randf_range(0.94, 1.06)
+
+	if use_spatial:
+		var p2d: AudioStreamPlayer2D = _acquire_spatial_player()
+		if p2d == null:
+			return
+		p2d.stream = stream
+		p2d.bus = bus_name
+		p2d.position = world_pos
+		p2d.max_distance = atten_px
+		p2d.volume_db = vol_db
+		p2d.pitch_scale = pitch
+		_pool_tags[p2d.get_instance_id()] = sfx_id
+		p2d.play()
+	else:
+		var p: AudioStreamPlayer = _acquire_global_player()
+		if p == null:
+			return
+		p.stream = stream
+		p.bus = bus_name
+		p.volume_db = vol_db
+		p.pitch_scale = pitch
+		_pool_tags[p.get_instance_id()] = sfx_id
+		p.play()
+
+	_last_played_ms[sfx_id] = now_ms
+
+
+func play_bgm(bgm_id: String, crossfade_s: float = BGM_CROSSFADE_S) -> void:
+	_ensure_initialized()
+	if not is_inside_tree():
+		return
+	if bgm_id == _current_bgm_id:
+		return
+	if not bgm_defs.has(bgm_id):
+		return
+	var def: Dictionary = bgm_defs[bgm_id] as Dictionary
+	var stream: AudioStream = _get_stream(str(def.get("path", "")))
+	if stream == null:
+		return
+
+	_current_bgm_id = bgm_id
+	var incoming: AudioStreamPlayer = _bgm_b if _bgm_active_is_a else _bgm_a
+	var outgoing: AudioStreamPlayer = _bgm_a if _bgm_active_is_a else _bgm_b
+	_bgm_active_is_a = not _bgm_active_is_a
+
+	var bus_name: String = str(def.get("bus", "Ambience"))
+	if AudioServer.get_bus_index(bus_name) < 0:
+		bus_name = "Master"
+
+	incoming.stream = stream
+	incoming.bus = bus_name
+	incoming.volume_db = -40.0 if crossfade_s > 0.0 else 0.0
+	incoming.play()
+
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	if crossfade_s <= 0.0:
+		outgoing.stop()
+		return
+
+	_bgm_tween = create_tween()
+	_bgm_tween.set_parallel(true)
+	_bgm_tween.tween_property(incoming, "volume_db", 0.0, crossfade_s)
+	if outgoing.playing:
+		_bgm_tween.tween_property(outgoing, "volume_db", -40.0, crossfade_s)
+		_bgm_tween.chain().tween_callback(outgoing.stop)
+
+
+func stop_bgm() -> void:
+	_current_bgm_id = ""
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	if _bgm_a != null:
+		_bgm_a.stop()
+	if _bgm_b != null:
+		_bgm_b.stop()
+
+
+func _setup_buses() -> void:
+	for bus_info: Dictionary in [
+		{ "name": "SFX", "db": -2.0 },
+		{ "name": "Ambience", "db": -6.0 },
+		{ "name": "UI", "db": -1.5 },
+	]:
+		var bname: String = str(bus_info["name"])
+		if AudioServer.get_bus_index(bname) < 0:
+			var idx: int = AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bname)
+			AudioServer.set_bus_send(idx, "Master")
+			AudioServer.set_bus_volume_db(idx, float(bus_info["db"]))
+
+
+func _load_manifest() -> void:
+	sfx_defs.clear()
+	bgm_defs.clear()
+	if not FileAccess.file_exists(MANIFEST_PATH):
+		return
+	var f: FileAccess = FileAccess.open(MANIFEST_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (parsed is Dictionary):
+		return
+	var audio_cfg: Dictionary = (parsed as Dictionary).get("audio", {}) as Dictionary
+	for s_var: Variant in (audio_cfg.get("sfx", []) as Array):
+		var s: Dictionary = s_var as Dictionary
+		var sid: String = str(s.get("id", ""))
+		if not sid.is_empty():
+			sfx_defs[sid] = s
+	for b_var: Variant in (audio_cfg.get("bgm", []) as Array):
+		var b: Dictionary = b_var as Dictionary
+		var bid: String = str(b.get("id", ""))
+		if not bid.is_empty():
+			bgm_defs[bid] = b
+
+
+func _build_pools() -> void:
+	for _i: int in range(DEFAULT_POOL_SIZE):
+		var p := AudioStreamPlayer.new()
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		_global_pool.append(p)
+
+		var p2d := AudioStreamPlayer2D.new()
+		p2d.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p2d)
+		_spatial_pool.append(p2d)
+
+	_bgm_a = AudioStreamPlayer.new()
+	_bgm_a.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_bgm_a)
+
+	_bgm_b = AudioStreamPlayer.new()
+	_bgm_b.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_bgm_b)
+
+
+func _acquire_global_player() -> AudioStreamPlayer:
+	for p: AudioStreamPlayer in _global_pool:
+		if not p.playing:
+			return p
+	return _global_pool[0] if not _global_pool.is_empty() else null
+
+
+func _acquire_spatial_player() -> AudioStreamPlayer2D:
+	for p: AudioStreamPlayer2D in _spatial_pool:
+		if not p.playing:
+			return p
+	return _spatial_pool[0] if not _spatial_pool.is_empty() else null
+
+
+func _count_active_voices(sfx_id: String) -> int:
+	var count: int = 0
+	for p: AudioStreamPlayer in _global_pool:
+		if p.playing and str(_pool_tags.get(p.get_instance_id(), "")) == sfx_id:
+			count += 1
+	for p2d: AudioStreamPlayer2D in _spatial_pool:
+		if p2d.playing and str(_pool_tags.get(p2d.get_instance_id(), "")) == sfx_id:
+			count += 1
+	return count
+
+
+func _get_stream(rel_path: String) -> AudioStream:
+	if rel_path.is_empty():
+		return null
+	var full_path: String = rel_path if rel_path.begins_with("res://") else "res://" + rel_path
+	if _streams_cache.has(full_path):
+		return _streams_cache[full_path] as AudioStream
+	if not ResourceLoader.exists(full_path):
+		return null
+	var res: Resource = ResourceLoader.load(full_path)
+	if res is AudioStream:
+		var stream: AudioStream = res as AudioStream
+		_streams_cache[full_path] = stream
+		return stream
+	return null
+
+
+func _on_tech_revealed(_node_id: String) -> void:
+	play_sfx("tech_reveal_ping")
+
+
+func _on_tech_unlocked(_node_id: String) -> void:
+	play_sfx("tech_unlock_chime")
+
+
+func _on_power_changed(summary: Dictionary) -> void:
+	if bool(summary.get("is_brownout", false)):
+		play_sfx("alarm_brownout")
+
+
+func _on_building_warning(_entity_id: int, warnings: Array) -> void:
+	for w_var: Variant in warnings:
+		match str(w_var):
+			"NO_POWER": play_sfx("alarm_no_power")
+			"NO_WATER": play_sfx("alarm_no_water")
+			"NO_FUEL": play_sfx("alarm_no_fuel")
+			"OUTPUT_FULL": play_sfx("alarm_output_full")
+			"OVERHEAT": play_sfx("alarm_overheat")
+			"ACID_DAMAGE": play_sfx("alarm_acid_damage")
+
+
+func _on_wave_state_changed(_wave_idx: int, countdown: float, _dir: Vector2i) -> void:
+	if countdown <= 0.1:
+		play_sfx("wave_warning_horn")
+
+
+func _on_game_over(result: String, _reason: String) -> void:
+	if result == "VICTORY":
+		play_sfx("victory_fanfare")
+	else:
+		play_sfx("defeat_stinger")

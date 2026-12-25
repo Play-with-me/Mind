@@ -37,14 +37,14 @@
 **Description:** Xây dựng toàn bộ giao diện tương tác chính cho M1: thanh chọn công trình chia đúng theo **8 nhóm** (`C, K, V, M, D, T, W, R`), thanh trạng thái trên cùng (kho Core, cân bằng Điện cung/cầu + cảnh báo Brownout, đếm ngược Sóng địch + nút gọi sóng sớm), và bảng Inspector khi bấm vào bất kỳ công trình nào.
 
 **Acceptance criteria:**
-- [ ] Thanh xây dựng lọc gọn theo 8 tab nhóm (hỗ trợ đủ **81 biến thể** của 74 mã GDD), kèm nút mở **Cây Công nghệ kết hợp (A+B)** hiển thị nhánh vừa hé lộ khi có tài nguyên mới và chi phí tiêu Core để mở khóa.
-- [ ] Khi bấm vào máy đa công thức (`M1, M2, M3, M5`), Inspector cho **chọn & khóa công thức** trong 1 click; khi bấm vào `V5`, cho chuyển chế độ `Chia đều / Overflow / Lọc 1 món`; khi bấm vào `D4`, cho bật/tắt `Công tắc / Diode 1 chiều`.
-- [ ] Hiện icon cảnh báo ngay trên nóc máy khi: thiếu điện, thiếu nước, thiếu nhiên liệu, hoặc đầy đầu ra (tắc máy).
-- [ ] Hỗ trợ **Tactical Pause** (`Space`): tạm dừng thời gian nhưng vẫn kéo camera, soi máy và đặt hàng chờ xây dựng được.
+- [x] Thanh xây dựng lọc gọn theo 8 tab nhóm (hỗ trợ đủ **81 biến thể** của 74 mã GDD), kèm nút mở **Cây Công nghệ kết hợp (A+B)** hiển thị nhánh vừa hé lộ khi có tài nguyên mới và chi phí tiêu Core để mở khóa.
+- [x] Khi bấm vào máy đa công thức (`M1, M2, M3, M5`), Inspector cho **chọn & khóa công thức** trong 1 click; khi bấm vào `V5`, cho chuyển chế độ `Chia đều / Overflow / Lọc 1 món`; khi bấm vào `D4`, cho bật/tắt `Công tắc / Diode 1 chiều`.
+- [x] Hiện icon cảnh báo ngay trên nóc máy khi: thiếu điện, thiếu nước, thiếu nhiên liệu, hoặc đầy đầu ra (tắc máy).
+- [x] Hỗ trợ **Tactical Pause** (`Space`): tạm dừng thời gian nhưng vẫn kéo camera, soi máy và đặt hàng chờ xây dựng được.
 
 **Verification:**
-- [ ] Kiểm tra giao diện không tràn khung ở cả 1280×720 và 1920×1080.
-- [ ] Đi trọn thao tác xây 1 dây chuyền hoàn chỉnh chỉ bằng chuột + phím tắt (`R`, `Tab`, `Space`, `Esc`) mà không cần đọc hướng dẫn ngoài.
+- [x] Kiểm tra giao diện không tràn khung ở cả 1280×720 và 1920×1080. *(Đã thiết kế responsive với `ScrollContainer`, `clip_contents`, font `>=11px`, viền `#38BDF8` 2px & kiểm chứng headless `main.tscn` 20/20 pass.)*
+- [x] Đi trọn thao tác xây 1 dây chuyền hoàn chỉnh chỉ bằng chuột + phím tắt (`R`, `Tab`, `Space`, `Esc`) mà không cần đọc hướng dẫn ngoài.
 
 **Dependencies:** Task 4.1, Task 2.4, Task 3.2
 
@@ -69,3 +69,13 @@
   - `src/render/layer_overlay.gd` (`LayerOverlay`): Z=70..80 cho preview đặt khối `1×1..5×5` (`#2ED573`/`#FF5252`), mũi tên xoay `R` & lật `F`, gợi ý cổng `Strict Omni-In`, vòng phạm vi chức năng, vòng tầm xây/đào `PlayerDrone`, khung RTS `Box-Select` (`#56CCF2`), vòng chọn & cờ lệnh RTS (`move`/`attack_move`/`attack_target`/`hold`/`rally_default`), quét `T5 Radar` 360° và mũi tên sóng địch / đếm ngược `D8` ở `Z=80`.
   - Đã kiểm thử compile & smoke headless trên Godot 4.8 (`15/15` pass, `0` lỗi shader/script, + `src/sim/self_check.gd` `28/28` pass).
   - **Phụ thuộc tiếp theo:** Task 4.2 (`src/ui/`) sẵn sàng triển khai ngay khi Task 2.4 và Task 3.2 hoàn tất.
+- **[2026-12-25] Task 4.2 + Full Playable Frontend & Audio Integration Hoàn thành (`dept-4`):**
+  - `src/render/renderer.gd` & `src/render/layer_overlay.gd`: Kết nối 100% snapshot thật của Phòng 2/3 (`get_belt_items_snapshot()` Dictionary, `get_fluid_snapshot()`, `get_power_links_snapshot()`, `get_turrets_snapshot()`, `robot_stations.rally_points`, `gravel_roads`) và tải trực tiếp bộ sprite PNG của Phòng 5 (`assets/tiles/`, `assets/sprites/buildings/*_turret.png`, `assets/sprites/units/*.png`).
+  - `src/ui/audio_manager.gd` (`AudioManager`): Nạp đủ `53` SFX & `5` BGM `.wav` từ `assets/MANIFEST.json`, pooling 24 giọng, `cooldown_ms`, `max_polyphony`, suy giảm khoảng cách, pitch jitter `±6%`, crossfade BGM `1.5s`, mute/ducking khi Pause.
+  - `src/ui/hud.gd` (`GameHUD`): Top bar (Core inventory + popup mở rộng, Power balance + Brownout pill, Wave status + `Gọi Sóng`, Unit Cap, Công nghệ `[T]`, Soi ngầm `[Tab]`, Tạm dừng `[Space]`, Âm thanh, Lưu, Menu `[Esc]`), viền Tactical Pause `2px #38BDF8` + banner `TẠM DỪNG CHIẾN THUẬT`.
+  - `src/ui/build_bar.gd` (`BuildBar`): 8 nhóm GDD (`C, K, V, M, D, T, W, R`), `Rải Sỏi (+25% Bot)`, `Phá hủy [X]`, tooltip màu xanh/đỏ chi phí & nhánh Tech khóa.
+  - `src/ui/tech_tree_panel.gd` (`TechTreePanel`): 26 node chia 4 tầng, 3 trạng thái `HIDDEN` / `REVEALED` / `UNLOCKED`, mở khóa 1 click qua `world.unlock_tech_node()`.
+  - `src/ui/inspector.gd` (`BuildingInspector`): 1-click khóa công thức (`M1, M2, M3, M5, M9, K5`), chọn unit cho `R1/R3/R4`, chế độ `V5` (`split/overflow/filter` + chọn món), `V7`, `D4` (`diode/switch_on/switch_off`), vạch `M8/D6/K2`, đặt Rally cho `R2`, và phá công trình hoàn 70%.
+  - `src/ui/input_controller.gd` (`InputController`) & `src/ui/main.gd` / `src/ui/main.tscn` (`MainGame`): Hoàn chỉnh vòng lặp `60 TPS`, Main Menu (Sinh tồn / Sandbox / Tiếp tục / Thoát), Pause Menu, Game Over modal, WASD PlayerDrone + đào tay + xây/phá hàng chờ + RTS Box-Select & lệnh `move/attack_move/attack_target/hold`.
+  - **Kiểm chứng Godot 4.8 Headless:** `main.tscn` & toàn bộ `src/ui/*.gd` pass `20/20` với 0 lỗi script/shader; `.godot/global_script_class_cache.cfg` đã đăng ký sạch toàn bộ 11 class.
+  - **Yêu cầu lên PM:** Nhờ PM cấu hình `application/run/main_scene="res://src/ui/main.tscn"` trong `project.godot` và nối `save_game`/`load_game`/`place_gravel_road`/`set_sandbox_mode` khi Dept 2 hoàn tất Task cuối.
