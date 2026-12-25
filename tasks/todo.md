@@ -8,7 +8,7 @@
 - [x] **D1-2:** Phòng 1 chuẩn hóa JSON toàn bộ 74 mã / **81 biến thể công trình** + 40 Công thức + 26 Tech Nodes (`PASS — 0 errors, cổng ≤50%, K6/K3=0.35`)
 - [x] **D1-3:** Phòng 1 viết bảng cân bằng Sóng địch (Waves 1–10) & thông số Đạn / Tường / Robot RTS M1 *(PASS — 9 turrets, 16 defenses, 8 enemies, 8 units, 15 waves)*
 - [x] **D5-1:** Phòng 5 hoàn tất `DESIGN.md` **v1.1** (Pixel Art `32×32 px/ô` linh hoạt, **Fog of War**, **Player Drone**, **81 biến thể**, **RTS Box-Select** — `PASS 55/55 mục hợp đồng`)
-- [ ] **D5-2:** Phòng 5 lập danh mục Asset Manifest cho M1 (khớp 1:1 81 `building_id`) + `AUDIO_SPEC.md` *(🟢 Đang mở giao việc)*
+- [x] **D5-2:** Phòng 5 lập danh mục Asset Manifest cho M1 (khớp 1:1 81 `building_id`) + `AUDIO_SPEC.md` *(PASS — 6 biomes, 54 resources, 81 buildings, 17 units, 53 SFX, 5 BGM)*
 
 ### Checkpoint 0: Khóa Nền móng — `🟢 ĐẠT 100%`
 - [x] Sếp chốt Engine (Godot 4.8) + Đồ họa (Pixel Art linh hoạt) + 6 luật chơi cốt lõi
@@ -26,7 +26,7 @@
 - [ ] **D3-2:** Tháp pháo M1 (`W1–W4`) + Xưởng & Trạm Robot Hỗ trợ (`R1–R2`) + Khung RTS Box-Select *(🟡 Chờ D1-3)*
 - [ ] **D4-1:** Bộ vẽ 3 Lớp + **Fog of War** + Camera Pan/Zoom + đặt khối xoay `R` + Player Drone + khung RTS *(🟢 Đang mở giao việc)*
 - [ ] **D4-2:** Thanh công cụ xây dựng theo 8 nhóm + Cây công nghệ A+B + HUD + Inspector
-- [ ] **D5-3:** Xuất bộ tài sản hình ảnh Pixel Art & âm thanh M1 theo `MANIFEST.json`
+- [ ] **D5-3:** Xuất bộ tài sản hình ảnh Pixel Art & âm thanh M1–M3 theo `MANIFEST.json` *(🟢 Đang mở giao việc)*
 - [ ] **D6-1:** Bộ test tự động toàn vẹn `data/*.json` (`validate_data.ps1`) + khung `tests/run_tests.gd` kiểm chứng `SimWorld` *(🟢 Đang mở giao việc)*
 - [ ] **D6-2:** Nghiệm thu chơi thử toàn luồng M1 (15 phút đầu → thủ xong sóng 5) & xuất `qa-reports/m1-report.md`
 

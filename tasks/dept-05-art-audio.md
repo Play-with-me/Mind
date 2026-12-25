@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** `DESIGN.md` và toàn bộ thư mục `assets/` (sprite, icon, tileset, VFX spec, SFX/BGM).
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Mục 2 & 4), `data/resources.json` (khi Phòng 1 hoàn thành).
-- **Trạng thái:** `🟢 XONG Task 5.1 v1.1 (Chờ Phòng 1 xong data/buildings.json để chạy Task 5.2)`
+- **Trạng thái:** `🟢 XONG Task 5.1 v1.1 & Task 5.2 (Sẵn sàng chạy Task 5.3)`
 
 ---
 
@@ -43,11 +43,16 @@
 **Description:** Lập danh sách chi tiết toàn bộ tài sản hình ảnh và âm thanh cần sản xuất, tách rõ gói **M1 (cần ngay)** và gói **M2–M3 (sau)** kèm quy ước đặt tên tệp đồng bộ 100% với `id` của Phòng 1 (`data/*.json`).
 
 **Acceptance criteria:**
-- [ ] `assets/MANIFEST.json` liệt kê đủ icon tài nguyên M1, tile địa hình 2 Biomes M1, sprite tĩnh + lớp xoay/hoạt ảnh cho toàn bộ công trình M1 (`C1`, `K1–K6`, `V1–V11`, `M1–M6`, `D1–D5`, `T1–T5`, `W1–W4`, `R1–R2`), địch M1 và Drone M1.
-- [ ] `assets/AUDIO_SPEC.md` mô tả bộ âm thanh phản hồi cốt lõi: đặt/phá khối, tiếng máy chạy êm, báo động Brownout/tắc máy, súng `W1–W4`, tiếng địch vỡ, và quy tắc tránh ầm ĩ khi có 50 máy chạy cùng lúc (audio pooling / cooldown).
+- [x] `assets/MANIFEST.json` liệt kê đủ toàn bộ **6 Biomes** (`plains_forest`, `rocky_hills` ở M1; 4 biome ngoài ở M2), **54 tài nguyên** (`12×12` belt + `24×24` icon UI, không trùng silhouette), **81 `building_id`** khớp 1:1 `data/buildings.json` (gồm đủ 7 cặp biến thể đôi `V8a/b`, `T1a/b`, `T4a/b`, `D2a/b`, `T6a/b`, `T7a/b`, `T10a/b`, `layers` `idle/active/arrow/warning` + `turret` cho `W1–W9` + `fill_gauge` cho `M8/D6/K2`), **17 đơn vị** (`player_drone` `22×22` không nòng súng, drone/bot/xe tăng/tàu bay phe mình & địch M1–M3 + Boss `80×80`), và danh mục âm thanh `53 SFX + 5 BGM`.
+- [x] `assets/AUDIO_SPEC.md` mô tả đầy đủ bộ SFX & BGM từ M1–M3 (xây/phá, `drone_mine_loop`/`drone_weld_loop`, hum nhà máy, 6 cảnh báo `SIM_API` + nổ `D8`, vũ khí `W1–W9`, địch/sóng, RTS/UI, Tech Tree, 5 BGM) kèm luật **Audio Pooling & Cooldown** (`Master / SFX / Ambience / UI`, `max_polyphony`, `cooldown_ms`, `distance_attenuation_px`, gom cụm nhà máy).
 
 **Verification:**
-- [ ] Khớp 100% mã `id` với `data/resources.json` và `data/buildings.json` sau khi Phòng 1 xong Task 1.2.
+- [x] Đối chiếu 1:1 bằng Python: **6/6** `biome_id`, **54/54** `resource_id` (54 silhouette riêng biệt), **81/81** `building_id` khớp `data/*.json`, JSON hợp lệ (`schema_version: "1.1.0"`, `base_tile_px: 32`, `texture_filter: "nearest"`), và 100% `53 SFX + 5 BGM` khớp giữa `MANIFEST.json` và `AUDIO_SPEC.md`.
+
+**Handoff (Task 5.2):**
+- **Files đã tạo/sửa:** `assets/MANIFEST.json`, `assets/AUDIO_SPEC.md`, `tasks/dept-05-art-audio.md`
+- **Lệnh kiểm chứng & kết quả:** Script Python đối chiếu 1:1 `MANIFEST.json` + `AUDIO_SPEC.md` với `data/biomes.json`, `data/resources.json`, `data/buildings.json` → `ALL CHECKS PASSED: 6 biomes, 54 resources, 81 buildings, 17 units, 53 SFX, 5 BGM`.
+- **Bước tiếp theo:** Sẵn sàng triển khai **Task 5.3** (xuất file `.png` & `.wav` thực tế cho gói M1 trước, sau đó M2–M3).
 
 **Dependencies:** Task 5.1 (đối chiếu `id` với Task 1.1–1.2)
 
@@ -84,4 +89,5 @@
 ---
 
 ## Yêu cầu lên PM / Nhật ký bàn giao
-- **Task 5.1 v1.1 (Hoàn thành — Đã khóa theo Checkpoint 0):** Đã nâng cấp `DESIGN.md` lên **v1.1** khớp 100% `contracts/ENGINE_SPEC.md` và `contracts/SIM_API.md` (Godot 4.8 + Pixel Art chia tỉ lệ linh hoạt `32×32 px/ô`, `Nearest-Neighbor`, Fog of War 3 trạng thái, `PlayerDrone` không vũ khí, 7 cặp biến thể đôi 81 khối, 6 warning flags, UI RTS & Tech Tree). Chưa chạy `Task 5.2` — đang chờ Phòng 1 hoàn thành `data/buildings.json` (Task 1.2).
+- **Task 5.1 v1.1 (Hoàn thành — Đã khóa theo Checkpoint 0):** Đã nâng cấp `DESIGN.md` lên **v1.1** khớp 100% `contracts/ENGINE_SPEC.md` và `contracts/SIM_API.md` (Godot 4.8 + Pixel Art chia tỉ lệ linh hoạt `32×32 px/ô`, `Nearest-Neighbor`, Fog of War 3 trạng thái, `PlayerDrone` không vũ khí, 7 cặp biến thể đôi 81 khối, 6 warning flags, UI RTS & Tech Tree).
+- **Task 5.2 (Hoàn thành):** Đã tạo `assets/MANIFEST.json` (`1.1.0`, khớp 1:1 6 Biomes, 54 Tài nguyên, 81 Công trình gồm 7 cặp tách đôi, 17 Đơn vị, 53 SFX + 5 BGM) và `assets/AUDIO_SPEC.md` (đặc tả M1–M3, bus `Master / SFX / Ambience / UI`, pooling & cooldown chống ồn). Sẵn sàng sang **Task 5.3**.

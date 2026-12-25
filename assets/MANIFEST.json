@@ -1,0 +1,4257 @@
+{
+  "schema_version": "1.1.0",
+  "source_of_truth": "DESIGN.md v1.1 + data/biomes.json + data/resources.json + data/buildings.json",
+  "base_tile_px": 32,
+  "texture_filter": "nearest",
+  "summary": {
+    "biome_count": 6,
+    "resource_count": 54,
+    "building_count": 81,
+    "unit_count": 17,
+    "sfx_count": 53,
+    "bgm_count": 5
+  },
+  "biomes": [
+    {
+      "id": "plains_forest",
+      "index": 1,
+      "name_vi": "Đồng bằng & Rừng",
+      "name_en": "Plains & Forest",
+      "milestone": "M1",
+      "size_px": [
+        32,
+        32
+      ],
+      "palette_hex": {
+        "ground_a": "#4A5943",
+        "ground_b": "#55664C",
+        "accent": "#2C5970"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_plains_forest_a.png",
+        "ground_b": "assets/tiles/biome_plains_forest_b.png",
+        "gravel_road": "assets/tiles/gravel_road.png"
+      }
+    },
+    {
+      "id": "rocky_hills",
+      "index": 2,
+      "name_vi": "Đồi đá & Mỏ sâu",
+      "name_en": "Rocky Hills & Deep Mines",
+      "milestone": "M1",
+      "size_px": [
+        32,
+        32
+      ],
+      "palette_hex": {
+        "ground_a": "#4C515A",
+        "ground_b": "#5A606B",
+        "accent": "#393E46"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_rocky_hills_a.png",
+        "ground_b": "assets/tiles/biome_rocky_hills_b.png",
+        "gravel_road": "assets/tiles/gravel_road.png"
+      }
+    },
+    {
+      "id": "desert_salt_flats",
+      "index": 3,
+      "name_vi": "Sa mạc & Hồ muối",
+      "name_en": "Desert & Salt Flats",
+      "milestone": "M2",
+      "size_px": [
+        32,
+        32
+      ],
+      "palette_hex": {
+        "ground_a": "#7D6B52",
+        "ground_b": "#8C795E",
+        "accent": "#9E998C"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_desert_salt_flats_a.png",
+        "ground_b": "assets/tiles/biome_desert_salt_flats_b.png",
+        "gravel_road": "assets/tiles/gravel_road.png"
+      }
+    },
+    {
+      "id": "swamp_wetlands",
+      "index": 4,
+      "name_vi": "Đầm lầy & Bờ ẩm",
+      "name_en": "Swamp & Wetlands",
+      "milestone": "M2",
+      "size_px": [
+        32,
+        32
+      ],
+      "palette_hex": {
+        "ground_a": "#374B45",
+        "ground_b": "#425850",
+        "accent": "#2B7A69"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_swamp_wetlands_a.png",
+        "ground_b": "assets/tiles/biome_swamp_wetlands_b.png",
+        "gravel_road": "assets/tiles/gravel_road.png"
+      }
+    },
+    {
+      "id": "volcanic_belt",
+      "index": 5,
+      "name_vi": "Vành đai Núi lửa",
+      "name_en": "Volcanic Belt",
+      "milestone": "M2",
+      "size_px": [
+        32,
+        32
+      ],
+      "palette_hex": {
+        "ground_a": "#2E2A2D",
+        "ground_b": "#3B3438",
+        "accent": "#D94E1F"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_volcanic_belt_a.png",
+        "ground_b": "assets/tiles/biome_volcanic_belt_b.png",
+        "gravel_road": "assets/tiles/gravel_road.png"
+      }
+    },
+    {
+      "id": "polar_tundra",
+      "index": 6,
+      "name_vi": "Vùng Cực lạnh",
+      "name_en": "Polar Tundra",
+      "milestone": "M2",
+      "size_px": [
+        32,
+        32
+      ],
+      "palette_hex": {
+        "ground_a": "#6C7E8C",
+        "ground_b": "#7C8F9E",
+        "accent": "#4B6173"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_polar_tundra_a.png",
+        "ground_b": "assets/tiles/biome_polar_tundra_b.png",
+        "gravel_road": "assets/tiles/gravel_road.png"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "id": "stone",
+      "code": "R01",
+      "name_vi": "Đá",
+      "name_en": "Stone",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#8B8E94",
+      "accent_hex": "#6E747B",
+      "silhouette": "rough_pentagon_boulder",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/stone_belt.png",
+      "ui_icon_path": "assets/icons/resources/stone.png"
+    },
+    {
+      "id": "clay",
+      "code": "R02",
+      "name_vi": "Đất sét",
+      "name_en": "Clay",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#A66E4E",
+      "accent_hex": "#8F5134",
+      "silhouette": "rounded_clay_mound_ribbed",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/clay_belt.png",
+      "ui_icon_path": "assets/icons/resources/clay.png"
+    },
+    {
+      "id": "sand",
+      "code": "R03",
+      "name_vi": "Cát",
+      "name_en": "Sand",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#DFC286",
+      "accent_hex": "#B8964B",
+      "silhouette": "curved_dune_pile_3dots",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/sand_belt.png",
+      "ui_icon_path": "assets/icons/resources/sand.png"
+    },
+    {
+      "id": "limestone",
+      "code": "R04",
+      "name_vi": "Đá vôi",
+      "name_en": "Limestone",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#D2CEBE",
+      "accent_hex": "#ABA58E",
+      "silhouette": "two_flat_layered_slabs",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/limestone_belt.png",
+      "ui_icon_path": "assets/icons/resources/limestone.png"
+    },
+    {
+      "id": "coal",
+      "code": "R05",
+      "name_vi": "Than đá",
+      "name_en": "Coal",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#2B2D31",
+      "accent_hex": "#5A6473",
+      "silhouette": "sharp_diamond_chunk_specular",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/coal_belt.png",
+      "ui_icon_path": "assets/icons/resources/coal.png"
+    },
+    {
+      "id": "iron_ore",
+      "code": "R06",
+      "name_vi": "Quặng Sắt",
+      "name_en": "Iron Ore",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#9C614B",
+      "accent_hex": "#6D737C",
+      "silhouette": "v_shaped_twin_ore_shards",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/iron_ore_belt.png",
+      "ui_icon_path": "assets/icons/resources/iron_ore.png"
+    },
+    {
+      "id": "copper_ore",
+      "code": "R07",
+      "name_vi": "Quặng Đồng",
+      "name_en": "Copper Ore",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#C87544",
+      "accent_hex": "#4FB286",
+      "silhouette": "y_branched_crystal_patina",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/copper_ore_belt.png",
+      "ui_icon_path": "assets/icons/resources/copper_ore.png"
+    },
+    {
+      "id": "tin_ore",
+      "code": "R08",
+      "name_vi": "Quặng Thiếc",
+      "name_en": "Tin Ore",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#B5C2C7",
+      "accent_hex": "#9BB3C7",
+      "silhouette": "three_clustered_round_pebbles",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/tin_ore_belt.png",
+      "ui_icon_path": "assets/icons/resources/tin_ore.png"
+    },
+    {
+      "id": "lead_ore",
+      "code": "R09",
+      "name_vi": "Quặng Chì",
+      "name_en": "Lead Ore",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#5B6073",
+      "accent_hex": "#8D84B3",
+      "silhouette": "heavy_beveled_cube",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/lead_ore_belt.png",
+      "ui_icon_path": "assets/icons/resources/lead_ore.png"
+    },
+    {
+      "id": "salt",
+      "code": "R10",
+      "name_vi": "Muối",
+      "name_en": "Salt",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#F1F3F5",
+      "accent_hex": "#BCE6F5",
+      "silhouette": "two_tilted_translucent_rhombi",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/salt_belt.png",
+      "ui_icon_path": "assets/icons/resources/salt.png"
+    },
+    {
+      "id": "sulfur",
+      "code": "R11",
+      "name_vi": "Lưu huỳnh",
+      "name_en": "Sulfur",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#E3C83B",
+      "accent_hex": "#B59F10",
+      "silhouette": "three_spiked_crown_cluster",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/sulfur_belt.png",
+      "ui_icon_path": "assets/icons/resources/sulfur.png"
+    },
+    {
+      "id": "wood",
+      "code": "R12",
+      "name_vi": "Gỗ",
+      "name_en": "Wood",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#7D5434",
+      "accent_hex": "#D4A373",
+      "silhouette": "horizontal_log_with_rings",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/wood_belt.png",
+      "ui_icon_path": "assets/icons/resources/wood.png"
+    },
+    {
+      "id": "plant_fiber",
+      "code": "R13",
+      "name_vi": "Cỏ / Sợi cây",
+      "name_en": "Plant Fiber",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#6E9E4C",
+      "accent_hex": "#3D8B2A",
+      "silhouette": "tied_three_leaf_sheaf",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/plant_fiber_belt.png",
+      "ui_icon_path": "assets/icons/resources/plant_fiber.png"
+    },
+    {
+      "id": "resin",
+      "code": "R14",
+      "name_vi": "Nhựa cây",
+      "name_en": "Resin",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#C98A2C",
+      "accent_hex": "#FFD580",
+      "silhouette": "flat_bottom_amber_drop",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/resin_belt.png",
+      "ui_icon_path": "assets/icons/resources/resin.png"
+    },
+    {
+      "id": "seeds",
+      "code": "R15",
+      "name_vi": "Hạt giống",
+      "name_en": "Seeds",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#9E8954",
+      "accent_hex": "#5A7D32",
+      "silhouette": "twin_oval_sprouting_seeds",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/seeds_belt.png",
+      "ui_icon_path": "assets/icons/resources/seeds.png"
+    },
+    {
+      "id": "algae",
+      "code": "R16",
+      "name_vi": "Rêu / Nấm / Tảo",
+      "name_en": "Algae",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#3B7A57",
+      "accent_hex": "#0F6E5C",
+      "silhouette": "three_lobed_organic_frond",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/algae_belt.png",
+      "ui_icon_path": "assets/icons/resources/algae.png"
+    },
+    {
+      "id": "water",
+      "code": "R17",
+      "name_vi": "Nước",
+      "name_en": "Water",
+      "tier": 0,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#3A9AD9",
+      "accent_hex": "#A6DCFF",
+      "silhouette": "classic_smooth_droplet",
+      "pipe_pattern": "soft_waves",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/water_belt.png",
+      "ui_icon_path": "assets/icons/resources/water.png"
+    },
+    {
+      "id": "ice",
+      "code": "R18",
+      "name_vi": "Băng / Tuyết",
+      "name_en": "Ice",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#B7E4F9",
+      "accent_hex": "#FFFFFF",
+      "silhouette": "hexagonal_prism_diagonal_glint",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/ice_belt.png",
+      "ui_icon_path": "assets/icons/resources/ice.png"
+    },
+    {
+      "id": "crude_oil",
+      "code": "R19",
+      "name_vi": "Dầu thô",
+      "name_en": "Crude Oil",
+      "tier": 0,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#2A232D",
+      "accent_hex": "#74548F",
+      "silhouette": "heavy_twin_base_tar_blob",
+      "pipe_pattern": "slow_heavy_dots",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/crude_oil_belt.png",
+      "ui_icon_path": "assets/icons/resources/crude_oil.png"
+    },
+    {
+      "id": "natural_gas",
+      "code": "R20",
+      "name_vi": "Khí tự nhiên",
+      "name_en": "Natural Gas",
+      "tier": 0,
+      "state": "gas",
+      "transport_layer": 0,
+      "color_hex": "#C084FC",
+      "accent_hex": "#F3E8FF",
+      "silhouette": "three_rising_s_wisps",
+      "pipe_pattern": "floating_bubbles",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/natural_gas_belt.png",
+      "ui_icon_path": "assets/icons/resources/natural_gas.png"
+    },
+    {
+      "id": "lava",
+      "code": "R21",
+      "name_vi": "Dung nham",
+      "name_en": "Lava",
+      "tier": 0,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#E85D04",
+      "accent_hex": "#FFD23F",
+      "silhouette": "boiling_magma_wave_2sparks",
+      "pipe_pattern": "pulsing_ember_glow",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/lava_belt.png",
+      "ui_icon_path": "assets/icons/resources/lava.png"
+    },
+    {
+      "id": "gravel",
+      "code": "P01",
+      "name_vi": "Sỏi",
+      "name_en": "Gravel",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#A3A6AB",
+      "accent_hex": "#686D75",
+      "silhouette": "four_angular_pebble_cluster",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/gravel_belt.png",
+      "ui_icon_path": "assets/icons/resources/gravel.png"
+    },
+    {
+      "id": "brick",
+      "code": "P02",
+      "name_vi": "Gạch",
+      "name_en": "Brick",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#B84A39",
+      "accent_hex": "#853428",
+      "silhouette": "perforated_rectangular_brick",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/brick_belt.png",
+      "ui_icon_path": "assets/icons/resources/brick.png"
+    },
+    {
+      "id": "glass",
+      "code": "P03",
+      "name_vi": "Thủy tinh",
+      "name_en": "Glass",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#CFEBF5",
+      "accent_hex": "#FFFFFF",
+      "silhouette": "square_pane_two_diagonal_streaks",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/glass_belt.png",
+      "ui_icon_path": "assets/icons/resources/glass.png"
+    },
+    {
+      "id": "cement",
+      "code": "P04",
+      "name_vi": "Xi măng",
+      "name_en": "Cement",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#BFC4C6",
+      "accent_hex": "#8A9094",
+      "silhouette": "tied_square_sack",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/cement_belt.png",
+      "ui_icon_path": "assets/icons/resources/cement.png"
+    },
+    {
+      "id": "iron_ingot",
+      "code": "P05",
+      "name_vi": "Sắt thỏi",
+      "name_en": "Iron Ingot",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#C2C7CE",
+      "accent_hex": "#E2E8F0",
+      "silhouette": "flat_trapezoid_bar",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/iron_ingot_belt.png",
+      "ui_icon_path": "assets/icons/resources/iron_ingot.png"
+    },
+    {
+      "id": "copper_ingot",
+      "code": "P06",
+      "name_vi": "Đồng thỏi",
+      "name_en": "Copper Ingot",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#D97E4A",
+      "accent_hex": "#FFA96B",
+      "silhouette": "trapezoid_bar_warm_sheen",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/copper_ingot_belt.png",
+      "ui_icon_path": "assets/icons/resources/copper_ingot.png"
+    },
+    {
+      "id": "tin_ingot",
+      "code": "P07",
+      "name_vi": "Thiếc thỏi",
+      "name_en": "Tin Ingot",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#D5DFE2",
+      "accent_hex": "#F1F5F9",
+      "silhouette": "slim_paired_thin_bars",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/tin_ingot_belt.png",
+      "ui_icon_path": "assets/icons/resources/tin_ingot.png"
+    },
+    {
+      "id": "lead_ingot",
+      "code": "P08",
+      "name_vi": "Chì thỏi",
+      "name_en": "Lead Ingot",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#6E758C",
+      "accent_hex": "#474D61",
+      "silhouette": "notched_heavy_brick_bar",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/lead_ingot_belt.png",
+      "ui_icon_path": "assets/icons/resources/lead_ingot.png"
+    },
+    {
+      "id": "charcoal",
+      "code": "P09",
+      "name_vi": "Than củi",
+      "name_en": "Charcoal",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#3C3633",
+      "accent_hex": "#F97316",
+      "silhouette": "charred_cylinder_ember_tip",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/charcoal_belt.png",
+      "ui_icon_path": "assets/icons/resources/charcoal.png"
+    },
+    {
+      "id": "copper_wire",
+      "code": "P10",
+      "name_vi": "Dây đồng",
+      "name_en": "Copper Wire",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#E68A47",
+      "accent_hex": "#B45309",
+      "silhouette": "hollow_spooled_wire_coil",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/copper_wire_belt.png",
+      "ui_icon_path": "assets/icons/resources/copper_wire.png"
+    },
+    {
+      "id": "fabric",
+      "code": "P19",
+      "name_vi": "Vải sợi",
+      "name_en": "Fabric",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#D8C9A3",
+      "accent_hex": "#A89772",
+      "silhouette": "cross_woven_cloth_roll",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/fabric_belt.png",
+      "ui_icon_path": "assets/icons/resources/fabric.png"
+    },
+    {
+      "id": "natural_rubber",
+      "code": "P20",
+      "name_vi": "Cao su tự nhiên",
+      "name_en": "Natural Rubber",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#4E463F",
+      "accent_hex": "#2B2623",
+      "silhouette": "thick_raw_rubber_sheet_roll",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/natural_rubber_belt.png",
+      "ui_icon_path": "assets/icons/resources/natural_rubber.png"
+    },
+    {
+      "id": "biomass",
+      "code": "P18",
+      "name_vi": "Sinh khối",
+      "name_en": "Biomass",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#4A7C3A",
+      "accent_hex": "#2D5422",
+      "silhouette": "strapped_compressed_bale",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/biomass_belt.png",
+      "ui_icon_path": "assets/icons/resources/biomass.png"
+    },
+    {
+      "id": "bronze",
+      "code": "T2C",
+      "name_vi": "Đồng thanh",
+      "name_en": "Bronze",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#B6843E",
+      "accent_hex": "#F5C26B",
+      "silhouette": "toothed_alloy_gear_ingot",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/bronze_belt.png",
+      "ui_icon_path": "assets/icons/resources/bronze.png"
+    },
+    {
+      "id": "steel",
+      "code": "T2B",
+      "name_vi": "Thép",
+      "name_en": "Steel",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#6E7B8B",
+      "accent_hex": "#B8C7D9",
+      "silhouette": "i_beam_structural_girder",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/steel_belt.png",
+      "ui_icon_path": "assets/icons/resources/steel.png"
+    },
+    {
+      "id": "concrete",
+      "code": "T2A",
+      "name_vi": "Bê tông",
+      "name_en": "Concrete",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#8F969A",
+      "accent_hex": "#596169",
+      "silhouette": "chamfered_block_2rebar_pins",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/concrete_belt.png",
+      "ui_icon_path": "assets/icons/resources/concrete.png"
+    },
+    {
+      "id": "coolant",
+      "code": "P11",
+      "name_vi": "Chất làm mát",
+      "name_en": "Coolant",
+      "tier": 1,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#4CE0D2",
+      "accent_hex": "#A7FFF6",
+      "silhouette": "six_point_snowflake_hexagon",
+      "pipe_pattern": "fast_ice_chevrons",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/coolant_belt.png",
+      "ui_icon_path": "assets/icons/resources/coolant.png"
+    },
+    {
+      "id": "acid",
+      "code": "P15",
+      "name_vi": "Axit",
+      "name_en": "Acid",
+      "tier": 1,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#A8E03C",
+      "accent_hex": "#E4FF99",
+      "silhouette": "hazard_triangle_corrosive_drop",
+      "pipe_pattern": "corrosive_bubbles",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/acid_belt.png",
+      "ui_icon_path": "assets/icons/resources/acid.png"
+    },
+    {
+      "id": "electrolyte",
+      "code": "P16",
+      "name_vi": "Hóa chất điện phân",
+      "name_en": "Electrolyte",
+      "tier": 1,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#38BDF8",
+      "accent_hex": "#BAE6FD",
+      "silhouette": "glowing_ion_diamond_plus",
+      "pipe_pattern": "electric_ion_sparks",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/electrolyte_belt.png",
+      "ui_icon_path": "assets/icons/resources/electrolyte.png"
+    },
+    {
+      "id": "battery",
+      "code": "T2F",
+      "name_vi": "Ắc quy",
+      "name_en": "Battery",
+      "tier": 1,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#EAB308",
+      "accent_hex": "#22C55E",
+      "silhouette": "upright_cell_twin_terminals",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/battery_belt.png",
+      "ui_icon_path": "assets/icons/resources/battery.png"
+    },
+    {
+      "id": "silicon",
+      "code": "T2D",
+      "name_vi": "Silicon",
+      "name_en": "Silicon",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#515C73",
+      "accent_hex": "#94A3B8",
+      "silhouette": "circular_wafer_grid_glint",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/silicon_belt.png",
+      "ui_icon_path": "assets/icons/resources/silicon.png"
+    },
+    {
+      "id": "liquid_fuel",
+      "code": "P12",
+      "name_vi": "Nhiên liệu lỏng",
+      "name_en": "Liquid Fuel",
+      "tier": 2,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#F59E0B",
+      "accent_hex": "#FDE047",
+      "silhouette": "flame_shaped_fuel_drop",
+      "pipe_pattern": "fast_stream_streaks",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/liquid_fuel_belt.png",
+      "ui_icon_path": "assets/icons/resources/liquid_fuel.png"
+    },
+    {
+      "id": "lubricant",
+      "code": "P13",
+      "name_vi": "Dầu bôi trơn",
+      "name_en": "Lubricant",
+      "tier": 2,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#65A30D",
+      "accent_hex": "#BEF264",
+      "silhouette": "droplet_inside_gear_ring",
+      "pipe_pattern": "diagonal_oil_sheen",
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/lubricant_belt.png",
+      "ui_icon_path": "assets/icons/resources/lubricant.png"
+    },
+    {
+      "id": "plastic",
+      "code": "P14",
+      "name_vi": "Nhựa",
+      "name_en": "Plastic",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#E2E8F0",
+      "accent_hex": "#94A3B8",
+      "silhouette": "three_smooth_polymer_pellets",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/plastic_belt.png",
+      "ui_icon_path": "assets/icons/resources/plastic.png"
+    },
+    {
+      "id": "synthetic_rubber",
+      "code": "P17",
+      "name_vi": "Cao su tổng hợp",
+      "name_en": "Synthetic Rubber",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#333842",
+      "accent_hex": "#64748B",
+      "silhouette": "thick_vulcanized_tire_ring",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/synthetic_rubber_belt.png",
+      "ui_icon_path": "assets/icons/resources/synthetic_rubber.png"
+    },
+    {
+      "id": "composite",
+      "code": "T2I",
+      "name_vi": "Composite nhẹ",
+      "name_en": "Lightweight Composite",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#8B7D6B",
+      "accent_hex": "#38BDF8",
+      "silhouette": "hexagonal_crosshatch_plate",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/composite_belt.png",
+      "ui_icon_path": "assets/icons/resources/composite.png"
+    },
+    {
+      "id": "circuit_board",
+      "code": "T2E",
+      "name_vi": "Bảng mạch",
+      "name_en": "Circuit Board",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#2E8B57",
+      "accent_hex": "#FACC15",
+      "silhouette": "square_pcb_gold_traces",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/circuit_board_belt.png",
+      "ui_icon_path": "assets/icons/resources/circuit_board.png"
+    },
+    {
+      "id": "gunpowder",
+      "code": "T2H1",
+      "name_vi": "Thuốc súng",
+      "name_en": "Gunpowder",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#4B4E54",
+      "accent_hex": "#9CA3AF",
+      "silhouette": "granular_dark_powder_cone",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/gunpowder_belt.png",
+      "ui_icon_path": "assets/icons/resources/gunpowder.png"
+    },
+    {
+      "id": "explosive",
+      "code": "T2H2",
+      "name_vi": "Thuốc nổ mạnh",
+      "name_en": "High Explosive",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#DC2626",
+      "accent_hex": "#1E293B",
+      "silhouette": "red_cylinder_black_strap",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/explosive_belt.png",
+      "ui_icon_path": "assets/icons/resources/explosive.png"
+    },
+    {
+      "id": "microchip",
+      "code": "F01",
+      "name_vi": "Vi mạch điều khiển",
+      "name_en": "Control Microchip",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#0EA5E9",
+      "accent_hex": "#F8FAFC",
+      "silhouette": "eight_pin_gold_ic_package",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/microchip_belt.png",
+      "ui_icon_path": "assets/icons/resources/microchip.png"
+    },
+    {
+      "id": "super_frame",
+      "code": "F02",
+      "name_vi": "Khung siêu bền",
+      "name_en": "Super Frame",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#475569",
+      "accent_hex": "#38BDF8",
+      "silhouette": "reinforced_x_truss_frame",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/super_frame_belt.png",
+      "ui_icon_path": "assets/icons/resources/super_frame.png"
+    },
+    {
+      "id": "power_core",
+      "code": "F03",
+      "name_vi": "Lõi năng lượng",
+      "name_en": "Power Core",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#A855F7",
+      "accent_hex": "#FFE047",
+      "silhouette": "energy_sphere_containment_ring",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/power_core_belt.png",
+      "ui_icon_path": "assets/icons/resources/power_core.png"
+    },
+    {
+      "id": "heavy_ammo",
+      "code": "F04",
+      "name_vi": "Đạn / Vũ khí hạng nặng",
+      "name_en": "Heavy Ordnance",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#F97316",
+      "accent_hex": "#F5B73B",
+      "silhouette": "angled_45deg_armor_piercing_shell",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        12,
+        12
+      ],
+      "icon_size_px": [
+        24,
+        24
+      ],
+      "belt_sprite_path": "assets/icons/resources/heavy_ammo_belt.png",
+      "ui_icon_path": "assets/icons/resources/heavy_ammo.png"
+    }
+  ],
+  "buildings": [
+    {
+      "building_id": "C1",
+      "gdd_code": "C1",
+      "group": "C",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 5,
+      "canvas_px": 160,
+      "size_px": [
+        160,
+        160
+      ],
+      "pivot_px": [
+        80,
+        80
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/C1_idle.png",
+        "active": "assets/sprites/buildings/C1_active.png",
+        "arrow": "assets/sprites/buildings/C1_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "K1",
+      "gdd_code": "K1",
+      "group": "K",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K1_idle.png",
+        "active": "assets/sprites/buildings/K1_active.png",
+        "arrow": "assets/sprites/buildings/K1_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "K2",
+      "gdd_code": "K2",
+      "group": "K",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K2_idle.png",
+        "active": "assets/sprites/buildings/K2_active.png",
+        "arrow": "assets/sprites/buildings/K2_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "fill_gauge": "assets/sprites/buildings/K2_fill_gauge.png"
+      },
+      "fill_gauge_count": 2
+    },
+    {
+      "building_id": "K3",
+      "gdd_code": "K3",
+      "group": "K",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K3_idle.png",
+        "active": "assets/sprites/buildings/K3_active.png",
+        "arrow": "assets/sprites/buildings/K3_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "K4",
+      "gdd_code": "K4",
+      "group": "K",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K4_idle.png",
+        "active": "assets/sprites/buildings/K4_active.png",
+        "arrow": "assets/sprites/buildings/K4_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "K5",
+      "gdd_code": "K5",
+      "group": "K",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K5_idle.png",
+        "active": "assets/sprites/buildings/K5_active.png",
+        "arrow": "assets/sprites/buildings/K5_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "K6",
+      "gdd_code": "K6",
+      "group": "K",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K6_idle.png",
+        "active": "assets/sprites/buildings/K6_active.png",
+        "arrow": "assets/sprites/buildings/K6_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "K7",
+      "gdd_code": "K7",
+      "group": "K",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K7_idle.png",
+        "active": "assets/sprites/buildings/K7_active.png",
+        "arrow": "assets/sprites/buildings/K7_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "K8",
+      "gdd_code": "K8",
+      "group": "K",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K8_idle.png",
+        "active": "assets/sprites/buildings/K8_active.png",
+        "arrow": "assets/sprites/buildings/K8_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "K9",
+      "gdd_code": "K9",
+      "group": "K",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/K9_idle.png",
+        "active": "assets/sprites/buildings/K9_active.png",
+        "arrow": "assets/sprites/buildings/K9_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V1",
+      "gdd_code": "V1",
+      "group": "V",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V1_idle.png",
+        "active": "assets/sprites/buildings/V1_active.png",
+        "arrow": "assets/sprites/buildings/V1_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V2",
+      "gdd_code": "V2",
+      "group": "V",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V2_idle.png",
+        "active": "assets/sprites/buildings/V2_active.png",
+        "arrow": "assets/sprites/buildings/V2_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V3",
+      "gdd_code": "V3",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V3_idle.png",
+        "active": "assets/sprites/buildings/V3_active.png",
+        "arrow": "assets/sprites/buildings/V3_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V4",
+      "gdd_code": "V4",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V4_idle.png",
+        "active": "assets/sprites/buildings/V4_active.png",
+        "arrow": "assets/sprites/buildings/V4_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V5",
+      "gdd_code": "V5",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V5_idle.png",
+        "active": "assets/sprites/buildings/V5_active.png",
+        "arrow": "assets/sprites/buildings/V5_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V6",
+      "gdd_code": "V6",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V6_idle.png",
+        "active": "assets/sprites/buildings/V6_active.png",
+        "arrow": "assets/sprites/buildings/V6_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V7",
+      "gdd_code": "V7",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V7_idle.png",
+        "active": "assets/sprites/buildings/V7_active.png",
+        "arrow": "assets/sprites/buildings/V7_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V8a",
+      "gdd_code": "V8",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 0,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V8a_idle.png",
+        "active": "assets/sprites/buildings/V8a_active.png",
+        "arrow": "assets/sprites/buildings/V8a_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V8b",
+      "gdd_code": "V8",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 0,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V8b_idle.png",
+        "active": "assets/sprites/buildings/V8b_active.png",
+        "arrow": "assets/sprites/buildings/V8b_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V9",
+      "gdd_code": "V9",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 0,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V9_idle.png",
+        "active": "assets/sprites/buildings/V9_active.png",
+        "arrow": "assets/sprites/buildings/V9_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V10",
+      "gdd_code": "V10",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V10_idle.png",
+        "active": "assets/sprites/buildings/V10_active.png",
+        "arrow": "assets/sprites/buildings/V10_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V11",
+      "gdd_code": "V11",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V11_idle.png",
+        "active": "assets/sprites/buildings/V11_active.png",
+        "arrow": "assets/sprites/buildings/V11_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V12",
+      "gdd_code": "V12",
+      "group": "V",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V12_idle.png",
+        "active": "assets/sprites/buildings/V12_active.png",
+        "arrow": "assets/sprites/buildings/V12_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V13",
+      "gdd_code": "V13",
+      "group": "V",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 0,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V13_idle.png",
+        "active": "assets/sprites/buildings/V13_active.png",
+        "arrow": "assets/sprites/buildings/V13_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V14",
+      "gdd_code": "V14",
+      "group": "V",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/V14_idle.png",
+        "active": "assets/sprites/buildings/V14_active.png",
+        "arrow": "assets/sprites/buildings/V14_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M1",
+      "gdd_code": "M1",
+      "group": "M",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M1_idle.png",
+        "active": "assets/sprites/buildings/M1_active.png",
+        "arrow": "assets/sprites/buildings/M1_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M2",
+      "gdd_code": "M2",
+      "group": "M",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M2_idle.png",
+        "active": "assets/sprites/buildings/M2_active.png",
+        "arrow": "assets/sprites/buildings/M2_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M3",
+      "gdd_code": "M3",
+      "group": "M",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M3_idle.png",
+        "active": "assets/sprites/buildings/M3_active.png",
+        "arrow": "assets/sprites/buildings/M3_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M4",
+      "gdd_code": "M4",
+      "group": "M",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M4_idle.png",
+        "active": "assets/sprites/buildings/M4_active.png",
+        "arrow": "assets/sprites/buildings/M4_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M5",
+      "gdd_code": "M5",
+      "group": "M",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M5_idle.png",
+        "active": "assets/sprites/buildings/M5_active.png",
+        "arrow": "assets/sprites/buildings/M5_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M6",
+      "gdd_code": "M6",
+      "group": "M",
+      "tier": 1,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M6_idle.png",
+        "active": "assets/sprites/buildings/M6_active.png",
+        "arrow": "assets/sprites/buildings/M6_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M7",
+      "gdd_code": "M7",
+      "group": "M",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M7_idle.png",
+        "active": "assets/sprites/buildings/M7_active.png",
+        "arrow": "assets/sprites/buildings/M7_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M8",
+      "gdd_code": "M8",
+      "group": "M",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M8_idle.png",
+        "active": "assets/sprites/buildings/M8_active.png",
+        "arrow": "assets/sprites/buildings/M8_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "fill_gauge": "assets/sprites/buildings/M8_fill_gauge.png"
+      },
+      "fill_gauge_count": 3
+    },
+    {
+      "building_id": "M9",
+      "gdd_code": "M9",
+      "group": "M",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M9_idle.png",
+        "active": "assets/sprites/buildings/M9_active.png",
+        "arrow": "assets/sprites/buildings/M9_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M10",
+      "gdd_code": "M10",
+      "group": "M",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M10_idle.png",
+        "active": "assets/sprites/buildings/M10_active.png",
+        "arrow": "assets/sprites/buildings/M10_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M11",
+      "gdd_code": "M11",
+      "group": "M",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M11_idle.png",
+        "active": "assets/sprites/buildings/M11_active.png",
+        "arrow": "assets/sprites/buildings/M11_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M12",
+      "gdd_code": "M12",
+      "group": "M",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M12_idle.png",
+        "active": "assets/sprites/buildings/M12_active.png",
+        "arrow": "assets/sprites/buildings/M12_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M13",
+      "gdd_code": "M13",
+      "group": "M",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M13_idle.png",
+        "active": "assets/sprites/buildings/M13_active.png",
+        "arrow": "assets/sprites/buildings/M13_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M14",
+      "gdd_code": "M14",
+      "group": "M",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M14_idle.png",
+        "active": "assets/sprites/buildings/M14_active.png",
+        "arrow": "assets/sprites/buildings/M14_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M15",
+      "gdd_code": "M15",
+      "group": "M",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M15_idle.png",
+        "active": "assets/sprites/buildings/M15_active.png",
+        "arrow": "assets/sprites/buildings/M15_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M16",
+      "gdd_code": "M16",
+      "group": "M",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/M16_idle.png",
+        "active": "assets/sprites/buildings/M16_active.png",
+        "arrow": "assets/sprites/buildings/M16_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "D1",
+      "gdd_code": "D1",
+      "group": "D",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D1_idle.png",
+        "active": "assets/sprites/buildings/D1_active.png",
+        "arrow": "assets/sprites/buildings/D1_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "D2a",
+      "gdd_code": "D2",
+      "group": "D",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 2,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D2a_idle.png",
+        "active": "assets/sprites/buildings/D2a_active.png",
+        "arrow": "assets/sprites/buildings/D2a_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "D2b",
+      "gdd_code": "D2",
+      "group": "D",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 2,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D2b_idle.png",
+        "active": "assets/sprites/buildings/D2b_active.png",
+        "arrow": "assets/sprites/buildings/D2b_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "D3",
+      "gdd_code": "D3",
+      "group": "D",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D3_idle.png",
+        "active": "assets/sprites/buildings/D3_active.png",
+        "arrow": "assets/sprites/buildings/D3_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "D4",
+      "gdd_code": "D4",
+      "group": "D",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 2,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D4_idle.png",
+        "active": "assets/sprites/buildings/D4_active.png",
+        "arrow": "assets/sprites/buildings/D4_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "D5",
+      "gdd_code": "D5",
+      "group": "D",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D5_idle.png",
+        "active": "assets/sprites/buildings/D5_active.png",
+        "arrow": "assets/sprites/buildings/D5_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "D6",
+      "gdd_code": "D6",
+      "group": "D",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D6_idle.png",
+        "active": "assets/sprites/buildings/D6_active.png",
+        "arrow": "assets/sprites/buildings/D6_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "fill_gauge": "assets/sprites/buildings/D6_fill_gauge.png"
+      },
+      "fill_gauge_count": 1
+    },
+    {
+      "building_id": "D7",
+      "gdd_code": "D7",
+      "group": "D",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D7_idle.png",
+        "active": "assets/sprites/buildings/D7_active.png",
+        "arrow": "assets/sprites/buildings/D7_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "D8",
+      "gdd_code": "D8",
+      "group": "D",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 4,
+      "canvas_px": 128,
+      "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/D8_idle.png",
+        "active": "assets/sprites/buildings/D8_active.png",
+        "arrow": "assets/sprites/buildings/D8_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T1a",
+      "gdd_code": "T1",
+      "group": "T",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T1a_idle.png",
+        "active": "assets/sprites/buildings/T1a_active.png",
+        "arrow": "assets/sprites/buildings/T1a_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T1b",
+      "gdd_code": "T1",
+      "group": "T",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T1b_idle.png",
+        "active": "assets/sprites/buildings/T1b_active.png",
+        "arrow": "assets/sprites/buildings/T1b_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T2",
+      "gdd_code": "T2",
+      "group": "T",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T2_idle.png",
+        "active": "assets/sprites/buildings/T2_active.png",
+        "arrow": "assets/sprites/buildings/T2_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T3",
+      "gdd_code": "T3",
+      "group": "T",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T3_idle.png",
+        "active": "assets/sprites/buildings/T3_active.png",
+        "arrow": "assets/sprites/buildings/T3_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T4a",
+      "gdd_code": "T4",
+      "group": "T",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T4a_idle.png",
+        "active": "assets/sprites/buildings/T4a_active.png",
+        "arrow": "assets/sprites/buildings/T4a_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T4b",
+      "gdd_code": "T4",
+      "group": "T",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T4b_idle.png",
+        "active": "assets/sprites/buildings/T4b_active.png",
+        "arrow": "assets/sprites/buildings/T4b_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T5",
+      "gdd_code": "T5",
+      "group": "T",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T5_idle.png",
+        "active": "assets/sprites/buildings/T5_active.png",
+        "arrow": "assets/sprites/buildings/T5_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T6a",
+      "gdd_code": "T6",
+      "group": "T",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T6a_idle.png",
+        "active": "assets/sprites/buildings/T6a_active.png",
+        "arrow": "assets/sprites/buildings/T6a_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T6b",
+      "gdd_code": "T6",
+      "group": "T",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T6b_idle.png",
+        "active": "assets/sprites/buildings/T6b_active.png",
+        "arrow": "assets/sprites/buildings/T6b_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T7a",
+      "gdd_code": "T7",
+      "group": "T",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T7a_idle.png",
+        "active": "assets/sprites/buildings/T7a_active.png",
+        "arrow": "assets/sprites/buildings/T7a_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T7b",
+      "gdd_code": "T7",
+      "group": "T",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T7b_idle.png",
+        "active": "assets/sprites/buildings/T7b_active.png",
+        "arrow": "assets/sprites/buildings/T7b_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T8",
+      "gdd_code": "T8",
+      "group": "T",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T8_idle.png",
+        "active": "assets/sprites/buildings/T8_active.png",
+        "arrow": "assets/sprites/buildings/T8_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T9",
+      "gdd_code": "T9",
+      "group": "T",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T9_idle.png",
+        "active": "assets/sprites/buildings/T9_active.png",
+        "arrow": "assets/sprites/buildings/T9_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T10a",
+      "gdd_code": "T10",
+      "group": "T",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T10a_idle.png",
+        "active": "assets/sprites/buildings/T10a_active.png",
+        "arrow": "assets/sprites/buildings/T10a_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T10b",
+      "gdd_code": "T10",
+      "group": "T",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T10b_idle.png",
+        "active": "assets/sprites/buildings/T10b_active.png",
+        "arrow": "assets/sprites/buildings/T10b_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "T11",
+      "gdd_code": "T11",
+      "group": "T",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/T11_idle.png",
+        "active": "assets/sprites/buildings/T11_active.png",
+        "arrow": "assets/sprites/buildings/T11_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "W1",
+      "gdd_code": "W1",
+      "group": "W",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W1_idle.png",
+        "active": "assets/sprites/buildings/W1_active.png",
+        "arrow": "assets/sprites/buildings/W1_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W1_turret.png"
+      },
+      "turret_size_px": [
+        20,
+        20
+      ]
+    },
+    {
+      "building_id": "W2",
+      "gdd_code": "W2",
+      "group": "W",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 32,
+      "size_px": [
+        32,
+        32
+      ],
+      "pivot_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W2_idle.png",
+        "active": "assets/sprites/buildings/W2_active.png",
+        "arrow": "assets/sprites/buildings/W2_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W2_turret.png"
+      },
+      "turret_size_px": [
+        20,
+        20
+      ]
+    },
+    {
+      "building_id": "W3",
+      "gdd_code": "W3",
+      "group": "W",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W3_idle.png",
+        "active": "assets/sprites/buildings/W3_active.png",
+        "arrow": "assets/sprites/buildings/W3_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W3_turret.png"
+      },
+      "turret_size_px": [
+        36,
+        36
+      ]
+    },
+    {
+      "building_id": "W4",
+      "gdd_code": "W4",
+      "group": "W",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W4_idle.png",
+        "active": "assets/sprites/buildings/W4_active.png",
+        "arrow": "assets/sprites/buildings/W4_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W4_turret.png"
+      },
+      "turret_size_px": [
+        36,
+        36
+      ]
+    },
+    {
+      "building_id": "W5",
+      "gdd_code": "W5",
+      "group": "W",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W5_idle.png",
+        "active": "assets/sprites/buildings/W5_active.png",
+        "arrow": "assets/sprites/buildings/W5_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W5_turret.png"
+      },
+      "turret_size_px": [
+        36,
+        36
+      ]
+    },
+    {
+      "building_id": "W6",
+      "gdd_code": "W6",
+      "group": "W",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W6_idle.png",
+        "active": "assets/sprites/buildings/W6_active.png",
+        "arrow": "assets/sprites/buildings/W6_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W6_turret.png"
+      },
+      "turret_size_px": [
+        36,
+        36
+      ]
+    },
+    {
+      "building_id": "W7",
+      "gdd_code": "W7",
+      "group": "W",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W7_idle.png",
+        "active": "assets/sprites/buildings/W7_active.png",
+        "arrow": "assets/sprites/buildings/W7_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W7_turret.png"
+      },
+      "turret_size_px": [
+        36,
+        36
+      ]
+    },
+    {
+      "building_id": "W8",
+      "gdd_code": "W8",
+      "group": "W",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W8_idle.png",
+        "active": "assets/sprites/buildings/W8_active.png",
+        "arrow": "assets/sprites/buildings/W8_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W8_turret.png"
+      },
+      "turret_size_px": [
+        36,
+        36
+      ]
+    },
+    {
+      "building_id": "W9",
+      "gdd_code": "W9",
+      "group": "W",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/W9_idle.png",
+        "active": "assets/sprites/buildings/W9_active.png",
+        "arrow": "assets/sprites/buildings/W9_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W9_turret.png"
+      },
+      "turret_size_px": [
+        56,
+        56
+      ]
+    },
+    {
+      "building_id": "R1",
+      "gdd_code": "R1",
+      "group": "R",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/R1_idle.png",
+        "active": "assets/sprites/buildings/R1_active.png",
+        "arrow": "assets/sprites/buildings/R1_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "R2",
+      "gdd_code": "R2",
+      "group": "R",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/R2_idle.png",
+        "active": "assets/sprites/buildings/R2_active.png",
+        "arrow": "assets/sprites/buildings/R2_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "R3",
+      "gdd_code": "R3",
+      "group": "R",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/R3_idle.png",
+        "active": "assets/sprites/buildings/R3_active.png",
+        "arrow": "assets/sprites/buildings/R3_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "R4",
+      "gdd_code": "R4",
+      "group": "R",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 96,
+      "size_px": [
+        96,
+        96
+      ],
+      "pivot_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/R4_idle.png",
+        "active": "assets/sprites/buildings/R4_active.png",
+        "arrow": "assets/sprites/buildings/R4_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "R5",
+      "gdd_code": "R5",
+      "group": "R",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 2,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/R5_idle.png",
+        "active": "assets/sprites/buildings/R5_active.png",
+        "arrow": "assets/sprites/buildings/R5_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "R6",
+      "gdd_code": "R6",
+      "group": "R",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 4,
+      "canvas_px": 128,
+      "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "layers": {
+        "idle": "assets/sprites/buildings/R6_idle.png",
+        "active": "assets/sprites/buildings/R6_active.png",
+        "arrow": "assets/sprites/buildings/R6_arrow.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    }
+  ],
+  "units": [
+    {
+      "unit_id": "player_drone",
+      "faction": "player",
+      "milestone": "M1",
+      "layer": 2,
+      "size_px": [
+        22,
+        22
+      ],
+      "has_weapon": false,
+      "sprite_path": "assets/sprites/units/player_drone.png",
+      "silhouette": "rounded_scout_fuselage_dual_beam_clamps_no_barrel",
+      "notes": "NO weapon barrel; mining & construction/deconstruction beam only (#56CCF2 core)."
+    },
+    {
+      "unit_id": "drone_miner",
+      "faction": "ally",
+      "milestone": "M1",
+      "layer": 2,
+      "size_px": [
+        18,
+        18
+      ],
+      "has_weapon": false,
+      "source_building": "R1",
+      "sprite_path": "assets/sprites/units/drone_miner.png",
+      "silhouette": "compact_square_drone_amber_hazard_stripes_drill_prong"
+    },
+    {
+      "unit_id": "drone_builder",
+      "faction": "ally",
+      "milestone": "M1",
+      "layer": 2,
+      "size_px": [
+        18,
+        18
+      ],
+      "has_weapon": false,
+      "source_building": "R1",
+      "sprite_path": "assets/sprites/units/drone_builder.png",
+      "silhouette": "compact_square_drone_cyan_weld_arm"
+    },
+    {
+      "unit_id": "bot_gunner",
+      "faction": "ally",
+      "milestone": "M2",
+      "layer": 1,
+      "size_px": [
+        20,
+        20
+      ],
+      "has_weapon": true,
+      "source_building": "R3",
+      "sprite_path": "assets/sprites/units/bot_gunner.png",
+      "silhouette": "tracked_light_chassis_single_front_rifle"
+    },
+    {
+      "unit_id": "bot_vanguard",
+      "faction": "ally",
+      "milestone": "M2",
+      "layer": 1,
+      "size_px": [
+        20,
+        20
+      ],
+      "has_weapon": true,
+      "source_building": "R3",
+      "sprite_path": "assets/sprites/units/bot_vanguard.png",
+      "silhouette": "bipedal_heavy_front_riot_shield_short_blade"
+    },
+    {
+      "unit_id": "drone_fighter",
+      "faction": "ally",
+      "milestone": "M2",
+      "layer": 2,
+      "size_px": [
+        20,
+        20
+      ],
+      "has_weapon": true,
+      "source_building": "R4",
+      "sprite_path": "assets/sprites/units/drone_fighter.png",
+      "silhouette": "delta_wing_quad_rotor_crimson_gun_pod"
+    },
+    {
+      "unit_id": "drone_cargo",
+      "faction": "ally",
+      "milestone": "M2",
+      "layer": 2,
+      "size_px": [
+        24,
+        24
+      ],
+      "has_weapon": false,
+      "source_building": "R4",
+      "sprite_path": "assets/sprites/units/drone_cargo.png",
+      "silhouette": "wide_quad_rotor_belly_crate_bay"
+    },
+    {
+      "unit_id": "tank_t2",
+      "faction": "ally",
+      "milestone": "M3",
+      "layer": 1,
+      "size_px": [
+        40,
+        40
+      ],
+      "has_weapon": true,
+      "source_building": "R6",
+      "sprite_path": "assets/sprites/units/tank_t2.png",
+      "silhouette": "wide_armored_tread_hull_twin_siege_cannon"
+    },
+    {
+      "unit_id": "gunship_t3",
+      "faction": "ally",
+      "milestone": "M3",
+      "layer": 2,
+      "size_px": [
+        40,
+        40
+      ],
+      "has_weapon": true,
+      "source_building": "R6",
+      "sprite_path": "assets/sprites/units/gunship_t3.png",
+      "silhouette": "heavy_swept_wing_gunship_cyan_thrusters_missile_pods"
+    },
+    {
+      "unit_id": "swarmer_ground",
+      "faction": "enemy",
+      "milestone": "M1",
+      "layer": 1,
+      "size_px": [
+        16,
+        16
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/swarmer_ground.png",
+      "silhouette": "small_crimson_chitin_crawler_4legs"
+    },
+    {
+      "unit_id": "bruiser_ground",
+      "faction": "enemy",
+      "milestone": "M1",
+      "layer": 1,
+      "size_px": [
+        22,
+        22
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/bruiser_ground.png",
+      "silhouette": "broad_armored_battering_ram_beetle"
+    },
+    {
+      "unit_id": "ranger_ground",
+      "faction": "enemy",
+      "milestone": "M1",
+      "layer": 1,
+      "size_px": [
+        20,
+        20
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/ranger_ground.png",
+      "silhouette": "spined_legged_walker_amber_plasma_stinger"
+    },
+    {
+      "unit_id": "flier_scout",
+      "faction": "enemy",
+      "milestone": "M1",
+      "layer": 2,
+      "size_px": [
+        18,
+        18
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/flier_scout.png",
+      "silhouette": "sharp_crescent_wing_crimson_wasp"
+    },
+    {
+      "unit_id": "artillery_ground",
+      "faction": "enemy",
+      "milestone": "M2",
+      "layer": 1,
+      "size_px": [
+        26,
+        26
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/artillery_ground.png",
+      "silhouette": "hex_crawler_dorsal_mortar_tube"
+    },
+    {
+      "unit_id": "heavy_tank_ground",
+      "faction": "enemy",
+      "milestone": "M2",
+      "layer": 1,
+      "size_px": [
+        32,
+        32
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/heavy_tank_ground.png",
+      "silhouette": "fortified_crimson_siege_crawler_twin_horns"
+    },
+    {
+      "unit_id": "bomber_air",
+      "faction": "enemy",
+      "milestone": "M2",
+      "layer": 2,
+      "size_px": [
+        26,
+        26
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/bomber_air.png",
+      "silhouette": "heavy_winged_mantis_flyer_glowing_bomb_sac"
+    },
+    {
+      "unit_id": "boss_juggernaut",
+      "faction": "enemy",
+      "milestone": "M3",
+      "layer": 1,
+      "size_px": [
+        80,
+        80
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/boss_juggernaut.png",
+      "silhouette": "colossal_segmented_carapace_glowing_orange_core_4cannons"
+    }
+  ],
+  "audio": {
+    "buses": [
+      "Master",
+      "SFX",
+      "Ambience",
+      "UI"
+    ],
+    "pooling_defaults": {
+      "global_sfx_voices": 24,
+      "global_ambience_loops": 8,
+      "default_cooldown_ms": 60,
+      "default_max_polyphony_per_id": 4,
+      "default_distance_attenuation_px": 1400
+    },
+    "sfx": [
+      {
+        "id": "build_place",
+        "path": "assets/audio/sfx/build_place.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "construction",
+        "cooldown_ms": 45,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1400,
+        "loop": false
+      },
+      {
+        "id": "build_complete",
+        "path": "assets/audio/sfx/build_complete.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "construction",
+        "cooldown_ms": 60,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1400,
+        "loop": false
+      },
+      {
+        "id": "deconstruct_start",
+        "path": "assets/audio/sfx/deconstruct_start.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "construction",
+        "cooldown_ms": 50,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1400,
+        "loop": false
+      },
+      {
+        "id": "deconstruct_refund",
+        "path": "assets/audio/sfx/deconstruct_refund.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "construction",
+        "cooldown_ms": 60,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 1400,
+        "loop": false
+      },
+      {
+        "id": "drone_mine_loop",
+        "path": "assets/audio/sfx/drone_mine_loop.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "player_drone",
+        "cooldown_ms": 0,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 900,
+        "loop": true
+      },
+      {
+        "id": "drone_weld_loop",
+        "path": "assets/audio/sfx/drone_weld_loop.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "player_drone",
+        "cooldown_ms": 0,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 900,
+        "loop": true
+      },
+      {
+        "id": "belt_hum_loop",
+        "path": "assets/audio/sfx/belt_hum_loop.wav",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 700,
+        "loop": true
+      },
+      {
+        "id": "pipe_flow_loop",
+        "path": "assets/audio/sfx/pipe_flow_loop.wav",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 650,
+        "loop": true
+      },
+      {
+        "id": "drill_hum_loop",
+        "path": "assets/audio/sfx/drill_hum_loop.wav",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 950,
+        "loop": true
+      },
+      {
+        "id": "crafter_kiln_loop",
+        "path": "assets/audio/sfx/crafter_kiln_loop.wav",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 950,
+        "loop": true
+      },
+      {
+        "id": "crafter_heavy_loop",
+        "path": "assets/audio/sfx/crafter_heavy_loop.wav",
+        "milestone": "M2",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 1050,
+        "loop": true
+      },
+      {
+        "id": "generator_steam_loop",
+        "path": "assets/audio/sfx/generator_steam_loop.wav",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 1000,
+        "loop": true
+      },
+      {
+        "id": "generator_turbine_loop",
+        "path": "assets/audio/sfx/generator_turbine_loop.wav",
+        "milestone": "M2",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 1100,
+        "loop": true
+      },
+      {
+        "id": "reactor_core_loop",
+        "path": "assets/audio/sfx/reactor_core_loop.wav",
+        "milestone": "M3",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 1300,
+        "loop": true
+      },
+      {
+        "id": "alarm_brownout",
+        "path": "assets/audio/sfx/alarm_brownout.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "alarm",
+        "cooldown_ms": 4000,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "alarm_no_power",
+        "path": "assets/audio/sfx/alarm_no_power.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "alarm",
+        "cooldown_ms": 3500,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "alarm_no_water",
+        "path": "assets/audio/sfx/alarm_no_water.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "alarm",
+        "cooldown_ms": 3500,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "alarm_no_fuel",
+        "path": "assets/audio/sfx/alarm_no_fuel.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "alarm",
+        "cooldown_ms": 3500,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "alarm_output_full",
+        "path": "assets/audio/sfx/alarm_output_full.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "alarm",
+        "cooldown_ms": 4000,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "alarm_overheat",
+        "path": "assets/audio/sfx/alarm_overheat.wav",
+        "milestone": "M3",
+        "bus": "UI",
+        "category": "alarm",
+        "cooldown_ms": 1000,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "alarm_acid_damage",
+        "path": "assets/audio/sfx/alarm_acid_damage.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "alarm",
+        "cooldown_ms": 2500,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "reactor_meltdown_explosion",
+        "path": "assets/audio/sfx/reactor_meltdown_explosion.wav",
+        "milestone": "M3",
+        "bus": "SFX",
+        "category": "alarm",
+        "cooldown_ms": 500,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 2400,
+        "loop": false
+      },
+      {
+        "id": "turret_w1_fire",
+        "path": "assets/audio/sfx/turret_w1_fire.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 90,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1200,
+        "loop": false
+      },
+      {
+        "id": "turret_w2_relay",
+        "path": "assets/audio/sfx/turret_w2_relay.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 120,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 800,
+        "loop": false
+      },
+      {
+        "id": "turret_w3_fire",
+        "path": "assets/audio/sfx/turret_w3_fire.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 75,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1250,
+        "loop": false
+      },
+      {
+        "id": "turret_w4_fire",
+        "path": "assets/audio/sfx/turret_w4_fire.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 110,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1400,
+        "loop": false
+      },
+      {
+        "id": "turret_w5_fire",
+        "path": "assets/audio/sfx/turret_w5_fire.wav",
+        "milestone": "M2",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 140,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 1200,
+        "loop": false
+      },
+      {
+        "id": "turret_w6_fire",
+        "path": "assets/audio/sfx/turret_w6_fire.wav",
+        "milestone": "M2",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 160,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1600,
+        "loop": false
+      },
+      {
+        "id": "turret_w7_fire",
+        "path": "assets/audio/sfx/turret_w7_fire.wav",
+        "milestone": "M2",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 110,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1400,
+        "loop": false
+      },
+      {
+        "id": "turret_w8_fire",
+        "path": "assets/audio/sfx/turret_w8_fire.wav",
+        "milestone": "M2",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 140,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 1500,
+        "loop": false
+      },
+      {
+        "id": "turret_w9_fire",
+        "path": "assets/audio/sfx/turret_w9_fire.wav",
+        "milestone": "M3",
+        "bus": "SFX",
+        "category": "weapon",
+        "cooldown_ms": 250,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 2000,
+        "loop": false
+      },
+      {
+        "id": "enemy_hit",
+        "path": "assets/audio/sfx/enemy_hit.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "combat",
+        "cooldown_ms": 65,
+        "max_polyphony": 5,
+        "distance_attenuation_px": 1200,
+        "loop": false
+      },
+      {
+        "id": "enemy_death_small",
+        "path": "assets/audio/sfx/enemy_death_small.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "combat",
+        "cooldown_ms": 70,
+        "max_polyphony": 5,
+        "distance_attenuation_px": 1300,
+        "loop": false
+      },
+      {
+        "id": "enemy_death_heavy",
+        "path": "assets/audio/sfx/enemy_death_heavy.wav",
+        "milestone": "M2",
+        "bus": "SFX",
+        "category": "combat",
+        "cooldown_ms": 120,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1600,
+        "loop": false
+      },
+      {
+        "id": "boss_spawn_roar",
+        "path": "assets/audio/sfx/boss_spawn_roar.wav",
+        "milestone": "M3",
+        "bus": "SFX",
+        "category": "combat",
+        "cooldown_ms": 1000,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "boss_death_explosion",
+        "path": "assets/audio/sfx/boss_death_explosion.wav",
+        "milestone": "M3",
+        "bus": "SFX",
+        "category": "combat",
+        "cooldown_ms": 1000,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "landmine_explode",
+        "path": "assets/audio/sfx/landmine_explode.wav",
+        "milestone": "M2",
+        "bus": "SFX",
+        "category": "combat",
+        "cooldown_ms": 90,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1400,
+        "loop": false
+      },
+      {
+        "id": "shield_absorb",
+        "path": "assets/audio/sfx/shield_absorb.wav",
+        "milestone": "M3",
+        "bus": "SFX",
+        "category": "combat",
+        "cooldown_ms": 80,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1400,
+        "loop": false
+      },
+      {
+        "id": "building_destroyed",
+        "path": "assets/audio/sfx/building_destroyed.wav",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "combat",
+        "cooldown_ms": 120,
+        "max_polyphony": 4,
+        "distance_attenuation_px": 1500,
+        "loop": false
+      },
+      {
+        "id": "wave_warning_horn",
+        "path": "assets/audio/sfx/wave_warning_horn.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "wave",
+        "cooldown_ms": 3000,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "rts_select",
+        "path": "assets/audio/sfx/rts_select.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "rts",
+        "cooldown_ms": 60,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "rts_order_move",
+        "path": "assets/audio/sfx/rts_order_move.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "rts",
+        "cooldown_ms": 80,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "rts_order_attack",
+        "path": "assets/audio/sfx/rts_order_attack.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "rts",
+        "cooldown_ms": 80,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "rts_order_hold",
+        "path": "assets/audio/sfx/rts_order_hold.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "rts",
+        "cooldown_ms": 80,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "ui_click",
+        "path": "assets/audio/sfx/ui_click.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "ui",
+        "cooldown_ms": 40,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "ui_hover",
+        "path": "assets/audio/sfx/ui_hover.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "ui",
+        "cooldown_ms": 50,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "ui_rotate_toggle",
+        "path": "assets/audio/sfx/ui_rotate_toggle.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "ui",
+        "cooldown_ms": 40,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "ui_xray_toggle",
+        "path": "assets/audio/sfx/ui_xray_toggle.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "ui",
+        "cooldown_ms": 80,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "ui_error",
+        "path": "assets/audio/sfx/ui_error.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "ui",
+        "cooldown_ms": 150,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "tech_reveal_ping",
+        "path": "assets/audio/sfx/tech_reveal_ping.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "progression",
+        "cooldown_ms": 250,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "tech_unlock_chime",
+        "path": "assets/audio/sfx/tech_unlock_chime.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "progression",
+        "cooldown_ms": 250,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "victory_fanfare",
+        "path": "assets/audio/sfx/victory_fanfare.wav",
+        "milestone": "M3",
+        "bus": "UI",
+        "category": "outcome",
+        "cooldown_ms": 1000,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      },
+      {
+        "id": "defeat_stinger",
+        "path": "assets/audio/sfx/defeat_stinger.wav",
+        "milestone": "M1",
+        "bus": "UI",
+        "category": "outcome",
+        "cooldown_ms": 1000,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 0,
+        "loop": false
+      }
+    ],
+    "bgm": [
+      {
+        "id": "bgm_menu_theme",
+        "path": "assets/audio/bgm/bgm_menu_theme.wav",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "loop": true,
+        "bpm": 88
+      },
+      {
+        "id": "bgm_industrial_calm",
+        "path": "assets/audio/bgm/bgm_industrial_calm.wav",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "loop": true,
+        "bpm": 96
+      },
+      {
+        "id": "bgm_expansion_frontier",
+        "path": "assets/audio/bgm/bgm_expansion_frontier.wav",
+        "milestone": "M2",
+        "bus": "Ambience",
+        "loop": true,
+        "bpm": 106
+      },
+      {
+        "id": "bgm_combat_wave",
+        "path": "assets/audio/bgm/bgm_combat_wave.wav",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "loop": true,
+        "bpm": 124
+      },
+      {
+        "id": "bgm_boss_siege",
+        "path": "assets/audio/bgm/bgm_boss_siege.wav",
+        "milestone": "M3",
+        "bus": "Ambience",
+        "loop": true,
+        "bpm": 136
+      }
+    ]
+  }
+}
