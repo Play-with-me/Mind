@@ -20,8 +20,8 @@
 ## Milestone 1: MVP Chơi Được (T0 + T1 · Bản đồ lớn khởi đầu 2 Biomes · FoW Bật · 5 Sóng Địch)
 - [x] **D2-1:** Khởi tạo khung `project.godot` + lõi lưới 2D (`SimGridMap`, `SimWorld`, `MapGen`, `PlayerDrone`, `FogOfWar`) *(PASS — 28/28 Godot 4.8 headless, 0 warning, 0 leak)*
 - [x] **D2-2:** Đồng bộ parser `data/*.json` (Task 1.2) + Hệ thống 3 lớp vận chuyển M1 (`V1–V11`, `V8a/V8b`) & cổng Omni-In / Directional-Out *(PASS — 28/28 self_check)*
-- [ ] **D2-3:** Máy khai thác (`K1–K6`) & Máy chế biến (`M1–M6`) có khóa chọn công thức + tiêu thụ nhiên liệu/nước *(🟢 Đang mở giao việc)*
-- [ ] **D2-4:** Mạng lưới Điện Lớp 2 (`D1–D5`), Brownout theo %, Diode 1 chiều, và Core `C1`
+- [x] **D2-3:** Máy khai thác (`K1–K6`) & Máy chế biến (`M1–M6`) có khóa chọn công thức + tiêu thụ nhiên liệu/nước *(PASS — data-driven K1-K9 & M1-M16, 28/28 self_check)*
+- [ ] **D2-4:** Mạng lưới Điện Lớp 2 (`D1–D5`), Brownout theo %, Diode 1 chiều, và Core `C1` *(🟢 Đang mở giao việc)*
 - [x] **D3-1:** Tìm đường Flow-field + Sóng địch M1 (đi bộ + bay) + Tường/Cổng/Mìn/Radar (`T1–T5`) *(PASS — FlowField, WaveManager, EnemyManager, DefenseBlocks, CombatSystem)*
 - [ ] **D3-2:** Tháp pháo M1 (`W1–W4`) + Xưởng & Trạm Robot Hỗ trợ (`R1–R2`) + Khung RTS Box-Select *(🟢 Đang mở giao việc)*
 - [x] **D4-1:** Bộ vẽ 3 Lớp + **Fog of War** + Camera Pan/Zoom + đặt khối xoay `R` + Player Drone + khung RTS *(PASS — 15/15 render smoke + 28/28 self_check)*

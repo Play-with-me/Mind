@@ -42,6 +42,8 @@ var fog: FogOfWar = FogOfWar.new()
 var drone: PlayerDrone = PlayerDrone.new()
 var belts: SimBelts = SimBelts.new()
 var fluids: SimFluids = SimFluids.new()
+var extractors: SimExtractors = SimExtractors.new()
+var crafters: SimCrafters = SimCrafters.new()
 
 var core_entity_id: int = -1
 var core_origin: Vector2i = Vector2i.ZERO
@@ -169,6 +171,8 @@ func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> voi
 	unlocked_techs.clear()
 	belts.reset()
 	fluids.reset()
+	extractors.reset()
+	crafters.reset()
 
 	# Auto-reveal and auto-unlock all tech nodes enabled by default
 	for tid_var: Variant in tech_nodes_by_id.keys():
@@ -214,8 +218,10 @@ func step_tick() -> void:
 	tick_count += 1
 	var world_bounds_px: Vector2 = Vector2(float(grid.width) * TILE_SIZE, float(grid.height) * TILE_SIZE)
 	drone.step(SIM_DT, world_bounds_px, self)
+	extractors.step_tick(self, SIM_DT)
 	belts.step_tick(self, SIM_DT)
 	fluids.step_tick(self, SIM_DT)
+	crafters.step_tick(self, SIM_DT)
 	_refresh_fog()
 
 	if combat_system != null and combat_system.has_method("step_tick"):
@@ -373,6 +379,8 @@ func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
 	grid.clear_entity_rect(origin, size, layer, eid)
 	belts.on_entity_removed(eid)
 	fluids.on_entity_removed(eid)
+	extractors.on_entity_removed(eid)
+	crafters.on_entity_removed(eid)
 	entities.erase(eid)
 	building_warnings.erase(eid)
 
@@ -391,7 +399,16 @@ func set_building_recipe(entity_id: int, recipe_id: String) -> bool:
 	if not entities.has(entity_id):
 		return false
 	var ent: Dictionary = entities[entity_id] as Dictionary
+	var bid: String = str(ent.get("building_id", ""))
+	if not recipe_id.is_empty():
+		if not recipes_by_id.has(recipe_id):
+			return false
+		var rec: Dictionary = recipes_by_id[recipe_id] as Dictionary
+		if str(rec.get("building_id", "")) != bid:
+			return false
 	ent["recipe_id"] = recipe_id
+	ent["is_crafting"] = false
+	ent["craft_progress"] = 0.0
 	var buffer: Dictionary = ent.get("input_buffer", {}) as Dictionary
 	for res_id_var: Variant in buffer.keys():
 		var res_id: String = str(res_id_var)
@@ -569,6 +586,46 @@ func get_fluid_snapshot() -> Dictionary:
 	return fluids.get_fluid_snapshot()
 
 
+func get_entity_power_efficiency(eid: int) -> float:
+	if entities.has(eid):
+		var ent: Dictionary = entities[eid] as Dictionary
+		if ent.has("power_efficiency"):
+			return clampf(float(ent["power_efficiency"]), 0.0, 1.0)
+	return clampf(float(_power_summary.get("efficiency", 1.0)), 0.0, 1.0)
+
+
+func get_water_consumption_multiplier(ent: Dictionary) -> float:
+	return crafters.get_water_consumption_multiplier(ent)
+
+
+func get_recipes_for_building(building_id: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for rid_var: Variant in recipes_by_id.keys():
+		var rec: Dictionary = recipes_by_id[rid_var] as Dictionary
+		if str(rec.get("building_id", "")) == building_id:
+			result.append(rec.duplicate())
+	return result
+
+
+func get_entity_status_snapshot(eid: int) -> Dictionary:
+	if not entities.has(eid):
+		return {}
+	var ent: Dictionary = entities[eid] as Dictionary
+	var is_crafting: bool = bool(ent.get("is_crafting", false))
+	var prog: float = float(ent.get("craft_progress", 0.0)) if is_crafting or str(ent.get("building_id", "")).begins_with("M") or str(ent.get("building_id", "")) == "K5" else float(ent.get("work_progress", 0.0))
+	return {
+		"entity_id": eid,
+		"building_id": str(ent.get("building_id", "")),
+		"recipe_id": str(ent.get("recipe_id", "")),
+		"progress": clampf(prog, 0.0, 1.0),
+		"is_crafting": is_crafting,
+		"output_fill_ratios": (ent.get("output_fill_ratios", []) as Array).duplicate(),
+		"warnings": get_building_warnings(eid),
+		"input_buffer": (ent.get("input_buffer", {}) as Dictionary).duplicate(),
+		"output_buffer": (ent.get("output_buffer", {}) as Dictionary).duplicate(),
+	}
+
+
 func get_entity(entity_id: int) -> Dictionary:
 	if not entities.has(entity_id):
 		return {}
@@ -604,6 +661,11 @@ func _create_entity(building_id: String, origin: Vector2i, dir: int) -> int:
 		"recipe_id": default_recipe,
 		"mode": "",
 		"filter_resource_id": "",
+		"is_crafting": false,
+		"craft_progress": 0.0,
+		"work_progress": 0.0,
+		"fuel_energy": 0.0,
+		"output_fill_ratios": [] as Array[float],
 		"input_buffer": {},
 		"output_buffer": {},
 	}

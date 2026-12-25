@@ -516,11 +516,15 @@ func _step_unloader(world: SimWorld, eid: int, ent: Dictionary, tick: int) -> vo
 
 func _push_machine_solid_outputs(world: SimWorld, eid: int, ent: Dictionary) -> void:
 	var out_buf: Dictionary = ent.get("output_buffer", {}) as Dictionary
+	var port_filters: Dictionary = ent.get("port_filters", {}) as Dictionary
 	var ports: Array[Dictionary] = SimPorts.get_output_ports(world, eid)
 	for p: Dictionary in ports:
 		if int(p.get("layer", SimWorld.Layer.LAYER_GROUND)) != SimWorld.Layer.LAYER_GROUND:
 			continue
-		var filter: String = str(p.get("resource_filter", ""))
+		var port_id: String = str(p.get("port_id", ""))
+		var filter: String = str(port_filters.get(port_id, p.get("resource_filter", "")))
+		if filter == "__none__":
+			continue
 		var out_dir: int = int(p.get("dir", 0))
 		var dst_tiles: Array = p.get("target_tiles", []) as Array
 		var res_to_push: String = ""

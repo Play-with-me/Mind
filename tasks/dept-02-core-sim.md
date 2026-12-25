@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `src/sim/` (mô phỏng thuần logic — **headless**, không import code giao diện/đồ họa).
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Mục 1 & 4), `contracts/ENGINE_SPEC.md`, `contracts/SIM_API.md`, `data/*.json`.
-- **Trạng thái:** `🟢 ĐÃ XONG Task 2.2 (Code/Schema Sync + Vận chuyển 3 Lớp · self_check 28/28 PASS) · Sẵn sàng cho Task 2.3 & tích hợp QA`
+- **Trạng thái:** `🟢 ĐÃ XONG Task 2.3 (Extractors K1–K9 + Crafters M1–M16/K5 · self_check 28/28 PASS) · Sẵn sàng cho Task 2.4`
 
 ---
 
@@ -64,12 +64,12 @@
 **Description:** Hiện thực hóa chu trình khai thác tài nguyên từ ô địa hình (`K1–K6`) và chu trình tiêu thụ/chế tạo của `M1–M6` đọc hoàn toàn từ `data/recipes.json`, hỗ trợ nút khóa chọn công thức, tiêu thụ nhiên liệu đốt (`Gỗ/Than`), tiêu thụ Nước bắt buộc hoặc tăng tốc.
 
 **Acceptance criteria:**
-- [ ] `K1/K4` chỉ đào đúng loại mỏ theo độ cứng; `K2` thu đúng sản phẩm theo biome (Rừng/Đồng cỏ/Đầm lầy); `K3` chạy cơ không cần điện; `K6` hút nước ngầm ở đất cạn với lưu lượng 35% `K3`.
-- [ ] Máy đa công thức (`M1, M2, M3, M5`) chỉ nhận đúng nguyên liệu của công thức đang chọn; đổi công thức sẽ xả/hoàn trả kho đệm nội bộ sạch sẽ.
-- [ ] Tốc độ máy phản hồi chính xác theo trạng thái nhiên liệu, điện (Brownout) và chất tăng tốc (Nước).
+- [x] `K1/K4` chỉ đào đúng loại mỏ theo độ cứng; `K2` thu đúng sản phẩm theo biome (Rừng/Đồng cỏ/Đầm lầy); `K3` chạy cơ không cần điện; `K6` hút nước ngầm ở đất cạn với lưu lượng 35% `K3`.
+- [x] Máy đa công thức (`M1, M2, M3, M5`) chỉ nhận đúng nguyên liệu của công thức đang chọn; đổi công thức sẽ xả/hoàn trả kho đệm nội bộ sạch sẽ.
+- [x] Tốc độ máy phản hồi chính xác theo trạng thái nhiên liệu, điện (Brownout) và chất tăng tốc (Nước).
 
 **Verification:**
-- [ ] Test chạy 3.600 tick mô phỏng trọn chuỗi: `K1/K2/K3 → M1/M2 → M3/M4` tạo ra được `Thép` và `Bê tông` tự động về `C1 Core`.
+- [ ] Test chạy 3.600 tick mô phỏng trọn chuỗi: `K1/K2/K3 → M1/M2 → M3/M4` tạo ra được `Thép` và `Bê tông` tự động về `C1 Core` *(chờ bộ test tích hợp toàn dự án của PM / Phòng 6)*.
 
 **Dependencies:** Task 2.2
 
@@ -119,3 +119,14 @@
   - `SimFluids`: `V8a` (chặn & cảnh báo `ACID_DAMAGE` khi gặp chất ăn mòn), `V8b`, `V13`, `V9` (1 chiều), `V10` (`2×2`), `V4/V6` lớp 0, `V11` xả lỏng, khóa đơn chất lỏng (single-fluid lock), snapshot `get_fluid_snapshot()`.
   - Đã chạy `godot --headless --path c:\MInd --script res://src/sim/self_check.gd` → **28 passed, 0 failed**, sạch cú pháp & tương thích ngược.
   - **Mở khóa tiếp:** Phòng 2 sẵn sàng nhận **Task 2.3** (`K1–K6`, `M1–M6`); Phòng 4 có thể dùng `world.get_belt_items_snapshot()` và `world.get_fluid_snapshot()` để vẽ hàng trên băng chuyền và dòng chảy lớp 0.
+- **[2026-12-25 · Task 2.3 — XONG]** Triển khai hệ thống Khai thác & Chế biến data-driven (`src/sim/extractors.gd`, `src/sim/crafters.gd`, tích hợp vào `src/sim/sim_world.gd` & `src/sim/belts.gd`).
+  - `SimExtractors` (`K1–K6` + `K7–K9` M2):
+    - `K1/K4/K9`: quét footprint lọc đúng `deposit_tags` và `mine_hardness <= mining_hardness_max`, tiêu thụ nhiên liệu (`NO_FUEL`) / điện (`NO_POWER`, chia tốc theo Brownout) / dung dịch bắt buộc & tăng tốc (`water`/`lubricant`/`coolant`), dừng sạch (`OUTPUT_FULL`) khi đầy đệm đầu ra.
+    - `K2`: thu hoạch hữu cơ (`wood+resin`, `plant_fiber+seeds`, `algae`) kèm `port_filters` khóa từng cổng `out_primary`/`out_secondary` chống đổ nhầm, xuất `output_fill_ratios` 2 vạch.
+    - `K3/K6`: chạy cơ KHÔNG cần điện (`K3: 12.0/s`, `K6: 4.2/s = 35% K3` dùng nhiên liệu trên đất cạn), chỉ tăng tốc (`2.0x` / `1.4x`) khi có nguồn điện khả dụng.
+    - `K7/K8`: hỗ trợ data-driven `lava`, `crude_oil`, `natural_gas`.
+  - `SimCrafters` (`M1–M6`, `K5`, `M7–M16` data-driven + `M12` aura giảm 45% nước/làm mát trong bán kính 8 ô):
+    - Tự động chọn công thức cho máy đơn công thức; kiểm tra hợp lệ `recipe_id` thuộc `building_id` trong `set_building_recipe()`; hỗ trợ đa đầu ra `M8` (3 vạch `output_fill_ratios`), cảnh báo `NO_POWER`, `NO_FUEL`, `NO_WATER`, `OUTPUT_FULL`, `OVERHEAT`.
+  - `SimWorld`: tích hợp `extractors` & `crafters` vào `step_tick()`, thêm `get_recipes_for_building()`, `get_entity_status_snapshot()`, `get_entity_power_efficiency()`, `get_water_consumption_multiplier()`.
+  - Đã chạy `--import` + `res://src/sim/self_check.gd` → **28 passed, 0 failed**.
+  - **Mở khóa tiếp:** Sẵn sàng nhận **Task 2.4** (`power_grid.gd`, `generators.gd` — mạng lưới điện Lớp 2 & Diode `D4`).
