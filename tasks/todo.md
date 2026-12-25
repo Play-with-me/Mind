@@ -26,7 +26,7 @@
 - [ ] **D3-2:** Tháp pháo M1 (`W1–W4`) + Xưởng & Trạm Robot Hỗ trợ (`R1–R2`) + Khung RTS Box-Select *(🟢 Đang mở giao việc)*
 - [x] **D4-1:** Bộ vẽ 3 Lớp + **Fog of War** + Camera Pan/Zoom + đặt khối xoay `R` + Player Drone + khung RTS *(PASS — 15/15 render smoke + 28/28 self_check)*
 - [ ] **D4-2:** Thanh công cụ xây dựng theo 8 nhóm + Cây công nghệ A+B + HUD + Inspector
-- [ ] **D5-3:** Xuất bộ tài sản hình ảnh Pixel Art & âm thanh M1–M3 theo `MANIFEST.json` *(🟢 Đang mở giao việc)*
+- [x] **D5-3:** Xuất bộ tài sản hình ảnh Pixel Art & âm thanh M1–M3 theo `MANIFEST.json` *(PASS — 394 PNGs + 58 WAVs verified 100%)*
 - [x] **D6-1:** Bộ test tự động toàn vẹn `data/*.json` (`validate_data.ps1`) + khung `tests/run_tests.gd` kiểm chứng `SimWorld` *(PASS — validate_data -RunMutationCheck 5/5 RED+GREEN, run_tests.gd syntax clean)*
 - [ ] **D6-2:** Nghiệm thu chơi thử toàn luồng M1 (15 phút đầu → thủ xong sóng 5) & xuất `qa-reports/m1-report.md`
 

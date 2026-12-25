@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** `DESIGN.md` và toàn bộ thư mục `assets/` (sprite, icon, tileset, VFX spec, SFX/BGM).
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Mục 2 & 4), `data/resources.json` (khi Phòng 1 hoàn thành).
-- **Trạng thái:** `🟢 XONG Task 5.1 v1.1 & Task 5.2 (Sẵn sàng chạy Task 5.3)`
+- **Trạng thái:** `🟢 HOÀN THÀNH TOÀN BỘ (Task 5.1 v1.1 + Task 5.2 + Task 5.3 — 100% M1→M3)`
 
 ---
 
@@ -69,13 +69,26 @@
 **Description:** Tạo đầy đủ bộ hình ảnh (SVG/PNG/atlas tùy Engine ở Checkpoint 0) và hiệu ứng âm thanh M1 theo đúng `DESIGN.md` và `assets/MANIFEST.json` để Phòng 4 gắn trực tiếp vào game.
 
 **Acceptance criteria:**
-- [ ] 100% mục M1 trong `assets/MANIFEST.json` có tệp thực tế (0 đường dẫn vỡ, đúng kích thước ô `1×1..5×5`).
-- [ ] Mỗi công trình có đủ trạng thái hiển thị tối thiểu: `idle`, `active` (hoạt ảnh đơn giản), `direction_arrow`, và `warning_overlay`.
-- [ ] Bộ SFX M1 nhẹ, không clipping, có file kiểm thử nghe/nhìn nhanh.
+- [x] 100% mục M1–M3 trong `assets/MANIFEST.json` có tệp thực tế (**394 PNG + 58 WAV**, 0 đường dẫn vỡ, đúng kích thước `1×1..5×5`, PNG RGBA `Nearest-Neighbor`).
+  - `assets/tiles/`: `12` tile địa hình 6 Biomes (`a/b`) + `gravel_road.png` (`32×32 px`).
+  - `assets/icons/resources/`: `54` `<id>_belt.png` (`12×12`) + `54` `<id>.png` (`24×24`), viền tối `1px` `#0E131A`, phân biệt rõ `iron_ore/iron_ingot/steel`, `tin_ore/lead_ore`, `water/coolant`, `crude_oil/liquid_fuel/lubricant`.
+  - `assets/sprites/buildings/`: Đủ `81` `building_id` (`idle`, `active`, `arrow`, `warning_overlay.png` `16×16`, `turret` cho `W1–W9`, `fill_gauge` cho `M8/D6/K2`), tách biệt rõ 7 cặp biến thể đôi (`V8a/b`, `T1a/b`, `T4a/b`, `D2a/b`, `T6a/b`, `T7a/b`, `T10a/b`).
+  - `assets/sprites/units/`: Đủ `17` đơn vị (`player_drone` `22×22` không nòng súng, 8 đồng minh, 8 địch gồm `boss_juggernaut` `80×80`).
+- [x] Bộ âm thanh `53 SFX` + `5 BGM` WAV PCM 16-bit (`22,050 Hz`) được tổng hợp 100% nguyên bản theo `AUDIO_SPEC.md`, biên độ chuẩn hóa `≤ 0.70` (0 clipping).
 
 **Verification:**
-- [ ] Script kiểm tra tồn tại tệp cho 100% mục M1 trong `assets/MANIFEST.json`.
-- [ ] Phòng 4 xác nhận nạp lên bản đồ 3 lớp rõ nét ở mức zoom 50%–200%.
+- [x] Script kiểm chứng tự động khớp 100% đường dẫn, kích thước PNG `IHDR` và đỉnh sóng WAV (`≤ 0.75`) với `assets/MANIFEST.json` → `VERIFICATION PASSED: 394 unique PNG files & 58 unique WAV files verified 100%.`
+- [ ] Phòng 4 xác nhận nạp lên bản đồ 3 lớp rõ nét ở mức zoom 50%–200% *(chờ bước tích hợp của Phòng 4)*.
+
+**Handoff (Task 5.3):**
+- **Files đã tạo/sửa:**
+  - `assets/tiles/*.png` (`13` files)
+  - `assets/icons/resources/*.png` (`108` files)
+  - `assets/sprites/buildings/*.png` (`256` files)
+  - `assets/sprites/units/*.png` (`17` files)
+  - `assets/audio/sfx/*.wav` (`53` files) & `assets/audio/bgm/*.wav` (`5` files)
+  - `tasks/dept-05-art-audio.md`
+- **Kết quả kiểm tra:** `394/394` PNG hợp lệ đúng kích thước pixel + `58/58` WAV 16-bit PCM không clipping (0 thiếu).
 
 **Dependencies:** Checkpoint 0, Task 5.2
 
@@ -90,4 +103,4 @@
 
 ## Yêu cầu lên PM / Nhật ký bàn giao
 - **Task 5.1 v1.1 (Hoàn thành — Đã khóa theo Checkpoint 0):** Đã nâng cấp `DESIGN.md` lên **v1.1** khớp 100% `contracts/ENGINE_SPEC.md` và `contracts/SIM_API.md` (Godot 4.8 + Pixel Art chia tỉ lệ linh hoạt `32×32 px/ô`, `Nearest-Neighbor`, Fog of War 3 trạng thái, `PlayerDrone` không vũ khí, 7 cặp biến thể đôi 81 khối, 6 warning flags, UI RTS & Tech Tree).
-- **Task 5.2 (Hoàn thành):** Đã tạo `assets/MANIFEST.json` (`1.1.0`, khớp 1:1 6 Biomes, 54 Tài nguyên, 81 Công trình gồm 7 cặp tách đôi, 17 Đơn vị, 53 SFX + 5 BGM) và `assets/AUDIO_SPEC.md` (đặc tả M1–M3, bus `Master / SFX / Ambience / UI`, pooling & cooldown chống ồn). Sẵn sàng sang **Task 5.3**.
+- **Task 5.3 (Hoàn thành — Đủ M1→M3):** Đã sản xuất toàn bộ **394 PNG** (`13` tiles, `108` resource icons `12×12` & `24×24`, `256` building sprites cho đủ 81 `building_id`, `17` unit/enemy sprites) và **58 WAV** (`53 SFX + 5 BGM`, 16-bit PCM, 0 clipping), kiểm chứng khớp 100% với `assets/MANIFEST.json`. Sẵn sàng cho Phòng 4 nạp vào Renderer & AudioManager.
