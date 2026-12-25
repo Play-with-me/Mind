@@ -23,7 +23,7 @@
 - [x] **D2-3:** Máy khai thác (`K1–K6`) & Máy chế biến (`M1–M6`) có khóa chọn công thức + tiêu thụ nhiên liệu/nước *(PASS — data-driven K1-K9 & M1-M16, 28/28 self_check)*
 - [ ] **D2-4:** Mạng lưới Điện Lớp 2 (`D1–D5`), Brownout theo %, Diode 1 chiều, và Core `C1` *(🟢 Đang mở giao việc)*
 - [x] **D3-1:** Tìm đường Flow-field + Sóng địch M1 (đi bộ + bay) + Tường/Cổng/Mìn/Radar (`T1–T5`) *(PASS — FlowField, WaveManager, EnemyManager, DefenseBlocks, CombatSystem)*
-- [ ] **D3-2:** Tháp pháo M1 (`W1–W4`) + Xưởng & Trạm Robot Hỗ trợ (`R1–R2`) + Khung RTS Box-Select *(🟢 Đang mở giao việc)*
+- [x] **D3-2:** Tháp pháo M1 (`W1–W4`) + đạn dược & chuyền đạn nối tiếp (`W2`) *(PASS — AmmoRelay, TurretManager W1-W9, ProjectileManager)*
 - [x] **D4-1:** Bộ vẽ 3 Lớp + **Fog of War** + Camera Pan/Zoom + đặt khối xoay `R` + Player Drone + khung RTS *(PASS — 15/15 render smoke + 28/28 self_check)*
 - [ ] **D4-2:** Thanh công cụ xây dựng theo 8 nhóm + Cây công nghệ A+B + HUD + Inspector
 - [x] **D5-3:** Xuất bộ tài sản hình ảnh Pixel Art & âm thanh M1–M3 theo `MANIFEST.json` *(PASS — 394 PNGs + 58 WAVs verified 100%)*

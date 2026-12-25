@@ -8,6 +8,9 @@ var flow_field: FlowField = FlowField.new()
 var wave_manager: WaveManager = WaveManager.new()
 var enemy_manager: EnemyManager = EnemyManager.new()
 var defense_blocks: DefenseBlocks = DefenseBlocks.new()
+var ammo_relay: AmmoRelay = AmmoRelay.new()
+var turret_manager: TurretManager = TurretManager.new()
+var projectile_manager: ProjectileManager = ProjectileManager.new()
 
 var combat_data: Dictionary = {}
 var robot_definitions: Dictionary = {}
@@ -15,7 +18,6 @@ var robot_stations: Dictionary = {}
 var base_unit_cap: int = 4
 
 var units: Dictionary = {} # unit_id (int) -> Dictionary (populated in Task 3.3)
-var projectiles: Array[Dictionary] = []
 var game_result: String = "PLAYING" # "PLAYING" | "VICTORY" | "DEFEAT"
 
 var _world_ref: SimWorld = null
@@ -36,6 +38,8 @@ func load_data(data_dir: String = "res://data") -> Error:
 	combat_data = combat_json as Dictionary
 	enemy_manager.load_from_combat_data(combat_data)
 	defense_blocks.load_from_combat_data(combat_data)
+	ammo_relay.load_from_combat_data(combat_data)
+	turret_manager.load_from_combat_data(combat_data)
 
 	var waves_json: Variant = _read_json_file(data_dir.path_join("waves.json"))
 	if waves_json == null or not (waves_json is Dictionary):
@@ -70,9 +74,11 @@ func init(world: SimWorld) -> void:
 	_world_ref = world
 	game_result = "PLAYING"
 	units.clear()
-	projectiles.clear()
+	projectile_manager.reset()
 	enemy_manager.reset()
 	defense_blocks.reset()
+	ammo_relay.reset()
+	turret_manager.reset()
 	flow_field.invalidate()
 	_last_synced_entity_count = -1
 	_last_synced_obstacle_version = -1
@@ -103,11 +109,13 @@ func step_tick(world: SimWorld) -> void:
 
 	var dt: float = SimWorld.SIM_DT
 	wave_manager.step(world, enemy_manager, dt)
-	enemy_manager.step(world, flow_field, defense_blocks, projectiles, self, dt)
+	ammo_relay.step_tick(world, turret_manager, dt)
+	turret_manager.step_tick(world, enemy_manager, projectile_manager, dt)
+	enemy_manager.step(world, flow_field, defense_blocks, projectile_manager, self, dt)
 	defense_blocks.step_traps_and_mines(world, enemy_manager.enemies, self)
 	defense_blocks.step_burning_entities(world, dt, self)
 	defense_blocks.step_m2_m3_defenses(world, dt)
-	_step_projectiles(world, dt)
+	projectile_manager.step_tick(world, enemy_manager, defense_blocks, self, dt)
 
 	# Check Defeat (C1 Core destroyed)
 	if not world.entities.has(world.core_entity_id) or float((world.entities[world.core_entity_id] as Dictionary).get("hp", 0.0)) <= 0.0:
@@ -184,16 +192,11 @@ func get_units_snapshot() -> Array[Dictionary]:
 
 
 func get_projectiles_snapshot() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	out.resize(projectiles.size())
-	for i: int in range(projectiles.size()):
-		var p: Dictionary = projectiles[i]
-		out[i] = {
-			"position": p.get("position", Vector2.ZERO) as Vector2,
-			"is_enemy": bool(p.get("is_enemy", false)),
-			"interceptable": bool(p.get("interceptable", false)),
-		}
-	return out
+	return projectile_manager.get_snapshot()
+
+
+func get_turrets_snapshot() -> Array[Dictionary]:
+	return turret_manager.get_turrets_snapshot()
 
 
 func damage_entity(
@@ -258,6 +261,10 @@ func destroy_entity(world: SimWorld, entity_id: int) -> void:
 	var layer: int = int(ent.get("layer", SimWorld.Layer.LAYER_GROUND))
 
 	world.grid.clear_entity_rect(origin, size, layer, entity_id)
+	if world.belts != null:
+		world.belts.on_entity_removed(entity_id)
+	if world.fluids != null:
+		world.fluids.on_entity_removed(entity_id)
 	world.entities.erase(entity_id)
 	world.building_warnings.erase(entity_id)
 	defense_blocks.extinguish_entity(entity_id)
@@ -277,54 +284,6 @@ func _sync_world_entities(world: SimWorld) -> void:
 	_last_synced_obstacle_version = cur_ver
 	for ent_var: Variant in world.entities.values():
 		defense_blocks.sync_entity_combat_stats(world, ent_var as Dictionary)
-
-
-func _step_projectiles(world: SimWorld, dt: float) -> void:
-	if projectiles.is_empty():
-		return
-	var write_idx: int = 0
-	for i: int in range(projectiles.size()):
-		var p: Dictionary = projectiles[i]
-		if float(p.get("hp", 1.0)) <= 0.0:
-			continue
-		var pos: Vector2 = p.get("position", Vector2.ZERO) as Vector2
-		var target_pos: Vector2 = p.get("target_pos", pos) as Vector2
-		var target_eid: int = int(p.get("target_eid", -1))
-
-		if bool(p.get("is_enemy", false)) and target_eid != -1 and world.entities.has(target_eid):
-			var ent: Dictionary = world.entities[target_eid] as Dictionary
-			var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
-			var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
-			target_pos = Vector2(
-				(float(origin.x) + float(size.x) * 0.5) * SimWorld.TILE_SIZE,
-				(float(origin.y) + float(size.y) * 0.5) * SimWorld.TILE_SIZE
-			)
-			p["target_pos"] = target_pos
-
-		var delta: Vector2 = target_pos - pos
-		var dist: float = delta.length()
-		var step_dist: float = float(p.get("speed_px_s", 360.0)) * dt
-		if dist <= step_dist + 4.0:
-			# Projectile hit
-			if bool(p.get("is_enemy", false)):
-				if target_eid != -1 and world.entities.has(target_eid):
-					damage_entity(
-						world,
-						target_eid,
-						float(p.get("damage", 10.0)),
-						float(p.get("armor_pierce", 0.0)),
-						false,
-						false
-					)
-			continue
-
-		p["position"] = pos + (delta / dist) * step_dist
-		if write_idx != i:
-			projectiles[write_idx] = p
-		write_idx += 1
-
-	if write_idx < projectiles.size():
-		projectiles.resize(write_idx)
 
 
 func _read_json_file(path: String) -> Variant:

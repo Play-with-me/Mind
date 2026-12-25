@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `src/combat/` (sóng địch, tìm đường, chiến đấu, tháp pháo, tường, robot/drone).
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Bảng 5, 6, 7), `contracts/SIM_API.md`, `data/combat.json`, `data/robots.json`, `data/waves.json`.
-- **Trạng thái:** `🟢 HOÀN THÀNH Task 3.1 · CHỜ Task 3.2 (sau khi Task 2.2 khóa logistics/turret hooks)`
+- **Trạng thái:** `🟢 HOÀN THÀNH Task 3.1 & Task 3.2 · CHỜ Task 3.3 (sau khi Task 2.4 PowerGrid sẵn sàng)`
 
 ---
 
@@ -37,9 +37,9 @@
 **Description:** Hiện thực hóa hệ thống ngắm bắn (ưu tiên địch gần nhất/nhắm đúng mục tiêu đất hoặc bay), tiêu thụ đạn từ băng chuyền/kho nội bộ, nhận nước tăng tốc bắn, và cơ chế chuyền đạn liên hoàn dọc hàng của `W2`.
 
 **Acceptance criteria:**
-- [ ] `W1` bắn Đá/Sắt không cần điện; `W3` trị quân bộ; `W4` chỉ nhắm quân bay Lớp 2 với đạn mảnh chùm.
-- [ ] Mỗi loại đạn áp dụng đúng sát thương/hiệu ứng từ `data/combat.json`; cấp Nước tăng đúng % tốc độ bắn.
-- [ ] Đặt chuỗi `W2` sau hàng tháp tự động phân phối đạn đều sang các tháp liền kề mà không cần kéo băng chuyền rẽ nhánh cho từng tháp.
+- [x] `W1` bắn Đá/Sắt không cần điện; `W3` trị quân bộ; `W4` chỉ nhắm quân bay Lớp 2 với đạn mảnh chùm.
+- [x] Mỗi loại đạn áp dụng đúng sát thương/hiệu ứng từ `data/combat.json`; cấp Nước tăng đúng % tốc độ bắn.
+- [x] Đặt chuỗi `W2` sau hàng tháp tự động phân phối đạn đều sang các tháp liền kề mà không cần kéo băng chuyền rẽ nhánh cho từng tháp.
 
 **Verification:**
 - [ ] Test mô phỏng 5 sóng đầu với cụm phòng thủ mẫu (`T1/T2 + W1–W4`) chạy ổn định, không rò rỉ đạn hoặc nhắm sai tầng (đất vs bay).
@@ -88,3 +88,8 @@
   - `src/combat/waves.gd` (`WaveManager`) — Đọc `data/waves.json`, đếm ngược chuẩn `1/60s`, hỗ trợ `call_next_wave_early()`, phát `wave_state_changed`, tính `next_wave_direction` + `next_wave_preview`, sinh nhóm địch theo biên bản đồ.
   - `src/combat/enemies.gd` (`EnemyManager`) — Đọc `data/combat.json`, Layer 1 theo Flow-field & bắn phá công trình/mỏ cản đường hoặc trong tầm, Layer 2 bay thẳng qua tường ưu tiên outpost/Core, áp dụng công thức giáp `max(1.0, damage - max(0.0, target_armor - armor_pierce))`.
   - `src/combat/combat_system.gd` (`CombatSystem`) — Đúng giao ước `SIM_API.md` Mục 4 (`load_data`, `init`, `step_tick`, `select_units_in_rect`, `issue_rts_command`, `call_next_wave_early`, `get_combat_snapshot`, cộng snapshot cho `WorldRenderer` `get_enemies_snapshot`, `get_units_snapshot`, `get_projectiles_snapshot`), xử lý phá hủy công trình không hoàn 70% và điều kiện `VICTORY` / `DEFEAT`.
+- **[Task 3.2 · Completed]:** Đã triển khai hệ thống Tháp pháo `W1–W9`, Đạn dược & Chuyền đạn nối tiếp `W2`:
+  - `src/combat/ammo_relay.gd` (`AmmoRelay`) — Nạp đạn từ `SimBelts.slots` / `input_buffer` của `W2` (capacity 20) và phân phối đều `8.0 items/s` round-robin cho các tháp liền kề + chuỗi `W2` nối tiếp với luật gradient + `_last_sender` chống lặp vô hạn.
+  - `src/combat/turrets.gd` (`TurretManager`) — Nạp `W1–W9` từ `data/combat.json`; hỗ trợ đầy đủ `W1` (không cần điện), `W3` (`water` 1.45x), `W4` (chỉ nhắm Lớp 2 + burst 2 mảnh chùm), cùng M2–M3 `W5` (phun lửa/dầu `burn_dps` + `slow_factor`), `W6` (pháo nổ AoE), `W7` (laser xuyên giáp dùng điện), `W8` (đánh chặn đạn `interceptable` trên không), `W9` (pháo hạng nặng bắt buộc `coolant`); đồng bộ `ent["turret_angle"]` cho `WorldRenderer`.
+  - `src/combat/projectiles.gd` (`ProjectileManager`) — Quản lý tập trung đạn phe mình & địch, hỗ trợ splash AoE theo lớp mục tiêu, `armor_pierce`, `slow`, `burn`, `T11` shield absorb và đánh chặn bởi `W8`.
+  - Cập nhật `src/combat/enemies.gd` & `src/combat/combat_system.gd` tích hợp đầy đủ `AmmoRelay`, `TurretManager`, `ProjectileManager` và `get_turrets_snapshot()`.

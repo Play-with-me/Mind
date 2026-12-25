@@ -96,7 +96,7 @@ func step(
 	world: SimWorld,
 	flow_field: FlowField,
 	defense_blocks: DefenseBlocks,
-	projectiles: Array[Dictionary],
+	projectile_mgr: ProjectileManager,
 	combat_sys: RefCounted,
 	dt: float
 ) -> void:
@@ -180,7 +180,7 @@ func step(
 			if target_eid != -1 and world.entities.has(target_eid):
 				# Attack in-range building/wall/core
 				if atk_cd <= 0.0:
-					_perform_attack_on_entity(world, e, target_eid, projectiles, combat_sys)
+					_perform_attack_on_entity(world, e, target_eid, projectile_mgr, combat_sys)
 					e["attack_cd"] = float(e["attack_interval_s"])
 			else:
 				# Move along FlowField
@@ -202,7 +202,7 @@ func step(
 					if not defense_blocks.is_passable_by_enemy(bbid):
 						e["target_eid"] = block_eid
 						if atk_cd <= 0.0:
-							_perform_attack_on_entity(world, e, block_eid, projectiles, combat_sys)
+							_perform_attack_on_entity(world, e, block_eid, projectile_mgr, combat_sys)
 							e["attack_cd"] = float(e["attack_interval_s"])
 					else:
 						e["position"] = next_pos
@@ -219,7 +219,7 @@ func step(
 
 			if target_eid != -1 and world.entities.has(target_eid):
 				if atk_cd <= 0.0:
-					_perform_attack_on_entity(world, e, target_eid, projectiles, combat_sys)
+					_perform_attack_on_entity(world, e, target_eid, projectile_mgr, combat_sys)
 					e["attack_cd"] = float(e["attack_interval_s"])
 			else:
 				# Fly toward nearest high-value outpost within extended aggro radius or Core
@@ -332,7 +332,7 @@ func _perform_attack_on_entity(
 	world: SimWorld,
 	enemy: Dictionary,
 	target_eid: int,
-	projectiles: Array[Dictionary],
+	projectile_mgr: ProjectileManager,
 	combat_sys: RefCounted
 ) -> void:
 	if not world.entities.has(target_eid):
@@ -345,12 +345,11 @@ func _perform_attack_on_entity(
 	else:
 		var ent: Dictionary = world.entities[target_eid] as Dictionary
 		var target_pos: Vector2 = _entity_rect_px(ent).get_center()
-		projectiles.append({
+		projectile_mgr.spawn_projectile({
 			"is_enemy": true,
 			"position": enemy["position"] as Vector2,
 			"target_pos": target_pos,
 			"target_eid": target_eid,
-			"target_uid": -1,
 			"speed_px_s": ENEMY_PROJECTILE_SPEED_PX,
 			"damage": dmg,
 			"armor_pierce": 0.0,
