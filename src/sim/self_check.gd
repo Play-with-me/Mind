@@ -122,13 +122,19 @@ func _run_all() -> void:
 	var overflow_ins: int = w.core_try_insert("clay", 10)
 	_assert(overflow_ins == 0, "core_try_insert returns 0 when storage is full")
 
-	# 5. PlayerDrone: no attack, mines T0, builds from queue, respawns at C1
-	_assert(not PlayerDrone.CAN_ATTACK, "PlayerDrone cannot attack (CAN_ATTACK == false)")
+	# 5. PlayerDrone: can attack, mines T0, builds multi-tick from queue, respawns at C1
+	_assert(PlayerDrone.CAN_ATTACK, "PlayerDrone can attack (CAN_ATTACK == true)")
 	var plan_tile: Vector2i = w.core_origin + Vector2i(0, -3)
 	var pid: int = w.queue_build("TEST_BELT", plan_tile, SimWorld.Direction.WEST)
 	_assert(pid > 0, "queued build plan")
 	w.step_tick()
-	_assert(w.grid.get_entity_at(plan_tile, SimWorld.Layer.LAYER_GROUND) > 0, "PlayerDrone executes queued build within range")
+	var mid_q: Array[Dictionary] = w.get_build_queue_snapshot()
+	_assert(mid_q.size() == 1 and float(mid_q[0].get("progress", 0.0)) > 0.0 and w.grid.get_entity_at(plan_tile, SimWorld.Layer.LAYER_GROUND) == -1, "PlayerDrone advances multi-tick build progress without instant completion")
+	for _bt: int in range(30):
+		if w.get_build_queue_snapshot().is_empty():
+			break
+		w.step_tick()
+	_assert(w.grid.get_entity_at(plan_tile, SimWorld.Layer.LAYER_GROUND) > 0, "PlayerDrone executes queued build within range over multiple ticks")
 
 	# Manual mining near starter stone patch
 	var mine_spot: Vector2i = w.core_origin + Vector2i(2, 2) + Vector2i(-10, -8)

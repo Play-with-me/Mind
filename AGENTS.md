@@ -29,7 +29,7 @@ Mỗi phiên AI chỉ chỉnh sửa các tệp trong phạm vi sở hữu của 
 3. **Vận chuyển 3 Lớp + Sương mù (FoW):** `Lớp 0 Ngầm` (Ống lỏng/khí, mờ ~35% dưới băng chuyền, sáng 100% khi chọn ống / bấm `Tab`), `Lớp 1 Mặt đất` (Băng chuyền & Công trình), `Lớp 2 Trên không` (Dây điện & Drone/Quân bay) + lớp **Fog of War** (BẬT).
 4. **Cổng Strict Omni-In + Directional-Out:** Đầu vào tự do theo đúng loại yêu cầu (không trộn lỏng, không chảy xuyên máy); đầu ra xoay 4 hướng có mũi tên rõ.
 5. **Chống Softlock & Không làm dễ:** Giữ logic công nghiệp thật (`K3/K6` chạy không cần điện, `M8` tách 3 phân đoạn, `V5 Overflow` + `V11 Van xả`, đầy Core dừng băng chuyền, phá nhà hoàn 70%).
-6. **Drone người chơi & RTS:** Drone người chơi đào tay & xây dựng (KHÔNG phụ bắn); Robot chiến đấu hỗ trợ khoanh chuột RTS; mở khóa công nghệ kết hợp Khám phá tài nguyên + Tiêu tài nguyên ở Core.
+6. **Drone người chơi & RTS:** Drone người chơi hỗ trợ đủ 3 hành động kiểu Mindustry: đào tay tài nguyên T0, xây/phá công trình đa tick theo hàng chờ, và hỗ trợ chiến đấu tầm gần bằng pháo xung nhẹ (`CAN_ATTACK = true`, tự động nhắm địch `VISIBLE` hoặc bắn theo con trỏ); Robot chiến đấu hỗ trợ khoanh chuột RTS; mở khóa công nghệ kết hợp Khám phá tài nguyên + Tiêu tài nguyên ở Core.
 
 ## 4. Tech Stack & Lệnh Chuẩn (ĐÃ KHÓA CHECKPOINT 0 & ĐÃ KẾT NỐI GODOT 4.8)
 - **Engine / Tech Stack:** **Godot 4.8 Stable (Typed GDScript)** + **Pixel Art** chia tỉ lệ linh hoạt kiểu Mindustry (`32×32 px/ô`, `Nearest-Neighbor`). Chi tiết tại `contracts/ENGINE_SPEC.md` và `contracts/SIM_API.md`.

@@ -35,6 +35,8 @@ var preview_origin: Vector2i = Vector2i(-1, -1)
 var preview_dir: int = 0
 var preview_flipped: bool = false
 var deconstruct_mode_active: bool = false
+var drag_build_plans: Array[Dictionary] = []
+var drag_cost_summary: Dictionary = {}
 
 # Drone range ring visibility overrides
 var show_drone_build_range: bool = false
@@ -76,6 +78,22 @@ func set_placement_preview(building_id: String, origin: Vector2i, dir: int, flip
 func clear_placement_preview() -> void:
 	preview_building_id = ""
 	preview_origin = Vector2i(-1, -1)
+
+
+func set_drag_build_path(plans: Array[Dictionary], cost_summary: Dictionary = {}) -> void:
+	drag_build_plans.clear()
+	for p: Dictionary in plans:
+		drag_build_plans.append(p.duplicate())
+	drag_cost_summary = cost_summary.duplicate(true)
+	queue_redraw()
+
+
+func clear_drag_build_path() -> void:
+	if drag_build_plans.is_empty() and drag_cost_summary.is_empty():
+		return
+	drag_build_plans.clear()
+	drag_cost_summary.clear()
+	queue_redraw()
 
 
 func set_selection_box(active: bool, world_rect: Rect2 = Rect2()) -> void:
@@ -141,7 +159,10 @@ func _draw() -> void:
 	_draw_radar_sweeps()
 	_draw_drone_ranges()
 	_draw_rts_selection_and_commands()
-	_draw_placement_preview()
+	if not drag_build_plans.is_empty():
+		_draw_drag_build_path()
+	else:
+		_draw_placement_preview()
 
 
 func _draw_placement_preview() -> void:
@@ -234,6 +255,123 @@ func _draw_placement_preview() -> void:
 	_draw_omni_in_slot_hints(def, preview_origin, size)
 
 
+func _draw_drag_build_path() -> void:
+	if drag_build_plans.is_empty():
+		return
+
+	var valid_count: int = 0
+	var computed_costs: Dictionary = {}
+	var end_rect := Rect2()
+
+	for plan: Dictionary in drag_build_plans:
+		var tile: Vector2i = plan.get("tile", plan.get("origin", Vector2i(-1, -1))) as Vector2i
+		if tile.x < 0 or tile.y < 0:
+			continue
+		var size: Vector2i = _parse_size(plan.get("size", Vector2i.ONE))
+		var tile_rect := Rect2(Vector2(tile) * TILE_SIZE, Vector2(size) * TILE_SIZE)
+		end_rect = tile_rect
+
+		var is_valid: bool = bool(plan.get("valid", true))
+		var is_junction: bool = bool(plan.get("is_auto_junction", false))
+		var bid: String = str(plan.get("building_id", "V4" if is_junction else preview_building_id))
+		var dir: int = posmod(int(plan.get("dir", preview_dir)), 4)
+
+		if is_valid:
+			valid_count += 1
+			draw_rect(tile_rect, COL_VALID_FILL)
+			draw_rect(tile_rect, COL_VALID_BORDER, false, 1.5)
+			if not bid.is_empty() and bid != "gravel_road" and world.buildings_by_id.has(bid):
+				var b_def: Dictionary = world.buildings_by_id[bid] as Dictionary
+				var raw_cost: Variant = b_def.get("build_cost", b_def.get("cost", {}))
+				if raw_cost is Dictionary:
+					for rk_var: Variant in (raw_cost as Dictionary).keys():
+						var rk: String = str(rk_var)
+						computed_costs[rk] = int(computed_costs.get(rk, 0)) + int((raw_cost as Dictionary)[rk_var])
+			elif bid == "gravel_road":
+				computed_costs["gravel"] = int(computed_costs.get("gravel", 0)) + 1
+		else:
+			draw_rect(tile_rect, COL_INVALID_FILL)
+			draw_rect(tile_rect, COL_INVALID_BORDER, false, 1.5)
+			draw_line(tile_rect.position + Vector2(4, 4), tile_rect.end - Vector2(4, 4), COL_INVALID_BORDER, 1.5)
+			draw_line(tile_rect.position + Vector2(tile_rect.size.x - 4, 4), tile_rect.position + Vector2(4, tile_rect.size.y - 4), COL_INVALID_BORDER, 1.5)
+
+		var center: Vector2 = tile_rect.get_center()
+		var is_fluid: bool = false
+		if plan.has("layer"):
+			is_fluid = int(plan.get("layer", SimWorld.Layer.LAYER_GROUND)) == SimWorld.Layer.LAYER_FLUID
+		elif not bid.is_empty() and world.buildings_by_id.has(bid):
+			is_fluid = int((world.buildings_by_id[bid] as Dictionary).get("layer", SimWorld.Layer.LAYER_GROUND)) == SimWorld.Layer.LAYER_FLUID
+
+		if is_junction:
+			var badge_col: Color = (COL_SUPPORT if is_fluid else COL_SOLID_ARROW) if is_valid else COL_INVALID_BORDER
+			var badge_rect := Rect2(center - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
+			draw_rect(badge_rect, Color(0.055, 0.078, 0.110, 0.90))
+			draw_rect(badge_rect, badge_col, false, 1.5)
+			draw_line(center - Vector2(5.0, 0.0), center + Vector2(5.0, 0.0), badge_col, 2.5)
+			draw_line(center - Vector2(0.0, 5.0), center + Vector2(0.0, 5.0), badge_col, 2.5)
+		else:
+			var arrow_col: Color = (COL_SUPPORT if is_fluid else COL_SOLID_ARROW) if is_valid else COL_INVALID_BORDER
+			_draw_filled_arrow(center, _dir_to_vec(dir), 6.5, arrow_col)
+
+	if end_rect.size == Vector2.ZERO:
+		return
+
+	var costs: Dictionary = {}
+	if drag_cost_summary.has("costs") and drag_cost_summary["costs"] is Dictionary:
+		costs = drag_cost_summary["costs"] as Dictionary
+	elif not drag_cost_summary.is_empty():
+		for k_var: Variant in drag_cost_summary.keys():
+			var k: String = str(k_var)
+			if k in ["affordable", "valid_count", "total_count", "costs", "text"]:
+				continue
+			costs[k] = int(drag_cost_summary[k_var])
+	if costs.is_empty():
+		costs = computed_costs
+
+	var affordable: bool = true
+	if drag_cost_summary.has("affordable"):
+		affordable = bool(drag_cost_summary["affordable"])
+	elif not world.sandbox_mode:
+		for rk_var: Variant in costs.keys():
+			var rk: String = str(rk_var)
+			if int(world.core_inventory.get(rk, 0)) < int(costs[rk_var]):
+				affordable = false
+				break
+
+	var total_count: int = int(drag_cost_summary.get("total_count", drag_build_plans.size()))
+	var eff_valid: int = int(drag_cost_summary.get("valid_count", valid_count))
+	var count_str: String = "%d ô" % total_count if eff_valid == total_count else "%d/%d ô" % [eff_valid, total_count]
+	var cost_parts: Array[String] = []
+	for rk_var: Variant in costs.keys():
+		var rk: String = str(rk_var)
+		var amt: int = int(costs[rk_var])
+		if amt <= 0:
+			continue
+		var label: String = rk
+		if world.resources_by_id.has(rk):
+			var rdef: Dictionary = world.resources_by_id[rk] as Dictionary
+			label = str(rdef.get("name_vi", rdef.get("name", rk)))
+		cost_parts.append("%d %s" % [amt, label])
+
+	var pill_text: String = count_str if cost_parts.is_empty() else "%s · %s" % [count_str, ", ".join(cost_parts)]
+	var pill_col: Color = COL_RADAR
+	if not affordable or eff_valid == 0:
+		pill_col = Color("#FF6B6B")
+	elif eff_valid < total_count:
+		pill_col = COL_SOLID_ARROW
+
+	var font: Font = ThemeDB.fallback_font
+	if font != null:
+		var font_size: int = 12
+		var text_sz: Vector2 = font.get_string_size(pill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		var pad := Vector2(8.0, 4.0)
+		var pill_pos: Vector2 = end_rect.position + Vector2(end_rect.size.x + 8.0, -2.0)
+		var pill_rect := Rect2(pill_pos, text_sz + pad * 2.0)
+		draw_rect(pill_rect, Color(0.055, 0.078, 0.110, 0.92))
+		draw_rect(pill_rect, pill_col, false, 1.5)
+		draw_string(font, pill_pos + Vector2(pad.x, pad.y + text_sz.y - 2.0), pill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, pill_col)
+
+
 func _draw_omni_in_slot_hints(preview_def: Dictionary, origin: Vector2i, size: Vector2i) -> void:
 	var p_layer: int = int(preview_def.get("layer", SimWorld.Layer.LAYER_GROUND))
 	var seen_neighbors: Dictionary = {}
@@ -308,7 +446,7 @@ func _draw_drone_ranges() -> void:
 	if world.drone == null or not world.drone.alive:
 		return
 	var drone_pos: Vector2 = world.drone.position
-	var building_active: bool = show_drone_build_range or not preview_building_id.is_empty() or deconstruct_mode_active
+	var building_active: bool = show_drone_build_range or not preview_building_id.is_empty() or not drag_build_plans.is_empty() or deconstruct_mode_active
 	var mining_active: bool = show_drone_mine_range or (world.drone.mine_tile.x >= 0 and world.drone.mine_tile.y >= 0)
 
 	if building_active:

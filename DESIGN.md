@@ -33,7 +33,7 @@ Không ép mọi thực thể vào chung 1 khung pixel cố định — mọi t�
 | **Công trình `4×4`** (`D8, R6`) | **`128×128 px`** | Tâm giữa (`64, 64`); `6–8` cổng |
 | **Công trình `5×5`** (`C1 Core`) | **`160×160 px`** | Tâm giữa (`80, 80`); `10–20` cổng (ghép `V14` mở rộng kho) |
 | **Nòng pháo xoay (`W1–W9`)** | `20×20` (`W1`) · `36×36` (`W3–W8`) · `56×56` (`W9`) | Tách lớp riêng trên đế bát giác, pivot tại trục xoay tâm |
-| **Drone người chơi (`PlayerDrone`)** | **`22×22 px`** | Bay Lớp 2; dáng thoi bo tròn + 2 càng tia đào/xây (không nòng súng) |
+| **Drone người chơi (`PlayerDrone`)** | **`22×22 px`** | Bay Lớp 2; dáng thoi bo tròn + 2 càng tia đào/xây + nòng pháo xung nhẹ phía mũi |
 | **Drone nhỏ (`R1` Đào/Xây · `R4` Bay/Chở)** | **`18×18 px`** (Chở hàng: **`24×24 px`**) | Bay Lớp 2; cánh quạt/động cơ đẩy góc rõ ràng |
 | **Robot bộ binh (`R3` Súng/Giáp Bậc 1)** | **`20×20 px`** | Đi Lớp 1; chân/xích + 1 súng/khiên mặt trước |
 | **Xe tăng / Tàu bay nâng cấp (`R6` Bậc 2–3)** | **`40×40 px`** | Bậc 2–3 to gấp đôi Bậc 1 để nhìn ra sức mạnh tức thì |
@@ -199,7 +199,7 @@ Mọi biến thể `a` / `b` dưới đây phải phân biệt được ngay ở
 |---|---|---|---|
 | **Kích thước** | **`22×22 px`** | `18×18 px` | `20×20 px` (Chở hàng: `24×24 px`) |
 | **Silhouette** | **Thân thoi tròn mượt** kiểu tàu trinh sát + **2 càng kẹp phía trước** + đèn lõi **`#56CCF2` (Xanh sáng)** + vòng định vị mảnh dưới bóng | **Khối vuông công nghiệp nhỏ**, sọc vàng-đen (`#F5B73B`) | **Cánh tam giác / 4 cánh quạt rộng** (`R4` chiến đấu có **nòng súng đỏ `#E64B4B`**; chở hàng có khoang thùng vuông sau lưng) |
-| **Vũ khí & Tia hiệu ứng** | **CẤM vẽ nòng súng.** Chỉ phát **tia đào khoáng (`#FFE047`)** và **tia hàn xây dựng/phá khối (`#38BDF8` / `#FF6B6B`)** | Tia hàn xanh nhạt hoặc tia khai thác vàng | Đạn năng lượng / laser hoặc hộp hàng gắn bụng |
+| **Vũ khí & Tia hiệu ứng** | Pháo xung nhẹ phía mũi bắn **đạn xung năng lượng (`#56CCF2`)** khi hỗ trợ chiến đấu, kết hợp **tia đào khoáng (`#FFE047`)** và **tia hàn xây dựng/phá khối (`#38BDF8` / `#FF6B6B`)** | Tia hàn xanh nhạt hoặc tia khai thác vàng | Đạn năng lượng / laser hoặc hộp hàng gắn bụng |
 
 ---
 

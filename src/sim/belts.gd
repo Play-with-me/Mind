@@ -584,6 +584,7 @@ func get_belt_items_snapshot(world: SimWorld = null) -> Dictionary:
 			"resource_id": str(item.get("resource_id", "")),
 			"progress": float(item.get("progress", 0.0)),
 			"dir": ent_dir,
+			"from_dir": int(item.get("from_dir", ent_dir)),
 		}
 
 	for eid_var: Variant in junction_slots.keys():
@@ -597,11 +598,13 @@ func get_belt_items_snapshot(world: SimWorld = null) -> Dictionary:
 		for lane_key: String in ["horiz", "vert"]:
 			var lane: Dictionary = j_state.get(lane_key, {}) as Dictionary
 			if not lane.is_empty():
+				var lane_dir: int = int(lane.get("dir", 0))
 				lanes.append({
 					"lane": lane_key,
 					"resource_id": str(lane.get("resource_id", "")),
 					"progress": float(lane.get("progress", 0.0)),
-					"dir": int(lane.get("dir", 0)),
+					"dir": lane_dir,
+					"from_dir": lane_dir,
 				})
 		if not lanes.is_empty():
 			var first: Dictionary = lanes[0]
@@ -610,6 +613,7 @@ func get_belt_items_snapshot(world: SimWorld = null) -> Dictionary:
 				"resource_id": str(first["resource_id"]),
 				"progress": float(first["progress"]),
 				"dir": int(first["dir"]),
+				"from_dir": int(first["from_dir"]),
 				"lanes": lanes,
 			}
 

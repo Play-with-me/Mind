@@ -4,6 +4,13 @@ extends RefCounted
 # Central Combat & AI coordinator implementing contracts/SIM_API.md Section 4.
 # 100% headless Typed GDScript, deterministic 60 TPS via SimWorld.step_tick().
 
+const DRONE_FREE_AIM_LOCK_RADIUS_PX: float = 24.0
+const DEFAULT_DRONE_DAMAGE: float = 12.0
+const DEFAULT_DRONE_ARMOR_PIERCE: float = 1.0
+const DEFAULT_DRONE_RANGE_TILES: float = 7.5
+const DEFAULT_DRONE_FIRE_RATE_PER_S: float = 3.5
+const DEFAULT_DRONE_PROJECTILE_SPEED_PX: float = 640.0
+
 var flow_field: FlowField = FlowField.new()
 var wave_manager: WaveManager = WaveManager.new()
 var enemy_manager: EnemyManager = EnemyManager.new()
@@ -18,6 +25,14 @@ var combat_data: Dictionary = {}
 var robot_definitions: Dictionary = {}
 var robot_stations_data: Dictionary = {}
 var base_unit_cap: int = 4
+var player_drone_weapon: Dictionary = {
+	"damage": DEFAULT_DRONE_DAMAGE,
+	"armor_pierce": DEFAULT_DRONE_ARMOR_PIERCE,
+	"range_tiles": DEFAULT_DRONE_RANGE_TILES,
+	"fire_rate_per_s": DEFAULT_DRONE_FIRE_RATE_PER_S,
+	"projectile_speed_px_s": DEFAULT_DRONE_PROJECTILE_SPEED_PX,
+	"target_layers": [1, 2] as Array[int],
+}
 
 var units: Dictionary = {} # Aliased to robot_manager.units
 var game_result: String = "PLAYING" # "PLAYING" | "VICTORY" | "DEFEAT"
@@ -74,6 +89,21 @@ func load_data(data_dir: String = "res://data") -> Error:
 		if not sid.is_empty():
 			robot_stations_data[sid] = s
 
+	var pd: Dictionary = rdict.get("player_drone", {}) as Dictionary
+	var pd_layers: Array[int] = []
+	for l_var: Variant in (pd.get("target_layers", [1, 2]) as Array):
+		pd_layers.append(int(l_var))
+	if pd_layers.is_empty():
+		pd_layers = [1, 2]
+	player_drone_weapon = {
+		"damage": float(pd.get("damage", DEFAULT_DRONE_DAMAGE)),
+		"armor_pierce": float(pd.get("armor_pierce", DEFAULT_DRONE_ARMOR_PIERCE)),
+		"range_tiles": float(pd.get("range_tiles", DEFAULT_DRONE_RANGE_TILES)),
+		"fire_rate_per_s": float(pd.get("fire_rate_per_s", DEFAULT_DRONE_FIRE_RATE_PER_S)),
+		"projectile_speed_px_s": float(pd.get("projectile_speed_px_s", DEFAULT_DRONE_PROJECTILE_SPEED_PX)),
+		"target_layers": pd_layers,
+	}
+
 	_data_loaded = true
 	return OK
 
@@ -97,6 +127,8 @@ func init(world: SimWorld) -> void:
 	_last_synced_obstacle_version = -1
 
 	if world != null:
+		if world.drone != null and _data_loaded:
+			world.drone.load_weapon_config(player_drone_weapon)
 		_sync_world_entities(world)
 		flow_field.ensure_up_to_date(world, defense_blocks)
 		_last_has_radar = defense_blocks.has_active_radar(world)
@@ -134,6 +166,7 @@ func step_tick(world: SimWorld) -> void:
 	turret_manager.step_tick(world, enemy_manager, projectile_manager, dt)
 	robot_stations.step_tick(world, robot_manager, dt)
 	robot_manager.step_tick(world, robot_stations, enemy_manager, projectile_manager, defense_blocks, dt)
+	step_player_drone_combat(world, dt)
 	enemy_manager.step(world, flow_field, defense_blocks, projectile_manager, self, dt)
 	defense_blocks.step_traps_and_mines(world, enemy_manager.enemies, self)
 	defense_blocks.step_burning_entities(world, dt, self)
@@ -150,6 +183,137 @@ func step_tick(world: SimWorld) -> void:
 	if wave_manager.all_waves_spawned() and enemy_manager.get_active_count() == 0:
 		game_result = "VICTORY"
 		world.game_over.emit("VICTORY", "All waves cleared")
+
+
+func step_player_drone_combat(world: SimWorld, _dt: float) -> void:
+	if world == null or world.drone == null or not world.drone.alive:
+		return
+	if not PlayerDrone.CAN_ATTACK:
+		return
+	var manual_fire: bool = world.drone.combat_fire and world.drone.aim_world_pos != Vector2.INF
+	var auto_assist: bool = world.drone.auto_combat
+	if not manual_fire and not auto_assist:
+		return
+	if world.drone.attack_cooldown > 0.0:
+		return
+
+	var drone_pos: Vector2 = world.drone.position
+	var range_tiles: float = world.drone.weapon_range_tiles
+	if range_tiles <= 0.0:
+		range_tiles = float(player_drone_weapon.get("range_tiles", DEFAULT_DRONE_RANGE_TILES))
+	var range_px: float = range_tiles * SimWorld.TILE_SIZE
+	var range_sq: float = range_px * range_px
+	var weapon_target_layers: Array[int] = world.drone.weapon_target_layers
+	if weapon_target_layers.is_empty():
+		weapon_target_layers = player_drone_weapon.get("target_layers", [1, 2]) as Array[int]
+
+	var shot_target_pos: Vector2 = Vector2.ZERO
+	var target_enemy_uid: int = -1
+	var target_layer: int = 0
+	var should_fire: bool = false
+
+	if manual_fire:
+		var aim_pos: Vector2 = world.drone.aim_world_pos
+		var lock_rad_sq: float = DRONE_FREE_AIM_LOCK_RADIUS_PX * DRONE_FREE_AIM_LOCK_RADIUS_PX
+		var best_cursor_sq: float = lock_rad_sq
+		var locked_enemy: Dictionary = {}
+
+		for e: Dictionary in enemy_manager.enemies:
+			if float(e.get("hp", 0.0)) <= 0.0:
+				continue
+			if not _matches_drone_target_layers(e, weapon_target_layers):
+				continue
+			if not _is_enemy_visible_in_fog(world, e):
+				continue
+			var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			if drone_pos.distance_squared_to(epos) > range_sq:
+				continue
+			var c_sq: float = aim_pos.distance_squared_to(epos)
+			if c_sq <= best_cursor_sq:
+				best_cursor_sq = c_sq
+				locked_enemy = e
+
+		if not locked_enemy.is_empty():
+			target_enemy_uid = int(locked_enemy["uid"])
+			shot_target_pos = locked_enemy.get("position", aim_pos) as Vector2
+		else:
+			var aim_delta: Vector2 = aim_pos - drone_pos
+			var dir_vec: Vector2 = aim_delta.normalized() if aim_delta.length_squared() > 0.0001 else Vector2.from_angle(world.drone.last_aim_angle)
+			shot_target_pos = drone_pos + dir_vec * range_px
+			target_enemy_uid = -1
+		target_layer = 0
+		should_fire = true
+	elif auto_assist:
+		var best_dist_sq: float = range_sq
+		var nearest_enemy: Dictionary = {}
+
+		for e: Dictionary in enemy_manager.enemies:
+			if float(e.get("hp", 0.0)) <= 0.0:
+				continue
+			if not _matches_drone_target_layers(e, weapon_target_layers):
+				continue
+			if not _is_enemy_visible_in_fog(world, e):
+				continue
+			var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			var d_sq: float = drone_pos.distance_squared_to(epos)
+			if d_sq <= best_dist_sq:
+				best_dist_sq = d_sq
+				nearest_enemy = e
+
+		if not nearest_enemy.is_empty():
+			target_enemy_uid = int(nearest_enemy["uid"])
+			shot_target_pos = nearest_enemy.get("position", drone_pos) as Vector2
+			target_layer = 0
+			should_fire = true
+
+	if not should_fire:
+		return
+
+	var proj_speed: float = world.drone.weapon_projectile_speed_px_s
+	if proj_speed <= 0.0:
+		proj_speed = float(player_drone_weapon.get("projectile_speed_px_s", DEFAULT_DRONE_PROJECTILE_SPEED_PX))
+	var proj_dmg: float = world.drone.weapon_damage
+	if proj_dmg <= 0.0:
+		proj_dmg = float(player_drone_weapon.get("damage", DEFAULT_DRONE_DAMAGE))
+	var proj_pierce: float = world.drone.weapon_armor_pierce
+
+	projectile_manager.spawn_projectile({
+		"is_enemy": false,
+		"is_player_drone": true,
+		"source": "player_drone",
+		"target_layer": target_layer,
+		"position": drone_pos,
+		"target_pos": shot_target_pos,
+		"target_enemy_uid": target_enemy_uid,
+		"speed_px_s": proj_speed,
+		"damage": proj_dmg,
+		"armor_pierce": proj_pierce,
+	})
+
+	var fire_rate: float = world.drone.weapon_fire_rate_per_s
+	if fire_rate <= 0.0:
+		fire_rate = float(player_drone_weapon.get("fire_rate_per_s", DEFAULT_DRONE_FIRE_RATE_PER_S))
+	world.drone.attack_cooldown = 1.0 / maxf(0.1, fire_rate)
+	var shot_delta: Vector2 = shot_target_pos - drone_pos
+	if shot_delta.length_squared() > 0.0001:
+		world.drone.last_aim_angle = shot_delta.angle()
+	world.drone.last_fired_tick = world.tick_count
+
+
+func _matches_drone_target_layers(enemy: Dictionary, target_layers: Array[int]) -> bool:
+	var elayer: int = int(enemy.get("layer", 1))
+	return target_layers.has(elayer)
+
+
+func _is_enemy_visible_in_fog(world: SimWorld, enemy: Dictionary) -> bool:
+	if world == null or world.fog == null:
+		return false
+	var epos: Vector2 = enemy.get("position", Vector2.ZERO) as Vector2
+	var tile := Vector2i(
+		int(floor(epos.x / SimWorld.TILE_SIZE)),
+		int(floor(epos.y / SimWorld.TILE_SIZE))
+	)
+	return world.fog.get_state(tile) == SimWorld.FogState.VISIBLE
 
 
 func select_units_in_rect(world_rect: Rect2) -> Array[int]:
@@ -478,6 +642,11 @@ func import_state(state: Dictionary) -> void:
 	for p_var: Variant in (p_block.get("items", []) as Array):
 		var pc: Dictionary = (p_var as Dictionary).duplicate(true)
 		pc["uid"] = int(pc.get("uid", 1))
+		var p_is_enemy: bool = bool(pc.get("is_enemy", false))
+		var p_is_drone: bool = bool(pc.get("is_player_drone", false))
+		pc["is_enemy"] = p_is_enemy
+		pc["is_player_drone"] = p_is_drone
+		pc["source"] = str(pc.get("source", "player_drone" if p_is_drone else ("enemy" if p_is_enemy else "turret")))
 		pc["target_layer"] = int(pc.get("target_layer", 0))
 		pc["target_eid"] = int(pc.get("target_eid", -1))
 		pc["target_enemy_uid"] = int(pc.get("target_enemy_uid", -1))

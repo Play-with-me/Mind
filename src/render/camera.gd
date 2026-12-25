@@ -24,6 +24,7 @@ const ZOOM_LERP_SPEED: float = 16.0
 var world: SimWorld = null
 var map_bounds_px: Vector2 = Vector2(4096.0, 4096.0)
 var tactical_paused: bool = false
+var input_blocked: bool = false
 
 var _zoom_index: int = DEFAULT_ZOOM_INDEX
 var _target_zoom: float = ZOOM_STEPS[DEFAULT_ZOOM_INDEX]
@@ -78,6 +79,11 @@ func set_free_cam(enabled_free: bool) -> void:
 		follow_drone = false
 	elif not enabled_free:
 		reset_to_drone()
+
+
+func toggle_free_cam() -> bool:
+	set_free_cam(follow_drone)
+	return not follow_drone
 
 
 func reset_to_drone() -> void:
@@ -162,7 +168,21 @@ func get_visible_world_rect(margin_px: float = 64.0) -> Rect2:
 	return Rect2(center - half_world, half_world * 2.0)
 
 
+func _is_input_suppressed() -> bool:
+	if input_blocked:
+		return true
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.gui_get_focus_owner() is LineEdit:
+		return true
+	return false
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_input_suppressed():
+		_drag_button = -1
+		_is_dragging_pan = false
+		return
+
 	if event is InputEventKey:
 		var key_ev: InputEventKey = event as InputEventKey
 		if key_ev.pressed and not key_ev.echo:
@@ -279,6 +299,8 @@ func _clamp_world_pos(p: Vector2) -> Vector2:
 
 
 func _read_pan_vector() -> Vector2:
+	if _is_input_suppressed():
+		return Vector2.ZERO
 	var v: Vector2 = Vector2.ZERO
 	if InputMap.has_action("move_left") and Input.is_action_pressed("move_left"):
 		v.x -= 1.0

@@ -135,6 +135,12 @@ func load_data(data_dir: String = "res://data") -> Error:
 			if not tid.is_empty():
 				tech_nodes_by_id[tid] = t
 
+	var robots_json: Variant = _read_json_file(data_dir.path_join("robots.json"))
+	if robots_json is Dictionary:
+		var pd_cfg: Variant = (robots_json as Dictionary).get("player_drone", {})
+		if pd_cfg is Dictionary:
+			drone.load_weapon_config(pd_cfg as Dictionary)
+
 	# Minimal structural fallback for C1 Core only when buildings.json is not yet present
 	if not buildings_by_id.has("C1"):
 		buildings_by_id["C1"] = {
@@ -241,6 +247,30 @@ func step_tick() -> void:
 
 
 func can_place_building(building_id: String, origin: Vector2i, _dir: int, layer_override: int = -1) -> Dictionary:
+	var check: Dictionary = _can_place_geometry_and_rules(building_id, origin, layer_override)
+	if not bool(check.get("ok", false)):
+		return check
+
+	var def: Dictionary = buildings_by_id[building_id] as Dictionary
+	var layer: int = _resolve_building_layer(def, layer_override)
+	var size: Vector2i = _parse_size(def.get("size", [1, 1]))
+	var overlap: Array[Vector2i] = _get_pending_build_overlap_tiles(origin, size, layer)
+	if not overlap.is_empty():
+		return { "ok": false, "reason": "BLUEPRINT_OCCUPIED", "blocked_tiles": overlap }
+
+	# Check required resources in Core
+	if not sandbox_mode:
+		var cost: Dictionary = _get_cost_dict(def.get("build_cost", def.get("cost", {})))
+		for res_id_var: Variant in cost.keys():
+			var res_id: String = str(res_id_var)
+			var needed: int = int(cost[res_id_var])
+			if int(core_inventory.get(res_id, 0)) < needed:
+				return { "ok": false, "reason": "INSUFFICIENT_RESOURCES", "blocked_tiles": [] as Array[Vector2i] }
+
+	return { "ok": true, "reason": "", "blocked_tiles": [] as Array[Vector2i] }
+
+
+func _can_place_geometry_and_rules(building_id: String, origin: Vector2i, layer_override: int = -1) -> Dictionary:
 	if not buildings_by_id.has(building_id):
 		return { "ok": false, "reason": "UNKNOWN_BUILDING", "blocked_tiles": [] as Array[Vector2i] }
 
@@ -257,15 +287,6 @@ func can_place_building(building_id: String, origin: Vector2i, _dir: int, layer_
 	var blocked: Array[Vector2i] = grid.check_rect_free(origin, size, layer)
 	if not blocked.is_empty():
 		return { "ok": false, "reason": "TILE_OCCUPIED", "blocked_tiles": blocked }
-
-	# Check required resources in Core
-	if not sandbox_mode:
-		var cost: Dictionary = _get_cost_dict(def.get("build_cost", def.get("cost", {})))
-		for res_id_var: Variant in cost.keys():
-			var res_id: String = str(res_id_var)
-			var needed: int = int(cost[res_id_var])
-			if int(core_inventory.get(res_id, 0)) < needed:
-				return { "ok": false, "reason": "INSUFFICIENT_RESOURCES", "blocked_tiles": [] as Array[Vector2i] }
 
 	# Terrain & placement rules from buildings.json (or legacy flags)
 	var placement: Dictionary = def.get("placement", {}) as Dictionary
@@ -349,19 +370,147 @@ func can_place_building(building_id: String, origin: Vector2i, _dir: int, layer_
 	return { "ok": true, "reason": "", "blocked_tiles": [] as Array[Vector2i] }
 
 
+func _get_pending_build_overlap_tiles(origin: Vector2i, size: Vector2i, target_layer: int) -> Array[Vector2i]:
+	var overlap: Array[Vector2i] = []
+	var req_rect := Rect2i(origin, size)
+	for plan: Dictionary in drone.build_queue:
+		if str(plan.get("action", "")) != "build":
+			continue
+		if int(plan.get("layer", Layer.LAYER_GROUND)) != target_layer:
+			continue
+		var p_origin: Vector2i = plan.get("origin", Vector2i.ZERO) as Vector2i
+		var p_size: Vector2i = plan.get("size", Vector2i.ONE) as Vector2i
+		var p_rect := Rect2i(p_origin, p_size)
+		if req_rect.intersects(p_rect):
+			var inter: Rect2i = req_rect.intersection(p_rect)
+			for dy: int in range(inter.size.y):
+				for dx: int in range(inter.size.x):
+					overlap.append(Vector2i(inter.position.x + dx, inter.position.y + dy))
+	return overlap
+
+
 func queue_build(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int:
 	var check: Dictionary = can_place_building(building_id, origin, dir, layer_override)
 	if not bool(check.get("ok", false)):
 		return -1
-	return drone.enqueue_build(building_id, origin, dir % 4, layer_override)
+
+	var def: Dictionary = buildings_by_id[building_id] as Dictionary
+	var target_layer: int = _resolve_building_layer(def, layer_override)
+	var size: Vector2i = _parse_size(def.get("size", [1, 1]))
+	if not _get_pending_build_overlap_tiles(origin, size, target_layer).is_empty():
+		return -1
+
+	var prepaid_cost: Dictionary = {}
+	if not sandbox_mode:
+		var cost: Dictionary = _get_cost_dict(def.get("build_cost", def.get("cost", {})))
+		for res_id_var: Variant in cost.keys():
+			var res_id: String = str(res_id_var)
+			var amount: int = int(cost[res_id_var])
+			if amount > 0:
+				_core_consume(res_id, amount)
+				prepaid_cost[res_id] = amount
+
+	var total_time_s: float = 0.05 if sandbox_mode else maxf(0.15, float(def.get("build_time_s", 0.5)) * 0.5)
+	return drone.enqueue_build(building_id, origin, posmod(dir, 4), layer_override, total_time_s, prepaid_cost, size, target_layer)
+
+
+func _commit_prepaid_build_plan(plan: Dictionary) -> int:
+	var building_id: String = str(plan.get("building_id", ""))
+	var origin: Vector2i = plan.get("origin", Vector2i.ZERO) as Vector2i
+	var dir: int = posmod(int(plan.get("dir", 0)), 4)
+	var layer_override: int = int(plan.get("layer_override", -1))
+
+	var check: Dictionary = _can_place_geometry_and_rules(building_id, origin, layer_override)
+	if not bool(check.get("ok", false)):
+		_refund_prepaid_cost(plan.get("prepaid_cost", {}) as Dictionary)
+		return -1
+
+	var eid: int = _create_entity(building_id, origin, dir, layer_override)
+	_recompute_core_capacity()
+	return eid
+
+
+func _refund_prepaid_cost(prepaid_cost: Dictionary) -> void:
+	for res_id_var: Variant in prepaid_cost.keys():
+		var res_id: String = str(res_id_var)
+		var amt: int = int(prepaid_cost[res_id_var])
+		if amt > 0:
+			_core_refund_bypass_cap(res_id, amt)
 
 
 func queue_deconstruct(tile: Vector2i, layer: int) -> bool:
+	# Cancel pending build blueprint at (tile, layer) with 100% refund
+	for plan: Dictionary in drone.build_queue:
+		if str(plan.get("action", "")) == "build" and int(plan.get("layer", Layer.LAYER_GROUND)) == layer:
+			var p_origin: Vector2i = plan.get("origin", Vector2i.ZERO) as Vector2i
+			var p_size: Vector2i = plan.get("size", Vector2i.ONE) as Vector2i
+			if tile.x >= p_origin.x and tile.y >= p_origin.y and tile.x < p_origin.x + p_size.x and tile.y < p_origin.y + p_size.y:
+				return cancel_build_plan(int(plan.get("plan_id", -1)))
+
 	var eid: int = grid.get_entity_at(tile, layer)
-	if eid == -1 or eid == core_entity_id:
+	if eid == -1 or eid == core_entity_id or not entities.has(eid):
 		return false
-	drone.enqueue_deconstruct(tile, layer)
+
+	# Deduplicate deconstruct plans targeting the same entity/tile/layer
+	for plan: Dictionary in drone.build_queue:
+		if str(plan.get("action", "")) == "deconstruct" and int(plan.get("layer", Layer.LAYER_GROUND)) == layer:
+			var p_tile: Vector2i = plan.get("tile", Vector2i(-1, -1)) as Vector2i
+			if p_tile == tile or grid.get_entity_at(p_tile, layer) == eid:
+				return false
+
+	var ent: Dictionary = entities[eid] as Dictionary
+	var bid: String = str(ent.get("building_id", ""))
+	var ent_origin: Vector2i = ent.get("origin", tile) as Vector2i
+	var ent_size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	var def: Dictionary = buildings_by_id.get(bid, {}) as Dictionary
+	var total_time_s: float = 0.05 if sandbox_mode else maxf(0.15, float(def.get("build_time_s", 0.5)) * 0.5)
+	drone.enqueue_deconstruct(ent_origin, layer, total_time_s, bid, ent_size)
 	return true
+
+
+func cancel_build_plan(plan_id: int) -> bool:
+	if plan_id <= 0:
+		return false
+	for i: int in range(drone.build_queue.size()):
+		var plan: Dictionary = drone.build_queue[i]
+		if int(plan.get("plan_id", -1)) == plan_id:
+			if str(plan.get("action", "")) == "build":
+				_refund_prepaid_cost(plan.get("prepaid_cost", {}) as Dictionary)
+			drone.build_queue.remove_at(i)
+			if drone.active_build_plan_id == plan_id:
+				drone.active_build_plan_id = -1
+			return true
+	return false
+
+
+func update_queued_build_dir(plan_id: int, new_dir: int) -> bool:
+	if plan_id <= 0:
+		return false
+	for plan: Dictionary in drone.build_queue:
+		if int(plan.get("plan_id", -1)) == plan_id and str(plan.get("action", "")) == "build":
+			plan["dir"] = posmod(new_dir, 4)
+			return true
+	return false
+
+
+func get_build_queue_snapshot() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for plan: Dictionary in drone.build_queue:
+		var origin: Vector2i = plan.get("origin", plan.get("tile", Vector2i.ZERO)) as Vector2i
+		var tile: Vector2i = plan.get("tile", origin) as Vector2i
+		out.append({
+			"plan_id": int(plan.get("plan_id", -1)),
+			"action": str(plan.get("action", "")),
+			"building_id": str(plan.get("building_id", "")),
+			"origin": origin,
+			"tile": tile,
+			"size": plan.get("size", Vector2i.ONE) as Vector2i,
+			"dir": posmod(int(plan.get("dir", 0)), 4),
+			"layer": int(plan.get("layer", Layer.LAYER_GROUND)),
+			"progress": float(plan.get("progress", 0.0)),
+			"total_time_s": float(plan.get("total_time_s", 0.25)),
+		})
+	return out
 
 
 func execute_build_plan(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int:
@@ -370,12 +519,12 @@ func execute_build_plan(building_id: String, origin: Vector2i, dir: int, layer_o
 		return -1
 	if not sandbox_mode:
 		var def: Dictionary = buildings_by_id[building_id] as Dictionary
-		var cost: Dictionary = def.get("cost", {}) as Dictionary
+		var cost: Dictionary = _get_cost_dict(def.get("build_cost", def.get("cost", {})))
 		for res_id_var: Variant in cost.keys():
 			var res_id: String = str(res_id_var)
 			var amount: int = int(cost[res_id_var])
 			_core_consume(res_id, amount)
-	var eid: int = _create_entity(building_id, origin, dir % 4, layer_override)
+	var eid: int = _create_entity(building_id, origin, posmod(dir, 4), layer_override)
 	_recompute_core_capacity()
 	return eid
 
@@ -520,8 +669,140 @@ func set_building_mode(entity_id: int, mode: String, filter_resource_id: String 
 	return true
 
 
-func set_player_drone_input(move_dir: Vector2, mine_tile: Vector2i) -> void:
-	drone.set_input(move_dir, mine_tile)
+func set_player_drone_input(
+	move_dir: Vector2,
+	mine_tile: Vector2i,
+	aim_world_pos: Vector2 = Vector2.INF,
+	combat_fire: bool = false,
+	auto_combat: bool = true
+) -> void:
+	drone.set_input(move_dir, mine_tile, aim_world_pos, combat_fire, auto_combat)
+
+
+func get_drone_snapshot() -> Dictionary:
+	return {
+		"position": drone.position,
+		"alive": drone.alive,
+		"hp": drone.hp,
+		"max_hp": PlayerDrone.MAX_HP,
+		"respawn_timer": drone.respawn_timer,
+		"mine_tile": drone.mine_tile,
+		"mine_progress": drone.mine_progress,
+		"auto_combat": drone.auto_combat,
+		"combat_fire": drone.combat_fire,
+		"aim_world_pos": drone.aim_world_pos,
+		"last_aim_angle": drone.last_aim_angle,
+		"last_fired_tick": drone.last_fired_tick,
+		"active_build_plan_id": drone.active_build_plan_id,
+		"build_queue_size": drone.build_queue.size(),
+	}
+
+
+func transfer_core_to_entity(entity_id: int, resource_id: String, amount: int) -> int:
+	if not drone.alive or amount <= 0 or resource_id.is_empty():
+		return 0
+	if entity_id == -1 or entity_id == core_entity_id or not entities.has(entity_id):
+		return 0
+	if SimPorts.is_resource_fluid(self, resource_id):
+		return 0
+
+	var ent: Dictionary = entities[entity_id] as Dictionary
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	var center_px: Vector2 = (Vector2(origin) + Vector2(size) * 0.5) * TILE_SIZE
+	if drone.position.distance_to(center_px) > PlayerDrone.BUILD_RANGE_TILES * TILE_SIZE:
+		return 0
+
+	var ent_dir: int = posmod(int(ent.get("dir", 0)), 4)
+	if not SimPorts.can_accept_item(self, entity_id, resource_id, ent_dir, false):
+		return 0
+
+	var avail_core: int = int(core_inventory.get(resource_id, 0))
+	var to_move: int = mini(amount, avail_core)
+	if to_move <= 0:
+		return 0
+
+	var bid: String = str(ent.get("building_id", ""))
+	if bid == "V2" or bid == "V14":
+		var def: Dictionary = buildings_by_id.get(bid, {}) as Dictionary
+		var cap: int = int(def.get("storage_capacity", 200 if bid == "V2" else 1200))
+		var total: int = int(ent.get("storage_total", 0))
+		var free_cap: int = maxi(0, cap - total)
+		var moved_st: int = mini(to_move, free_cap)
+		if moved_st <= 0:
+			return 0
+		_core_consume(resource_id, moved_st)
+		var storage: Dictionary = ent.get("storage", {}) as Dictionary
+		storage[resource_id] = int(storage.get(resource_id, 0)) + moved_st
+		ent["storage"] = storage
+		ent["storage_total"] = total + moved_st
+		return moved_st
+
+	if bid in ["V1", "V3", "V12", "V5", "V6", "W2", "V4", "T8"]:
+		if belts.try_insert_solid(self, entity_id, resource_id, ent_dir):
+			_core_consume(resource_id, 1)
+			return 1
+		return 0
+
+	var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
+	var cur_amt: int = int(in_buf.get(resource_id, 0))
+	var free_buf: int = maxi(0, SimBelts.MAX_MACHINE_INPUT_BUFFER - cur_amt)
+	var moved: int = mini(to_move, free_buf)
+	if moved <= 0:
+		return 0
+	_core_consume(resource_id, moved)
+	in_buf[resource_id] = cur_amt + moved
+	ent["input_buffer"] = in_buf
+	return moved
+
+
+func transfer_entity_to_core(entity_id: int, resource_id: String, amount: int) -> int:
+	if not drone.alive or amount <= 0 or resource_id.is_empty():
+		return 0
+	if entity_id == -1 or entity_id == core_entity_id or not entities.has(entity_id):
+		return 0
+	if SimPorts.is_resource_fluid(self, resource_id):
+		return 0
+
+	var ent: Dictionary = entities[entity_id] as Dictionary
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	var center_px: Vector2 = (Vector2(origin) + Vector2(size) * 0.5) * TILE_SIZE
+	if drone.position.distance_to(center_px) > PlayerDrone.BUILD_RANGE_TILES * TILE_SIZE:
+		return 0
+
+	var moved_total: int = 0
+	var out_buf: Dictionary = ent.get("output_buffer", {}) as Dictionary
+	var out_avail: int = int(out_buf.get(resource_id, 0))
+	if out_avail > 0:
+		var take: int = mini(amount, out_avail)
+		var ins: int = core_try_insert(resource_id, take)
+		if ins > 0:
+			var rem: int = out_avail - ins
+			if rem <= 0:
+				out_buf.erase(resource_id)
+			else:
+				out_buf[resource_id] = rem
+			ent["output_buffer"] = out_buf
+			moved_total += ins
+
+	if moved_total < amount:
+		var storage: Dictionary = ent.get("storage", {}) as Dictionary
+		var st_avail: int = int(storage.get(resource_id, 0))
+		if st_avail > 0:
+			var take_s: int = mini(amount - moved_total, st_avail)
+			var ins_s: int = core_try_insert(resource_id, take_s)
+			if ins_s > 0:
+				var rem_s: int = st_avail - ins_s
+				if rem_s <= 0:
+					storage.erase(resource_id)
+				else:
+					storage[resource_id] = rem_s
+				ent["storage"] = storage
+				ent["storage_total"] = maxi(0, int(ent.get("storage_total", ins_s)) - ins_s)
+				moved_total += ins_s
+
+	return moved_total
 
 
 func can_drone_mine_resource(resource_id: String) -> bool:
@@ -565,6 +846,16 @@ func _core_consume(resource_id: String, amount: int) -> void:
 	var current: int = int(core_inventory.get(resource_id, 0))
 	var new_amount: int = maxi(0, current - amount)
 	core_inventory[resource_id] = new_amount
+	core_inventory_changed.emit(resource_id, new_amount, core_capacity)
+
+
+func _core_refund_bypass_cap(resource_id: String, amount: int) -> void:
+	if resource_id.is_empty() or amount <= 0:
+		return
+	var current: int = int(core_inventory.get(resource_id, 0))
+	var new_amount: int = current + amount
+	core_inventory[resource_id] = new_amount
+	_on_resource_discovered(resource_id)
 	core_inventory_changed.emit(resource_id, new_amount, core_capacity)
 
 

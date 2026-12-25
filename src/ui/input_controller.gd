@@ -7,9 +7,18 @@ extends Node
 signal pause_toggle_requested
 signal pause_menu_requested
 signal xray_state_changed(active: bool)
+signal minimap_toggle_requested
+signal freecam_state_changed(is_free: bool)
+signal auto_combat_changed(enabled: bool)
+signal quick_slot_requested(slot_index: int)
 
 const TILE_SIZE: float = 32.0
 const BOX_DRAG_THRESHOLD_PX: float = 6.0
+const RMB_DRAG_THRESHOLD_PX: float = 5.0
+const DIRECTIONAL_DRAG_TRANSPORTS: Array[String] = ["V1", "V3", "V12", "V8a", "V8b", "V13"]
+const LINE_DRAG_BUILDINGS: Array[String] = ["T1a", "T1b", "T2", "T6a", "T7a", "T10a", "gravel_road"]
+const GROUND_TRANSPORTS: Array[String] = ["V1", "V3", "V12"]
+const FLUID_TRANSPORTS: Array[String] = ["V8a", "V8b", "V13"]
 
 var world: SimWorld = null
 var camera: GameCamera = null
@@ -23,6 +32,8 @@ var audio: AudioManager = null
 
 var gameplay_active: bool = false
 var paused: bool = false
+var modal_open: bool = false
+var auto_combat_enabled: bool = true
 
 var active_building_id: String = ""
 var placement_dir: int = 0
@@ -37,10 +48,18 @@ var _lmb_down: bool = false
 var _lmb_start_screen: Vector2 = Vector2.ZERO
 var _lmb_start_world: Vector2 = Vector2.ZERO
 var _box_selecting: bool = false
+var _shift_lmb_combat: bool = false
 var _last_drag_tile: Vector2i = Vector2i(-999, -999)
 var _mining_tile: Vector2i = Vector2i(-1, -1)
 var _rmb_down_screen: Vector2 = Vector2.ZERO
 var _rmb_tracking: bool = false
+
+var _drag_building_line: bool = false
+var _drag_start_tile: Vector2i = Vector2i(-1, -1)
+var _drag_l_horizontal_first: bool = true
+var _drag_l_locked_by_f: bool = false
+var _drag_first_axis_chosen: bool = false
+var _drag_preview_plans: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -54,6 +73,8 @@ func set_paused(p_paused: bool) -> void:
 
 
 func set_active_building(bid: String) -> void:
+	if _drag_building_line:
+		_cancel_drag_build_line()
 	active_building_id = bid
 	if not bid.is_empty():
 		deconstruct_mode = false
@@ -64,6 +85,8 @@ func set_active_building(bid: String) -> void:
 
 
 func set_deconstruct_mode(active: bool) -> void:
+	if _drag_building_line:
+		_cancel_drag_build_line()
 	deconstruct_mode = active
 	if active:
 		active_building_id = ""
@@ -76,6 +99,8 @@ func set_deconstruct_mode(active: bool) -> void:
 
 
 func start_rally_targeting(r2_eid: int) -> void:
+	if _drag_building_line:
+		_cancel_drag_build_line()
 	pending_rally_r2_eid = r2_eid
 	active_building_id = ""
 	deconstruct_mode = false
@@ -94,54 +119,110 @@ func toggle_xray() -> void:
 	xray_state_changed.emit(xray_active)
 
 
+func _is_gameplay_input_blocked() -> bool:
+	if modal_open:
+		return true
+	if tech_tree != null and tech_tree.visible:
+		return true
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.gui_get_focus_owner() is LineEdit:
+		return true
+	return false
+
+
 func _process(_delta: float) -> void:
 	if not gameplay_active or world == null:
 		return
 
+	var blocked: bool = _is_gameplay_input_blocked()
+	var vp: Viewport = get_viewport()
+	var mpos: Vector2 = vp.get_mouse_position() if vp != null else Vector2.ZERO
+	var aim_world_pos: Vector2 = camera.screen_to_world(mpos) if camera != null else Vector2.INF
+
+	if blocked:
+		if _drag_building_line:
+			_cancel_drag_build_line()
+		if _box_selecting:
+			_box_selecting = false
+			if overlay != null:
+				overlay.set_selection_box(false)
+		_lmb_down = false
+		_shift_lmb_combat = false
+		_mining_tile = Vector2i(-1, -1)
+		_rmb_tracking = false
+		if overlay != null:
+			overlay.clear_placement_preview()
+		world.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1), Vector2.INF, false, auto_combat_enabled)
+		return
+
 	if camera != null:
-		var mpos: Vector2 = get_viewport().get_mouse_position()
 		_hover_tile = camera.screen_to_tile(mpos)
 		_sync_overlay_preview()
 
-	# PlayerDrone WASD + Manual Mining (only when simulation is running and TechTree closed)
-	if not paused and (tech_tree == null or not tech_tree.visible):
+	# PlayerDrone WASD + Manual Mining + Combat Assist (only when simulation is running and unblocked)
+	if not paused:
 		var move_vec := Vector2.ZERO
 		if camera == null or camera.follow_drone:
 			move_vec = _read_move_vector()
-		world.set_player_drone_input(move_vec, _mining_tile)
+		var hovering_ui: bool = (vp != null and vp.gui_get_hovered_control() != null)
+		var e_held: bool = Input.is_key_pressed(KEY_E)
+		var shift_lmb_held: bool = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.is_key_pressed(KEY_SHIFT)
+		var combat_fire: bool = (not hovering_ui) and (e_held or shift_lmb_held)
+		world.set_player_drone_input(move_vec, _mining_tile, aim_world_pos, combat_fire, auto_combat_enabled)
 	else:
-		world.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1))
+		world.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1), Vector2.INF, false, auto_combat_enabled)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not gameplay_active or world == null:
 		return
 
+	var vp: Viewport = get_viewport()
+	if _is_gameplay_input_blocked():
+		if event is InputEventKey:
+			var blocked_kev: InputEventKey = event as InputEventKey
+			if blocked_kev.pressed and not blocked_kev.echo and blocked_kev.keycode == KEY_ESCAPE:
+				if tech_tree != null and tech_tree.visible:
+					tech_tree.close_panel()
+					if vp != null:
+						vp.set_input_as_handled()
+		return
+
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.pressed and not kev.echo:
 			if _handle_key_press(kev):
-				get_viewport().set_input_as_handled()
+				if vp != null:
+					vp.set_input_as_handled()
 				return
 
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
-				_on_lmb_pressed(mb.position)
+				_on_lmb_pressed(mb.position, mb.shift_pressed)
 			else:
 				_on_lmb_released(mb.position, mb.shift_pressed)
-			get_viewport().set_input_as_handled()
+			if vp != null:
+				vp.set_input_as_handled()
 			return
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			if mb.pressed:
+				if _drag_building_line:
+					_cancel_drag_build_line()
+					_lmb_down = false
+					_rmb_tracking = false
+					if vp != null:
+						vp.set_input_as_handled()
+					return
 				_rmb_down_screen = mb.position
 				_rmb_tracking = true
 			elif _rmb_tracking:
 				_rmb_tracking = false
-				if mb.position.distance_to(_rmb_down_screen) < 5.0:
+				if mb.position.distance_to(_rmb_down_screen) < RMB_DRAG_THRESHOLD_PX:
 					_on_rmb_clicked(mb.position, mb.shift_pressed)
-					get_viewport().set_input_as_handled()
+					if vp != null:
+						vp.set_input_as_handled()
 			return
 
 	if event is InputEventMouseMotion and _lmb_down:
@@ -151,6 +232,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _handle_key_press(kev: InputEventKey) -> bool:
 	if kev.keycode == KEY_ESCAPE:
+		if _drag_building_line:
+			_cancel_drag_build_line()
+			_lmb_down = false
+			return true
 		if tech_tree != null and tech_tree.visible:
 			tech_tree.close_panel()
 			return true
@@ -176,24 +261,57 @@ func _handle_key_press(kev: InputEventKey) -> bool:
 				tech_tree.open_panel()
 		return true
 
-	if kev.keycode == KEY_SPACE or kev.is_action_pressed("toggle_pause"):
+	if kev.keycode == KEY_M or (InputMap.has_action("toggle_map") and kev.is_action_pressed("toggle_map")):
+		minimap_toggle_requested.emit()
+		if audio != null:
+			audio.play_sfx("ui_click")
+		return true
+
+	if kev.keycode == KEY_V:
+		if camera != null and camera.has_method("toggle_free_cam"):
+			var is_free: bool = bool(camera.call("toggle_free_cam"))
+			freecam_state_changed.emit(is_free)
+			if audio != null:
+				audio.play_sfx("ui_click")
+		return true
+
+	if kev.keycode == KEY_Q:
+		auto_combat_enabled = not auto_combat_enabled
+		auto_combat_changed.emit(auto_combat_enabled)
+		if audio != null:
+			audio.play_sfx("ui_click")
+		return true
+
+	if kev.keycode >= KEY_1 and kev.keycode <= KEY_9:
+		quick_slot_requested.emit(int(kev.keycode - KEY_1))
+		return true
+
+	if kev.keycode == KEY_SPACE or (InputMap.has_action("toggle_pause") and kev.is_action_pressed("toggle_pause")):
 		pause_toggle_requested.emit()
 		return true
 
-	if kev.keycode == KEY_TAB or kev.is_action_pressed("toggle_layer_xray"):
+	if kev.keycode == KEY_TAB or (InputMap.has_action("toggle_layer_xray") and kev.is_action_pressed("toggle_layer_xray")):
 		toggle_xray()
 		return true
 
-	if kev.keycode == KEY_R or kev.is_action_pressed("rotate_building"):
+	if kev.keycode == KEY_R or (InputMap.has_action("rotate_building") and kev.is_action_pressed("rotate_building")):
 		placement_dir = (placement_dir + 1) % 4
-		_sync_overlay_preview()
+		if _drag_building_line:
+			_rebuild_drag_path_preview(_hover_tile)
+		else:
+			_sync_overlay_preview()
 		if audio != null:
 			audio.play_sfx("ui_rotate_toggle")
 		return true
 
 	if kev.keycode == KEY_F:
-		placement_flipped = not placement_flipped
-		_sync_overlay_preview()
+		if _drag_building_line:
+			_drag_l_horizontal_first = not _drag_l_horizontal_first
+			_drag_l_locked_by_f = true
+			_rebuild_drag_path_preview(_hover_tile)
+		else:
+			placement_flipped = not placement_flipped
+			_sync_overlay_preview()
 		if audio != null:
 			audio.play_sfx("ui_rotate_toggle")
 		return true
@@ -219,11 +337,12 @@ func _handle_key_press(kev: InputEventKey) -> bool:
 	return false
 
 
-func _on_lmb_pressed(screen_pos: Vector2) -> void:
+func _on_lmb_pressed(screen_pos: Vector2, shift_pressed: bool = false) -> void:
 	_lmb_down = true
 	_lmb_start_screen = screen_pos
 	_lmb_start_world = camera.screen_to_world(screen_pos) if camera != null else screen_pos
 	_box_selecting = false
+	_shift_lmb_combat = false
 	_last_drag_tile = Vector2i(-999, -999)
 
 	var tile: Vector2i = camera.screen_to_tile(screen_pos) if camera != null else Vector2i.ZERO
@@ -241,6 +360,16 @@ func _on_lmb_pressed(screen_pos: Vector2) -> void:
 		return
 
 	if not active_building_id.is_empty():
+		if active_building_id in DIRECTIONAL_DRAG_TRANSPORTS:
+			_drag_building_line = true
+			_drag_start_tile = tile
+			_drag_l_horizontal_first = ((placement_dir % 2) == 0)
+			_drag_l_locked_by_f = false
+			_drag_first_axis_chosen = false
+			if overlay != null:
+				overlay.clear_placement_preview()
+			_rebuild_drag_path_preview(tile)
+			return
 		_try_place_at(tile)
 		_last_drag_tile = tile
 		return
@@ -248,6 +377,11 @@ func _on_lmb_pressed(screen_pos: Vector2) -> void:
 	if deconstruct_mode:
 		_try_deconstruct_at(tile)
 		_last_drag_tile = tile
+		return
+
+	# Shift + LMB is dedicated to manual drone combat fire: skip mining & box-select
+	if shift_pressed:
+		_shift_lmb_combat = true
 		return
 
 	# Check manual mining when clicking a T0 deposit within PlayerDrone range & no ground building
@@ -265,8 +399,12 @@ func _on_lmb_drag(screen_pos: Vector2) -> void:
 	var tile: Vector2i = camera.screen_to_tile(screen_pos)
 	_hover_tile = tile
 
+	if _drag_building_line:
+		_rebuild_drag_path_preview(tile)
+		return
+
 	if not active_building_id.is_empty():
-		if tile != _last_drag_tile and active_building_id in ["V1", "V3", "V12", "V8a", "V8b", "V13", "T1a", "T1b", "T2", "gravel_road"]:
+		if tile != _last_drag_tile and active_building_id in LINE_DRAG_BUILDINGS:
 			_try_place_at(tile)
 			_last_drag_tile = tile
 		return
@@ -275,6 +413,9 @@ func _on_lmb_drag(screen_pos: Vector2) -> void:
 		if tile != _last_drag_tile:
 			_try_deconstruct_at(tile)
 			_last_drag_tile = tile
+		return
+
+	if _shift_lmb_combat or Input.is_key_pressed(KEY_SHIFT):
 		return
 
 	if not _box_selecting and screen_pos.distance_to(_lmb_start_screen) >= BOX_DRAG_THRESHOLD_PX:
@@ -290,6 +431,17 @@ func _on_lmb_drag(screen_pos: Vector2) -> void:
 func _on_lmb_released(screen_pos: Vector2, _shift: bool) -> void:
 	_lmb_down = false
 	_mining_tile = Vector2i(-1, -1)
+
+	if _drag_building_line:
+		var end_tile: Vector2i = camera.screen_to_tile(screen_pos) if camera != null else _hover_tile
+		_hover_tile = end_tile
+		_rebuild_drag_path_preview(end_tile)
+		_commit_drag_build_path()
+		return
+
+	if _shift_lmb_combat:
+		_shift_lmb_combat = false
+		return
 
 	if _box_selecting:
 		_box_selecting = false
@@ -335,6 +487,11 @@ func _on_lmb_released(screen_pos: Vector2, _shift: bool) -> void:
 
 
 func _on_rmb_clicked(screen_pos: Vector2, shift_pressed: bool) -> void:
+	if _drag_building_line:
+		_cancel_drag_build_line()
+		_lmb_down = false
+		return
+
 	if not active_building_id.is_empty() or deconstruct_mode or pending_rally_r2_eid != -1:
 		_cancel_tools()
 		return
@@ -357,6 +514,267 @@ func _on_rmb_clicked(screen_pos: Vector2, shift_pressed: bool) -> void:
 		overlay.add_rts_command_visual(cmd_type, wpos, _get_selected_unit_positions(), target_enemy_uid)
 	if audio != null:
 		audio.play_sfx("rts_order_attack" if cmd_type != "move" else "rts_order_move")
+
+
+func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
+	if world == null or active_building_id.is_empty() or _drag_start_tile.x < 0 or _drag_start_tile.y < 0:
+		return
+
+	var delta: Vector2i = end_tile - _drag_start_tile
+	if not _drag_l_locked_by_f:
+		if delta == Vector2i.ZERO:
+			_drag_first_axis_chosen = false
+		elif not _drag_first_axis_chosen:
+			if absi(delta.x) > absi(delta.y):
+				_drag_l_horizontal_first = true
+				_drag_first_axis_chosen = true
+			elif absi(delta.y) > absi(delta.x):
+				_drag_l_horizontal_first = false
+				_drag_first_axis_chosen = true
+			else:
+				_drag_l_horizontal_first = ((placement_dir % 2) == 0)
+				_drag_first_axis_chosen = true
+
+	var path_tiles: Array[Vector2i] = [_drag_start_tile]
+	var cur: Vector2i = _drag_start_tile
+	if _drag_l_horizontal_first:
+		var sx: int = 1 if end_tile.x > cur.x else (-1 if end_tile.x < cur.x else 0)
+		while cur.x != end_tile.x:
+			cur.x += sx
+			path_tiles.append(cur)
+		var sy: int = 1 if end_tile.y > cur.y else (-1 if end_tile.y < cur.y else 0)
+		while cur.y != end_tile.y:
+			cur.y += sy
+			path_tiles.append(cur)
+	else:
+		var sy2: int = 1 if end_tile.y > cur.y else (-1 if end_tile.y < cur.y else 0)
+		while cur.y != end_tile.y:
+			cur.y += sy2
+			path_tiles.append(cur)
+		var sx2: int = 1 if end_tile.x > cur.x else (-1 if end_tile.x < cur.x else 0)
+		while cur.x != end_tile.x:
+			cur.x += sx2
+			path_tiles.append(cur)
+
+	var is_fluid_transport: bool = active_building_id in FLUID_TRANSPORTS
+	var target_layer: int = SimWorld.Layer.LAYER_FLUID if is_fluid_transport else SimWorld.Layer.LAYER_GROUND
+	var matching_transports: Array[String] = FLUID_TRANSPORTS if is_fluid_transport else GROUND_TRANSPORTS
+
+	var pending_by_tile: Dictionary = {}
+	for q_plan: Dictionary in world.get_build_queue_snapshot():
+		if str(q_plan.get("action", "")) == "build" and int(q_plan.get("layer", -1)) == target_layer:
+			var q_org: Vector2i = q_plan.get("origin", Vector2i.ZERO) as Vector2i
+			pending_by_tile[q_org] = q_plan
+
+	var budget: Dictionary = world.get_core_inventory()
+	var total_cost: Dictionary = {}
+	var plans: Array[Dictionary] = []
+
+	for i: int in range(path_tiles.size()):
+		var tile: Vector2i = path_tiles[i]
+		var seg_dir: int = posmod(placement_dir, 4)
+		if path_tiles.size() > 1:
+			if i < path_tiles.size() - 1:
+				seg_dir = SimPorts.vec_to_dir(path_tiles[i + 1] - tile)
+			else:
+				seg_dir = SimPorts.vec_to_dir(tile - path_tiles[i - 1])
+
+		# Check for existing or queued perpendicular transport on the same target layer -> Guarded Auto-V4
+		var perp_found: bool = false
+		var replace_eid: int = -1
+		var replace_pid: int = -1
+		if world.grid.in_bounds(tile):
+			var existing_eid: int = world.grid.get_entity_at(tile, target_layer)
+			if existing_eid != -1:
+				var ent: Dictionary = world.get_entity(existing_eid)
+				var e_bid: String = str(ent.get("building_id", ""))
+				var e_dir: int = posmod(int(ent.get("dir", 0)), 4)
+				if e_bid in matching_transports and (e_dir % 2) != (seg_dir % 2):
+					perp_found = true
+					replace_eid = existing_eid
+			elif pending_by_tile.has(tile):
+				var p_plan: Dictionary = pending_by_tile[tile] as Dictionary
+				var p_bid: String = str(p_plan.get("building_id", ""))
+				var p_dir: int = posmod(int(p_plan.get("dir", 0)), 4)
+				if p_bid in matching_transports and (p_dir % 2) != (seg_dir % 2):
+					perp_found = true
+					replace_pid = int(p_plan.get("plan_id", -1))
+
+		if perp_found:
+			var v4_unlocked: bool = world.sandbox_mode or _is_building_unlocked("V4")
+			var v4_check: Dictionary = world.can_place_building("V4", tile, seg_dir, target_layer)
+			var v4_reason: String = str(v4_check.get("reason", ""))
+			var v4_place_ok: bool = bool(v4_check.get("ok", false)) or (v4_unlocked and v4_reason in ["TILE_OCCUPIED", "BLUEPRINT_OCCUPIED"] and world.grid.in_bounds(tile) and not world.grid.is_water_tile(tile) and not world.grid.is_lava_tile(tile))
+			var v4_cost: Dictionary = _get_building_cost("V4")
+			var v4_affordable: bool = world.sandbox_mode or _can_afford_from_budget(v4_cost, budget)
+
+			if v4_unlocked and v4_place_ok and v4_affordable:
+				if not world.sandbox_mode:
+					_deduct_from_budget(v4_cost, budget)
+				_add_to_cost(v4_cost, total_cost)
+				plans.append({
+					"building_id": "V4",
+					"origin": tile,
+					"tile": tile,
+					"dir": seg_dir,
+					"layer": target_layer,
+					"valid": true,
+					"reason": "",
+					"is_auto_junction": true,
+					"replace_eid": replace_eid,
+					"replace_plan_id": replace_pid,
+				})
+			else:
+				plans.append({
+					"building_id": active_building_id,
+					"origin": tile,
+					"tile": tile,
+					"dir": seg_dir,
+					"layer": target_layer,
+					"valid": false,
+					"reason": "TECH_LOCKED" if not v4_unlocked else "INSUFFICIENT_RESOURCES",
+					"is_auto_junction": false,
+					"replace_eid": -1,
+					"replace_plan_id": -1,
+				})
+			continue
+
+		var check: Dictionary = world.can_place_building(active_building_id, tile, seg_dir, target_layer)
+		var is_ok: bool = bool(check.get("ok", false))
+		var reason: String = str(check.get("reason", ""))
+		if is_ok:
+			var b_cost: Dictionary = _get_building_cost(active_building_id)
+			if not world.sandbox_mode and not _can_afford_from_budget(b_cost, budget):
+				is_ok = false
+				reason = "INSUFFICIENT_RESOURCES"
+			else:
+				if not world.sandbox_mode:
+					_deduct_from_budget(b_cost, budget)
+				_add_to_cost(b_cost, total_cost)
+
+		plans.append({
+			"building_id": active_building_id,
+			"origin": tile,
+			"tile": tile,
+			"dir": seg_dir,
+			"layer": target_layer,
+			"valid": is_ok,
+			"reason": reason,
+			"is_auto_junction": false,
+			"replace_eid": -1,
+			"replace_plan_id": -1,
+		})
+
+	_drag_preview_plans = plans
+	if overlay != null and overlay.has_method("set_drag_build_path"):
+		overlay.call("set_drag_build_path", plans, total_cost)
+
+
+func _commit_drag_build_path() -> void:
+	var placed_any: bool = false
+	var last_valid_dir: int = placement_dir
+	var first_invalid_reason: String = ""
+
+	for plan: Dictionary in _drag_preview_plans:
+		if not bool(plan.get("valid", false)):
+			if first_invalid_reason.is_empty():
+				first_invalid_reason = str(plan.get("reason", ""))
+			continue
+
+		var bid: String = str(plan.get("building_id", ""))
+		var origin: Vector2i = plan.get("origin", Vector2i.ZERO) as Vector2i
+		var seg_dir: int = posmod(int(plan.get("dir", 0)), 4)
+		var target_layer: int = int(plan.get("layer", SimWorld.Layer.LAYER_GROUND))
+		var is_auto_j: bool = bool(plan.get("is_auto_junction", false))
+
+		if is_auto_j:
+			var rep_pid: int = int(plan.get("replace_plan_id", -1))
+			var rep_eid: int = int(plan.get("replace_eid", -1))
+			if rep_pid > 0:
+				world.cancel_build_plan(rep_pid)
+			elif rep_eid != -1:
+				world.execute_deconstruct_plan(origin, target_layer)
+
+		var layer_override: int = target_layer if (bid == "V4" or target_layer == SimWorld.Layer.LAYER_FLUID) else -1
+		var pid: int = world.queue_build(bid, origin, seg_dir, layer_override)
+		if pid > 0:
+			placed_any = true
+			last_valid_dir = seg_dir
+
+	if placed_any:
+		placement_dir = last_valid_dir
+		if audio != null:
+			audio.play_sfx("build_place", Vector2(_drag_start_tile) * TILE_SIZE)
+	elif _drag_preview_plans.size() == 1 and not first_invalid_reason.is_empty():
+		if audio != null:
+			audio.play_sfx("ui_error")
+		if hud != null:
+			hud.show_toast(_translate_place_error(first_invalid_reason), GameHUD.COL_ERR)
+
+	_cancel_drag_build_line()
+
+
+func _cancel_drag_build_line() -> void:
+	_drag_building_line = false
+	_drag_start_tile = Vector2i(-1, -1)
+	_drag_l_locked_by_f = false
+	_drag_first_axis_chosen = false
+	_drag_preview_plans.clear()
+	if overlay != null and overlay.has_method("clear_drag_build_path"):
+		overlay.call("clear_drag_build_path")
+
+
+func _is_building_unlocked(bid: String) -> bool:
+	if world == null:
+		return false
+	if world.sandbox_mode:
+		return true
+	if world.has_method("is_building_unlocked"):
+		return bool(world.call("is_building_unlocked", bid))
+	var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+	if def.is_empty():
+		return false
+	var tech_req: String = str(def.get("tech_node_id", def.get("tech_node", "")))
+	return tech_req.is_empty() or world.unlocked_techs.has(tech_req)
+
+
+func _get_building_cost(bid: String) -> Dictionary:
+	if world == null or not world.buildings_by_id.has(bid):
+		return {}
+	var def: Dictionary = world.buildings_by_id[bid] as Dictionary
+	var raw_cost: Variant = def.get("cost", def.get("build_cost", {}))
+	if raw_cost is Dictionary:
+		return (raw_cost as Dictionary).duplicate()
+	var out: Dictionary = {}
+	if raw_cost is Array:
+		for item_var: Variant in raw_cost as Array:
+			if item_var is Dictionary:
+				var item: Dictionary = item_var as Dictionary
+				var rid: String = str(item.get("resource_id", item.get("id", "")))
+				var amt: int = int(item.get("amount", 0))
+				if not rid.is_empty() and amt > 0:
+					out[rid] = int(out.get(rid, 0)) + amt
+	return out
+
+
+func _can_afford_from_budget(cost: Dictionary, budget: Dictionary) -> bool:
+	for res_id_var: Variant in cost.keys():
+		var res_id: String = str(res_id_var)
+		if int(budget.get(res_id, 0)) < int(cost[res_id_var]):
+			return false
+	return true
+
+
+func _deduct_from_budget(cost: Dictionary, budget: Dictionary) -> void:
+	for res_id_var: Variant in cost.keys():
+		var res_id: String = str(res_id_var)
+		budget[res_id] = maxi(0, int(budget.get(res_id, 0)) - int(cost[res_id_var]))
+
+
+func _add_to_cost(cost: Dictionary, total_cost: Dictionary) -> void:
+	for res_id_var: Variant in cost.keys():
+		var res_id: String = str(res_id_var)
+		total_cost[res_id] = int(total_cost.get(res_id, 0)) + int(cost[res_id_var])
 
 
 func _try_place_at(tile: Vector2i) -> void:
@@ -439,6 +857,8 @@ func _get_selected_unit_positions() -> Array[Vector2]:
 
 
 func _cancel_tools() -> void:
+	if _drag_building_line:
+		_cancel_drag_build_line()
 	active_building_id = ""
 	deconstruct_mode = false
 	pending_rally_r2_eid = -1
@@ -454,6 +874,8 @@ func _cancel_tools() -> void:
 
 func _sync_overlay_preview() -> void:
 	if overlay == null:
+		return
+	if _drag_building_line:
 		return
 	if not active_building_id.is_empty() and _hover_tile.x >= 0 and _hover_tile.y >= 0:
 		overlay.set_placement_preview(active_building_id, _hover_tile, placement_dir, placement_flipped)

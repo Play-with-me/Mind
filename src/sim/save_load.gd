@@ -53,6 +53,9 @@ static func export_state(world: SimWorld) -> Dictionary:
 		if p.has("tile") and p["tile"] is Vector2i:
 			var t: Vector2i = p["tile"] as Vector2i
 			p["tile"] = [t.x, t.y]
+		if p.has("size") and p["size"] is Vector2i:
+			var s: Vector2i = p["size"] as Vector2i
+			p["size"] = [s.x, s.y]
 		serialized_queue.append(p)
 
 	var drone_state: Dictionary = {
@@ -61,6 +64,12 @@ static func export_state(world: SimWorld) -> Dictionary:
 		"move_dir": [world.drone.move_dir.x, world.drone.move_dir.y],
 		"mine_tile": [world.drone.mine_tile.x, world.drone.mine_tile.y],
 		"mine_cooldown": world.drone.mine_cooldown,
+		"mine_progress": world.drone.mine_progress,
+		"attack_cooldown": world.drone.attack_cooldown,
+		"auto_combat": world.drone.auto_combat,
+		"last_aim_angle": world.drone.last_aim_angle,
+		"last_fired_tick": world.drone.last_fired_tick,
+		"active_build_plan_id": world.drone.active_build_plan_id,
 		"hp": world.drone.hp,
 		"alive": world.drone.alive,
 		"respawn_timer": world.drone.respawn_timer,
@@ -250,6 +259,14 @@ static func import_state(world: SimWorld, state: Dictionary) -> Error:
 		world.drone.move_dir = _parse_vec2(d.get("move_dir", [0.0, 0.0]), Vector2.ZERO)
 		world.drone.mine_tile = _parse_vec2i(d.get("mine_tile", [-1, -1]), Vector2i(-1, -1))
 		world.drone.mine_cooldown = float(d.get("mine_cooldown", 0.0))
+		world.drone.mine_progress = float(d.get("mine_progress", 0.0))
+		world.drone.attack_cooldown = float(d.get("attack_cooldown", 0.0))
+		world.drone.auto_combat = bool(d.get("auto_combat", true))
+		world.drone.last_aim_angle = float(d.get("last_aim_angle", 0.0))
+		world.drone.last_fired_tick = int(d.get("last_fired_tick", -100))
+		world.drone.active_build_plan_id = int(d.get("active_build_plan_id", -1))
+		world.drone.combat_fire = false
+		world.drone.aim_world_pos = Vector2.INF
 		world.drone.hp = float(d.get("hp", PlayerDrone.MAX_HP))
 		world.drone.alive = bool(d.get("alive", true))
 		world.drone.respawn_timer = float(d.get("respawn_timer", 0.0))
@@ -262,10 +279,15 @@ static func import_state(world: SimWorld, state: Dictionary) -> Error:
 				p["origin"] = _parse_vec2i(p["origin"], Vector2i.ZERO)
 			if p.has("tile"):
 				p["tile"] = _parse_vec2i(p["tile"], Vector2i.ZERO)
+			p["size"] = _parse_vec2i(p.get("size", [1, 1]), Vector2i.ONE)
 			if p.has("dir"):
 				p["dir"] = int(p["dir"])
-			if p.has("layer"):
-				p["layer"] = int(p["layer"])
+			if p.has("layer_override"):
+				p["layer_override"] = int(p["layer_override"])
+			p["layer"] = int(p.get("layer", SimWorld.Layer.LAYER_GROUND))
+			p["progress"] = float(p.get("progress", 0.0))
+			p["total_time_s"] = maxf(0.01, float(p.get("total_time_s", 0.25)))
+			p["prepaid_cost"] = _restore_solid_map(p.get("prepaid_cost", {}) as Dictionary)
 			world.drone.build_queue.append(p)
 
 	if state.has("belts"):

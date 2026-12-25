@@ -1,6 +1,6 @@
 # SIM_API.md — Giao ước Interface Liên Phòng (`src/sim` ↔ `src/combat` ↔ `src/render`/`src/ui`)
 
-> **Trạng thái:** v1.0 ĐÃ KHÓA (Checkpoint 0) · **Chủ sở hữu:** PM (`contracts/`)
+> **Trạng thái:** v1.1 (Cập nhật Phase 1 — `PlayerDrone` 3 hành động, Blueprint Queue & Transfer Core) · **Chủ sở hữu:** PM (`contracts/`)
 > Mọi phòng chỉ gọi đúng các kiểu dữ liệu, hàm lệnh và tín hiệu dưới đây. Khi cần bổ sung API, ghi đề xuất lên PM cập nhật tệp này trước khi sửa chéo thư mục.
 
 ---
@@ -35,12 +35,21 @@ Toàn bộ `data/buildings.json`, `assets/MANIFEST.json` và mã nguồn dùng `
 - `step_tick() -> void`: Chạy đúng 1 tick cố định (`1/60s`): cập nhật Drone người chơi → Khai thác → Vận chuyển 3 lớp → Máy chế biến → Lưới điện → Tầm nhìn Fog of War → gọi hook `combat_system.step_tick(self)`.
 
 ### 3.2. Lệnh Tương tác từ UI/Input (`src/ui/` gọi vào `SimWorld`)
-- `can_place_building(building_id: String, origin: Vector2i, dir: int) -> Dictionary`: Trả `{ ok: bool, reason: String, blocked_tiles: Array[Vector2i] }`. Kiểm tra: đã mở khóa Tech Tree, đủ tài nguyên Core, hợp lệ theo Lớp (`L0` đặt chồng dưới `L1`), đúng địa hình mỏ/nước.
-- `queue_build(building_id: String, origin: Vector2i, dir: int) -> int`: Đưa vào **Hàng chờ xây dựng** của `PlayerDrone` (chạy được cả khi Tactical Pause). Trả `plan_id` (hoặc `-1`).
-- `queue_deconstruct(tile: Vector2i, layer: int) -> bool`: Đưa vào hàng chờ phá; khi phá xong **hoàn trả đúng `70%` tài nguyên** về `C1 Core` (làm tròn xuống `floor`).
+- `can_place_building(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> Dictionary`: Trả `{ ok: bool, reason: String, blocked_tiles: Array[Vector2i] }`. Kiểm tra: đã mở khóa Tech Tree, đủ tài nguyên Core, hợp lệ theo Lớp (`L0` đặt chồng dưới `L1`), đúng địa hình mỏ/nước.
+- `execute_build_plan(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int`: Giữ nguyên cho đặt tức thì qua API/test (kiểm tra `can_place_building`, trừ `build_cost` và đặt ngay).
+- `queue_build(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int`: Đưa vào **Hàng chờ xây dựng đa tick** của `PlayerDrone` (chạy được cả khi Tactical Pause). Kiểm tra hợp lệ + va chạm blueprint chờ khác trên cùng `(tile, layer)`, giữ chỗ & trừ trước `build_cost` (`prepaid_cost`, trừ khi `sandbox_mode`). `PlayerDrone` chỉ tăng `progress` khi nằm trong `BUILD_RANGE_TILES` (tạm dừng nếu ra khỏi tầm, hoàn tất gọi commit nội bộ không trừ tiền lần 2). Trả `plan_id > 0` (hoặc `-1`).
+- `queue_deconstruct(tile: Vector2i, layer: int) -> bool`: Nếu có blueprint `build` đang chờ tại `(tile, layer)` thì hủy ngay qua `cancel_build_plan` (hoàn 100%); ngược lại khử trùng lặp plan phá tại `(tile, layer)` và phá đa tick (chỉ tăng `progress` trong `BUILD_RANGE_TILES`), khi phá xong **hoàn trả đúng `70%` tài nguyên** về `C1 Core` (làm tròn xuống `floor`), hoặc hủy sạch với 0 hoàn trả nếu công trình đã vỡ trước khi xong.
+- `cancel_build_plan(plan_id: int) -> bool`: Hủy một blueprint `build` hoặc `deconstruct` đang chờ; nếu là `build`, hoàn trả **100%** `prepaid_cost` về `C1 Core` (bỏ qua trần kho để không thất thoát vật liệu đã tạm ứng).
+- `update_queued_build_dir(plan_id: int, new_dir: int) -> bool`: Cập nhật hướng xoay (`0..3`) cho blueprint băng chuyền/ống đang chờ trước khi hoàn thành (hỗ trợ auto-cornering khi kéo đường).
+- `get_build_queue_snapshot() -> Array[Dictionary]`: Trả danh sách `[{ plan_id, action, building_id, origin, tile, size, dir, layer, progress, total_time_s }]` để Renderer vẽ ghost blueprint và thanh tiến độ.
+- `transfer_core_to_entity(entity_id: int, resource_id: String, amount: int) -> int`: Yêu cầu `PlayerDrone.alive` và tâm công trình nằm trong `BUILD_RANGE_TILES`; kiểm tra nhận hàng rắn hợp lệ (`SimPorts.can_accept_item(..., false)`) và nạp tối đa `amount` từ `C1 Core` vào `input_buffer` (hoặc `storage`) công trình. Trả số lượng thực chuyển.
+- `transfer_entity_to_core(entity_id: int, resource_id: String, amount: int) -> int`: Yêu cầu `PlayerDrone.alive` và trong `BUILD_RANGE_TILES`; rút hàng rắn từ `output_buffer` / `storage` công trình đưa về `C1 Core` qua `core_try_insert`. Trả số lượng thực chuyển.
 - `set_building_recipe(entity_id: int, recipe_id: String) -> bool`: Khóa chọn công thức cho máy đa công thức (`M1, M2, M3, M5, M9`), xả kho đệm cũ an toàn.
 - `set_building_mode(entity_id: int, mode: String, filter_resource_id: String = "") -> bool`: Đổi chế độ cho `V5` (`split`/`overflow`/`filter`), `V7` (`resource_id`), `D4` (`switch_on`/`switch_off`/`diode`).
-- `set_player_drone_input(move_dir: Vector2, mine_tile: Vector2i) -> void`: Điều khiển bay & đào tay tài nguyên T0 (cấm bắn/tấn công).
+- `set_player_drone_input(move_dir: Vector2, mine_tile: Vector2i, aim_world_pos: Vector2 = Vector2.INF, combat_fire: bool = false, auto_combat: bool = true) -> void`: Điều khiển `PlayerDrone` thực hiện đầy đủ **3 hành động kiểu Mindustry**:
+  1. **Đào tay (Hand-mining):** Đào các mỏ tài nguyên T0 vô hạn (`mine_tile`, tia `#FFE047`) đưa thẳng về `C1 Core`.
+  2. **Xây dựng & Phá công trình (Multi-tick Build/Deconstruct):** Tiêu hóa `build_queue` theo `build_time_s` trong `BUILD_RANGE_TILES` (tia `#38BDF8` / `#FF6B6B`).
+  3. **Hỗ trợ chiến đấu (Combat Assist):** `CAN_ATTACK = true` (thông số trong `data/robots.json` mục `player_drone`: `damage: 12.0`, `armor_pierce: 1.0`, `range_tiles: 7.5`, `fire_rate_per_s: 3.5`, `target_layers: [1, 2]`, `projectile_speed_px_s: 640.0`). Khi `auto_combat = true` tự khóa địch `FogState.VISIBLE` gần nhất trong tầm; khi `combat_fire = true` bắn đạn xung về `aim_world_pos` (khóa địch `VISIBLE` gần tâm ngắm hoặc bắn theo tia ngắm). Có thể vừa đào/xây vừa hỗ trợ bắn.
 - `unlock_tech_node(node_id: String) -> bool`: Tiêu tài nguyên trong `C1 Core` để mở khóa nhánh đã được hé lộ (Luật Tech Tree kết hợp A+B).
 
 ### 3.3. Luật Kho `C1 Core` & Truy vấn Trạng thái (Read-Only cho Phòng 3 & 4)
@@ -54,7 +63,8 @@ Toàn bộ `data/buildings.json`, `assets/MANIFEST.json` và mã nguồn dùng `
 ---
 
 ## 4. Interface Chiến đấu & RTS Robot của Phòng 3 (`CombatSystem` trong `src/combat/combat_system.gd`)
-- `step_tick(world: SimWorld) -> void`: Cập nhật sóng địch, Flow-field (chỉ tính lại khi `grid_obstacle_version` đổi), địch tiến công (bắn hạ công trình/mỏ cản đường hoặc trong tầm bắn), tháp pháo, đạn, và Robot phe mình.
+- `step_tick(world: SimWorld) -> void`: Cập nhật sóng địch, Flow-field (chỉ tính lại khi `grid_obstacle_version` đổi), địch tiến công (bắn hạ công trình/mỏ cản đường hoặc trong tầm bắn), tháp pháo, đạn, hỗ trợ bắn của `PlayerDrone` (`step_player_drone_combat`), và Robot phe mình.
+- `step_player_drone_combat(world: SimWorld, dt: float) -> void`: Xử lý cooldown & bắn đạn xung từ `PlayerDrone` nhắm vào địch Lớp `1, 2` trong tầm (`range_tiles: 7.5`); `auto_combat` chỉ tự ngắm địch ở ô `FogState.VISIBLE`; bắn thủ công (`combat_fire`) ưu tiên khóa địch `VISIBLE` gần `aim_world_pos` hoặc bắn dọc tia ngắm với va chạm đoạn-tròn (`16px`).
 - `select_units_in_rect(world_rect: Rect2) -> Array[int]`: Trả danh sách `unit_id` Robot phe mình trong vùng khoanh chuột RTS.
 - `issue_rts_command(unit_ids: Array[int], cmd_type: String, target_pos: Vector2, target_entity_id: int = -1) -> void`:
   - `cmd_type`: `"move"` | `"attack_move"` | `"attack_target"` | `"hold"` | `"rally_default"`.

@@ -22,6 +22,7 @@ const COL_WARN := Color("#F5B73B")
 const COL_ERR := Color("#FF5252")
 const COL_DRONE_CORE := Color("#56CCF2")
 const COL_XRAY_VEIL := Color(0.043, 0.059, 0.078, 0.30)
+const DIRECTIONAL_SPRITE_BUILDINGS: Array[String] = ["V1", "V3", "V12", "V5", "V6", "V7", "V8a", "V8b", "V9", "V13"]
 
 const BIOME_PALETTE: Dictionary = {
 	"plains_forest": { "a": Color("#4A5943"), "b": Color("#55664C"), "accent": Color("#3B4A37") },
@@ -123,6 +124,7 @@ var _cached_power_links: Array[Dictionary] = []
 var _cached_power_entity_count: int = -1
 var _frame_fluid_snap: Dictionary = {}
 var _frame_turret_angles: Dictionary = {}
+var _drone_visual_angle: float = -PI * 0.5
 
 
 func _ready() -> void:
@@ -561,14 +563,19 @@ func _draw_pipe_entity(
 	ghost_desaturated: bool = false
 ) -> void:
 	var bid: String = str(ent.get("building_id", "V8a"))
-	var dir: int = int(ent.get("dir", 0)) % 4
+	var dir: int = posmod(int(ent.get("dir", 0)), 4)
 	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
 	var fluid_id: String = str(ent.get("fluid_id", ent.get("filter_resource_id", "")))
-	if fluid_id.is_empty() and _frame_fluid_snap.has(origin):
-		var f_snap: Dictionary = _frame_fluid_snap[origin] as Dictionary
-		fluid_id = str(f_snap.get("fluid_id", ""))
-		if int(f_snap.get("flow_dir", -1)) >= 0:
-			dir = int(f_snap.get("flow_dir", dir)) % 4
+	var fluid_amount: float = float(ent.get("fluid_amount", 0.0))
+	var snap_entry: Dictionary = {}
+	if _frame_fluid_snap.has(origin):
+		snap_entry = _frame_fluid_snap[origin] as Dictionary
+		if fluid_id.is_empty():
+			fluid_id = str(snap_entry.get("fluid_id", ""))
+		fluid_amount = maxf(fluid_amount, float(snap_entry.get("amount", 0.0)))
+		if int(snap_entry.get("flow_dir", -1)) >= 0:
+			dir = posmod(int(snap_entry.get("flow_dir", dir)), 4)
+	var has_fluid: bool = (not fluid_id.is_empty()) and (fluid_amount > 0.001 or not snap_entry.is_empty())
 	var fluid_col: Color = _get_resource_color(fluid_id) if not fluid_id.is_empty() else Color("#38BDF8")
 	if ghost_desaturated:
 		fluid_col = fluid_col.lerp(Color("#94A3B8"), 0.55)
@@ -577,40 +584,84 @@ func _draw_pipe_entity(
 	var dir_vec: Vector2 = _dir_to_vec(dir)
 	var pipe_half: float = 7.0
 	var is_horiz: bool = (dir == 0 or dir == 2)
-
-	# Outer outline
 	var body_rect: Rect2 = Rect2(rect.position.x + 2, center.y - pipe_half - 1, TILE_SIZE - 4, pipe_half * 2.0 + 2) if is_horiz else Rect2(center.x - pipe_half - 1, rect.position.y + 2, pipe_half * 2.0 + 2, TILE_SIZE - 4)
+
+	var tex: Texture2D = _get_building_texture(bid, has_fluid)
+	if tex != null:
+		var tint: Color = Color(0.70, 0.76, 0.82, alpha) if ghost_desaturated else Color(1.0, 1.0, 1.0, alpha)
+		if bid in DIRECTIONAL_SPRITE_BUILDINGS:
+			var rot: float = float(dir) * PI * 0.5
+			canvas.draw_set_transform(center, rot, Vector2.ONE)
+			canvas.draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false, tint)
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			canvas.draw_texture_rect(tex, rect, false, tint)
+
+		# Overlay liquid stream color / pulses cleanly on top of rotated PNG
+		if bid == "V4" or bid == "T8":
+			if snap_entry.has("lanes"):
+				for lane_var: Variant in (snap_entry["lanes"] as Array):
+					var lane: Dictionary = lane_var as Dictionary
+					var l_fid: String = str(lane.get("fluid_id", ""))
+					if l_fid.is_empty():
+						continue
+					var l_col: Color = _get_resource_color(l_fid)
+					if ghost_desaturated:
+						l_col = l_col.lerp(Color("#94A3B8"), 0.55)
+					var l_dir: int = posmod(int(lane.get("flow_dir", 0)), 4)
+					var l_horiz: bool = (l_dir == 0 or l_dir == 2)
+					var l_rect: Rect2 = Rect2(rect.position.x + 3.0, center.y - 3.0, TILE_SIZE - 6.0, 6.0) if l_horiz else Rect2(center.x - 3.0, rect.position.y + 3.0, 6.0, TILE_SIZE - 6.0)
+					canvas.draw_rect(l_rect, Color(l_col, alpha * 0.75))
+					if show_arrows:
+						var l_vec: Vector2 = _dir_to_vec(l_dir)
+						var l_pulse: float = fposmod(_anim_time * 1.8, 1.0)
+						_draw_chevron_arrow(canvas, center + l_vec * ((l_pulse - 0.5) * 10.0), l_vec, 4.0, Color(Color("#FFFFFF"), alpha))
+			elif not fluid_id.is_empty():
+				canvas.draw_rect(Rect2(center - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color(fluid_col, alpha * 0.75))
+		else:
+			var stream_rect: Rect2 = Rect2(rect.position.x + 4.0, center.y - 3.0, TILE_SIZE - 8.0, 6.0) if is_horiz else Rect2(center.x - 3.0, rect.position.y + 4.0, 6.0, TILE_SIZE - 8.0)
+			if not fluid_id.is_empty():
+				var stream_alpha: float = 0.45 if bid == "V8a" else (0.72 if bid == "V9" else 0.85)
+				canvas.draw_rect(stream_rect, Color(fluid_col, alpha * stream_alpha))
+				var flow_speed: float = 2.6 if bid in ["V9", "V13"] else 1.8
+				var pulse_t: float = fposmod(_anim_time * flow_speed, 1.0)
+				for k: int in range(2):
+					var offset_t: float = fposmod(pulse_t + float(k) * 0.5, 1.0) - 0.5
+					var p_pos: Vector2 = center + dir_vec * (offset_t * 18.0)
+					canvas.draw_circle(p_pos, 2.0, Color(fluid_col.lightened(0.35), alpha * 0.92))
+
+		if show_arrows:
+			var pulse: float = fposmod(_anim_time * 1.8, 1.0)
+			var arrow_pos: Vector2 = center + dir_vec * ((pulse - 0.5) * 10.0)
+			_draw_chevron_arrow(canvas, arrow_pos, dir_vec, 4.5, Color(Color("#FFFFFF"), alpha))
+			canvas.draw_rect(body_rect, Color(COL_FLUID, 0.75), false, 1.0)
+		return
+
+	# Procedural fallback when sprite is unavailable
 	if not ghost_desaturated:
 		canvas.draw_rect(body_rect, Color(COL_OUTLINE, alpha))
 
 	var inner_rect: Rect2 = body_rect.grow(-1.0)
 	if bid == "V8a":
-		# Ceramic opaque terracotta (#A86446)
 		var col_c: Color = Color("#A86446") if not ghost_desaturated else Color("#9E887E")
 		canvas.draw_rect(inner_rect, Color(col_c, alpha))
-		# Grey ceramic joint bands
 		canvas.draw_rect(Rect2(center - Vector2(3, 3), Vector2(6, 6)), Color(Color("#6E747B"), alpha))
 	elif bid == "V8b":
-		# Transparent glass pipe (#B8EEFF) revealing fluid core inside
 		var glass_col := Color("#B8EEFF")
 		canvas.draw_rect(inner_rect, Color(glass_col, alpha * (0.45 if ghost_desaturated else 0.72)))
 		var core_rect: Rect2 = inner_rect.grow(-3.0)
 		if not fluid_id.is_empty() or show_arrows:
 			canvas.draw_rect(core_rect, Color(fluid_col, alpha * 0.90))
-		# Specular glass highlight
 		canvas.draw_line(inner_rect.position + Vector2(2, 2), inner_rect.position + Vector2(inner_rect.size.x - 2, 2), Color(1, 1, 1, alpha * 0.65), 1.0)
 	elif bid == "V13":
-		# Pressure conduit: dark steel + bright silver collars + fluid sight slit
 		canvas.draw_rect(inner_rect, Color(Color("#3D4856"), alpha))
 		canvas.draw_rect(inner_rect.grow(-4.0), Color(fluid_col, alpha * 0.95))
 		canvas.draw_rect(Rect2(center - Vector2(5, 5), Vector2(10, 10)), Color(Color("#C7D2DF"), alpha * 0.85))
 	elif bid == "V9":
-		# Check valve & booster pump
 		canvas.draw_rect(inner_rect, Color(Color("#596573"), alpha))
 		canvas.draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), Color(Color("#B6843E"), alpha))
 		_draw_chevron_arrow(canvas, center, dir_vec, 5.0, Color(fluid_col, alpha))
 	else:
-		# Generic / L0 V4/V6 variant
 		canvas.draw_rect(inner_rect, Color(fluid_col.darkened(0.25), alpha))
 
 	if show_arrows:
@@ -677,8 +728,19 @@ func _draw_ground_building(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> 
 	# Use Dept 5 PNG sprite if present on disk
 	var tex: Texture2D = _get_building_texture(bid, is_active)
 	if tex != null:
-		canvas.draw_texture_rect(tex, rect, false)
-		_draw_building_directional_arrow(canvas, bid, rect, dir)
+		if bid in DIRECTIONAL_SPRITE_BUILDINGS:
+			var center_px: Vector2 = rect.get_center()
+			var rot_rad: float = float(dir) * PI * 0.5
+			canvas.draw_set_transform(center_px, rot_rad, Vector2.ONE)
+			canvas.draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false)
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if bid in ["V1", "V3", "V12"]:
+				_draw_belt_flow_chevrons(canvas, bid, rect, dir)
+			else:
+				_draw_building_directional_arrow(canvas, bid, rect, dir)
+		else:
+			canvas.draw_texture_rect(tex, rect, false)
+			_draw_building_directional_arrow(canvas, bid, rect, dir)
 		return
 
 	# Procedural Pixel Art fallback (100% faithful to DESIGN.md §5)
@@ -824,12 +886,26 @@ func _draw_conveyor_belt(canvas: CanvasItem, bid: String, rect: Rect2, dir: int)
 		canvas.draw_line(inner.position + Vector2(2, 0), inner.position + Vector2(2, inner.size.y), rail_col, 2.0)
 		canvas.draw_line(inner.position + Vector2(inner.size.x - 2, 0), inner.position + Vector2(inner.size.x - 2, inner.size.y), rail_col, 2.0)
 
+	_draw_belt_flow_chevrons(canvas, bid, rect, dir)
+
+
+func _draw_belt_flow_chevrons(canvas: CanvasItem, bid: String, rect: Rect2, dir: int) -> void:
+	var chevron_col: Color = Color("#F5C37C", 0.85)
+	var speed: float = 2.0
+	if bid == "V3":
+		chevron_col = Color("#E2E8F0", 0.88)
+		speed = 4.5
+	elif bid == "V12":
+		chevron_col = Color("#72F9E4", 0.92)
+		speed = 9.0
+	var dv: Vector2 = _dir_to_vec(dir)
 	var phase: float = fposmod(_anim_time * speed * 0.5, 1.0)
+	var safe_rect: Rect2 = rect.grow(-4.0)
 	for k: int in range(-1, 2):
 		var offset_px: float = (float(k) + phase - 0.5) * 10.0
 		var p: Vector2 = rect.get_center() + dv * offset_px
-		if rect.grow(-4.0).has_point(p):
-			_draw_chevron_arrow(canvas, p, dv, 4.0, rail_col)
+		if safe_rect.has_point(p):
+			_draw_chevron_arrow(canvas, p, dv, 4.0, chevron_col)
 
 
 func _draw_wall_or_trap(canvas: CanvasItem, bid: String, rect: Rect2, base_col: Color, trim_col: Color) -> void:
@@ -983,17 +1059,19 @@ func _query_belt_items() -> Array:
 				if entry.has("lanes"):
 					for lane_var: Variant in (entry["lanes"] as Array):
 						var lane: Dictionary = lane_var as Dictionary
-						var d: int = int(lane.get("dir", 0))
+						var d: int = posmod(int(lane.get("dir", 0)), 4)
+						var fd: int = posmod(int(lane.get("from_dir", d)), 4)
 						var prog: float = float(lane.get("progress", 0.5))
 						list.append({
-							"world_pos": center + _dir_to_vec(d) * ((prog - 0.5) * TILE_SIZE * 0.75),
+							"world_pos": _compute_belt_item_world_pos(center, fd, d, prog),
 							"resource_id": str(lane.get("resource_id", "stone")),
 						})
 				else:
-					var d: int = int(entry.get("dir", 0))
+					var d: int = posmod(int(entry.get("dir", 0)), 4)
+					var fd: int = posmod(int(entry.get("from_dir", d)), 4)
 					var prog: float = float(entry.get("progress", 0.5))
 					list.append({
-						"world_pos": center + _dir_to_vec(d) * ((prog - 0.5) * TILE_SIZE * 0.75),
+						"world_pos": _compute_belt_item_world_pos(center, fd, d, prog),
 						"resource_id": str(entry.get("resource_id", "stone")),
 					})
 			return list
@@ -1001,6 +1079,18 @@ func _query_belt_items() -> Array:
 	if belts_prop != null and belts_prop is Object and (belts_prop as Object).has_method("get_items_snapshot"):
 		return (belts_prop as Object).call("get_items_snapshot") as Array
 	return []
+
+
+func _compute_belt_item_world_pos(center: Vector2, from_dir: int, exit_dir: int, progress: float) -> Vector2:
+	var t: float = clampf(progress, 0.0, 1.0)
+	var half_span: float = TILE_SIZE * 0.5
+	var p0: Vector2 = center - _dir_to_vec(from_dir) * half_span
+	var p2: Vector2 = center + _dir_to_vec(exit_dir) * half_span
+	if posmod(from_dir, 4) == posmod(exit_dir, 4):
+		return p0.lerp(p2, t)
+	# Smooth quadratic Bezier corner curve: entry edge -> tile center -> exit edge
+	var inv: float = 1.0 - t
+	return p0 * (inv * inv) + center * (2.0 * inv * t) + p2 * (t * t)
 
 
 func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float) -> void:
@@ -1081,6 +1171,71 @@ func _draw_top_gauges_and_warnings(canvas: CanvasItem) -> void:
 			for i: int in range(warnings.size()):
 				var w_code: String = warnings[i]
 				_draw_warning_pill(canvas, Vector2(start_x + float(i) * 18.0, pill_y), w_code)
+
+	_draw_queued_blueprints(canvas, cull)
+
+
+func _draw_queued_blueprints(canvas: CanvasItem, cull: Rect2) -> void:
+	if world == null or not world.has_method("get_build_queue_snapshot"):
+		return
+	var queue: Array = world.call("get_build_queue_snapshot") as Array
+	for plan_var: Variant in queue:
+		var plan: Dictionary = plan_var as Dictionary
+		var action: String = str(plan.get("action", ""))
+		var origin: Vector2i = plan.get("origin", plan.get("tile", Vector2i.ZERO)) as Vector2i
+		var size: Vector2i = plan.get("size", Vector2i.ONE) as Vector2i
+		var rect := Rect2(Vector2(origin) * TILE_SIZE, Vector2(size) * TILE_SIZE)
+		if not rect.intersects(cull) or not _is_tile_explored_or_visible(origin):
+			continue
+
+		var prog: float = float(plan.get("progress", 0.0))
+		var total_t: float = maxf(0.01, float(plan.get("total_time_s", 0.25)))
+		var ratio: float = clampf(prog / total_t, 0.0, 1.0)
+
+		if action == "build":
+			var bid: String = str(plan.get("building_id", ""))
+			var dir: int = posmod(int(plan.get("dir", 0)), 4)
+			var ghost_tint := Color(0.22, 0.74, 0.97, 0.45)
+			canvas.draw_rect(rect, Color(COL_FLUID, 0.18))
+			var tex: Texture2D = _get_building_texture(bid, false)
+			if tex != null:
+				if bid in DIRECTIONAL_SPRITE_BUILDINGS:
+					canvas.draw_set_transform(rect.get_center(), float(dir) * PI * 0.5, Vector2.ONE)
+					canvas.draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false, ghost_tint)
+					canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				else:
+					canvas.draw_texture_rect(tex, rect, false, ghost_tint)
+			canvas.draw_rect(rect, Color(COL_FLUID, 0.85), false, 1.5)
+			var dv: Vector2 = _dir_to_vec(dir)
+			var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+			var ports: Dictionary = def.get("ports", {}) as Dictionary
+			var out_mode: String = str(ports.get("output_mode", ""))
+			if not out_mode.is_empty() and out_mode != "none" and out_mode != "pass_through_orthogonal":
+				_draw_filled_triangle(canvas, rect.get_center() + dv * (rect.size.x * 0.5 - 5.0), dv, 5.0, Color(COL_FLUID, 0.95))
+			if prog > 0.0:
+				var bar_bg := Rect2(rect.position.x + 2.0, rect.end.y - 5.0, rect.size.x - 4.0, 4.0)
+				canvas.draw_rect(bar_bg, COL_OUTLINE)
+				canvas.draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * ratio, bar_bg.size.y)), COL_FLUID)
+		elif action == "deconstruct":
+			var decon_col := Color("#FF6B6B")
+			canvas.draw_rect(rect, Color(decon_col, 0.22))
+			canvas.draw_rect(rect, Color(decon_col, 0.88), false, 1.5)
+			# Crosshatch lines across footprint
+			var step_px: float = 12.0
+			var span: float = rect.size.x + rect.size.y
+			var d: float = 6.0
+			while d < span:
+				var p1 := Vector2(rect.position.x + maxf(0.0, d - rect.size.y), rect.position.y + minf(rect.size.y, d))
+				var p2 := Vector2(rect.position.x + minf(rect.size.x, d), rect.position.y + maxf(0.0, d - rect.size.x))
+				canvas.draw_line(p1, p2, Color(decon_col, 0.65), 1.5)
+				var q1 := Vector2(rect.end.x - maxf(0.0, d - rect.size.y), rect.position.y + minf(rect.size.y, d))
+				var q2 := Vector2(rect.end.x - minf(rect.size.x, d), rect.position.y + maxf(0.0, d - rect.size.x))
+				canvas.draw_line(q1, q2, Color(decon_col, 0.65), 1.5)
+				d += step_px
+			if prog > 0.0:
+				var bar_bg := Rect2(rect.position.x + 2.0, rect.end.y - 5.0, rect.size.x - 4.0, 4.0)
+				canvas.draw_rect(bar_bg, COL_OUTLINE)
+				canvas.draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * ratio, bar_bg.size.y)), decon_col)
 
 
 func _draw_multi_gauge_bars(canvas: CanvasItem, rect: Rect2, ent: Dictionary, specs: Array[Dictionary]) -> void:
@@ -1303,37 +1458,71 @@ func _get_power_links() -> Array[Dictionary]:
 
 func _draw_player_drone(canvas: CanvasItem) -> void:
 	var pos: Vector2 = world.drone.position
-	var fwd: Vector2 = world.drone.move_dir.normalized() if world.drone.move_dir.length_squared() > 0.01 else Vector2(0.0, -1.0)
+	var recently_fired: bool = world.drone.last_fired_tick >= 0 and (world.tick_count - world.drone.last_fired_tick) <= 20
+	if recently_fired:
+		_drone_visual_angle = world.drone.last_aim_angle
+	elif world.drone.move_dir.length_squared() > 0.01:
+		_drone_visual_angle = world.drone.move_dir.angle()
+
+	var rot: float = _drone_visual_angle
+	var fwd: Vector2 = Vector2.from_angle(rot)
 	var perp := Vector2(-fwd.y, fwd.x)
 
-	# Mining beam (#FFE047) or Build beam (#38BDF8) — NEVER a weapon barrel
+	# 1. Mining beam (#FFE047) + progress ring
 	if world.drone.mine_tile.x >= 0 and world.drone.mine_tile.y >= 0 and world.drone.is_in_mine_range(world.drone.mine_tile):
-		var target_px := Vector2((float(world.drone.mine_tile.x) + 0.5) * TILE_SIZE, (float(world.drone.mine_tile.y) + 0.5) * TILE_SIZE)
-		canvas.draw_line(pos + fwd * 8.0, target_px, Color(COL_POWER, 0.78), 2.0)
-		canvas.draw_circle(target_px, 4.0 + sin(_anim_time * 12.0) * 1.5, Color(COL_POWER, 0.65))
-	elif not world.drone.build_queue.is_empty():
-		var plan: Dictionary = world.drone.build_queue[0]
-		var target_tile: Vector2i = plan.get("origin", plan.get("tile", Vector2i(-1, -1))) as Vector2i
-		if target_tile.x >= 0 and world.drone.is_in_build_range(target_tile):
-			var target_px := Vector2((float(target_tile.x) + 0.5) * TILE_SIZE, (float(target_tile.y) + 0.5) * TILE_SIZE)
-			var beam_col: Color = Color("#FF6B6B") if str(plan.get("action", "")) == "deconstruct" else COL_FLUID
-			canvas.draw_line(pos + fwd * 8.0, target_px, Color(beam_col, 0.80), 2.0)
+		var dep_id: String = world.grid.get_deposit(world.drone.mine_tile)
+		if world.can_drone_mine_resource(dep_id):
+			var target_px := Vector2((float(world.drone.mine_tile.x) + 0.5) * TILE_SIZE, (float(world.drone.mine_tile.y) + 0.5) * TILE_SIZE)
+			canvas.draw_line(pos + fwd * 8.0, target_px, Color(COL_POWER, 0.80), 2.0)
+			canvas.draw_circle(target_px, 4.0 + sin(_anim_time * 12.0) * 1.5, Color(COL_POWER, 0.65))
+			var mine_prog: float = clampf(world.drone.mine_progress, 0.0, 1.0)
+			canvas.draw_arc(target_px, 10.0, 0.0, TAU, 16, Color(COL_POWER, 0.25), 1.5)
+			if mine_prog > 0.01:
+				canvas.draw_arc(target_px, 10.0, -PI * 0.5, -PI * 0.5 + TAU * mine_prog, 16, Color(COL_POWER, 0.95), 2.0)
 
+	# 2. Welding / Deconstruct beam (#38BDF8 / #FF6B6B) to active_build_plan_id when in range
+	var active_pid: int = world.drone.active_build_plan_id
+	if active_pid > 0:
+		for plan: Dictionary in world.drone.build_queue:
+			if int(plan.get("plan_id", -1)) != active_pid:
+				continue
+			var p_origin: Vector2i = plan.get("origin", plan.get("tile", Vector2i(-1, -1))) as Vector2i
+			var p_size: Vector2i = plan.get("size", Vector2i.ONE) as Vector2i
+			if p_origin.x >= 0 and p_origin.y >= 0:
+				var target_px: Vector2 = (Vector2(p_origin) + Vector2(p_size) * 0.5) * TILE_SIZE
+				if pos.distance_to(target_px) <= PlayerDrone.BUILD_RANGE_TILES * TILE_SIZE or world.drone.is_in_build_range(p_origin):
+					var is_decon: bool = str(plan.get("action", "")) == "deconstruct"
+					var beam_col: Color = Color("#FF6B6B") if is_decon else COL_FLUID
+					canvas.draw_line(pos + fwd * 8.0, target_px, Color(beam_col, 0.85), 2.0)
+					canvas.draw_circle(target_px, 4.5 + sin(_anim_time * 14.0) * 1.5, Color(beam_col, 0.75))
+			break
+
+	# 3. Muzzle flash (#56CCF2) within 4 ticks of firing
+	var ticks_since_fire: int = world.tick_count - world.drone.last_fired_tick
+	if world.drone.last_fired_tick >= 0 and ticks_since_fire >= 0 and ticks_since_fire <= 4:
+		var flash_alpha: float = 1.0 - float(ticks_since_fire) * 0.20
+		var aim_fwd: Vector2 = Vector2.from_angle(world.drone.last_aim_angle)
+		var muzzle_pos: Vector2 = pos + aim_fwd * 12.0
+		canvas.draw_circle(muzzle_pos, 5.5, Color(COL_DRONE_CORE, flash_alpha * 0.75))
+		canvas.draw_circle(muzzle_pos, 2.5, Color(1.0, 1.0, 1.0, flash_alpha))
+
+	# 4. Rotated player_drone.png sprite (points East at 0 rad)
 	var tex: Texture2D = _load_optional_texture("res://assets/sprites/units/player_drone.png")
 	if tex != null:
-		canvas.draw_texture(tex, pos - Vector2(11, 11))
+		var tex_size: Vector2 = tex.get_size()
+		canvas.draw_set_transform(pos, rot, Vector2.ONE)
+		canvas.draw_texture_rect(tex, Rect2(-tex_size * 0.5, tex_size), false)
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 
 	# Procedural 22x22 rounded scout shuttle + 2 front claws + #56CCF2 core light
 	canvas.draw_circle(pos, 11.0, COL_OUTLINE)
 	canvas.draw_circle(pos, 9.5, Color("#CBD5E1"))
 	canvas.draw_circle(pos - fwd * 2.0, 6.5, Color("#475569"))
-	# 2 mining/build claws at front (distinct from gun barrels)
 	var claw_l: Vector2 = pos + fwd * 7.0 + perp * 5.0
 	var claw_r: Vector2 = pos + fwd * 7.0 - perp * 5.0
 	canvas.draw_line(claw_l, claw_l + fwd * 5.0 - perp * 1.5, Color("#F5B73B"), 2.0)
 	canvas.draw_line(claw_r, claw_r + fwd * 5.0 + perp * 1.5, Color("#F5B73B"), 2.0)
-	# Core light
 	canvas.draw_circle(pos, 4.0, COL_DRONE_CORE)
 	canvas.draw_circle(pos, 2.0, Color("#F8FAFC"))
 
@@ -1402,9 +1591,18 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 			var is_enemy: bool = bool(p.get("is_enemy", false))
 			if is_enemy and not _is_tile_visible(tile):
 				continue
-			var col: Color = COL_ERR if is_enemy else COL_POWER
-			canvas.draw_circle(pos, 3.0, COL_OUTLINE)
-			canvas.draw_circle(pos, 2.0, col)
+			var is_drone_proj: bool = bool(p.get("is_player_drone", false))
+			if is_drone_proj and not is_enemy:
+				var target_pos: Vector2 = p.get("target_pos", pos) as Vector2
+				var delta_v: Vector2 = target_pos - pos
+				var tracer_dir: Vector2 = delta_v.normalized() if delta_v.length_squared() > 0.001 else Vector2(1.0, 0.0)
+				canvas.draw_line(pos - tracer_dir * 8.0, pos + tracer_dir * 2.0, COL_OUTLINE, 4.0)
+				canvas.draw_line(pos - tracer_dir * 7.5, pos + tracer_dir * 2.0, COL_DRONE_CORE, 2.5)
+				canvas.draw_circle(pos + tracer_dir * 1.5, 1.5, Color("#F8FAFC"))
+			else:
+				var col: Color = COL_ERR if is_enemy else COL_POWER
+				canvas.draw_circle(pos, 3.0, COL_OUTLINE)
+				canvas.draw_circle(pos, 2.0, col)
 
 
 func _get_combat_array(cs: Variant, method_name: String, prop_name: String) -> Array:

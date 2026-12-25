@@ -38,6 +38,7 @@ func _run_all() -> void:
 	_run_transport_tests(w)
 	_run_production_tests(w)
 	_run_combat_tests(w)
+	_run_phase1_drone_and_loop_tests()
 
 
 # ---------------------------------------------------------------------------
@@ -70,6 +71,14 @@ func _clear_terrain_rect(w: SimWorld, origin: Vector2i, size: Vector2i) -> void:
 func _place_or_fail(w: SimWorld, bid: String, origin: Vector2i, dir: int = SimWorld.Direction.EAST) -> int:
 	var eid: int = w.execute_build_plan(bid, origin, dir)
 	return eid
+
+
+func _step_until_build_queue_empty(w: SimWorld, max_ticks: int = 300) -> int:
+	var ticks: int = 0
+	while ticks < max_ticks and not w.get_build_queue_snapshot().is_empty():
+		w.step_tick()
+		ticks += 1
+	return ticks
 
 
 # ---------------------------------------------------------------------------
@@ -133,9 +142,12 @@ func _run_core_and_economy_tests(w: SimWorld) -> void:
 	var wall_pid: int = w.queue_build("T1b", wall_tile, SimWorld.Direction.EAST)
 	_assert(wall_pid > 0, "queued T1b (Stone Wall, cost 5 stone)")
 	w.step_tick()
-	_assert(w.grid.get_entity_at(wall_tile, SimWorld.Layer.LAYER_GROUND) > 0, "T1b placed by PlayerDrone")
+	var wall_q: Array[Dictionary] = w.get_build_queue_snapshot()
+	_assert(wall_q.size() == 1 and float(wall_q[0].get("progress", 0.0)) > 0.0 and w.grid.get_entity_at(wall_tile, SimWorld.Layer.LAYER_GROUND) == -1, "T1b build advances multi-tick progress without instant 1-tick completion")
+	_step_until_build_queue_empty(w, 120)
+	_assert(w.grid.get_entity_at(wall_tile, SimWorld.Layer.LAYER_GROUND) > 0, "T1b placed by PlayerDrone after multi-tick build")
 	_assert(w.queue_deconstruct(wall_tile, SimWorld.Layer.LAYER_GROUND), "queued deconstruct of T1b")
-	w.step_tick()
+	_step_until_build_queue_empty(w, 120)
 	var stone_after_wall: int = int(w.get_core_inventory().get("stone", 0))
 	_assert(stone_after_wall == stone_before_wall - 5 + 3, "deconstruct T1b refunds exact floor(5 * 0.70) = 3 stone")
 
@@ -145,11 +157,11 @@ func _run_core_and_economy_tests(w: SimWorld) -> void:
 	var m2_tile: Vector2i = w.core_origin + Vector2i(-4, 0)
 	var m2_pid: int = w.queue_build("M2", m2_tile, SimWorld.Direction.SOUTH)
 	_assert(m2_pid > 0, "queued 2x2 M2 (cost 10 wood, 10 stone)")
-	w.step_tick()
+	_step_until_build_queue_empty(w, 240)
 	var m2_eid: int = w.grid.get_entity_at(m2_tile, SimWorld.Layer.LAYER_GROUND)
 	_assert(m2_eid > 0 and w.grid.get_entity_at(m2_tile + Vector2i(1, 1), SimWorld.Layer.LAYER_GROUND) == m2_eid, "M2 occupies full 2x2 footprint")
 	_assert(w.queue_deconstruct(m2_tile, SimWorld.Layer.LAYER_GROUND), "queued deconstruct of M2")
-	w.step_tick()
+	_step_until_build_queue_empty(w, 240)
 	var wood_after_m2: int = int(w.get_core_inventory().get("wood", 0))
 	var stone_after_m2: int = int(w.get_core_inventory().get("stone", 0))
 	_assert(wood_after_m2 == wood_before_m2 - 10 + 7 and stone_after_m2 == stone_before_m2 - 10 + 7, "deconstruct M2 refunds exact floor(cost * 0.70) = 7 wood, 7 stone")
@@ -172,9 +184,7 @@ func _run_3_layer_and_tech_tests(w: SimWorld) -> void:
 	var p_l2: int = w.queue_build("D2a", stack_tile, SimWorld.Direction.EAST)
 	_assert(p_l0 > 0 and p_l1 > 0 and p_l2 > 0, "queued L0 (V8a) + L1 (V1) + L2 (D2a) on same tile")
 
-	w.step_tick()
-	w.step_tick()
-	w.step_tick()
+	_step_until_build_queue_empty(w, 240)
 
 	var snap: Dictionary = w.get_tile_snapshot(stack_tile)
 	var id_l0: int = int(snap.get("layer_fluid", -1))
@@ -188,7 +198,7 @@ func _run_3_layer_and_tech_tests(w: SimWorld) -> void:
 
 
 func _run_drone_and_fog_tests(w: SimWorld) -> void:
-	_assert(not PlayerDrone.CAN_ATTACK, "PlayerDrone.CAN_ATTACK == false (no weapons)")
+	_assert(PlayerDrone.CAN_ATTACK, "PlayerDrone.CAN_ATTACK == true (combat assist enabled)")
 
 	var mine_spot: Vector2i = w.core_origin + Vector2i(2, 2) + Vector2i(-10, -8)
 	w.drone.position = Vector2((float(mine_spot.x) + 0.5) * SimWorld.TILE_SIZE, (float(mine_spot.y) + 0.5) * SimWorld.TILE_SIZE)
@@ -870,3 +880,328 @@ func _run_combat_tests(_w: SimWorld) -> void:
 	var avg_ms_per_tick: float = float(elapsed_usec) / 60000.0
 	print("[PERF QA-P01] 300 buildings + 50 enemies x 60 ticks: total=%.2f ms, avg=%.3f ms/tick" % [float(elapsed_usec) / 1000.0, avg_ms_per_tick])
 	_assert(avg_ms_per_tick < 10.0, "QA-P01 headless sim tick < 10.0 ms/tick (actual %.3f ms/tick)" % avg_ms_per_tick)
+
+
+# ---------------------------------------------------------------------------
+# Phase 1 Regression & Mindustry-Feel Core Loop Tests
+# ---------------------------------------------------------------------------
+
+func _run_phase1_drone_and_loop_tests() -> void:
+	print("--- Phase 1 PlayerDrone 3-Actions & Mindustry Loop Tests ---")
+
+	# 1. PlayerDrone Action 1: Hand-mining infinite T0 deposits (iron_ore, copper_ore, wood)
+	var mw: SimWorld = _make_clean_world(1101, Vector2i(128, 128), false, true)
+	var mine_tile: Vector2i = mw.core_origin + Vector2i(-8, 0)
+	_clear_terrain_rect(mw, mine_tile - Vector2i(2, 2), Vector2i(5, 5))
+	mw.drone.position = (Vector2(mine_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+
+	for ore_id: String in ["iron_ore", "copper_ore", "wood"]:
+		mw.grid.set_deposit(mine_tile, ore_id)
+		mw.drone.mine_cooldown = 0.0
+		var before_amt: int = int(mw.get_core_inventory().get(ore_id, 0))
+		mw.set_player_drone_input(Vector2.ZERO, mine_tile)
+		mw.step_tick()
+		var after_first: int = int(mw.get_core_inventory().get(ore_id, 0))
+		for _t: int in range(15):
+			mw.step_tick()
+		var mid_prog: float = mw.drone.mine_progress
+		for _t: int in range(20):
+			mw.step_tick()
+		var after_second: int = int(mw.get_core_inventory().get(ore_id, 0))
+		_assert(
+			after_first == before_amt + 1 and mid_prog > 0.0 and mid_prog < 1.0 and after_second >= before_amt + 2 and mw.grid.get_deposit(mine_tile) == ore_id,
+			"PlayerDrone hand-mines infinite T0 '%s' into Core (mid mine_progress=%.2f)" % [ore_id, mid_prog]
+		)
+	mw.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1))
+
+	# 2. PlayerDrone Action 2: Multi-tick Build/Deconstruct + Out-of-Range Pause + 100%/70% Refunds
+	var bw: SimWorld = _make_clean_world(1102, Vector2i(128, 128), false, false)
+	bw.core_try_insert("stone", 100)
+	bw.core_try_insert("clay", 100)
+	bw.core_try_insert("wood", 100)
+	var m1_tile: Vector2i = bw.core_origin + Vector2i(-6, 0)
+	_clear_terrain_rect(bw, m1_tile - Vector2i(1, 1), Vector2i(5, 5))
+	bw.drone.position = (Vector2(m1_tile) + Vector2(1.0, 1.0)) * SimWorld.TILE_SIZE
+
+	var m1_def: Dictionary = bw.buildings_by_id["M1"] as Dictionary
+	var m1_cost: Dictionary = m1_def.get("cost", {}) as Dictionary
+	var m1_clay_cost: int = int(m1_cost.get("clay", 8))
+	var m1_stone_cost: int = int(m1_cost.get("stone", 12))
+	var clay_pre_q: int = int(bw.get_core_inventory().get("clay", 0))
+	var stone_pre_q: int = int(bw.get_core_inventory().get("stone", 0))
+
+	var m1_pid: int = bw.queue_build("M1", m1_tile, SimWorld.Direction.EAST)
+	_assert(
+		m1_pid > 0
+		and int(bw.get_core_inventory().get("clay", 0)) == clay_pre_q - m1_clay_cost
+		and int(bw.get_core_inventory().get("stone", 0)) == stone_pre_q - m1_stone_cost,
+		"queue_build reserves M1 build_cost upfront"
+	)
+
+	for _t: int in range(5):
+		bw.step_tick()
+	var q_mid: Array[Dictionary] = bw.get_build_queue_snapshot()
+	var prog_mid: float = float(q_mid[0].get("progress", 0.0)) if not q_mid.is_empty() else -1.0
+	var total_t: float = float(q_mid[0].get("total_time_s", 0.0)) if not q_mid.is_empty() else 0.0
+	_assert(
+		q_mid.size() == 1 and prog_mid > 0.0 and prog_mid < total_t and bw.grid.get_entity_at(m1_tile, SimWorld.Layer.LAYER_GROUND) == -1,
+		"M1 build progresses over multiple ticks without instant completion (%.3f / %.3f s)" % [prog_mid, total_t]
+	)
+
+	# Move outside BUILD_RANGE_TILES -> progress pauses without resetting
+	bw.drone.position = (Vector2(m1_tile) + Vector2(18.0, 0.0)) * SimWorld.TILE_SIZE
+	for _t: int in range(15):
+		bw.step_tick()
+	var q_paused: Array[Dictionary] = bw.get_build_queue_snapshot()
+	var prog_paused: float = float(q_paused[0].get("progress", -1.0)) if not q_paused.is_empty() else -1.0
+	_assert(is_equal_approx(prog_paused, prog_mid), "moving PlayerDrone outside BUILD_RANGE_TILES pauses build progress without resetting")
+
+	# Return in range -> finishes without double-charging
+	bw.drone.position = (Vector2(m1_tile) + Vector2(1.0, 1.0)) * SimWorld.TILE_SIZE
+	_step_until_build_queue_empty(bw, 300)
+	_assert(
+		bw.grid.get_entity_at(m1_tile, SimWorld.Layer.LAYER_GROUND) > 0
+		and int(bw.get_core_inventory().get("clay", 0)) == clay_pre_q - m1_clay_cost
+		and int(bw.get_core_inventory().get("stone", 0)) == stone_pre_q - m1_stone_cost,
+		"M1 completes cleanly on return without double-charging Core"
+	)
+
+	# Multi-tick deconstruct on completed M1 -> refunds floor(cost * 0.70)
+	_assert(bw.queue_deconstruct(m1_tile, SimWorld.Layer.LAYER_GROUND), "queued multi-tick deconstruct on M1")
+	for _t: int in range(4):
+		bw.step_tick()
+	var dq_mid: Array[Dictionary] = bw.get_build_queue_snapshot()
+	_assert(
+		dq_mid.size() == 1 and str(dq_mid[0].get("action", "")) == "deconstruct"
+		and float(dq_mid[0].get("progress", 0.0)) > 0.0
+		and bw.grid.get_entity_at(m1_tile, SimWorld.Layer.LAYER_GROUND) > 0,
+		"deconstruct advances multi-tick progress before removing M1"
+	)
+	_step_until_build_queue_empty(bw, 300)
+	_assert(
+		bw.grid.get_entity_at(m1_tile, SimWorld.Layer.LAYER_GROUND) == -1
+		and int(bw.get_core_inventory().get("clay", 0)) == clay_pre_q - m1_clay_cost + int(floor(float(m1_clay_cost) * 0.70))
+		and int(bw.get_core_inventory().get("stone", 0)) == stone_pre_q - m1_stone_cost + int(floor(float(m1_stone_cost) * 0.70)),
+		"completed M1 deconstruct refunds exact floor(cost * 0.70)"
+	)
+
+	# cancel_build_plan refunds 100% even when Core is near capacity + queue_deconstruct on pending blueprint cancels with 100% refund
+	var cap_b: int = bw.get_core_capacity()
+	var cur_stone_b: int = int(bw.get_core_inventory().get("stone", 0))
+	if cap_b - 10 > cur_stone_b:
+		bw.core_try_insert("stone", (cap_b - 10) - cur_stone_b)
+	var wall_t1: Vector2i = m1_tile
+	var pid_cancel: int = bw.queue_build("T1b", wall_t1, SimWorld.Direction.EAST)
+	bw.core_try_insert("stone", cap_b) # Fill stone to full capacity AFTER queueing T1b
+	_assert(int(bw.get_core_inventory().get("stone", 0)) == cap_b, "Core stone filled to capacity after queueing T1b")
+	_assert(bw.cancel_build_plan(pid_cancel) and int(bw.get_core_inventory().get("stone", 0)) == cap_b + 5, "cancel_build_plan refunds 100% (5 stone) bypassing Core cap")
+
+	bw.core_consume_item("stone", int(bw.get_core_inventory().get("stone", 0)) - 20)
+	var pid_bp: int = bw.queue_build("T1b", wall_t1, SimWorld.Direction.EAST)
+	_assert(pid_bp > 0 and int(bw.get_core_inventory().get("stone", 0)) == 15, "queued pending T1b blueprint (15 stone remaining)")
+	_assert(bw.queue_deconstruct(wall_t1, SimWorld.Layer.LAYER_GROUND) and bw.get_build_queue_snapshot().is_empty() and int(bw.get_core_inventory().get("stone", 0)) == 20, "queue_deconstruct on pending blueprint cancels immediately with 100% refund")
+
+	# 3. PlayerDrone Action 3: Combat Assist (robots.json, Fog visibility, Auto+Mine+Build, Manual free-aim segment hit)
+	var cw: SimWorld = _make_clean_world(1103, Vector2i(128, 128), true, true)
+	var ccs: CombatSystem = cw.combat_system as CombatSystem
+	var robots_text: String = FileAccess.get_file_as_string("res://data/robots.json")
+	var robots_parsed: Variant = JSON.parse_string(robots_text)
+	var pd_json: Dictionary = (robots_parsed as Dictionary).get("player_drone", {}) as Dictionary if robots_parsed is Dictionary else {}
+	_assert(
+		PlayerDrone.CAN_ATTACK
+		and bool(pd_json.get("can_attack", false))
+		and is_equal_approx(float(ccs.player_drone_weapon.get("damage", 0.0)), 12.0)
+		and is_equal_approx(float(ccs.player_drone_weapon.get("range_tiles", 0.0)), 7.5),
+		"PlayerDrone.CAN_ATTACK == true and robots.json player_drone combat config loaded"
+	)
+
+	var arena: Vector2i = Vector2i(30, 30)
+	_clear_terrain_rect(cw, arena - Vector2i(10, 10), Vector2i(21, 21))
+	cw.drone.position = (Vector2(arena) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	cw.grid.set_deposit(arena + Vector2i(1, 0), "iron_ore")
+	cw.step_tick()
+
+	# Fog check: ignore enemy in EXPLORED fog, engage when VISIBLE
+	var fog_enemy_tile: Vector2i = arena + Vector2i(4, 0)
+	var fog_enemy_uid: int = ccs.enemy_manager.spawn_enemy(cw, "swarmer_ground", (Vector2(fog_enemy_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE)
+	cw.fog.grid[fog_enemy_tile.y * cw.grid.width + fog_enemy_tile.x] = SimWorld.FogState.EXPLORED
+	cw.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1), Vector2.INF, false, true)
+	ccs.step_player_drone_combat(cw, SimWorld.SIM_DT)
+	_assert(ccs.projectile_manager.projectiles.is_empty(), "auto_combat ignores enemy inside EXPLORED fog")
+
+	# Simultaneous Auto-Combat (Layer 1 + Layer 2 VISIBLE) + Hand-Mining + Queued Building
+	ccs.enemy_manager.reset()
+	ccs.projectile_manager.reset()
+	cw.drone.attack_cooldown = 0.0
+	var g_tile: Vector2i = arena + Vector2i(-2, 0)
+	var air_tile: Vector2i = arena + Vector2i(0, -2)
+	cw.fog.grid[g_tile.y * cw.grid.width + g_tile.x] = SimWorld.FogState.VISIBLE
+	cw.fog.grid[air_tile.y * cw.grid.width + air_tile.x] = SimWorld.FogState.VISIBLE
+	var g_enemy_uid: int = ccs.enemy_manager.spawn_enemy(cw, "swarmer_ground", (Vector2(g_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE)
+	for e_dict: Dictionary in ccs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == g_enemy_uid:
+			e_dict["hp"] = 24.0
+	var air_enemy_uid: int = ccs.enemy_manager.spawn_enemy(cw, "flier_scout", (Vector2(air_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE)
+	var v1_build_tile: Vector2i = arena + Vector2i(-4, 2)
+	cw.queue_build("V1", v1_build_tile, SimWorld.Direction.EAST)
+	var iron_pre_sim: int = int(cw.get_core_inventory().get("iron_ore", 0))
+	cw.set_player_drone_input(Vector2.ZERO, arena + Vector2i(1, 0), Vector2.INF, false, true)
+	for _t: int in range(120):
+		cw.step_tick()
+	cw.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1), Vector2.INF, false, true)
+
+	var ground_damaged: bool = true
+	var air_damaged: bool = true
+	for e_dict: Dictionary in ccs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == g_enemy_uid:
+			ground_damaged = float(e_dict["hp"]) < float(e_dict["max_hp"])
+		elif int(e_dict["uid"]) == air_enemy_uid:
+			air_damaged = float(e_dict["hp"]) < float(e_dict["max_hp"])
+	_assert(
+		int(cw.get_core_inventory().get("iron_ore", 0)) > iron_pre_sim
+		and cw.grid.get_entity_at(v1_build_tile, SimWorld.Layer.LAYER_GROUND) > 0
+		and ground_damaged and air_damaged,
+		"PlayerDrone simultaneously mines iron_ore, builds V1, and auto-combats Layer 1 + Layer 2 VISIBLE enemies"
+	)
+
+	# Manual free-aim fire (combat_fire=true, auto_combat=false) hits moving enemy via segment-to-circle
+	ccs.enemy_manager.reset()
+	ccs.projectile_manager.reset()
+	cw.drone.attack_cooldown = 0.0
+	var mov_tile: Vector2i = arena + Vector2i(3, 0)
+	var mov_uid: int = ccs.enemy_manager.spawn_enemy(cw, "bruiser_ground", (Vector2(mov_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE)
+	var mov_hp_before: float = float((ccs.enemy_manager.enemies[0] as Dictionary)["hp"])
+	# Aim 64px past enemy (>24px lock radius) so bolt uses free-aim segment-to-circle collision
+	var far_aim: Vector2 = (Vector2(arena + Vector2i(6, 0)) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	cw.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1), far_aim, true, false)
+	cw.step_tick()
+	var fired_drone_proj: bool = false
+	for p_dict: Dictionary in ccs.projectile_manager.get_snapshot():
+		if bool(p_dict.get("is_player_drone", false)):
+			fired_drone_proj = true
+			break
+	cw.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1), Vector2.INF, false, false)
+	for _t: int in range(25):
+		cw.step_tick()
+	var mov_hp_after: float = mov_hp_before
+	for e_dict: Dictionary in ccs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == mov_uid:
+			mov_hp_after = float(e_dict["hp"])
+			break
+	_assert(fired_drone_proj and mov_hp_after < mov_hp_before, "manual combat_fire spawns player_drone pulse bolt and hits moving enemy via segment-to-circle")
+
+	# 4. Core Transfer & Full Mindustry Loop (K1 -> V1 corner -> V4 -> C1 Core + Backpressure + Power -> W1 Turret kill + Save/Load)
+	var lw: SimWorld = _make_clean_world(1104, Vector2i(128, 128), true, true)
+	var lcs: CombatSystem = lw.combat_system as CombatSystem
+	_clear_terrain_rect(lw, lw.core_origin - Vector2i(6, 6), Vector2i(24, 20))
+	lw.core_try_insert("wood", 40)
+	lw.core_try_insert("water", 40)
+
+	# K1 at (core_origin + (9, 0)) [occupies (9..10, 0..1)] facing SOUTH -> corner V1 at (9, 2) facing WEST -> V1 (8, 2) -> V4 (7, 2) -> V1 (6, 2) -> V1 (5, 2) -> C1 Core
+	var k1_pos: Vector2i = lw.core_origin + Vector2i(9, 0)
+	for dy: int in range(2):
+		for dx: int in range(2):
+			lw.grid.set_deposit(k1_pos + Vector2i(dx, dy), "iron_ore")
+	var k1_eid: int = _place_or_fail(lw, "K1", k1_pos, SimWorld.Direction.SOUTH)
+	var b_corner: int = _place_or_fail(lw, "V1", lw.core_origin + Vector2i(9, 2), SimWorld.Direction.WEST)
+	var b_mid: int = _place_or_fail(lw, "V1", lw.core_origin + Vector2i(8, 2), SimWorld.Direction.WEST)
+	var b_v4: int = _place_or_fail(lw, "V4", lw.core_origin + Vector2i(7, 2), SimWorld.Direction.WEST)
+	var b_in1: int = _place_or_fail(lw, "V1", lw.core_origin + Vector2i(6, 2), SimWorld.Direction.WEST)
+	var b_in0: int = _place_or_fail(lw, "V1", lw.core_origin + Vector2i(5, 2), SimWorld.Direction.WEST)
+	var m1_tr_eid: int = _place_or_fail(lw, "M1", lw.core_origin + Vector2i(0, -4), SimWorld.Direction.EAST)
+	_assert(k1_eid > 0 and b_corner > 0 and b_mid > 0 and b_v4 > 0 and b_in1 > 0 and b_in0 > 0 and m1_tr_eid > 0, "built K1 -> V1 corner -> V4 -> C1 Core Mindustry loop")
+
+	lw.drone.position = (Vector2(k1_pos) + Vector2(1.0, 1.0)) * SimWorld.TILE_SIZE
+	var moved_k1_wood: int = lw.transfer_core_to_entity(k1_eid, "wood", 5)
+	var rejected_fluid: int = lw.transfer_core_to_entity(m1_tr_eid, "water", 5)
+	lw.drone.position = Vector2(5.0, 5.0) * SimWorld.TILE_SIZE
+	var rejected_range: int = lw.transfer_core_to_entity(k1_eid, "wood", 2)
+	_assert(
+		moved_k1_wood == 5 and int((lw.get_entity(k1_eid).get("input_buffer", {}) as Dictionary).get("wood", 0)) == 5
+		and rejected_fluid == 0 and rejected_range == 0,
+		"transfer_core_to_entity moves solid fuel within range and rejects fluids / out-of-range"
+	)
+
+	lw.drone.position = (Vector2(k1_pos) + Vector2(1.0, 1.0)) * SimWorld.TILE_SIZE
+	(lw.get_entity(k1_eid)["output_buffer"] as Dictionary)["stone"] = 4
+	var pulled_stone: int = lw.transfer_entity_to_core(k1_eid, "stone", 3)
+	_assert(pulled_stone == 3, "transfer_entity_to_core returns 3 stone from K1 output_buffer to Core")
+
+	var iron_before_loop: int = int(lw.get_core_inventory().get("iron_ore", 0))
+	var saw_corner_from_dir: bool = false
+	for _t: int in range(360):
+		lw.step_tick()
+		if lw.belts.slots.has(b_corner):
+			var c_slot: Dictionary = lw.belts.slots[b_corner] as Dictionary
+			if int(c_slot.get("from_dir", -1)) == SimWorld.Direction.SOUTH and int(c_slot.get("dir", -1)) == SimWorld.Direction.WEST:
+				saw_corner_from_dir = true
+	var iron_after_loop: int = int(lw.get_core_inventory().get("iron_ore", 0))
+	_assert(saw_corner_from_dir and iron_after_loop > iron_before_loop, "K1 -> V1 corner (from_dir=SOUTH->WEST) -> V4 delivers iron_ore to Core")
+
+	# Core full backpressure halts loop belts
+	var lcap: int = lw.get_core_capacity()
+	lw.core_try_insert("iron_ore", lcap)
+	for _t: int in range(120):
+		lw.step_tick()
+	_assert(int(lw.get_core_inventory().get("iron_ore", 0)) == lcap and lw.belts.slots.size() > 0, "full Core halts K1->V1->V4 loop via backpressure")
+
+	# Power D1 + D2a + W3 turret auto-loading ammo from belt and killing wave enemy
+	var pwr_base: Vector2i = lw.core_origin + Vector2i(-10, 6)
+	var d1_p: int = _place_or_fail(lw, "D1", pwr_base, SimWorld.Direction.EAST)
+	(lw.get_entity(d1_p)["input_buffer"] as Dictionary)["water"] = 30.0
+	(lw.get_entity(d1_p)["input_buffer"] as Dictionary)["coal"] = 20.0
+	_place_or_fail(lw, "D2a", pwr_base + Vector2i(3, 0), SimWorld.Direction.EAST)
+	var w3_eid: int = _place_or_fail(lw, "W3", pwr_base + Vector2i(5, 0), SimWorld.Direction.EAST)
+	var w3_belt: int = _place_or_fail(lw, "V1", pwr_base + Vector2i(4, 0), SimWorld.Direction.EAST)
+	lw.belts.try_insert_solid(lw, w3_belt, "iron_ingot", SimWorld.Direction.EAST)
+	for _t: int in range(45):
+		lw.step_tick()
+	var w3_loaded: bool = int((lw.get_entity(w3_eid).get("input_buffer", {}) as Dictionary).get("iron_ingot", 0)) >= 1
+	var wave_enemy: int = lcs.enemy_manager.spawn_enemy(lw, "swarmer_ground", (Vector2(pwr_base + Vector2i(10, 0)) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE)
+	for _t: int in range(90):
+		lw.step_tick()
+	var wave_enemy_dead_or_hit: bool = true
+	for e_dict: Dictionary in lcs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == wave_enemy:
+			wave_enemy_dead_or_hit = float(e_dict["hp"]) < float(e_dict["max_hp"])
+			break
+	_assert(w3_loaded and wave_enemy_dead_or_hit, "powered D1+D2a -> W3 turret auto-loads ammo from belt and damages/kills enemy")
+
+	# 5. Save/Load round-trip preserves PlayerDrone combat/aim state + in-progress build_queue
+	var sl_w: SimWorld = _make_clean_world(1105, Vector2i(128, 128), false, true)
+	sl_w.core_try_insert("stone", 30)
+	var sl_tile: Vector2i = sl_w.core_origin + Vector2i(-2, 0)
+	sl_w.drone.position = (Vector2(sl_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	sl_w.queue_build("T1b", sl_tile, SimWorld.Direction.EAST)
+	sl_w.step_tick()
+	sl_w.step_tick()
+	sl_w.drone.attack_cooldown = 0.22
+	sl_w.drone.auto_combat = false
+	sl_w.drone.last_aim_angle = 1.25
+	sl_w.drone.mine_progress = 0.45
+	var saved_q: Array[Dictionary] = sl_w.get_build_queue_snapshot()
+	var saved_prog: float = float(saved_q[0].get("progress", 0.0)) if not saved_q.is_empty() else 0.0
+
+	var p1_save_path: String = "user://qa_phase1_drone_save.json"
+	_assert(sl_w.save_game(p1_save_path) == OK, "Phase 1 Save/Load saved in-progress build_queue & drone state")
+	var sl_loaded: SimWorld = SimWorld.new()
+	sl_loaded.load_data("res://data")
+	var sl_cs: CombatSystem = CombatSystem.new()
+	sl_cs.load_data("res://data")
+	sl_loaded.combat_system = sl_cs
+	_assert(sl_loaded.load_game(p1_save_path) == OK, "Phase 1 Save/Load loaded cleanly")
+	var loaded_q: Array[Dictionary] = sl_loaded.get_build_queue_snapshot()
+	_assert(
+		is_equal_approx(sl_loaded.drone.attack_cooldown, 0.22)
+		and sl_loaded.drone.auto_combat == false
+		and is_equal_approx(sl_loaded.drone.last_aim_angle, 1.25)
+		and is_equal_approx(sl_loaded.drone.mine_progress, 0.45)
+		and loaded_q.size() == 1
+		and is_equal_approx(float(loaded_q[0].get("progress", 0.0)), saved_prog),
+		"Save/Load preserves PlayerDrone cooldown/auto_combat/aim/mine_progress and in-progress build_queue"
+	)
+	_step_until_build_queue_empty(sl_loaded, 120)
+	_assert(sl_loaded.grid.get_entity_at(sl_tile, SimWorld.Layer.LAYER_GROUND) > 0, "loaded in-progress build_queue blueprint finishes building cleanly")
+
+	if FileAccess.file_exists(p1_save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p1_save_path))

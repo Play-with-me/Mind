@@ -150,13 +150,13 @@ static func can_accept_item(world: SimWorld, target_eid: int, resource_id: Strin
 	if is_fluid:
 		if bid in ["V1", "V3", "V12", "V2", "V14", "V5", "V7", "C1", "W2"]:
 			return false
-		if bid == "V4" or bid == "V6":
+		if bid == "V4" or bid == "V6" or bid == "T8":
 			if ent_layer != SimWorld.Layer.LAYER_FLUID:
 				return false
 	else:
 		if bid in FLUID_PIPE_IDS or bid == "V10":
 			return false
-		if ent_layer == SimWorld.Layer.LAYER_FLUID and bid != "V4" and bid != "V6":
+		if ent_layer == SimWorld.Layer.LAYER_FLUID:
 			return false
 
 	# Layer 1 Solid Belts: accept from back or sides, never from own output front face
