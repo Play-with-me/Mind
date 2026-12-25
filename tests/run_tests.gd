@@ -1,6 +1,7 @@
 extends SceneTree
 
 # Headless Acceptance & Regression Test Runner (Phòng 6 · QA & Verification)
+# Covers Task 6.1 (Data/Core/3-Layer/FoW/Determinism) + Task 6.2 & 6.3 (Transport/Production/Power/SaveLoad/Combat/RTS/UI/Perf).
 # Run:
 #   & "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --headless --path c:\MInd --script res://tests/run_tests.gd
 
@@ -8,8 +9,8 @@ var _passed: int = 0
 var _failed: int = 0
 
 
-func _init() -> void:
-	print("=== MInd Headless Test Suite (Task 6.1) ===")
+func _initialize() -> void:
+	print("=== MInd Headless Acceptance & Integration Test Suite ===")
 	_run_all()
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -33,20 +34,56 @@ func _run_all() -> void:
 	_run_drone_and_fog_tests(w)
 	_run_determinism_tests()
 
-	# Modular hooks for Task 6.2 & final integration gate
+	# Gate 1 Integration Suites (Task 6.2 & 6.3)
 	_run_transport_tests(w)
 	_run_production_tests(w)
 	_run_combat_tests(w)
 
 
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+func _make_clean_world(seed_v: int = 42, map_size: Vector2i = Vector2i(128, 128), sandbox: bool = true, with_combat: bool = false) -> SimWorld:
+	var w: SimWorld = SimWorld.new()
+	w.load_data("res://data")
+	if sandbox:
+		w.set_sandbox_mode(true)
+	if with_combat:
+		var cs: CombatSystem = CombatSystem.new()
+		cs.load_data("res://data")
+		w.combat_system = cs
+	w.init_world(seed_v, map_size)
+	if with_combat and w.combat_system != null:
+		w.combat_system.call("init", w)
+	return w
+
+
+func _clear_terrain_rect(w: SimWorld, origin: Vector2i, size: Vector2i) -> void:
+	for dy: int in range(size.y):
+		for dx: int in range(size.x):
+			var t: Vector2i = Vector2i(origin.x + dx, origin.y + dy)
+			if w.grid.in_bounds(t):
+				w.grid.set_deposit(t, "")
+
+
+func _place_or_fail(w: SimWorld, bid: String, origin: Vector2i, dir: int = SimWorld.Direction.EAST) -> int:
+	var eid: int = w.execute_build_plan(bid, origin, dir)
+	return eid
+
+
+# ---------------------------------------------------------------------------
+# Task 6.1: Data, World Gen, Core, Economy, 3-Layer, Tech A+B, Drone & FoW
+# ---------------------------------------------------------------------------
+
 func _run_data_load_tests(w: SimWorld) -> void:
 	var err: Error = w.load_data("res://data")
 	_assert(err == OK, "SimWorld.load_data('res://data') succeeds")
-	_assert(w.resources_by_id.size() == 54, "loaded exactly 54 resources (expected 54, got %d)" % w.resources_by_id.size())
-	_assert(w.biomes_by_id.size() == 6, "loaded exactly 6 biomes (expected 6, got %d)" % w.biomes_by_id.size())
-	_assert(w.buildings_by_id.size() == 81, "loaded exactly 81 building variants (expected 81, got %d)" % w.buildings_by_id.size())
-	_assert(w.recipes_by_id.size() == 40, "loaded exactly 40 recipes (expected 40, got %d)" % w.recipes_by_id.size())
-	_assert(w.tech_nodes_by_id.size() == 26, "loaded exactly 26 tech nodes (expected 26, got %d)" % w.tech_nodes_by_id.size())
+	_assert(w.resources_by_id.size() == 54, "loaded exactly 54 resources (got %d)" % w.resources_by_id.size())
+	_assert(w.biomes_by_id.size() == 6, "loaded exactly 6 biomes (got %d)" % w.biomes_by_id.size())
+	_assert(w.buildings_by_id.size() == 81, "loaded exactly 81 building variants (got %d)" % w.buildings_by_id.size())
+	_assert(w.recipes_by_id.size() == 40, "loaded exactly 40 recipes (got %d)" % w.recipes_by_id.size())
+	_assert(w.tech_nodes_by_id.size() == 26, "loaded exactly 26 tech nodes (got %d)" % w.tech_nodes_by_id.size())
 
 	var split_codes: Array[String] = ["V8", "T1", "T4", "D2", "T6", "T7", "T10"]
 	var splits_ok: bool = true
@@ -77,7 +114,6 @@ func _run_world_gen_tests(w: SimWorld) -> void:
 
 
 func _run_core_and_economy_tests(w: SimWorld) -> void:
-	# 1. Core backpressure: core_try_insert returns 0 when full
 	var cap: int = w.get_core_capacity()
 	_assert(cap >= 1000, "initial C1 Core capacity >= 1000")
 	var current_clay: int = int(w.get_core_inventory().get("clay", 0))
@@ -88,7 +124,6 @@ func _run_core_and_economy_tests(w: SimWorld) -> void:
 	var overflow: int = w.core_try_insert("clay", 10)
 	_assert(overflow == 0, "core_try_insert returns 0 when Core is full (backpressure)")
 
-	# 2. Deconstruct refund exact floor(cost * 0.70) using real buildings (T1b: 5 stone -> 3; M2: 10 wood + 10 stone -> 7 + 7)
 	w.core_try_insert("wood", 30)
 	w.core_try_insert("stone", 30)
 
@@ -102,7 +137,6 @@ func _run_core_and_economy_tests(w: SimWorld) -> void:
 	_assert(w.queue_deconstruct(wall_tile, SimWorld.Layer.LAYER_GROUND), "queued deconstruct of T1b")
 	w.step_tick()
 	var stone_after_wall: int = int(w.get_core_inventory().get("stone", 0))
-	# floor(5 * 0.70) = 3 -> net delta = -5 + 3 = -2
 	_assert(stone_after_wall == stone_before_wall - 5 + 3, "deconstruct T1b refunds exact floor(5 * 0.70) = 3 stone")
 
 	var inv_before_m2: Dictionary = w.get_core_inventory()
@@ -118,12 +152,10 @@ func _run_core_and_economy_tests(w: SimWorld) -> void:
 	w.step_tick()
 	var wood_after_m2: int = int(w.get_core_inventory().get("wood", 0))
 	var stone_after_m2: int = int(w.get_core_inventory().get("stone", 0))
-	# floor(10 * 0.70) = 7
 	_assert(wood_after_m2 == wood_before_m2 - 10 + 7 and stone_after_m2 == stone_before_m2 - 10 + 7, "deconstruct M2 refunds exact floor(cost * 0.70) = 7 wood, 7 stone")
 
 
 func _run_3_layer_and_tech_tests(w: SimWorld) -> void:
-	# Tech Tree A+B: reveal & unlock t1_power_water so V8a (L0) and D2a (L2) are unlocked
 	w.core_try_insert("brick", 30)
 	w.core_try_insert("iron_ingot", 30)
 	w.core_try_insert("copper_wire", 30)
@@ -134,7 +166,6 @@ func _run_3_layer_and_tech_tests(w: SimWorld) -> void:
 	var unlocked_ok: bool = w.unlock_tech_node("t1_power_water")
 	_assert(unlocked_ok and w.unlocked_techs.has("t1_power_water"), "unlock_tech_node('t1_power_water') succeeds via Core spend")
 
-	# Stack L0 (V8a) + L1 (V1) + L2 (D2a) on the exact same tile
 	var stack_tile: Vector2i = w.core_origin + Vector2i(6, 0)
 	var p_l0: int = w.queue_build("V8a", stack_tile, SimWorld.Direction.EAST)
 	var p_l1: int = w.queue_build("V1", stack_tile, SimWorld.Direction.NORTH)
@@ -159,7 +190,6 @@ func _run_3_layer_and_tech_tests(w: SimWorld) -> void:
 func _run_drone_and_fog_tests(w: SimWorld) -> void:
 	_assert(not PlayerDrone.CAN_ATTACK, "PlayerDrone.CAN_ATTACK == false (no weapons)")
 
-	# Manual T0 mining into Core near guaranteed stone patch
 	var mine_spot: Vector2i = w.core_origin + Vector2i(2, 2) + Vector2i(-10, -8)
 	w.drone.position = Vector2((float(mine_spot.x) + 0.5) * SimWorld.TILE_SIZE, (float(mine_spot.y) + 0.5) * SimWorld.TILE_SIZE)
 	var stone_before: int = int(w.get_core_inventory().get("stone", 0))
@@ -168,7 +198,6 @@ func _run_drone_and_fog_tests(w: SimWorld) -> void:
 	_assert(int(w.get_core_inventory().get("stone", 0)) == stone_before + 1, "PlayerDrone manually mines T0 stone into Core")
 	w.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1))
 
-	# Fog of War transitions: UNEXPLORED (0) -> VISIBLE (2) -> EXPLORED (1)
 	var far_tile: Vector2i = Vector2i(5, 5)
 	_assert(w.fog.get_state(far_tile) == FogOfWar.UNEXPLORED, "far tile starts UNEXPLORED (0)")
 	w.drone.position = Vector2(5.5 * SimWorld.TILE_SIZE, 5.5 * SimWorld.TILE_SIZE)
@@ -182,7 +211,6 @@ func _run_drone_and_fog_tests(w: SimWorld) -> void:
 	var fog_bytes: PackedByteArray = w.get_fog_grid()
 	_assert(fog_bytes.size() == 128 * 128 and fog_bytes[far_tile.y * 128 + far_tile.x] == FogOfWar.EXPLORED, "get_fog_grid() matches EXPLORED state")
 
-	# Drone respawn at C1 Core
 	w.drone.take_damage(999.0)
 	_assert(not w.drone.alive, "PlayerDrone destroyed at 0 HP")
 	for _t: int in range(320):
@@ -207,19 +235,638 @@ func _run_determinism_tests() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Modular Hooks for Task 6.2 & Final Integration Gate
+# Task 6.2: Transport Tests (Belts, Backpressure, V4, V6, V5+V11, L0 Fluids & Acid)
 # ---------------------------------------------------------------------------
 
 func _run_transport_tests(_w: SimWorld) -> void:
-	# TODO(Task 6.2): Add 3-layer fluid/belt isolation, V5 Split/Overflow/Filter, V6 Bridge, V7 Unloader, V9 Check Valve tests.
-	print("[HOOK] _run_transport_tests ready for Task 6.2")
+	print("--- Transport Tests ---")
+	var tw: SimWorld = _make_clean_world(101, Vector2i(128, 128), true, false)
+	_clear_terrain_rect(tw, tw.core_origin - Vector2i(30, 30), Vector2i(65, 65))
 
+	# 1. V1 20-tile conveyor chain -> C1 Core + backpressure stall
+	var belt_y: int = tw.core_origin.y + 1
+	var belt_start_x: int = tw.core_origin.x + 5
+	var belt_eids: Array[int] = []
+	for i: int in range(20):
+		var eid: int = _place_or_fail(tw, "V1", Vector2i(belt_start_x + i, belt_y), SimWorld.Direction.WEST)
+		belt_eids.append(eid)
+	_assert(belt_eids.size() == 20 and not belt_eids.has(-1), "placed 20-tile V1 conveyor chain into C1 Core")
+
+	var tail_eid: int = belt_eids[19]
+	var sent_count: int = 0
+	for _t: int in range(950):
+		if sent_count < 5 and not tw.belts.slots.has(tail_eid):
+			if tw.belts.try_insert_solid(tw, tail_eid, "iron_ingot", SimWorld.Direction.WEST):
+				sent_count += 1
+		tw.step_tick()
+
+	var iron_in_core: int = int(tw.get_core_inventory().get("iron_ingot", 0))
+	_assert(sent_count == 5 and iron_in_core == 5, "V1 20-tile chain delivers 5/5 iron_ingot to Core with zero loss (got %d)" % iron_in_core)
+
+	# Fill C1 Core iron_ingot to capacity -> belt MUST stall cleanly (backpressure)
+	var cap: int = tw.get_core_capacity()
+	tw.core_try_insert("iron_ingot", cap - iron_in_core)
+	_assert(int(tw.get_core_inventory().get("iron_ingot", 0)) == cap, "Core iron_ingot filled to capacity (%d)" % cap)
+
+	var ins_bp: bool = tw.belts.try_insert_solid(tw, tail_eid, "iron_ingot", SimWorld.Direction.WEST)
+	_assert(ins_bp, "inserted item onto belt while Core is full")
+	for _t: int in range(800):
+		tw.step_tick()
+	var snap_bp: Dictionary = tw.get_belt_items_snapshot()
+	_assert(int(tw.get_core_inventory().get("iron_ingot", 0)) == cap and snap_bp.size() == 1, "full Core stalls belt cleanly via backpressure without losing item")
+
+	# 2. V4 Junction: horizontal + vertical belts cross without mixing
+	var jpos: Vector2i = tw.core_origin + Vector2i(-12, -14)
+	var v4_eid: int = _place_or_fail(tw, "V4", jpos, SimWorld.Direction.EAST)
+	var h_in: int = _place_or_fail(tw, "V1", jpos + Vector2i(-1, 0), SimWorld.Direction.EAST)
+	var h_out: int = _place_or_fail(tw, "V1", jpos + Vector2i(1, 0), SimWorld.Direction.EAST)
+	var h_store: int = _place_or_fail(tw, "V2", jpos + Vector2i(2, 0), SimWorld.Direction.EAST)
+	var v_in: int = _place_or_fail(tw, "V1", jpos + Vector2i(0, -1), SimWorld.Direction.SOUTH)
+	var v_out: int = _place_or_fail(tw, "V1", jpos + Vector2i(0, 1), SimWorld.Direction.SOUTH)
+	var v_store: int = _place_or_fail(tw, "V2", jpos + Vector2i(0, 2), SimWorld.Direction.SOUTH)
+	_assert(v4_eid > 0 and h_in > 0 and h_out > 0 and h_store > 0 and v_in > 0 and v_out > 0 and v_store > 0, "built V4 Junction cross setup")
+
+	tw.belts.try_insert_solid(tw, h_in, "iron_ingot", SimWorld.Direction.EAST)
+	tw.belts.try_insert_solid(tw, v_in, "copper_ore", SimWorld.Direction.SOUTH)
+	for _t: int in range(200):
+		tw.step_tick()
+
+	var h_box: Dictionary = (tw.get_entity(h_store).get("storage", {}) as Dictionary)
+	var v_box: Dictionary = (tw.get_entity(v_store).get("storage", {}) as Dictionary)
+	_assert(int(h_box.get("iron_ingot", 0)) == 1 and int(h_box.get("copper_ore", 0)) == 0, "V4 horizontal lane delivers iron_ingot cleanly without mixing")
+	_assert(int(v_box.get("copper_ore", 0)) == 1 and int(v_box.get("iron_ingot", 0)) == 0, "V4 vertical lane delivers copper_ore cleanly without mixing")
+
+	# 3. V6 Bridge jumps <= 4 tiles over obstacles to matching V6 receiver
+	var br_pos: Vector2i = tw.core_origin + Vector2i(-20, 10)
+	var br_src: int = _place_or_fail(tw, "V6", br_pos, SimWorld.Direction.EAST)
+	_place_or_fail(tw, "T1b", br_pos + Vector2i(1, 0), SimWorld.Direction.EAST)
+	_place_or_fail(tw, "T1b", br_pos + Vector2i(2, 0), SimWorld.Direction.EAST)
+	_place_or_fail(tw, "T1b", br_pos + Vector2i(3, 0), SimWorld.Direction.EAST)
+	var br_dst: int = _place_or_fail(tw, "V6", br_pos + Vector2i(4, 0), SimWorld.Direction.EAST)
+	var br_store: int = _place_or_fail(tw, "V2", br_pos + Vector2i(5, 0), SimWorld.Direction.EAST)
+	_assert(br_src > 0 and br_dst > 0 and br_store > 0, "built V6 Bridge over 3-tile obstacle")
+
+	tw.belts.try_insert_solid(tw, br_src, "stone", SimWorld.Direction.EAST)
+	for _t: int in range(180):
+		tw.step_tick()
+	var br_box: Dictionary = tw.get_entity(br_store).get("storage", {}) as Dictionary
+	_assert(int(br_box.get("stone", 0)) == 1, "V6 Bridge jumps 3-tile obstacle and delivers stone")
+
+	# 4. V5 (split, overflow, filter) + V11 Incinerator/Vent
+	var sp_pos: Vector2i = tw.core_origin + Vector2i(12, -14)
+	var v5_eid: int = _place_or_fail(tw, "V5", sp_pos, SimWorld.Direction.EAST)
+	var sp_front_store: int = _place_or_fail(tw, "V2", sp_pos + Vector2i(1, 0), SimWorld.Direction.EAST)
+	var sp_north_store: int = _place_or_fail(tw, "V2", sp_pos + Vector2i(0, -2), SimWorld.Direction.NORTH)
+	var sp_south_store: int = _place_or_fail(tw, "V2", sp_pos + Vector2i(-1, 1), SimWorld.Direction.SOUTH)
+	tw.set_building_mode(v5_eid, "split")
+
+	var split_sent: int = 0
+	for _t: int in range(450):
+		if split_sent < 6 and not tw.belts.slots.has(v5_eid):
+			if tw.belts.try_insert_solid(tw, v5_eid, "stone", SimWorld.Direction.EAST):
+				split_sent += 1
+		tw.step_tick()
+	var f_cnt: int = int((tw.get_entity(sp_front_store).get("storage", {}) as Dictionary).get("stone", 0))
+	var n_cnt: int = int((tw.get_entity(sp_north_store).get("storage", {}) as Dictionary).get("stone", 0))
+	var s_cnt: int = int((tw.get_entity(sp_south_store).get("storage", {}) as Dictionary).get("stone", 0))
+	_assert(f_cnt == 2 and n_cnt == 2 and s_cnt == 2, "V5 split mode distributes 6 items evenly 2/2/2 (got %d/%d/%d)" % [f_cnt, n_cnt, s_cnt])
+
+	# Overflow mode: fill front V2 to 200 capacity -> overflow goes to side
+	var f_ent: Dictionary = tw.get_entity(sp_front_store)
+	var f_st: Dictionary = f_ent.get("storage", {}) as Dictionary
+	f_st["stone"] = 200
+	f_ent["storage"] = f_st
+	f_ent["storage_total"] = 200
+	tw.set_building_mode(v5_eid, "overflow")
+	tw.belts.try_insert_solid(tw, v5_eid, "stone", SimWorld.Direction.EAST)
+	for _t: int in range(80):
+		tw.step_tick()
+	var side_after_ov: int = int((tw.get_entity(sp_north_store).get("storage", {}) as Dictionary).get("stone", 0)) + int((tw.get_entity(sp_south_store).get("storage", {}) as Dictionary).get("stone", 0))
+	_assert(int(tw.get_entity(sp_front_store).get("storage_total", 0)) == 200 and side_after_ov == 5, "V5 overflow routes excess item to side when front is full")
+
+	# Filter mode: coal -> front (reset front to 0), stone -> side
+	f_ent["storage"] = {}
+	f_ent["storage_total"] = 0
+	tw.set_building_mode(v5_eid, "filter", "coal")
+	tw.belts.try_insert_solid(tw, v5_eid, "coal", SimWorld.Direction.EAST)
+	for _t: int in range(60):
+		tw.step_tick()
+	tw.belts.try_insert_solid(tw, v5_eid, "stone", SimWorld.Direction.EAST)
+	for _t: int in range(60):
+		tw.step_tick()
+	var filt_front: int = int((tw.get_entity(sp_front_store).get("storage", {}) as Dictionary).get("coal", 0))
+	var filt_side_stone: int = int((tw.get_entity(sp_north_store).get("storage", {}) as Dictionary).get("stone", 0)) + int((tw.get_entity(sp_south_store).get("storage", {}) as Dictionary).get("stone", 0))
+	_assert(filt_front == 1 and filt_side_stone == 6, "V5 filter routes 'coal' front and 'stone' to side")
+
+	# V11 Incinerator & Vent Valve clears both solids and fluids without stalling
+	var v11_pos: Vector2i = tw.core_origin + Vector2i(-20, -20)
+	var v11_eid: int = _place_or_fail(tw, "V11", v11_pos, SimWorld.Direction.EAST)
+	var v11_belt: int = _place_or_fail(tw, "V1", v11_pos + Vector2i(-1, 0), SimWorld.Direction.EAST)
+	var v11_pipe: int = _place_or_fail(tw, "V8b", v11_pos + Vector2i(-1, 0), SimWorld.Direction.EAST)
+	_assert(v11_eid > 0 and v11_belt > 0 and v11_pipe > 0, "V11 accepts L1 belt and L0 pipe")
+	tw.belts.try_insert_solid(tw, v11_belt, "stone", SimWorld.Direction.EAST)
+	tw.fluids.try_insert_fluid(tw, v11_pipe, "water", 10.0, SimWorld.Direction.EAST)
+	for _t: int in range(90):
+		tw.step_tick()
+	_assert(not tw.belts.slots.has(v11_belt) and float(tw.fluids.get_fluid_state(v11_pipe).get("amount", 0.0)) < 0.1, "V11 clears solid and fluid overflow without stalling")
+
+	# 5. L0 Fluid pipes (V8b) under L1 belts, single-fluid lock, and V8a ACID_DAMAGE warning
+	var fpos: Vector2i = tw.core_origin + Vector2i(10, 12)
+	var p0: int = _place_or_fail(tw, "V8b", fpos, SimWorld.Direction.EAST)
+	var p1: int = _place_or_fail(tw, "V8b", fpos + Vector2i(1, 0), SimWorld.Direction.EAST)
+	var p2: int = _place_or_fail(tw, "V8b", fpos + Vector2i(2, 0), SimWorld.Direction.EAST)
+	var b_over_0: int = _place_or_fail(tw, "V1", fpos, SimWorld.Direction.NORTH)
+	var b_over_1: int = _place_or_fail(tw, "V1", fpos + Vector2i(1, 0), SimWorld.Direction.NORTH)
+	var tank_eid: int = _place_or_fail(tw, "V10", fpos + Vector2i(3, 0), SimWorld.Direction.EAST)
+	_assert(p0 > 0 and p1 > 0 and p2 > 0 and b_over_0 > 0 and b_over_1 > 0 and tank_eid > 0, "L0 V8b glass pipes run under L1 V1 belts into V10 tank")
+
+	var w_ins: float = tw.fluids.try_insert_fluid(tw, p0, "water", 15.0, SimWorld.Direction.EAST)
+	var acid_mix: float = tw.fluids.try_insert_fluid(tw, p0, "acid", 5.0, SimWorld.Direction.EAST)
+	_assert(w_ins > 0.0 and acid_mix == 0.0, "V8b enforces single-fluid lock (water accepted, acid mix rejected)")
+	for _t: int in range(90):
+		tw.step_tick()
+	var tank_state: Dictionary = tw.fluids.get_fluid_state(tank_eid)
+	_assert(str(tank_state.get("fluid_id", "")) == "water" and float(tank_state.get("amount", 0.0)) > 5.0, "V8b delivers water under L1 belts into V10 tank")
+
+	var v8a_eid: int = _place_or_fail(tw, "V8a", fpos + Vector2i(0, 4), SimWorld.Direction.EAST)
+	var v8a_acid_ret: float = tw.fluids.try_insert_fluid(tw, v8a_eid, "acid", 5.0, SimWorld.Direction.EAST)
+	var v8a_warns: Array[String] = tw.get_building_warnings(v8a_eid)
+	_assert(v8a_acid_ret == 0.0 and v8a_warns.has("ACID_DAMAGE"), "V8a ceramic pipe rejects acid and emits ACID_DAMAGE warning")
+
+
+# ---------------------------------------------------------------------------
+# Task 6.2: Production, Power & Save/Load Tests (QA-S01, QA-S02, Chains, SaveLoad)
+# ---------------------------------------------------------------------------
 
 func _run_production_tests(_w: SimWorld) -> void:
-	# TODO(Task 6.2): Add Zero-Softlock Desert (K6->D1), D4 Diode brownout isolation, M8 3-output backpressure + V11 vent tests.
-	print("[HOOK] _run_production_tests ready for Task 6.2")
+	print("--- Production, Power & Save/Load Tests ---")
 
+	# 1. Zero-Softlock Desert (QA-S01): K6 on dry ground -> V8a -> D1 (+90 kW, zero starter power)
+	var dw: SimWorld = _make_clean_world(202, Vector2i(128, 128), true, false)
+	var desert_origin: Vector2i = dw.core_origin + Vector2i(-25, -25)
+	_clear_terrain_rect(dw, desert_origin - Vector2i(2, 2), Vector2i(16, 12))
+
+	var k6_eid: int = _place_or_fail(dw, "K6", desert_origin, SimWorld.Direction.EAST)
+	var pipe_a: int = _place_or_fail(dw, "V8a", desert_origin + Vector2i(2, 0), SimWorld.Direction.EAST)
+	var pipe_b: int = _place_or_fail(dw, "V8a", desert_origin + Vector2i(3, 0), SimWorld.Direction.EAST)
+	var d1_eid: int = _place_or_fail(dw, "D1", desert_origin + Vector2i(4, 0), SimWorld.Direction.EAST)
+	_assert(k6_eid > 0 and pipe_a > 0 and pipe_b > 0 and d1_eid > 0, "QA-S01 built K6 -> V8a -> D1 on dry desert ground")
+
+	(dw.get_entity(k6_eid)["input_buffer"] as Dictionary)["wood"] = 10
+	(dw.get_entity(d1_eid)["input_buffer"] as Dictionary)["wood"] = 10
+	for _t: int in range(180):
+		dw.step_tick()
+
+	var psum_desert: Dictionary = dw.get_power_summary()
+	_assert(not dw.get_building_warnings(k6_eid).has("NO_POWER"), "K6 operates without NO_POWER warning")
+	_assert(float(psum_desert.get("supply_kw", 0.0)) >= 90.0, "QA-S01 Zero-Softlock Desert: K6->D1 produces >= 90 kW with zero starter power (got %.1f)" % float(psum_desert.get("supply_kw", 0.0)))
+
+	# Verify K6 rate = 35% of K3 rate
+	var k3_def: Dictionary = dw.buildings_by_id.get("K3", {}) as Dictionary
+	var k6_def: Dictionary = dw.buildings_by_id.get("K6", {}) as Dictionary
+	var k3_rate: float = float(k3_def.get("fluid_rate_per_s", 12.0))
+	var k6_rate: float = float(k6_def.get("fluid_rate_per_s", 4.2))
+	_assert(absf((k6_rate / k3_rate) - 0.35) < 0.001, "K6 fluid_rate_per_s is exact 35%% of K3 (%.2f / %.2f)" % [k6_rate, k3_rate])
+
+	# 2. Production Chain (M1, M3, M4, M8 + OUTPUT_FULL)
+	var pw: SimWorld = _make_clean_world(303, Vector2i(128, 128), true, false)
+	var prod_origin: Vector2i = pw.core_origin + Vector2i(10, -10)
+	_clear_terrain_rect(pw, prod_origin - Vector2i(2, 2), Vector2i(24, 20))
+
+	# Power supply for crafters: D7 x1 (+550 kW) + D2b pole
+	var d7_eid: int = _place_or_fail(pw, "D7", prod_origin, SimWorld.Direction.EAST)
+	var pole_p: int = _place_or_fail(pw, "D2b", prod_origin + Vector2i(5, 0), SimWorld.Direction.EAST)
+	var d7_in: Dictionary = pw.get_entity(d7_eid)["input_buffer"] as Dictionary
+	d7_in["water"] = 30.0
+	d7_in["liquid_fuel"] = 30.0
+
+	var m1_eid: int = _place_or_fail(pw, "M1", prod_origin + Vector2i(4, 3), SimWorld.Direction.EAST)
+	pw.set_building_recipe(m1_eid, "m1_iron_ingot")
+	(pw.get_entity(m1_eid)["input_buffer"] as Dictionary)["iron_ore"] = 4
+	(pw.get_entity(m1_eid)["input_buffer"] as Dictionary)["wood"] = 4
+
+	var m3_eid: int = _place_or_fail(pw, "M3", prod_origin + Vector2i(7, 3), SimWorld.Direction.EAST)
+	pw.set_building_recipe(m3_eid, "m3_steel")
+	(pw.get_entity(m3_eid)["input_buffer"] as Dictionary)["iron_ingot"] = 4
+	(pw.get_entity(m3_eid)["input_buffer"] as Dictionary)["coal"] = 4
+
+	var m4_eid: int = _place_or_fail(pw, "M4", prod_origin + Vector2i(10, 3), SimWorld.Direction.EAST)
+	var m4_in: Dictionary = pw.get_entity(m4_eid)["input_buffer"] as Dictionary
+	m4_in["cement"] = 4
+	m4_in["sand"] = 4
+	m4_in["gravel"] = 4
+	m4_in["water"] = 10.0
+
+	var m8_eid: int = _place_or_fail(pw, "M8", prod_origin + Vector2i(4, 7), SimWorld.Direction.EAST)
+	var m8_in: Dictionary = pw.get_entity(m8_eid)["input_buffer"] as Dictionary
+	m8_in["crude_oil"] = 20.0
+	m8_in["water"] = 10.0
+
+	_assert(d7_eid > 0 and pole_p > 0 and m1_eid > 0 and m3_eid > 0 and m4_eid > 0 and m8_eid > 0, "built M1, M3, M4, M8 powered by D7")
+
+	for _t: int in range(240):
+		pw.step_tick()
+
+	var m1_out: Dictionary = pw.get_entity(m1_eid).get("output_buffer", {}) as Dictionary
+	var m3_out: Dictionary = pw.get_entity(m3_eid).get("output_buffer", {}) as Dictionary
+	var m4_out: Dictionary = pw.get_entity(m4_eid).get("output_buffer", {}) as Dictionary
+	var m8_out: Dictionary = pw.get_entity(m8_eid).get("output_buffer", {}) as Dictionary
+	_assert(int(m1_out.get("iron_ingot", 0)) >= 1, "M1 crafts iron_ingot")
+	_assert(int(m3_out.get("steel", 0)) >= 1, "M3 crafts steel")
+	_assert(int(m4_out.get("concrete", 0)) >= 2, "M4 crafts concrete")
+	_assert(float(m8_out.get("liquid_fuel", 0.0)) > 0.0 and float(m8_out.get("lubricant", 0.0)) > 0.0 and int(m8_out.get("plastic", 0)) >= 2, "M8 produces all 3 fractions (liquid_fuel, lubricant, plastic)")
+
+	# Fill plastic output to max -> M8 MUST emit OUTPUT_FULL
+	m8_out["plastic"] = SimCrafters.MAX_SOLID_OUT_BUFFER
+	pw.get_entity(m8_eid)["output_buffer"] = m8_out
+	for _t: int in range(10):
+		pw.step_tick()
+	_assert(pw.get_building_warnings(m8_eid).has("OUTPUT_FULL"), "M8 sets OUTPUT_FULL warning when one output fraction stalls")
+
+	# 3. Anti-Death-Spiral Power (QA-S02): Upstream (D1 + K4) -> D4 (diode) -> Overloaded Factory (M13 + M15)
+	var ew: SimWorld = _make_clean_world(404, Vector2i(128, 128), true, false)
+	var base_p: Vector2i = Vector2i(20, 20)
+	_clear_terrain_rect(ew, base_p - Vector2i(4, 4), Vector2i(26, 16))
+	ew.grid.set_deposit(base_p + Vector2i(0, 3), "iron_ore")
+
+	var up_d1: int = _place_or_fail(ew, "D1", base_p, SimWorld.Direction.EAST)          # +90 kW
+	var up_k4: int = _place_or_fail(ew, "K4", base_p + Vector2i(0, 3), SimWorld.Direction.EAST) # -25 kW
+	var up_pole: int = _place_or_fail(ew, "D2a", base_p + Vector2i(2, 1), SimWorld.Direction.EAST) # center (22.5, 21.5)
+	var d4_eid: int = _place_or_fail(ew, "D4", base_p + Vector2i(6, 1), SimWorld.Direction.EAST)   # center (26.5, 21.5)
+	ew.set_building_mode(d4_eid, "diode")
+	var dn_pole: int = _place_or_fail(ew, "D2a", base_p + Vector2i(11, 1), SimWorld.Direction.EAST) # center (31.5, 21.5), dist from up_pole = 9.0 > 8.0, dist to D4 = 5.0 <= 7.5
+	var dn_m13: int = _place_or_fail(ew, "M13", base_p + Vector2i(12, 0), SimWorld.Direction.EAST) # -160 kW
+	var dn_m15: int = _place_or_fail(ew, "M15", base_p + Vector2i(12, 4), SimWorld.Direction.EAST) # -180 kW
+
+	(ew.get_entity(up_d1)["input_buffer"] as Dictionary)["water"] = 30.0
+	(ew.get_entity(up_d1)["input_buffer"] as Dictionary)["coal"] = 20.0
+	(ew.get_entity(dn_m13)["input_buffer"] as Dictionary)["coolant"] = 20.0
+	(ew.get_entity(dn_m15)["input_buffer"] as Dictionary)["coolant"] = 20.0
+
+	_assert(up_d1 > 0 and up_k4 > 0 and up_pole > 0 and d4_eid > 0 and dn_pole > 0 and dn_m13 > 0 and dn_m15 > 0, "QA-S02 built D4 diode separating upstream from >300% overloaded downstream")
+	for _t: int in range(30):
+		ew.step_tick()
+
+	var up_eff: float = ew.get_entity_power_efficiency(up_k4)
+	var dn_eff: float = ew.get_entity_power_efficiency(dn_m13)
+	_assert(up_eff >= 0.99, "QA-S02 upstream K4 maintains 1.0 efficiency despite downstream overload (got %.2f)" % up_eff)
+	_assert(dn_eff > 0.0 and dn_eff < 0.5, "QA-S02 downstream M13 browns out cleanly (got %.2f)" % dn_eff)
+
+	# 4. Save/Load Round-Trip with CombatSystem
+	var sw: SimWorld = _make_clean_world(505, Vector2i(128, 128), false, true)
+	sw.core_try_insert("brick", 40)
+	sw.core_try_insert("iron_ingot", 40)
+	sw.core_try_insert("copper_wire", 40)
+	sw.core_try_insert("gravel", 10)
+	sw.unlock_tech_node("t1_power_water")
+	var road_tile: Vector2i = sw.core_origin + Vector2i(-3, 0)
+	_clear_terrain_rect(sw, road_tile, Vector2i(2, 2))
+	_assert(sw.place_gravel_road(road_tile), "placed gravel road before save")
+	_place_or_fail(sw, "T1b", sw.core_origin + Vector2i(7, 0), SimWorld.Direction.EAST)
+	(sw.combat_system as CombatSystem).call_next_wave_early()
+	for _t: int in range(10):
+		sw.step_tick()
+
+	var save_path: String = "user://qa_test_save.json"
+	var save_err: Error = sw.save_game(save_path)
+	_assert(save_err == OK, "SimWorld.save_game succeeds")
+
+	var lw: SimWorld = SimWorld.new()
+	lw.load_data("res://data")
+	var lcs: CombatSystem = CombatSystem.new()
+	lcs.load_data("res://data")
+	lw.combat_system = lcs
+	var load_err: Error = lw.load_game(save_path)
+	_assert(load_err == OK, "SimWorld.load_game succeeds")
+	_assert(lw.entities.size() == sw.entities.size(), "Save/Load preserves entity count (%d == %d)" % [lw.entities.size(), sw.entities.size()])
+	_assert(lw.get_core_inventory() == sw.get_core_inventory(), "Save/Load preserves Core inventory 100%")
+	_assert(lw.unlocked_techs.size() == sw.unlocked_techs.size() and lw.unlocked_techs.has("t1_power_water"), "Save/Load preserves unlocked tech tree")
+	_assert(lw.grid.is_gravel_road(road_tile), "Save/Load preserves gravel road tiles")
+	_assert(int(lcs.get_combat_snapshot()["wave_index"]) == int((sw.combat_system as CombatSystem).get_combat_snapshot()["wave_index"]), "Save/Load preserves CombatSystem wave_index")
+
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+
+# ---------------------------------------------------------------------------
+# Task 6.2 & 6.3: Combat, Flow-Field, Robots, RTS, Live Scene & QA-P01 Perf
+# ---------------------------------------------------------------------------
 
 func _run_combat_tests(_w: SimWorld) -> void:
-	# TODO(Task 6.2): Add M1 5-wave CombatSystem simulation, T3 door, W1-W4 turret ammo/water, RTS unit selection/commands, Core defeat tests.
-	print("[HOOK] _run_combat_tests ready for Task 6.2")
+	print("--- Combat, RTS, UI Scene & Performance Tests ---")
+
+	# 1. Flow-Field U-shaped wall routing + sealed wall attacks weakest wall
+	var fw: SimWorld = _make_clean_world(606, Vector2i(128, 128), true, true)
+	var fcs: CombatSystem = fw.combat_system as CombatSystem
+	_clear_terrain_rect(fw, fw.core_origin - Vector2i(12, 12), Vector2i(30, 30))
+
+	# U-shaped T1b wall on East of Core
+	var wall_x: int = fw.core_origin.x + 8
+	for wy: int in range(fw.core_origin.y - 2, fw.core_origin.y + 7):
+		_place_or_fail(fw, "T1b", Vector2i(wall_x, wy), SimWorld.Direction.EAST)
+	for wx: int in range(fw.core_origin.x + 6, wall_x):
+		_place_or_fail(fw, "T1b", Vector2i(wx, fw.core_origin.y - 2), SimWorld.Direction.EAST)
+		_place_or_fail(fw, "T1b", Vector2i(wx, fw.core_origin.y + 6), SimWorld.Direction.EAST)
+
+	var e_u_spawn: Vector2 = Vector2(float(wall_x + 2) + 0.5, float(fw.core_origin.y + 2) + 0.5) * SimWorld.TILE_SIZE
+	var e_u_uid: int = fcs.enemy_manager.spawn_enemy(fw, "swarmer_ground", e_u_spawn)
+	_assert(e_u_uid > 0, "spawned swarmer_ground outside U-shaped wall")
+	for _t: int in range(150):
+		fw.step_tick()
+	var u_enemy_pos: Vector2 = e_u_spawn
+	for e_dict: Dictionary in fcs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == e_u_uid:
+			u_enemy_pos = e_dict["position"] as Vector2
+			break
+	# Swarmer should detour around top/bottom opening (|dy| > 2.5 tiles from spawn y)
+	_assert(absf(u_enemy_pos.y - e_u_spawn.y) > 2.5 * SimWorld.TILE_SIZE, "Flow-field routes ground enemy around U-shaped wall opening")
+
+	# Sealed ring around Core with 1 weak T1a wall on east side -> enemy targets weakest wall
+	var sw_w: SimWorld = _make_clean_world(607, Vector2i(128, 128), true, true)
+	var scs: CombatSystem = sw_w.combat_system as CombatSystem
+	_clear_terrain_rect(sw_w, sw_w.core_origin - Vector2i(4, 4), Vector2i(14, 14))
+	var rx0: int = sw_w.core_origin.x - 1
+	var ry0: int = sw_w.core_origin.y - 1
+	var rx1: int = sw_w.core_origin.x + 5
+	var ry1: int = sw_w.core_origin.y + 5
+	var weak_eid: int = -1
+	for y: int in range(ry0, ry1 + 1):
+		for x: int in range(rx0, rx1 + 1):
+			if x == rx0 or x == rx1 or y == ry0 or y == ry1:
+				var bid_w: String = "T1a" if (x == rx1 and y == sw_w.core_origin.y + 2) else "T6a"
+				var weid: int = _place_or_fail(sw_w, bid_w, Vector2i(x, y), SimWorld.Direction.EAST)
+				if bid_w == "T1a":
+					weak_eid = weid
+	var weak_hp_before: float = float(sw_w.get_entity(weak_eid).get("hp", 180.0))
+	scs.enemy_manager.spawn_enemy(sw_w, "bruiser_ground", Vector2(float(rx1 + 2) + 0.5, float(sw_w.core_origin.y + 2) + 0.5) * SimWorld.TILE_SIZE)
+	for _t: int in range(240):
+		sw_w.step_tick()
+	var weak_broken_or_damaged: bool = (not sw_w.entities.has(weak_eid)) or float(sw_w.get_entity(weak_eid).get("hp", 0.0)) < weak_hp_before
+	_assert(weak_broken_or_damaged, "sealed perimeter causes ground enemy to attack weakest wall (T1a)")
+
+	# 2. Defenses & Turrets: T3, T4a, T4b, T5, W1, W4, W2
+	var cw: SimWorld = _make_clean_world(707, Vector2i(128, 128), true, true)
+	var ccs: CombatSystem = cw.combat_system as CombatSystem
+	var area: Vector2i = cw.core_origin + Vector2i(12, -12)
+	_clear_terrain_rect(cw, area - Vector2i(4, 4), Vector2i(24, 24))
+
+	# T3 Gate blocks enemy, passes friendly Layer 1 robot
+	var gate_tile: Vector2i = area
+	_place_or_fail(cw, "T3", gate_tile, SimWorld.Direction.EAST)
+	_assert(not ccs.defense_blocks.is_passable_by_enemy("T3") and ccs.defense_blocks.is_passable_by_friendly_ground("T3"), "T3 gate blocks enemies and permits friendly ground units")
+	var bot_uid: int = ccs.robot_manager.spawn_unit(cw, "bot_gunner", Vector2(float(gate_tile.x - 1) + 0.5, float(gate_tile.y) + 0.5) * SimWorld.TILE_SIZE, ccs.robot_stations)
+	var gate_dest: Vector2 = Vector2(float(gate_tile.x + 1) + 0.5, float(gate_tile.y) + 0.5) * SimWorld.TILE_SIZE
+	ccs.issue_rts_command([bot_uid], "move", gate_dest)
+	for _t: int in range(90):
+		cw.step_tick()
+	var bot_pos: Vector2 = (ccs.robot_manager.units[bot_uid] as Dictionary)["position"] as Vector2
+	_assert(bot_pos.x > float(gate_tile.x) * SimWorld.TILE_SIZE, "friendly Layer 1 robot walks through T3 gate")
+
+	# T4a Slow Trap & T4b Landmine
+	var trap_tile: Vector2i = area + Vector2i(4, 0)
+	_place_or_fail(cw, "T4a", trap_tile, SimWorld.Direction.EAST)
+	var slow_uid: int = ccs.enemy_manager.spawn_enemy(cw, "swarmer_ground", Vector2(float(trap_tile.x) + 0.5, float(trap_tile.y) + 0.5) * SimWorld.TILE_SIZE)
+	cw.step_tick()
+	var slow_found: bool = false
+	for e_dict: Dictionary in ccs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == slow_uid:
+			slow_found = float(e_dict.get("slow_timer", 0.0)) > 0.0 and float(e_dict.get("slow_factor", 0.0)) > 0.0
+			break
+	_assert(slow_found, "T4a resin trap applies slow debuff to ground enemy")
+
+	var mine_tile: Vector2i = area + Vector2i(8, 0)
+	var mine_eid: int = _place_or_fail(cw, "T4b", mine_tile, SimWorld.Direction.EAST)
+	ccs.enemy_manager.spawn_enemy(cw, "swarmer_ground", Vector2(float(mine_tile.x) + 0.5, float(mine_tile.y) + 0.5) * SimWorld.TILE_SIZE)
+	cw.step_tick()
+	_assert(not cw.entities.has(mine_eid), "T4b landmine detonates and destroys itself on enemy contact")
+
+	# T5 Radar powered -> extends FoW & sets has_radar == true
+	var d5_rad: int = _place_or_fail(cw, "D5", area + Vector2i(0, 5), SimWorld.Direction.EAST)
+	var pole_rad: int = _place_or_fail(cw, "D2a", area + Vector2i(2, 5), SimWorld.Direction.EAST)
+	var t5_eid: int = _place_or_fail(cw, "T5", area + Vector2i(3, 5), SimWorld.Direction.EAST)
+	cw.step_tick()
+	cw.step_tick()
+	_assert(d5_rad > 0 and pole_rad > 0 and t5_eid > 0 and bool(ccs.get_combat_snapshot().get("has_radar", false)), "powered T5 Radar sets combat_snapshot.has_radar == true")
+	_assert(cw.fog.get_state(area + Vector2i(24, 5)) == FogOfWar.VISIBLE, "T5 Radar reveals Fog of War out to 28 tiles")
+
+	# W1 (no power, stone ammo) + W2 Relay + W4 AA (air-only)
+	ccs.enemy_manager.reset()
+	var w1_pos: Vector2i = area + Vector2i(14, 10)
+	var w1_eid: int = _place_or_fail(cw, "W1", w1_pos, SimWorld.Direction.EAST)
+	var w2_eid: int = _place_or_fail(cw, "W2", w1_pos + Vector2i(-1, 0), SimWorld.Direction.EAST)
+	(cw.get_entity(w2_eid)["input_buffer"] as Dictionary)["stone"] = 5
+	for _t: int in range(30):
+		cw.step_tick()
+	var w1_ammo_after_relay: int = int((cw.get_entity(w1_eid).get("input_buffer", {}) as Dictionary).get("stone", 0))
+	_assert(w1_ammo_after_relay >= 3, "W2 AmmoRelay transfers stone ammo to adjacent W1 turret")
+
+	var ground_target: int = ccs.enemy_manager.spawn_enemy(cw, "swarmer_ground", Vector2(float(w1_pos.x + 3) + 0.5, float(w1_pos.y) + 0.5) * SimWorld.TILE_SIZE)
+	for _t: int in range(60):
+		cw.step_tick()
+	var w1_killed_or_hit: bool = true
+	for e_dict: Dictionary in ccs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == ground_target:
+			w1_killed_or_hit = float(e_dict["hp"]) < float(e_dict["max_hp"])
+			break
+	_assert(w1_killed_or_hit, "W1 turret fires stone ammo without power and damages ground enemy")
+
+	# W4 AA must ignore Layer 1 ground and shoot ONLY Layer 2 air
+	cw.destroy_entity(w1_eid)
+	cw.destroy_entity(w2_eid)
+	ccs.projectile_manager.reset()
+	ccs.enemy_manager.reset()
+	var w4_pos: Vector2i = area + Vector2i(14, 14)
+	var w4_eid: int = _place_or_fail(cw, "W4", w4_pos, SimWorld.Direction.EAST)
+	(cw.get_entity(w4_eid)["input_buffer"] as Dictionary)["lead_ingot"] = 10
+	var g_ignore_uid: int = ccs.enemy_manager.spawn_enemy(cw, "bruiser_ground", Vector2(float(w4_pos.x + 4) + 0.5, float(w4_pos.y) + 0.5) * SimWorld.TILE_SIZE)
+	var air_target_uid: int = ccs.enemy_manager.spawn_enemy(cw, "flier_scout", Vector2(float(w4_pos.x + 4) + 0.5, float(w4_pos.y + 1) + 0.5) * SimWorld.TILE_SIZE)
+	for _t: int in range(90):
+		cw.step_tick()
+	var g_unhurt_by_w4: bool = false
+	for e_dict: Dictionary in ccs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == g_ignore_uid:
+			g_unhurt_by_w4 = is_equal_approx(float(e_dict["hp"]), float(e_dict["max_hp"]))
+			break
+	var air_hit_by_w4: bool = true
+	for e_dict: Dictionary in ccs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == air_target_uid:
+			air_hit_by_w4 = float(e_dict["hp"]) < float(e_dict["max_hp"])
+			break
+	_assert(g_unhurt_by_w4 and air_hit_by_w4, "W4 Flak AA ignores Layer 1 ground enemy and damages/kills Layer 2 flier_scout")
+
+	# 3. R1/R2 Spawning, Repair & RTS Commands
+	var rw: SimWorld = _make_clean_world(808, Vector2i(128, 128), true, true)
+	var rcs: CombatSystem = rw.combat_system as CombatSystem
+	var r_origin: Vector2i = rw.core_origin + Vector2i(-14, 12)
+	_clear_terrain_rect(rw, r_origin - Vector2i(2, 2), Vector2i(16, 12))
+
+	var r_d7: int = _place_or_fail(rw, "D7", r_origin, SimWorld.Direction.EAST)
+	(rw.get_entity(r_d7)["input_buffer"] as Dictionary)["water"] = 120.0
+	(rw.get_entity(r_d7)["input_buffer"] as Dictionary)["liquid_fuel"] = 120.0
+	_place_or_fail(rw, "D2b", r_origin + Vector2i(4, 0), SimWorld.Direction.EAST)
+	var r2_eid: int = _place_or_fail(rw, "R2", r_origin + Vector2i(6, 0), SimWorld.Direction.EAST)
+	var r1_eid: int = _place_or_fail(rw, "R1", r_origin + Vector2i(6, 3), SimWorld.Direction.EAST)
+	rw.core_try_insert("iron_ingot", 100)
+	rw.core_try_insert("bronze", 100)
+	rw.core_try_insert("copper_wire", 100)
+	rw.core_try_insert("battery", 20)
+
+	_assert(r2_eid > 0 and r1_eid > 0 and int(rcs.get_unit_cap_summary()["cap"]) == 10, "R2 adds +6 unit cap (base 4 + 6 = 10)")
+	for _t: int in range(820):
+		rw.step_tick()
+
+	var u_count: int = int(rcs.get_unit_cap_summary()["count"])
+	_assert(u_count >= 2, "R1 factory produces drone_miner and drone_builder (count=%d)" % u_count)
+
+	# Verify drone_builder repairs damaged building (spawn or locate drone_builder)
+	var test_wall: int = _place_or_fail(rw, "T1b", r_origin + Vector2i(9, 3), SimWorld.Direction.EAST)
+	rw.get_entity(test_wall)["hp"] = 100.0
+	var has_builder: bool = false
+	for u_var: Variant in rcs.units.values():
+		if str((u_var as Dictionary).get("unit_id_str", "")) == "drone_builder":
+			has_builder = true
+			break
+	if not has_builder:
+		rcs.robot_manager.spawn_unit(rw, "drone_builder", Vector2(float(r_origin.x + 8) + 0.5, float(r_origin.y + 3) + 0.5) * SimWorld.TILE_SIZE, rcs.robot_stations)
+	for _t: int in range(240):
+		rw.step_tick()
+	_assert(float(rw.get_entity(test_wall).get("hp", 0.0)) > 100.0, "drone_builder repairs damaged friendly building")
+
+	# Verify R2 repairs damaged robot + RTS selection & commands (move, attack_move, hold)
+	var r2_nearby_ground: Vector2 = Vector2(float(r_origin.x + 8) + 0.5, float(r_origin.y + 1) + 0.5) * SimWorld.TILE_SIZE
+	var g_bot: int = rcs.robot_manager.spawn_unit(rw, "bot_gunner", r2_nearby_ground, rcs.robot_stations)
+	(rcs.units[g_bot] as Dictionary)["hp"] = 120.0
+	for _t: int in range(60):
+		rw.step_tick()
+	_assert(float((rcs.units[g_bot] as Dictionary).get("hp", 0.0)) > 120.0, "R2 hub repairs nearby damaged friendly robot")
+
+	var b_pos: Vector2 = (rcs.units[g_bot] as Dictionary)["position"] as Vector2
+	var sel_ids: Array[int] = rcs.select_units_in_rect(Rect2(b_pos - Vector2(32, 32), Vector2(64, 64)))
+	_assert(sel_ids.has(g_bot), "select_units_in_rect selects friendly robot")
+	var move_tgt: Vector2 = b_pos + Vector2(128, 0)
+	rcs.issue_rts_command([g_bot], "move", move_tgt)
+	_assert(str((rcs.units[g_bot] as Dictionary).get("cmd_type", "")) == "move", "issue_rts_command('move') updates unit order")
+	for _t: int in range(40):
+		rw.step_tick()
+	_assert(((rcs.units[g_bot] as Dictionary)["position"] as Vector2).x > b_pos.x + 16.0, "RTS move command advances unit toward target")
+
+	rcs.issue_rts_command([g_bot], "attack_move", move_tgt + Vector2(64, 0))
+	_assert(str((rcs.units[g_bot] as Dictionary).get("cmd_type", "")) == "attack_move", "issue_rts_command('attack_move') updates unit order")
+	# Verify bot_gunner actively engages and damages enemy on attack_move
+	var rts_enemy_uid: int = rcs.enemy_manager.spawn_enemy(rw, "swarmer_ground", (rcs.units[g_bot] as Dictionary)["position"] as Vector2 + Vector2(48, 0))
+	for _t: int in range(60):
+		rw.step_tick()
+	var rts_enemy_hit: bool = true
+	for e_dict: Dictionary in rcs.enemy_manager.enemies:
+		if int(e_dict["uid"]) == rts_enemy_uid:
+			rts_enemy_hit = float(e_dict["hp"]) < float(e_dict["max_hp"])
+			break
+	_assert(rts_enemy_hit, "bot_gunner engages and damages nearby enemy via RobotManager")
+	rcs.issue_rts_command([g_bot], "hold", move_tgt)
+	_assert(str((rcs.units[g_bot] as Dictionary).get("cmd_type", "")) == "hold", "issue_rts_command('hold') updates unit order")
+
+	# 4. VICTORY and DEFEAT game_over state transitions
+	var vw: SimWorld = _make_clean_world(909, Vector2i(128, 128), true, true)
+	var vcs: CombatSystem = vw.combat_system as CombatSystem
+	var v_results: Array[String] = []
+	vw.game_over.connect(func(res: String, _reason: String) -> void: v_results.append(res))
+	vcs.set_campaign_max_wave(1)
+	vcs.call_next_wave_early()
+	for _t: int in range(900):
+		vw.step_tick()
+		if not vcs.wave_manager.is_spawning and vcs.enemy_manager.get_active_count() > 0:
+			for e_dict: Dictionary in vcs.enemy_manager.enemies:
+				e_dict["hp"] = 0.0
+		if vcs.game_result != "PLAYING":
+			break
+	_assert(vcs.get_combat_snapshot().get("game_result", "") == "VICTORY" and v_results.has("VICTORY"), "clearing campaign waves triggers VICTORY and emits game_over('VICTORY')")
+
+	var dw2: SimWorld = _make_clean_world(910, Vector2i(128, 128), true, true)
+	var dcs2: CombatSystem = dw2.combat_system as CombatSystem
+	var d_results: Array[String] = []
+	dw2.game_over.connect(func(res: String, _reason: String) -> void: d_results.append(res))
+	dcs2.damage_entity(dw2, dw2.core_entity_id, 99999.0, 999.0)
+	dw2.step_tick()
+	_assert(dcs2.get_combat_snapshot().get("game_result", "") == "DEFEAT" and d_results.has("DEFEAT"), "destroying C1 Core triggers DEFEAT and emits game_over('DEFEAT')")
+
+	# 5. Live Frontend Scene Instantiation (src/ui/main.tscn)
+	var packed_scene: PackedScene = load("res://src/ui/main.tscn") as PackedScene
+	_assert(packed_scene != null, "loaded res://src/ui/main.tscn cleanly")
+	if packed_scene != null:
+		var main_node: MainGame = packed_scene.instantiate() as MainGame
+		_assert(main_node != null, "instantiated MainGame scene")
+		if main_node != null:
+			get_root().add_child(main_node)
+			main_node._ready()
+			var subsystems_ok: bool = (
+				main_node.camera != null
+				and main_node.renderer != null
+				and main_node.overlay != null
+				and main_node.audio != null
+				and main_node.hud != null
+				and main_node.build_bar != null
+				and main_node.tech_tree != null
+				and main_node.inspector != null
+				and main_node.input_ctrl != null
+			)
+			_assert(subsystems_ok, "MainGame instantiated all 9 render/UI/audio/input subsystems with 0 nulls")
+			main_node.start_new_game(false, 42)
+			_assert(main_node.world != null and main_node.combat != null, "MainGame.start_new_game(false, 42) initialized SimWorld & CombatSystem")
+			for _f: int in range(5):
+				main_node._process(SimWorld.SIM_DT)
+			_assert(main_node.world.tick_count >= 4, "MainGame._process advances SimWorld ticks cleanly")
+
+			# QA-B03: Verify MainGame Save/Continue handles Error.OK == 0 properly
+			var had_existing_save: bool = FileAccess.file_exists(MainGame.SAVE_PATH)
+			var backup_bytes: PackedByteArray = FileAccess.get_file_as_bytes(MainGame.SAVE_PATH) if had_existing_save else PackedByteArray()
+			var saved_tick: int = main_node.world.tick_count
+			main_node.save_current_game()
+			var save_exists: bool = FileAccess.file_exists(MainGame.SAVE_PATH)
+			_assert(save_exists, "QA-B03 MainGame.save_current_game() writes save file on Error.OK")
+			# Corrupt/advance current world to prove continue_saved_game actually reloads
+			main_node.start_new_game(false, 1234)
+			main_node.continue_saved_game()
+			_assert(
+				main_node.world != null and main_node.world.seed_val == 42 and main_node.world.tick_count == saved_tick,
+				"QA-B03 MainGame.continue_saved_game() reloads saved seed=42 and tick=%d on Error.OK" % saved_tick
+			)
+			if had_existing_save:
+				var restore_f: FileAccess = FileAccess.open(MainGame.SAVE_PATH, FileAccess.WRITE)
+				if restore_f != null:
+					restore_f.store_buffer(backup_bytes)
+					restore_f.close()
+			elif FileAccess.file_exists(MainGame.SAVE_PATH):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(MainGame.SAVE_PATH))
+
+			get_root().remove_child(main_node)
+			main_node.free()
+
+	# 6. Performance Benchmark (QA-P01): 300 buildings + 50 enemies for 60 ticks (< 10 ms/tick headless)
+	var perf_w: SimWorld = _make_clean_world(999, Vector2i(128, 128), true, true)
+	var perf_cs: CombatSystem = perf_w.combat_system as CombatSystem
+	_clear_terrain_rect(perf_w, Vector2i(10, 10), Vector2i(40, 40))
+	var placed: int = 0
+	for py: int in range(12, 32):
+		for px: int in range(12, 27):
+			if placed >= 300:
+				break
+			var bid_p: String = "V1" if (placed % 3 == 0) else ("T1b" if (placed % 3 == 1) else "W1")
+			if _place_or_fail(perf_w, bid_p, Vector2i(px, py), SimWorld.Direction.EAST) > 0:
+				placed += 1
+	for ei: int in range(50):
+		var eid_str: String = "flier_scout" if (ei % 5 == 0) else "swarmer_ground"
+		perf_cs.enemy_manager.spawn_enemy(perf_w, eid_str, Vector2(100.0 * SimWorld.TILE_SIZE, float(30 + ei) * SimWorld.TILE_SIZE))
+
+	_assert(placed >= 300 and perf_cs.enemy_manager.get_active_count() == 50, "QA-P01 setup placed %d buildings and %d enemies" % [placed, perf_cs.enemy_manager.get_active_count()])
+
+	# Warmup 5 ticks
+	for _t: int in range(5):
+		perf_w.step_tick()
+
+	var t0_usec: int = Time.get_ticks_usec()
+	for _t: int in range(60):
+		perf_w.step_tick()
+	var elapsed_usec: int = Time.get_ticks_usec() - t0_usec
+	var avg_ms_per_tick: float = float(elapsed_usec) / 60000.0
+	print("[PERF QA-P01] 300 buildings + 50 enemies x 60 ticks: total=%.2f ms, avg=%.3f ms/tick" % [float(elapsed_usec) / 1000.0, avg_ms_per_tick])
+	_assert(avg_ms_per_tick < 10.0, "QA-P01 headless sim tick < 10.0 ms/tick (actual %.3f ms/tick)" % avg_ms_per_tick)
