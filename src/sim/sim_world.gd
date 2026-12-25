@@ -58,6 +58,7 @@ var entities: Dictionary = {}
 var building_warnings: Dictionary = {}
 
 # Tech Tree A+B (Reveal on resource discovery + Unlock by spending Core resources)
+var sandbox_mode: bool = false
 var discovered_resources: Dictionary = {}
 var revealed_techs: Dictionary = {}
 var unlocked_techs: Dictionary = {}
@@ -178,11 +179,11 @@ func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> voi
 	generators.reset()
 	power_grid.reset()
 
-	# Auto-reveal and auto-unlock all tech nodes enabled by default
+	# Auto-reveal and auto-unlock all tech nodes enabled by default (or all in sandbox_mode)
 	for tid_var: Variant in tech_nodes_by_id.keys():
 		var tid: String = str(tid_var)
 		var node: Dictionary = tech_nodes_by_id[tid] as Dictionary
-		if bool(node.get("unlocked_by_default", false)):
+		if sandbox_mode or bool(node.get("unlocked_by_default", false)):
 			revealed_techs[tid] = true
 			unlocked_techs[tid] = true
 
@@ -241,9 +242,10 @@ func can_place_building(building_id: String, origin: Vector2i, _dir: int) -> Dic
 	var def: Dictionary = buildings_by_id[building_id] as Dictionary
 	if not bool(def.get("buildable", true)):
 		return { "ok": false, "reason": "NOT_BUILDABLE", "blocked_tiles": [] as Array[Vector2i] }
-	var tech_req: String = str(def.get("tech_node_id", def.get("tech_node", "")))
-	if not tech_req.is_empty() and not unlocked_techs.has(tech_req):
-		return { "ok": false, "reason": "TECH_LOCKED", "blocked_tiles": [] as Array[Vector2i] }
+	if not sandbox_mode:
+		var tech_req: String = str(def.get("tech_node_id", def.get("tech_node", "")))
+		if not tech_req.is_empty() and not unlocked_techs.has(tech_req):
+			return { "ok": false, "reason": "TECH_LOCKED", "blocked_tiles": [] as Array[Vector2i] }
 
 	var layer: int = int(def.get("layer", Layer.LAYER_GROUND))
 	var size: Vector2i = _parse_size(def.get("size", [1, 1]))
@@ -252,12 +254,13 @@ func can_place_building(building_id: String, origin: Vector2i, _dir: int) -> Dic
 		return { "ok": false, "reason": "TILE_OCCUPIED", "blocked_tiles": blocked }
 
 	# Check required resources in Core
-	var cost: Dictionary = _get_cost_dict(def.get("build_cost", def.get("cost", {})))
-	for res_id_var: Variant in cost.keys():
-		var res_id: String = str(res_id_var)
-		var needed: int = int(cost[res_id_var])
-		if int(core_inventory.get(res_id, 0)) < needed:
-			return { "ok": false, "reason": "INSUFFICIENT_RESOURCES", "blocked_tiles": [] as Array[Vector2i] }
+	if not sandbox_mode:
+		var cost: Dictionary = _get_cost_dict(def.get("build_cost", def.get("cost", {})))
+		for res_id_var: Variant in cost.keys():
+			var res_id: String = str(res_id_var)
+			var needed: int = int(cost[res_id_var])
+			if int(core_inventory.get(res_id, 0)) < needed:
+				return { "ok": false, "reason": "INSUFFICIENT_RESOURCES", "blocked_tiles": [] as Array[Vector2i] }
 
 	# Terrain & placement rules from buildings.json (or legacy flags)
 	var placement: Dictionary = def.get("placement", {}) as Dictionary
@@ -360,15 +363,60 @@ func execute_build_plan(building_id: String, origin: Vector2i, dir: int) -> int:
 	var check: Dictionary = can_place_building(building_id, origin, dir)
 	if not bool(check.get("ok", false)):
 		return -1
-	var def: Dictionary = buildings_by_id[building_id] as Dictionary
-	var cost: Dictionary = def.get("cost", {}) as Dictionary
-	for res_id_var: Variant in cost.keys():
-		var res_id: String = str(res_id_var)
-		var amount: int = int(cost[res_id_var])
-		_core_consume(res_id, amount)
+	if not sandbox_mode:
+		var def: Dictionary = buildings_by_id[building_id] as Dictionary
+		var cost: Dictionary = def.get("cost", {}) as Dictionary
+		for res_id_var: Variant in cost.keys():
+			var res_id: String = str(res_id_var)
+			var amount: int = int(cost[res_id_var])
+			_core_consume(res_id, amount)
 	var eid: int = _create_entity(building_id, origin, dir % 4)
 	_recompute_core_capacity()
 	return eid
+
+
+func place_gravel_road(tile: Vector2i) -> bool:
+	if not grid.in_bounds(tile):
+		return false
+	if grid.is_water_tile(tile) or grid.is_lava_tile(tile):
+		return false
+	if grid.is_gravel_road(tile):
+		return false
+	if not sandbox_mode:
+		if int(core_inventory.get("gravel", 0)) < 1:
+			return false
+		_core_consume("gravel", 1)
+	grid.set_gravel_road(tile, true)
+	return true
+
+
+func set_sandbox_mode(enabled: bool) -> void:
+	sandbox_mode = enabled
+	if sandbox_mode:
+		for tid_var: Variant in tech_nodes_by_id.keys():
+			var tid: String = str(tid_var)
+			if not revealed_techs.has(tid):
+				revealed_techs[tid] = true
+				tech_node_revealed.emit(tid)
+			if not unlocked_techs.has(tid):
+				unlocked_techs[tid] = true
+				tech_node_unlocked.emit(tid)
+
+
+func save_game(path: String) -> Error:
+	return SimSaveLoad.save_game(self, path)
+
+
+func load_game(path: String) -> Error:
+	return SimSaveLoad.load_game(self, path)
+
+
+func export_state() -> Dictionary:
+	return SimSaveLoad.export_state(self)
+
+
+func import_state(state: Dictionary) -> Error:
+	return SimSaveLoad.import_state(self, state)
 
 
 func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
@@ -568,6 +616,7 @@ func get_tile_snapshot(tile: Vector2i) -> Dictionary:
 		"biome_id": grid.get_biome_id(tile),
 		"deposit": grid.get_deposit(tile),
 		"fog_state": fog.get_state(tile),
+		"gravel_road": grid.is_gravel_road(tile),
 		"layer_fluid": grid.get_entity_at(tile, Layer.LAYER_FLUID),
 		"layer_ground": grid.get_entity_at(tile, Layer.LAYER_GROUND),
 		"layer_air": grid.get_entity_at(tile, Layer.LAYER_AIR),

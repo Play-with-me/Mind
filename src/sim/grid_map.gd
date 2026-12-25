@@ -12,6 +12,7 @@ var biome_indices: PackedByteArray = PackedByteArray()
 var deposits: PackedStringArray = PackedStringArray()
 var is_water: PackedByteArray = PackedByteArray()
 var is_lava: PackedByteArray = PackedByteArray()
+var gravel_roads: PackedByteArray = PackedByteArray()
 
 var layer_fluid: PackedInt32Array = PackedInt32Array()
 var layer_ground: PackedInt32Array = PackedInt32Array()
@@ -37,6 +38,9 @@ func setup(map_size: Vector2i, p_biome_ids: Array[String]) -> void:
 
 	is_lava.resize(total)
 	is_lava.fill(0)
+
+	gravel_roads.resize(total)
+	gravel_roads.fill(0)
 
 	layer_fluid.resize(total)
 	layer_fluid.fill(-1)
@@ -98,6 +102,18 @@ func is_lava_tile(tile: Vector2i) -> bool:
 	if not in_bounds(tile):
 		return false
 	return is_lava[idx(tile)] == 1
+
+
+func is_gravel_road(tile: Vector2i) -> bool:
+	if not in_bounds(tile):
+		return false
+	return gravel_roads[idx(tile)] == 1
+
+
+func set_gravel_road(tile: Vector2i, enabled: bool) -> void:
+	if not in_bounds(tile):
+		return
+	gravel_roads[idx(tile)] = 1 if enabled else 0
 
 
 func _get_layer_array(layer: int) -> PackedInt32Array:
