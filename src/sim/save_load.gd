@@ -235,6 +235,8 @@ static func import_state(world: SimWorld, state: Dictionary) -> Error:
 		var raw_fog: PackedByteArray = Marshalls.base64_to_raw(str(state["fog_b64"]))
 		if raw_fog.size() == world.fog.grid.size():
 			world.fog.grid = raw_fog
+			world.fog.sync_from_loaded_grid()
+	world.mark_fog_dirty()
 
 	if state.has("gravel_roads_b64"):
 		var raw_gravel: PackedByteArray = Marshalls.base64_to_raw(str(state["gravel_roads_b64"]))

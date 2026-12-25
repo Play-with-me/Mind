@@ -75,6 +75,9 @@ var _power_summary: Dictionary = {
 # Optional combat hook owned by Dept 3 (CombatSystem)
 var combat_system: RefCounted = null
 
+var _fog_static_dirty: bool = true
+var _last_radar_power_sig: int = -1
+
 
 func load_data(data_dir: String = "res://data") -> Error:
 	resources_by_id.clear()
@@ -195,6 +198,8 @@ func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> voi
 
 	grid.setup(map_size, biome_ids)
 	fog.setup(map_size)
+	_fog_static_dirty = true
+	_last_radar_power_sig = -1
 
 	var c_def: Dictionary = buildings_by_id.get("C1", {}) as Dictionary
 	core_size = _parse_size(c_def.get("size", [5, 5]))
@@ -235,7 +240,7 @@ func step_tick() -> void:
 		combat_system.call("step_tick", self)
 
 
-func can_place_building(building_id: String, origin: Vector2i, _dir: int) -> Dictionary:
+func can_place_building(building_id: String, origin: Vector2i, _dir: int, layer_override: int = -1) -> Dictionary:
 	if not buildings_by_id.has(building_id):
 		return { "ok": false, "reason": "UNKNOWN_BUILDING", "blocked_tiles": [] as Array[Vector2i] }
 
@@ -247,7 +252,7 @@ func can_place_building(building_id: String, origin: Vector2i, _dir: int) -> Dic
 		if not tech_req.is_empty() and not unlocked_techs.has(tech_req):
 			return { "ok": false, "reason": "TECH_LOCKED", "blocked_tiles": [] as Array[Vector2i] }
 
-	var layer: int = int(def.get("layer", Layer.LAYER_GROUND))
+	var layer: int = _resolve_building_layer(def, layer_override)
 	var size: Vector2i = _parse_size(def.get("size", [1, 1]))
 	var blocked: Array[Vector2i] = grid.check_rect_free(origin, size, layer)
 	if not blocked.is_empty():
@@ -344,11 +349,11 @@ func can_place_building(building_id: String, origin: Vector2i, _dir: int) -> Dic
 	return { "ok": true, "reason": "", "blocked_tiles": [] as Array[Vector2i] }
 
 
-func queue_build(building_id: String, origin: Vector2i, dir: int) -> int:
-	var check: Dictionary = can_place_building(building_id, origin, dir)
+func queue_build(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int:
+	var check: Dictionary = can_place_building(building_id, origin, dir, layer_override)
 	if not bool(check.get("ok", false)):
 		return -1
-	return drone.enqueue_build(building_id, origin, dir % 4)
+	return drone.enqueue_build(building_id, origin, dir % 4, layer_override)
 
 
 func queue_deconstruct(tile: Vector2i, layer: int) -> bool:
@@ -359,8 +364,8 @@ func queue_deconstruct(tile: Vector2i, layer: int) -> bool:
 	return true
 
 
-func execute_build_plan(building_id: String, origin: Vector2i, dir: int) -> int:
-	var check: Dictionary = can_place_building(building_id, origin, dir)
+func execute_build_plan(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int:
+	var check: Dictionary = can_place_building(building_id, origin, dir, layer_override)
 	if not bool(check.get("ok", false)):
 		return -1
 	if not sandbox_mode:
@@ -370,7 +375,7 @@ func execute_build_plan(building_id: String, origin: Vector2i, dir: int) -> int:
 			var res_id: String = str(res_id_var)
 			var amount: int = int(cost[res_id_var])
 			_core_consume(res_id, amount)
-	var eid: int = _create_entity(building_id, origin, dir % 4)
+	var eid: int = _create_entity(building_id, origin, dir % 4, layer_override)
 	_recompute_core_capacity()
 	return eid
 
@@ -416,7 +421,11 @@ func export_state() -> Dictionary:
 
 
 func import_state(state: Dictionary) -> Error:
-	return SimSaveLoad.import_state(self, state)
+	var err: Error = SimSaveLoad.import_state(self, state)
+	if err == OK:
+		_fog_static_dirty = true
+		_last_radar_power_sig = -1
+	return err
 
 
 func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
@@ -448,6 +457,7 @@ func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
 			core_try_insert(res_id, refund)
 
 	_recompute_core_capacity()
+	_fog_static_dirty = true
 	return true
 
 
@@ -468,6 +478,7 @@ func destroy_entity(eid: int) -> bool:
 	entities.erase(eid)
 	building_warnings.erase(eid)
 	_recompute_core_capacity()
+	_fog_static_dirty = true
 	return true
 
 
@@ -555,6 +566,14 @@ func _core_consume(resource_id: String, amount: int) -> void:
 	var new_amount: int = maxi(0, current - amount)
 	core_inventory[resource_id] = new_amount
 	core_inventory_changed.emit(resource_id, new_amount, core_capacity)
+
+
+func notify_resource_discovered(resource_id: String) -> void:
+	_on_resource_discovered(resource_id)
+
+
+func mark_fog_dirty() -> void:
+	_fog_static_dirty = true
 
 
 func _on_resource_discovered(resource_id: String) -> void:
@@ -720,9 +739,24 @@ func get_entity(entity_id: int) -> Dictionary:
 	return entities[entity_id] as Dictionary
 
 
-func _create_entity(building_id: String, origin: Vector2i, dir: int) -> int:
+func _resolve_building_layer(def: Dictionary, layer_override: int) -> int:
+	var base_layer: int = int(def.get("layer", Layer.LAYER_GROUND))
+	if layer_override < 0:
+		return base_layer
+	if layer_override == base_layer:
+		return layer_override
+	var bid: String = str(def.get("building_id", ""))
+	if bid in ["V4", "V6", "V11"] and layer_override in [Layer.LAYER_FLUID, Layer.LAYER_GROUND]:
+		return layer_override
+	var allowed: Array = def.get("allowed_layers", []) as Array
+	if allowed.has(layer_override):
+		return layer_override
+	return base_layer
+
+
+func _create_entity(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int:
 	var def: Dictionary = buildings_by_id[building_id] as Dictionary
-	var layer: int = int(def.get("layer", Layer.LAYER_GROUND))
+	var layer: int = _resolve_building_layer(def, layer_override)
 	var size: Vector2i = _parse_size(def.get("size", [1, 1]))
 	var eid: int = _next_entity_id
 	_next_entity_id += 1
@@ -766,6 +800,7 @@ func _create_entity(building_id: String, origin: Vector2i, dir: int) -> int:
 	building_warnings[eid] = [] as Array[String]
 	grid.set_entity_rect(origin, size, layer, eid)
 	power_grid.mark_dirty()
+	_fog_static_dirty = true
 	return eid
 
 
@@ -788,22 +823,51 @@ func _recompute_core_capacity() -> void:
 
 
 func _refresh_fog() -> void:
-	var sources: Array[Dictionary] = []
-	for ent_var: Variant in entities.values():
-		var ent: Dictionary = ent_var as Dictionary
-		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
-		var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
-		var center: Vector2i = Vector2i(origin.x + size.x / 2, origin.y + size.y / 2)
-		sources.append({
-			"tile": center,
-			"radius": int(ent.get("vision_radius", DEFAULT_BUILDING_VISION_RADIUS)),
-		})
+	var dynamic_sources: Array[Dictionary] = []
 	if drone.alive:
-		sources.append({
+		dynamic_sources.append({
 			"tile": drone.get_tile(),
 			"radius": PlayerDrone.VISION_RADIUS_TILES,
 		})
-	fog.update_vision(sources)
+	if combat_system != null and combat_system.has_method("get_friendly_vision_sources"):
+		var extra_var: Variant = combat_system.call("get_friendly_vision_sources")
+		if extra_var is Array:
+			for s_var: Variant in extra_var as Array:
+				if s_var is Dictionary:
+					dynamic_sources.append(s_var as Dictionary)
+
+	var radar_sig: int = 0
+	for ent_var: Variant in entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if str(ent.get("building_id", "")) == "T5":
+			var eid: int = int(ent.get("entity_id", -1))
+			var powered: bool = get_entity_power_efficiency(eid) > 0.01
+			radar_sig = (radar_sig * 31 + (eid * 2 + (1 if powered else 0))) & 0x7FFFFFFF
+
+	if radar_sig != _last_radar_power_sig:
+		_last_radar_power_sig = radar_sig
+		_fog_static_dirty = true
+
+	if _fog_static_dirty:
+		var static_sources: Array[Dictionary] = []
+		for ent_var: Variant in entities.values():
+			var ent: Dictionary = ent_var as Dictionary
+			var bid: String = str(ent.get("building_id", ""))
+			var eid: int = int(ent.get("entity_id", -1))
+			var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+			var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+			var center: Vector2i = Vector2i(origin.x + size.x / 2, origin.y + size.y / 2)
+			var radius: int = int(ent.get("vision_radius", DEFAULT_BUILDING_VISION_RADIUS))
+			if bid == "T5":
+				radius = RADAR_VISION_RADIUS if get_entity_power_efficiency(eid) > 0.01 else DEFAULT_BUILDING_VISION_RADIUS
+			static_sources.append({
+				"tile": center,
+				"radius": radius,
+			})
+		fog.rebuild_static_and_apply(static_sources, dynamic_sources)
+		_fog_static_dirty = false
+	else:
+		fog.update_dynamic_only(dynamic_sources)
 
 
 func _parse_size(raw_size: Variant) -> Vector2i:

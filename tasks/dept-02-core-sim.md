@@ -146,3 +146,11 @@
   - `SimWorld` (`src/sim/sim_world.gd`): thêm `place_gravel_road(tile)` (tiêu tốn `1 gravel` trên đất khô nếu không ở chế độ Sandbox), trường `gravel_road` trong `get_tile_snapshot(tile)`, `sandbox_mode` + `set_sandbox_mode(enabled)` (mở khóa toàn bộ Tech Tree & miễn phí xây dựng), cùng các hàm `save_game(path)`, `load_game(path)`, `export_state()`, `import_state(state)`.
   - `SimSaveLoad` (`src/sim/save_load.gd`): lưu/nạp JSON toàn trạng thái `WorldState` (`seed_val`, `tick_count`, `core_*`, `sandbox_mode`, `techs`, `entities`, `building_warnings`, `fog.grid`, `gravel_roads`, `drone`, `belts.slots`, `fluids.segments`, `D3 stored_kj`, và hook `combat_system.export_state()`/`import_state()`).
   - Đã chạy `--import --quit` + `res://src/sim/self_check.gd` → **28 passed, 0 failed**.
+- **[2026-12-25 · Fix `layer_override` + `notify_resource_discovered` + `QA-M01` Fog Cache — XONG]**
+  - `SimWorld` (`src/sim/sim_world.gd`):
+    - Cập nhật chữ ký `can_place_building`, `queue_build`, `execute_build_plan`, `_create_entity` nhận `layer_override: int = -1` kèm helper `_resolve_building_layer()` để khớp lời gọi từ `player_drone.gd`.
+    - Thêm `notify_resource_discovered(resource_id: String)` gọi `_on_resource_discovered(resource_id)` cho `extractors.gd` và `crafters.gd`.
+    - Thêm `mark_fog_dirty()`, `_fog_static_dirty`, `_last_radar_power_sig`; đánh dấu bẩn ở `init_world`, `_create_entity`, `execute_deconstruct_plan`, `destroy_entity`, `import_state`.
+    - Nâng cấp `_refresh_fog()` dùng cache tĩnh của `FogOfWar` (`rebuild_static_and_apply` / `update_dynamic_only`), gộp thêm `combat_system.get_friendly_vision_sources()` nếu có, và tự động tính lại khi trạng thái có điện của `T5` Radar (`28` ô) thay đổi.
+  - `SimSaveLoad` (`src/sim/save_load.gd`): đổi `world._fog_dirty = true` thành `world.mark_fog_dirty()`.
+  - Kiểm tra: `res://src/sim/self_check.gd` → **28 passed, 0 failed**, 0 cảnh báo, 0 lỗi.

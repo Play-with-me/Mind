@@ -52,7 +52,7 @@ func set_input(p_move_dir: Vector2, p_mine_tile: Vector2i) -> void:
 	mine_tile = p_mine_tile
 
 
-func enqueue_build(building_id: String, origin: Vector2i, dir: int) -> int:
+func enqueue_build(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int:
 	var pid: int = _next_plan_id
 	_next_plan_id += 1
 	build_queue.append({
@@ -61,6 +61,7 @@ func enqueue_build(building_id: String, origin: Vector2i, dir: int) -> int:
 		"building_id": building_id,
 		"origin": origin,
 		"dir": dir,
+		"layer_override": layer_override,
 	})
 	return pid
 
@@ -133,7 +134,8 @@ func step(dt: float, world_bounds_px: Vector2, world: SimWorld) -> void:
 			if is_in_build_range(origin):
 				var bid: String = str(plan.get("building_id", ""))
 				var dir: int = int(plan.get("dir", 0))
-				world.execute_build_plan(bid, origin, dir)
+				var layer_override: int = int(plan.get("layer_override", -1))
+				world.execute_build_plan(bid, origin, dir, layer_override)
 				build_queue.remove_at(idx_q)
 				break
 		elif action == "deconstruct":

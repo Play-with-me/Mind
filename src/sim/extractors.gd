@@ -103,6 +103,7 @@ func _step_drill(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> void:
 	while prog >= 1.0 and int(out_buf.get(target_res, 0)) < MAX_SOLID_OUT_BUFFER:
 		prog -= 1.0
 		out_buf[target_res] = int(out_buf.get(target_res, 0)) + 1
+		world.notify_resource_discovered(target_res)
 	ent["work_progress"] = prog
 	ent["output_buffer"] = out_buf
 	_update_single_fill_ratio(ent, float(out_buf.get(target_res, 0)) / float(MAX_SOLID_OUT_BUFFER))
@@ -172,8 +173,10 @@ func _step_harvester(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> v
 		prog -= 1.0
 		cycle += 1
 		out_buf[primary_res] = int(out_buf.get(primary_res, 0)) + 1
+		world.notify_resource_discovered(primary_res)
 		if not secondary_res.is_empty() and (cycle % 2 == 0):
 			out_buf[secondary_res] = int(out_buf.get(secondary_res, 0)) + 1
+			world.notify_resource_discovered(secondary_res)
 
 	ent["k2_cycle"] = cycle
 	ent["work_progress"] = prog
@@ -211,6 +214,7 @@ func _step_water_pump(world: SimWorld, eid: int, ent: Dictionary, dt: float, is_
 	var produced: float = rate * dt
 	var new_amt: float = minf(MAX_FLUID_OUT_BUFFER, cur_water + produced)
 	out_buf["water"] = new_amt
+	world.notify_resource_discovered("water")
 	ent["output_buffer"] = out_buf
 	_update_single_fill_ratio(ent, new_amt / MAX_FLUID_OUT_BUFFER)
 
@@ -232,6 +236,7 @@ func _step_lava_pump(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> v
 	var rate: float = float(def.get("fluid_rate_per_s", 6.0)) * speed_mult
 	var new_amt: float = minf(MAX_FLUID_OUT_BUFFER, cur_lava + rate * dt)
 	out_buf["lava"] = new_amt
+	world.notify_resource_discovered("lava")
 	ent["output_buffer"] = out_buf
 	_update_single_fill_ratio(ent, new_amt / MAX_FLUID_OUT_BUFFER)
 
@@ -268,6 +273,7 @@ func _step_oil_gas_rig(world: SimWorld, eid: int, ent: Dictionary, dt: float) ->
 	var rate: float = float(def.get("fluid_rate_per_s", 9.0)) * speed_mult
 	var new_amt: float = minf(MAX_FLUID_OUT_BUFFER, cur_amt + rate * dt)
 	out_buf[target_fluid] = new_amt
+	world.notify_resource_discovered(target_fluid)
 	ent["output_buffer"] = out_buf
 	_update_single_fill_ratio(ent, new_amt / MAX_FLUID_OUT_BUFFER)
 

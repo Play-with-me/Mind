@@ -147,7 +147,11 @@ func _step_crafter(world: SimWorld, eid: int, ent: Dictionary, bid: String, dt: 
 			if oh >= overheat_limit * 0.5:
 				world.set_building_warning(eid, "OVERHEAT", true)
 			if oh >= overheat_limit:
-				ent["hp"] = maxf(0.0, float(ent.get("hp", 100.0)) - 100.0 * dt)
+				var new_hp: float = maxf(0.0, float(ent.get("hp", 100.0)) - 100.0 * dt)
+				ent["hp"] = new_hp
+				if new_hp <= 0.0:
+					world.destroy_entity(eid)
+					return
 		else:
 			ent["overheat_timer"] = maxf(0.0, float(ent.get("overheat_timer", 0.0)) - dt)
 			if float(ent["overheat_timer"]) <= 0.01:
@@ -225,6 +229,7 @@ func _step_crafter(world: SimWorld, eid: int, ent: Dictionary, bid: String, dt: 
 			else:
 				var add_s: int = int(o.get("amount", 1))
 				out_buf[rid] = mini(MAX_SOLID_OUT_BUFFER, int(out_buf.get(rid, 0)) + add_s)
+			world.notify_resource_discovered(rid)
 		ent["output_buffer"] = out_buf
 		ent["is_crafting"] = false
 		ent["craft_progress"] = 0.0
