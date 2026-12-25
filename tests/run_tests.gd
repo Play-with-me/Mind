@@ -12,6 +12,7 @@ var _failed: int = 0
 func _initialize() -> void:
 	print("=== MInd Headless Acceptance & Integration Test Suite ===")
 	_run_all()
+	await _run_phase2_ui_ux_tests()
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -1205,3 +1206,293 @@ func _run_phase1_drone_and_loop_tests() -> void:
 
 	if FileAccess.file_exists(p1_save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p1_save_path))
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 UI/UX Overhaul Layout, Resolution & Interaction Tests (P2.4)
+# ---------------------------------------------------------------------------
+
+func _make_key_event(keycode_val: Key) -> InputEventKey:
+	var kev := InputEventKey.new()
+	kev.keycode = keycode_val
+	kev.physical_keycode = keycode_val
+	kev.pressed = true
+	kev.echo = false
+	return kev
+
+
+func _rect_inside_vp(r: Rect2, vp: Vector2, tol: float = 1.0) -> bool:
+	return (
+		r.position.x >= -tol
+		and r.position.y >= -tol
+		and r.end.x <= vp.x + tol
+		and r.end.y <= vp.y + tol
+		and r.size.x > 0.0
+		and r.size.y > 0.0
+	)
+
+
+func _rects_disjoint(a: Rect2, b: Rect2, tol: float = 0.5) -> bool:
+	var sa := Rect2(a.position + Vector2(tol, tol), Vector2(maxf(0.0, a.size.x - tol * 2.0), maxf(0.0, a.size.y - tol * 2.0)))
+	return not sa.intersects(b)
+
+
+func _run_phase2_ui_ux_tests() -> void:
+	print("--- Phase 2 UI/UX Layout, Multi-Resolution & Interaction Tests ---")
+
+	# Backup user://settings.cfg if present
+	var cfg_path: String = SettingsModal.CONFIG_PATH
+	var had_cfg: bool = FileAccess.file_exists(cfg_path)
+	var cfg_backup: PackedByteArray = FileAccess.get_file_as_bytes(cfg_path) if had_cfg else PackedByteArray()
+
+	var packed_scene: PackedScene = load("res://src/ui/main.tscn") as PackedScene
+	_assert(packed_scene != null, "P2 loaded res://src/ui/main.tscn")
+	if packed_scene == null:
+		return
+
+	var main_node: MainGame = packed_scene.instantiate() as MainGame
+	get_root().add_child(main_node)
+	await process_frame
+	await process_frame
+
+	# 1. Boot Menu state, Seed selector, Standalone Core Database, SettingsModal
+	_assert(
+		main_node._main_menu != null and main_node._main_menu.visible
+		and not main_node.hud.visible and not main_node.build_bar.visible and not main_node.minimap.visible
+		and main_node.input_ctrl.modal_open and main_node.camera.input_blocked,
+		"P2 MainMenu visible on boot with gameplay HUD hidden and camera/input modal-blocked"
+	)
+
+	main_node._main_menu._seed_spin.value = 314
+	_assert(main_node._main_menu.get_seed_value() == 314, "P2 MainMenu seed selector updates seed_val=314")
+
+	# Standalone Core Database when world == null
+	main_node._main_menu.open_database_requested.emit()
+	await process_frame
+	var db_b_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_BUILDINGS, "").size()
+	var db_r_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_RESOURCES, "").size()
+	var db_rec_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_RECIPES, "").size()
+	var db_bio_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_BIOMES, "").size()
+	var db_unit_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_UNITS, "").size()
+	main_node.tech_tree._db_search_edit.text = "M8"
+	main_node.tech_tree._refresh_db_list()
+	await process_frame
+	var db_search_m8: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_BUILDINGS, "m8").size()
+	main_node.tech_tree._db_search_edit.text = ""
+	main_node.tech_tree._refresh_db_list()
+	_assert(
+		main_node.tech_tree.visible and main_node.tech_tree._active_tab == TechTreePanel.TAB_DATABASE
+		and db_b_count == 81 and db_r_count == 54 and db_rec_count == 40 and db_bio_count == 6 and db_unit_count == 17 and db_search_m8 >= 1 and db_search_m8 < db_b_count,
+		"P2 standalone Core Database works with world==null (81 bldgs, 54 res, 40 recipes, 6 biomes, %d units/enemies, search 'M8'=%d)" % [db_unit_count, db_search_m8]
+	)
+	main_node.tech_tree.close_panel()
+	await process_frame
+
+	# SettingsModal open/apply/save/reset
+	main_node._main_menu.open_settings_requested.emit()
+	await process_frame
+	_assert(main_node._settings_modal.visible, "P2 SettingsModal opens from MainMenu")
+	main_node._settings_modal._chk_shake.button_pressed = false
+	main_node._settings_modal._slider_master.value = 60.0
+	main_node._settings_modal.close_modal()
+	await process_frame
+	var saved_cfg: Dictionary = main_node._settings_modal.get_settings_dict()
+	_assert(
+		not main_node._settings_modal.visible
+		and FileAccess.file_exists(cfg_path)
+		and not main_node.camera.shake_enabled
+		and is_equal_approx(float(saved_cfg.get("master_pct", 0.0)), 60.0),
+		"P2 SettingsModal persists user://settings.cfg and applies shake_enabled=false & master=60%"
+	)
+	main_node._settings_modal.open_modal()
+	main_node._settings_modal._on_reset_defaults()
+	main_node._settings_modal.close_modal()
+	await process_frame
+	_assert(main_node.camera.shake_enabled, "P2 SettingsModal reset defaults restores shake_enabled=true")
+
+	# Transition to Gameplay via MainMenu Campaign signal
+	main_node._main_menu.play_campaign_requested.emit(314)
+	await process_frame
+	await process_frame
+	_assert(
+		not main_node._main_menu.visible and main_node.hud.visible and main_node.build_bar.visible and main_node.minimap.visible
+		and main_node.world != null and main_node.world.seed_val == 314
+		and not main_node.input_ctrl.modal_open and not main_node.camera.input_blocked,
+		"P2 MainMenu Campaign transition activates HUD/BuildBar/Minimap and unlocks input"
+	)
+
+	# 2. Logical Viewport Layout & Zero-Overlap Assertions at 1280x720, 1920x1080, 2560x1080
+	var prev_root_size: Vector2i = get_root().size
+	var prev_scale_size: Vector2i = get_root().content_scale_size
+
+	for res: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1080)]:
+		var res_f := Vector2(res)
+		get_root().size = res
+		get_root().content_scale_size = res
+		main_node.hud.set_freecam_state(true)
+		main_node.hud.set_auto_combat_state(true)
+		main_node.minimap.set_expanded(false)
+		main_node.inspector.inspect_entity(main_node.world.core_entity_id)
+		main_node.call("_relayout_ui")
+		await process_frame
+		await process_frame
+		main_node.call("_relayout_ui")
+		await process_frame
+
+		var r_left: Rect2 = main_node.hud._cluster_left.get_global_rect()
+		var r_center: Rect2 = main_node.hud._cluster_center.get_global_rect()
+		var r_right: Rect2 = main_node.hud._cluster_right.get_global_rect()
+		var r_build: Rect2 = main_node.build_bar.get_global_rect()
+		var r_minimap: Rect2 = main_node.minimap.get_global_rect()
+		var r_insp: Rect2 = main_node.inspector.get_global_rect()
+
+		var all_in_vp: bool = (
+			_rect_inside_vp(r_left, res_f)
+			and _rect_inside_vp(r_center, res_f)
+			and _rect_inside_vp(r_right, res_f)
+			and _rect_inside_vp(r_build, res_f)
+			and _rect_inside_vp(r_minimap, res_f)
+			and _rect_inside_vp(r_insp, res_f)
+		)
+		var hud_disjoint: bool = (
+			_rects_disjoint(r_left, r_center)
+			and _rects_disjoint(r_left, r_right)
+			and _rects_disjoint(r_center, r_right)
+		)
+		var build_below_hud: bool = r_build.position.y >= main_node.hud.get_top_bar_bottom() - 1.0
+		var side_disjoint: bool = (
+			_rects_disjoint(r_minimap, r_insp)
+			and _rects_disjoint(r_minimap, r_build)
+			and _rects_disjoint(r_insp, r_build)
+			and _rects_disjoint(r_minimap, r_right)
+			and _rects_disjoint(r_insp, r_right)
+		)
+		_assert(
+			all_in_vp and hud_disjoint and build_below_hud and side_disjoint,
+			"P2 layout %dx%d fits inside viewport with zero overlap (L=%s C=%s R=%s B=%s M=%s I=%s)" % [
+				res.x, res.y, str(r_left), str(r_center), str(r_right), str(r_build), str(r_minimap), str(r_insp)
+			]
+		)
+
+		# BuildBar tooltip clamping at rightmost card
+		main_node.build_bar._select_group("K")
+		var last_slot: Dictionary = main_node.build_bar._slot_entries[main_node.build_bar._slot_entries.size() - 1]
+		main_node.build_bar._show_tooltip(str(last_slot["bid"]), last_slot["def"] as Dictionary, res_f.x - 16.0)
+		await process_frame
+		var r_tip: Rect2 = main_node.build_bar._tooltip_panel.get_global_rect()
+		_assert(main_node.build_bar._tooltip_panel.visible and _rect_inside_vp(r_tip, res_f), "P2 BuildBar tooltip clamped inside %dx%d (%s)" % [res.x, res.y, str(r_tip)])
+		main_node.build_bar._tooltip_panel.visible = false
+
+		# Modals (TechTreePanel Tech + DB tabs, Expanded Minimap, SettingsModal) inside viewport
+		main_node.tech_tree.open_panel()
+		await process_frame
+		var r_tech: Rect2 = main_node.tech_tree.get_global_rect()
+		_assert(_rect_inside_vp(r_tech, res_f), "P2 TechTreePanel (Tech tab) fits inside %dx%d (%s)" % [res.x, res.y, str(r_tech)])
+		main_node.tech_tree.open_database()
+		await process_frame
+		var r_db: Rect2 = main_node.tech_tree.get_global_rect()
+		_assert(_rect_inside_vp(r_db, res_f), "P2 TechTreePanel (Database tab) fits inside %dx%d (%s)" % [res.x, res.y, str(r_db)])
+		main_node.tech_tree.close_panel()
+
+		main_node.minimap.set_expanded(true)
+		await process_frame
+		var r_mmap_exp: Rect2 = main_node.minimap._card.get_global_rect()
+		_assert(_rect_inside_vp(r_mmap_exp, res_f), "P2 MinimapPanel expanded fits inside %dx%d (%s)" % [res.x, res.y, str(r_mmap_exp)])
+		main_node.minimap.set_expanded(false)
+
+		main_node._settings_modal.open_modal()
+		await process_frame
+		var r_set: Rect2 = main_node._settings_modal._card.get_global_rect()
+		_assert(_rect_inside_vp(r_set, res_f), "P2 SettingsModal fits inside %dx%d (%s)" % [res.x, res.y, str(r_set)])
+		main_node._settings_modal.close_modal()
+
+	get_root().size = prev_root_size
+	get_root().content_scale_size = prev_scale_size
+	main_node.inspector.close_inspector()
+	main_node.hud.set_freecam_state(false)
+	main_node.camera.set_free_cam(false)
+	main_node.call("_sync_modal_state")
+	main_node.call("_relayout_ui")
+	await process_frame
+
+	# 3. UI Interactions & Hotkey Isolation
+	main_node.build_bar._select_group("K")
+	main_node.input_ctrl._handle_key_press(_make_key_event(KEY_1))
+	_assert(main_node.build_bar.selected_building_id == "K1" and main_node.input_ctrl.active_building_id == "K1", "P2 hotkey [1] selects K1 in BuildBar and InputController")
+
+	main_node.input_ctrl.placement_dir = 0
+	main_node.input_ctrl.placement_flipped = false
+	main_node.input_ctrl._handle_key_press(_make_key_event(KEY_R))
+	main_node.input_ctrl._handle_key_press(_make_key_event(KEY_F))
+	main_node.call("_sync_build_bar_orientation")
+	_assert(
+		main_node.input_ctrl.placement_dir == 1
+		and main_node.input_ctrl.placement_flipped
+		and main_node.build_bar._orient_lbl.text.find("Nam") != -1
+		and main_node.build_bar._orient_lbl.text.find("Bật") != -1,
+		"P2 [R]/[F] updates placement_dir/flipped and BuildBar orientation badge"
+	)
+
+	# M Minimap toggle
+	main_node.input_ctrl._handle_key_press(_make_key_event(KEY_M))
+	await process_frame
+	_assert(main_node.minimap.is_expanded() and main_node.input_ctrl.modal_open, "P2 [M] expands MinimapPanel and sets modal_open=true")
+	main_node.minimap.set_expanded(false)
+	await process_frame
+
+	# V Free-cam toggle
+	main_node.input_ctrl._handle_key_press(_make_key_event(KEY_V))
+	await process_frame
+	_assert(not main_node.camera.follow_drone and main_node.hud._btn_freecam.button_pressed, "P2 [V] toggles Free-Cam ON and updates HUD button")
+	main_node.input_ctrl._handle_key_press(_make_key_event(KEY_V))
+	await process_frame
+	_assert(main_node.camera.follow_drone and not main_node.hud._btn_freecam.button_pressed, "P2 [V] toggles Free-Cam OFF")
+
+	# Q Auto-combat toggle
+	main_node.input_ctrl._handle_key_press(_make_key_event(KEY_Q))
+	await process_frame
+	_assert(not main_node.input_ctrl.auto_combat_enabled and not main_node.hud._btn_auto_combat.button_pressed, "P2 [Q] toggles auto_combat OFF and updates HUD pill")
+	main_node.input_ctrl._handle_key_press(_make_key_event(KEY_Q))
+	await process_frame
+
+	# Inspector transfer_core_to_entity check
+	var k1_spot: Vector2i = main_node.world.core_origin + Vector2i(7, 0)
+	main_node.world.grid.set_deposit(k1_spot, "iron_ore")
+	main_node.world.grid.set_deposit(k1_spot + Vector2i(1, 0), "iron_ore")
+	main_node.world.grid.set_deposit(k1_spot + Vector2i(0, 1), "iron_ore")
+	main_node.world.grid.set_deposit(k1_spot + Vector2i(1, 1), "iron_ore")
+	var k1_insp_eid: int = main_node.world.execute_build_plan("K1", k1_spot, SimWorld.Direction.EAST)
+	main_node.world.core_try_insert("wood", 20)
+	main_node.world.drone.position = (Vector2(k1_spot) + Vector2(1.0, 1.0)) * SimWorld.TILE_SIZE
+	main_node.inspector.inspect_entity(k1_insp_eid)
+	main_node.inspector._do_transfer_to_entity("wood", 5)
+	_assert(int((main_node.world.get_entity(k1_insp_eid).get("input_buffer", {}) as Dictionary).get("wood", 0)) == 5, "P2 Inspector transfer_core_to_entity feeds 5 wood into K1")
+
+	# Hotkey suppression when modal_open or LineEdit focused
+	main_node.input_ctrl.placement_dir = 0
+	main_node.tech_tree.open_database()
+	main_node.call("_sync_modal_state")
+	main_node.input_ctrl._unhandled_input(_make_key_event(KEY_R))
+	main_node.input_ctrl._unhandled_input(_make_key_event(KEY_V))
+	main_node.input_ctrl._unhandled_input(_make_key_event(KEY_Q))
+	main_node.tech_tree._db_search_edit.grab_focus()
+	await process_frame
+	_assert(
+		main_node.input_ctrl._is_gameplay_input_blocked()
+		and main_node.input_ctrl.placement_dir == 0
+		and main_node.camera.follow_drone
+		and main_node.input_ctrl.auto_combat_enabled,
+		"P2 modal_open & LineEdit focus suppress gameplay hotkeys (R/V/Q)"
+	)
+	main_node.tech_tree.close_panel()
+
+	# Cleanup scene & restore settings.cfg
+	get_root().remove_child(main_node)
+	main_node.free()
+	if had_cfg:
+		var rf: FileAccess = FileAccess.open(cfg_path, FileAccess.WRITE)
+		if rf != null:
+			rf.store_buffer(cfg_backup)
+			rf.close()
+	elif FileAccess.file_exists(cfg_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))

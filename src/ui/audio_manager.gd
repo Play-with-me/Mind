@@ -25,7 +25,10 @@ var _current_bgm_id: String = ""
 var _bgm_tween: Tween = null
 
 var _muted: bool = false
+var _paused_ducking: bool = false
 var _master_volume_linear: float = 0.85
+var _sfx_volume_linear: float = 0.90
+var _bgm_volume_linear: float = 0.80
 var _camera: Camera2D = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -74,6 +77,7 @@ func _ensure_initialized() -> void:
 	_initialized = true
 	_rng.randomize()
 	_setup_buses()
+	_apply_bus_volumes()
 	if sfx_defs.is_empty() and bgm_defs.is_empty():
 		_load_manifest()
 	_build_pools()
@@ -85,9 +89,7 @@ func set_camera(cam: Camera2D) -> void:
 
 func set_muted(muted: bool) -> void:
 	_muted = muted
-	var master_idx: int = AudioServer.get_bus_index("Master")
-	if master_idx >= 0:
-		AudioServer.set_bus_mute(master_idx, _muted)
+	_apply_bus_volumes()
 
 
 func is_muted() -> bool:
@@ -99,13 +101,51 @@ func toggle_mute() -> bool:
 	return _muted
 
 
+func set_master_volume(linear: float) -> void:
+	_master_volume_linear = clampf(linear, 0.0, 1.0)
+	_apply_bus_volumes()
+
+
+func set_sfx_volume(linear: float) -> void:
+	_sfx_volume_linear = clampf(linear, 0.0, 1.0)
+	_apply_bus_volumes()
+
+
+func set_bgm_volume(linear: float) -> void:
+	_bgm_volume_linear = clampf(linear, 0.0, 1.0)
+	_apply_bus_volumes()
+
+
 func set_paused_ducking(paused: bool) -> void:
-	var amb_idx: int = AudioServer.get_bus_index("Ambience")
-	if amb_idx >= 0:
-		AudioServer.set_bus_volume_db(amb_idx, -14.0 if paused else -6.0)
+	_paused_ducking = paused
+	_apply_bus_volumes()
+
+
+func _apply_bus_volumes() -> void:
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		var m_mute: bool = _muted or _master_volume_linear <= 0.001
+		AudioServer.set_bus_mute(master_idx, m_mute)
+		AudioServer.set_bus_volume_db(master_idx, -80.0 if _master_volume_linear <= 0.001 else linear_to_db(_master_volume_linear))
+
+	var duck_db: float = -8.0 if _paused_ducking else 0.0
 	var sfx_idx: int = AudioServer.get_bus_index("SFX")
 	if sfx_idx >= 0:
-		AudioServer.set_bus_volume_db(sfx_idx, -10.0 if paused else -2.0)
+		var s_mute: bool = _sfx_volume_linear <= 0.001
+		AudioServer.set_bus_mute(sfx_idx, s_mute)
+		AudioServer.set_bus_volume_db(sfx_idx, -80.0 if s_mute else (linear_to_db(_sfx_volume_linear) + duck_db))
+
+	var ui_idx: int = AudioServer.get_bus_index("UI")
+	if ui_idx >= 0:
+		var u_mute: bool = _sfx_volume_linear <= 0.001
+		AudioServer.set_bus_mute(ui_idx, u_mute)
+		AudioServer.set_bus_volume_db(ui_idx, -80.0 if u_mute else linear_to_db(_sfx_volume_linear))
+
+	var amb_idx: int = AudioServer.get_bus_index("Ambience")
+	if amb_idx >= 0:
+		var b_mute: bool = _bgm_volume_linear <= 0.001
+		AudioServer.set_bus_mute(amb_idx, b_mute)
+		AudioServer.set_bus_volume_db(amb_idx, -80.0 if b_mute else (linear_to_db(_bgm_volume_linear) + duck_db))
 
 
 func bind_world_signals(world: SimWorld) -> void:

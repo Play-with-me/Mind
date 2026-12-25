@@ -1,0 +1,494 @@
+class_name MinimapPanel
+extends Control
+
+# Live Tactical Pixel Minimap & Expanded Map Modal (DESIGN.md v1.1 §3, §6.2)
+# Renders Nearest-Neighbor ImageTexture from SimWorld grid, Fog of War,
+# buildings, visible enemies, PlayerDrone, and GameCamera viewport rectangle.
+
+signal pan_requested(world_pos: Vector2)
+signal expand_toggled(expanded: bool)
+
+const REFRESH_INTERVAL_S: float = 0.20
+
+const COL_FOG_UNEXPLORED := Color("#070A0F")
+const COL_FOG_EXPLORED_TINT := Color("#0B1018")
+const COL_WATER := Color("#2C5970")
+const COL_LAVA := Color("#D94E1F")
+const COL_CORE := Color("#FFE047")
+const COL_BUILDING := Color("#2ED573")
+const COL_ENEMY := Color("#FF5252")
+const COL_DRONE := Color("#56CCF2")
+const COL_ALLY_UNIT := Color("#A6DCFF")
+
+const BIOME_COLORS: Dictionary = {
+	"plains_forest": Color("#4A5943"),
+	"rocky_hills": Color("#4C515A"),
+	"desert_salt_flats": Color("#7D6B52"),
+	"swamp_wetlands": Color("#374B45"),
+	"volcanic_belt": Color("#2E2A2D"),
+	"polar_tundra": Color("#6C7E8C"),
+}
+
+var world: SimWorld = null
+var camera: GameCamera = null
+
+var _expanded: bool = false
+var _top_inset: float = 56.0
+var _right_inset: float = 12.0
+var _refresh_acc: float = 0.0
+var _ui_built: bool = false
+
+var _backdrop: ColorRect = null
+var _center_wrap: CenterContainer = null
+var _card: PanelContainer = null
+var _title_lbl: Label = null
+var _toggle_btn: Button = null
+var _canvas: _MinimapCanvas = null
+var _legend_row: HBoxContainer = null
+
+var _map_image: Image = null
+var _map_tex: ImageTexture = null
+var _cached_size: Vector2i = Vector2i.ZERO
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	UITheme.apply_theme(self)
+	_ensure_built()
+	var vp: Viewport = get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_on_viewport_resized):
+		vp.size_changed.connect(_on_viewport_resized)
+	_apply_mode_layout(_get_vp_size())
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if world != null:
+		_refresh_acc += delta
+		if _refresh_acc >= REFRESH_INTERVAL_S:
+			_refresh_acc = 0.0
+			_rebuild_map_image()
+	if _canvas != null:
+		_canvas.queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _expanded or not visible:
+		return
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE:
+			set_expanded(false)
+			get_viewport().set_input_as_handled()
+
+
+func set_world(p_world: SimWorld) -> void:
+	world = p_world
+	_ensure_built()
+	_refresh_acc = 0.0
+	_rebuild_map_image()
+
+
+func set_camera(p_camera: GameCamera) -> void:
+	camera = p_camera
+	if _canvas != null:
+		_canvas.camera = p_camera
+		_canvas.queue_redraw()
+
+
+func toggle_expanded() -> bool:
+	set_expanded(not _expanded)
+	return _expanded
+
+
+func set_expanded(exp: bool) -> void:
+	_ensure_built()
+	if _expanded == exp:
+		return
+	_expanded = exp
+	_apply_mode_layout(_get_vp_size())
+	_rebuild_map_image()
+	expand_toggled.emit(_expanded)
+
+
+func is_expanded() -> bool:
+	return _expanded
+
+
+func set_right_inset(inset_px: float) -> void:
+	_right_inset = maxf(0.0, inset_px)
+	if not _expanded:
+		_apply_mode_layout(_get_vp_size())
+
+
+func set_top_inset(inset_px: float) -> void:
+	_top_inset = maxf(0.0, inset_px)
+	if not _expanded:
+		_apply_mode_layout(_get_vp_size())
+
+
+func update_layout_for_viewport(vp_size: Vector2) -> void:
+	_ensure_built()
+	_apply_mode_layout(vp_size)
+
+
+func _on_viewport_resized() -> void:
+	_apply_mode_layout(_get_vp_size())
+
+
+func _get_vp_size() -> Vector2:
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var r: Rect2 = vp.get_visible_rect()
+		if r.size.x > 0.0 and r.size.y > 0.0:
+			return r.size
+	return Vector2(1920.0, 1080.0)
+
+
+func _ensure_built() -> void:
+	if _ui_built:
+		return
+	_ui_built = true
+
+	_backdrop = ColorRect.new()
+	_backdrop.name = "Backdrop"
+	_backdrop.color = UITheme.COL_BG_BACKDROP_DIM
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_backdrop.visible = false
+	_backdrop.gui_input.connect(_on_backdrop_gui_input)
+	add_child(_backdrop)
+
+	_center_wrap = CenterContainer.new()
+	_center_wrap.name = "LayoutWrap"
+	_center_wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_center_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_center_wrap)
+
+	_card = PanelContainer.new()
+	_card.name = "MinimapCard"
+	_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
+	_center_wrap.add_child(_card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 5)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_card.add_child(vb)
+
+	# Header
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 4)
+	vb.add_child(hdr)
+
+	_title_lbl = Label.new()
+	_title_lbl.text = "BẢN ĐỒ [M]"
+	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_lbl.add_theme_font_size_override("font_size", 11)
+	_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+	hdr.add_child(_title_lbl)
+
+	_toggle_btn = Button.new()
+	_toggle_btn.text = "⤢"
+	_toggle_btn.tooltip_text = "Mở rộng / Thu gọn Bản đồ [M]"
+	_toggle_btn.custom_minimum_size = Vector2(24, 22)
+	UITheme.style_button(_toggle_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
+	_toggle_btn.pressed.connect(func() -> void: toggle_expanded())
+	hdr.add_child(_toggle_btn)
+
+	# Map Canvas
+	var canvas_frame := PanelContainer.new()
+	canvas_frame.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 1, 1))
+	canvas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(canvas_frame)
+
+	_canvas = _MinimapCanvas.new()
+	_canvas.name = "MapCanvas"
+	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas.pan_callback = Callable(self, "_on_canvas_pan")
+	canvas_frame.add_child(_canvas)
+
+	# Legend footer (shown in Expanded modal)
+	_legend_row = HBoxContainer.new()
+	_legend_row.add_theme_constant_override("separation", 12)
+	_legend_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_legend_row.visible = false
+	vb.add_child(_legend_row)
+
+	_add_legend_chip(_legend_row, COL_CORE, "C1 Core")
+	_add_legend_chip(_legend_row, COL_BUILDING, "Công trình")
+	_add_legend_chip(_legend_row, COL_DRONE, "Drone")
+	_add_legend_chip(_legend_row, COL_ENEMY, "Địch")
+	_add_legend_chip(_legend_row, UITheme.COL_TEXT_MUTED, "Click/Kéo để di chuyển Camera")
+
+
+func _add_legend_chip(parent: HBoxContainer, col: Color, text_val: String) -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 4)
+	var sw := ColorRect.new()
+	sw.color = col
+	sw.custom_minimum_size = Vector2(10, 10)
+	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(sw)
+	var lbl := Label.new()
+	lbl.text = text_val
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+	hb.add_child(lbl)
+	parent.add_child(hb)
+
+
+func _apply_mode_layout(vp_size: Vector2) -> void:
+	if not _ui_built:
+		return
+	var vp: Vector2 = vp_size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1920.0, 1080.0)
+
+	if _expanded:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		offset_left = 0.0
+		offset_top = 0.0
+		offset_right = 0.0
+		offset_bottom = 0.0
+		_backdrop.visible = true
+		_legend_row.visible = true
+		_title_lbl.text = "BẢN ĐỒ CHIẾN THUẬT [M]"
+		_title_lbl.add_theme_font_size_override("font_size", 14)
+		_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+		_toggle_btn.text = "✕"
+		_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 10, 8))
+
+		var sq: float = clampf(minf(620.0, minf(vp.y - 120.0, vp.x - 80.0)), 200.0, 620.0)
+		if sq + 66.0 > vp.y - 16.0:
+			sq = maxf(180.0, vp.y - 82.0)
+		_canvas.custom_minimum_size = Vector2(sq, sq)
+		_card.custom_minimum_size = Vector2(sq + 22.0, sq + 64.0)
+	else:
+		_backdrop.visible = false
+		_legend_row.visible = false
+		_title_lbl.text = "BẢN ĐỒ [M]"
+		_title_lbl.add_theme_font_size_override("font_size", 11)
+		_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+		_toggle_btn.text = "⤢"
+		_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
+
+		var max_h: float = maxf(120.0, vp.y - _top_inset - 136.0)
+		var corner_w: float = minf(172.0, maxf(120.0, vp.x - _right_inset - 16.0))
+		var corner_h: float = minf(196.0, max_h)
+
+		anchor_left = 1.0
+		anchor_right = 1.0
+		anchor_top = 0.0
+		anchor_bottom = 0.0
+		offset_right = -_right_inset
+		offset_left = -_right_inset - corner_w
+		offset_top = _top_inset
+		offset_bottom = _top_inset + corner_h
+
+		_card.custom_minimum_size = Vector2(corner_w, corner_h)
+		_canvas.custom_minimum_size = Vector2(maxf(64.0, corner_w - 18.0), maxf(64.0, corner_h - 42.0))
+
+
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	if not _expanded:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			set_expanded(false)
+
+
+func _on_canvas_pan(world_pos: Vector2) -> void:
+	pan_requested.emit(world_pos)
+	if camera != null and is_instance_valid(camera):
+		camera.focus_world_pos(world_pos, true)
+
+
+func _rebuild_map_image() -> void:
+	if world == null or world.grid == null or _canvas == null:
+		return
+	var w: int = world.grid.width
+	var h: int = world.grid.height
+	if w <= 0 or h <= 0:
+		return
+
+	if _map_image == null or _cached_size != Vector2i(w, h):
+		_cached_size = Vector2i(w, h)
+		_map_image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+		_map_tex = ImageTexture.create_from_image(_map_image)
+
+	var fog_grid: PackedByteArray = world.get_fog_grid()
+	var has_fog: bool = fog_grid.size() == w * h
+
+	# 1. Base Biome + Terrain + Fog pass
+	for y: int in range(h):
+		var row_off: int = y * w
+		for x: int in range(w):
+			var idx: int = row_off + x
+			var fog_state: int = int(fog_grid[idx]) if has_fog else SimWorld.FogState.VISIBLE
+			if fog_state == SimWorld.FogState.UNEXPLORED:
+				_map_image.set_pixel(x, y, COL_FOG_UNEXPLORED)
+				continue
+
+			var t := Vector2i(x, y)
+			var col: Color
+			if world.grid.is_water_tile(t):
+				col = COL_WATER
+			elif world.grid.is_lava_tile(t):
+				col = COL_LAVA
+			else:
+				var bid: String = world.grid.get_biome_id(t)
+				col = BIOME_COLORS.get(bid, Color("#4A5943")) as Color
+				var dep: String = world.grid.get_deposit(t)
+				if not dep.is_empty():
+					col = col.lightened(0.14)
+
+			if fog_state == SimWorld.FogState.EXPLORED:
+				col = col.lerp(COL_FOG_EXPLORED_TINT, 0.58)
+			_map_image.set_pixel(x, y, col)
+
+	# 2. Player Buildings
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		var bid: String = str(ent.get("building_id", ""))
+		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+		var bsize: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+		var bcol: Color = COL_CORE if bid == "C1" else COL_BUILDING
+		for dy: int in range(bsize.y):
+			for dx: int in range(bsize.x):
+				var tx: int = origin.x + dx
+				var ty: int = origin.y + dy
+				if tx < 0 or ty < 0 or tx >= w or ty >= h:
+					continue
+				var fog_s: int = int(fog_grid[ty * w + tx]) if has_fog else SimWorld.FogState.VISIBLE
+				if fog_s != SimWorld.FogState.UNEXPLORED:
+					var draw_c: Color = bcol if fog_s == SimWorld.FogState.VISIBLE else bcol.lerp(COL_FOG_EXPLORED_TINT, 0.45)
+					_map_image.set_pixel(tx, ty, draw_c)
+
+	# 3. Friendly Units + Visible Enemies + PlayerDrone
+	if world.combat_system != null:
+		if world.combat_system.has_method("get_units_snapshot"):
+			var units_var: Variant = world.combat_system.call("get_units_snapshot")
+			if units_var is Array:
+				for u_var: Variant in units_var as Array:
+					var u: Dictionary = u_var as Dictionary
+					var upos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+					var utx: int = clampi(int(floor(upos.x / SimWorld.TILE_SIZE)), 0, w - 1)
+					var uty: int = clampi(int(floor(upos.y / SimWorld.TILE_SIZE)), 0, h - 1)
+					_map_image.set_pixel(utx, uty, COL_ALLY_UNIT)
+
+		if world.combat_system.has_method("get_enemies_snapshot"):
+			var enemies_var: Variant = world.combat_system.call("get_enemies_snapshot")
+			if enemies_var is Array:
+				for e_var: Variant in enemies_var as Array:
+					var e: Dictionary = e_var as Dictionary
+					var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+					var etx: int = int(floor(epos.x / SimWorld.TILE_SIZE))
+					var ety: int = int(floor(epos.y / SimWorld.TILE_SIZE))
+					if etx < 0 or ety < 0 or etx >= w or ety >= h:
+						continue
+					var efog: int = int(fog_grid[ety * w + etx]) if has_fog else SimWorld.FogState.VISIBLE
+					if efog == SimWorld.FogState.VISIBLE:
+						_map_image.set_pixel(etx, ety, COL_ENEMY)
+
+	if world.drone != null and world.drone.alive:
+		var dtile: Vector2i = world.drone.get_tile()
+		if dtile.x >= 0 and dtile.y >= 0 and dtile.x < w and dtile.y < h:
+			_map_image.set_pixel(dtile.x, dtile.y, COL_DRONE)
+
+	_map_tex.update(_map_image)
+	_canvas.map_tex = _map_tex
+	_canvas.world = world
+	_canvas.camera = camera
+	_canvas.queue_redraw()
+
+
+class _MinimapCanvas extends Control:
+	var map_tex: ImageTexture = null
+	var world: SimWorld = null
+	var camera: GameCamera = null
+	var pan_callback: Callable = Callable()
+	var _dragging: bool = false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_CROSS
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		clip_contents = true
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					_dragging = true
+					_emit_pan_at(mb.position)
+					accept_event()
+				else:
+					_dragging = false
+		elif event is InputEventMouseMotion:
+			if _dragging:
+				var mm: InputEventMouseMotion = event as InputEventMouseMotion
+				_emit_pan_at(mm.position)
+				accept_event()
+
+	func _emit_pan_at(local_pos: Vector2) -> void:
+		if world == null or world.grid == null or size.x <= 1.0 or size.y <= 1.0:
+			return
+		var nx: float = clampf(local_pos.x / size.x, 0.0, 1.0)
+		var ny: float = clampf(local_pos.y / size.y, 0.0, 1.0)
+		var wpos := Vector2(
+			nx * float(world.grid.width) * SimWorld.TILE_SIZE,
+			ny * float(world.grid.height) * SimWorld.TILE_SIZE
+		)
+		if pan_callback.is_valid():
+			pan_callback.call(wpos)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), UITheme.COL_BG_SLOT, true)
+		if map_tex != null:
+			draw_texture_rect(map_tex, Rect2(Vector2.ZERO, size), false)
+
+		if world == null or world.grid == null or size.x <= 1.0 or size.y <= 1.0:
+			return
+
+		var map_px := Vector2(
+			maxf(1.0, float(world.grid.width) * SimWorld.TILE_SIZE),
+			maxf(1.0, float(world.grid.height) * SimWorld.TILE_SIZE)
+		)
+
+		# Crisp PlayerDrone marker
+		if world.drone != null and world.drone.alive:
+			var d_norm: Vector2 = world.drone.position / map_px
+			var d_pt := Vector2(clampf(d_norm.x, 0.0, 1.0) * size.x, clampf(d_norm.y, 0.0, 1.0) * size.y)
+			draw_rect(Rect2(d_pt - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), UITheme.COL_FOCUS, true)
+
+		# Wave radar ping indicator on edge if active or radar online
+		if world.combat_system != null and world.combat_system.has_method("get_combat_snapshot"):
+			var snap_var: Variant = world.combat_system.call("get_combat_snapshot")
+			if snap_var is Dictionary:
+				var snap: Dictionary = snap_var as Dictionary
+				var active_e: int = int(snap.get("active_enemies", 0))
+				var has_radar: bool = bool(snap.get("has_radar", false))
+				var dir_v: Variant = snap.get("next_wave_direction", Vector2i.ZERO)
+				if (has_radar or active_e > 0) and dir_v is Vector2i and (dir_v as Vector2i) != Vector2i.ZERO:
+					var dv: Vector2 = Vector2(dir_v as Vector2i).normalized()
+					var ping_pt: Vector2 = size * 0.5 + dv * (minf(size.x, size.y) * 0.45)
+					draw_circle(ping_pt, 3.5, UITheme.COL_ERR_ICON)
+
+		# Camera viewport rectangle (#56CCF2 1px)
+		if camera != null and is_instance_valid(camera):
+			var vrect: Rect2 = camera.get_visible_world_rect(0.0)
+			var rx: float = clampf(vrect.position.x / map_px.x, 0.0, 1.0) * size.x
+			var ry: float = clampf(vrect.position.y / map_px.y, 0.0, 1.0) * size.y
+			var rw: float = clampf(vrect.size.x / map_px.x, 0.02, 1.0) * size.x
+			var rh: float = clampf(vrect.size.y / map_px.y, 0.02, 1.0) * size.y
+			var clamped_rect := Rect2(rx, ry, rw, rh).intersection(Rect2(Vector2.ZERO, size))
+			if clamped_rect.size.x > 1.0 and clamped_rect.size.y > 1.0:
+				draw_rect(clamped_rect, UITheme.COL_FOCUS, false, 1.0)

@@ -3,22 +3,13 @@ extends Node
 
 # Full Playable Entry Scene Controller (Godot 4.8)
 # Orchestrates SimWorld (60 TPS fixed accumulator), CombatSystem,
-# WorldRenderer, GameCamera, LayerOverlay, HUD, BuildBar, TechTree, Inspector,
-# InputController, AudioManager, Main Menu, Pause Menu, and Victory/Defeat screens.
+# WorldRenderer, GameCamera, LayerOverlay, HUD, BuildBar, MinimapPanel,
+# TechTreePanel (+ Core Database), BuildingInspector, SettingsModal,
+# MainMenu, InputController, AudioManager, PauseMenu, and Victory/Defeat screens.
 
 const SAVE_PATH: String = "user://savegame.json"
 const MAP_SIZE := Vector2i(128, 128)
 const MAX_TICKS_PER_FRAME: int = 6
-
-const COL_BACKDROP := Color(0.043, 0.059, 0.078, 0.88) # #0B0F14 88%
-const COL_PANEL := Color(0.071, 0.094, 0.129, 0.96)    # #121821
-const COL_ELEVATED := Color("#1A2330")
-const COL_BORDER := Color("#2A3647")
-const COL_FOCUS := Color("#56CCF2")
-const COL_TEXT_PRIMARY := Color("#F1F5F9")
-const COL_TEXT_SECONDARY := Color("#A8B6C8")
-const COL_OK := Color("#2ED573")
-const COL_ERR := Color("#FF6B6B")
 
 var world: SimWorld = null
 var combat: CombatSystem = null
@@ -29,13 +20,14 @@ var overlay: LayerOverlay = null
 var audio: AudioManager = null
 var hud: GameHUD = null
 var build_bar: BuildBar = null
+var minimap: MinimapPanel = null
 var tech_tree: TechTreePanel = null
 var inspector: BuildingInspector = null
 var input_ctrl: InputController = null
 
 var _ui_layer: CanvasLayer = null
-var _main_menu: Control = null
-var _btn_continue: Button = null
+var _main_menu: MainMenu = null
+var _settings_modal: SettingsModal = null
 var _pause_menu: Control = null
 var _btn_pause_mute: Button = null
 var _gameover_menu: Control = null
@@ -48,8 +40,10 @@ var _pause_modal_open: bool = false
 var _is_sandbox: bool = false
 var _tick_accum: float = 0.0
 var _bgm_check_acc: float = 0.0
-
-
+var _last_dir_synced: int = -1
+var _last_flip_synced: bool = false
+var _last_rts_count: int = -1
+var _last_freecam_synced: bool = false
 var _scene_built: bool = false
 
 
@@ -67,6 +61,17 @@ func _exit_tree() -> void:
 		audio.cleanup_audio()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not _game_active:
+		return
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE:
+			if _pause_modal_open and (_settings_modal == null or not _settings_modal.visible) and (tech_tree == null or not tech_tree.visible) and (minimap == null or not minimap.is_expanded()):
+				_toggle_pause_menu()
+				get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	if not _game_active or world == null:
 		return
@@ -78,6 +83,8 @@ func _process(delta: float) -> void:
 			world.step_tick()
 			_tick_accum -= SimWorld.SIM_DT
 			steps += 1
+
+	_sync_hud_and_build_bar_live()
 
 	_bgm_check_acc += delta
 	if _bgm_check_acc >= 1.0:
@@ -111,10 +118,18 @@ func start_new_game(sandbox: bool, seed_val: int = 42) -> void:
 	_main_menu.visible = false
 	_pause_menu.visible = false
 	_gameover_menu.visible = false
+	_settings_modal.visible = false
 	_game_active = true
 	input_ctrl.gameplay_active = true
 	input_ctrl.set_paused(false)
 	hud.set_paused_state(false)
+	if _settings_modal != null and camera != null:
+		camera.set_free_cam(_settings_modal.is_free_cam_default())
+	_sync_hud_freecam_state(not camera.follow_drone)
+	_sync_hud_auto_combat_state(input_ctrl.auto_combat_enabled)
+	_sync_build_bar_orientation()
+	_sync_modal_state()
+	_relayout_ui()
 	audio.set_paused_ducking(false)
 	audio.play_bgm("bgm_industrial_calm")
 
@@ -134,7 +149,7 @@ func continue_saved_game() -> void:
 		loaded_ok = (int(world.call("load_game", SAVE_PATH)) == OK)
 	if not loaded_ok:
 		start_new_game(false)
-		hud.show_toast("Không thể đọc file lưu — đã khởi tạo màn mới", COL_ERR)
+		hud.show_toast("Không thể đọc file lưu — đã khởi tạo màn mới", UITheme.COL_ERR)
 		return
 
 	_is_sandbox = bool(world.get("sandbox_mode"))
@@ -143,14 +158,21 @@ func continue_saved_game() -> void:
 	_main_menu.visible = false
 	_pause_menu.visible = false
 	_gameover_menu.visible = false
+	_settings_modal.visible = false
 	_tactical_paused = false
 	_pause_modal_open = false
 	_game_active = true
 	input_ctrl.gameplay_active = true
 	input_ctrl.set_paused(false)
 	hud.set_paused_state(false)
+	_sync_hud_freecam_state(not camera.follow_drone)
+	_sync_hud_auto_combat_state(input_ctrl.auto_combat_enabled)
+	_sync_build_bar_orientation()
+	_sync_modal_state()
+	_relayout_ui()
+	audio.set_paused_ducking(false)
 	audio.play_bgm("bgm_industrial_calm")
-	hud.show_toast("Đã tải bản lưu thành công!", COL_OK)
+	hud.show_toast("Đã tải bản lưu thành công!", UITheme.COL_OK)
 
 
 func save_current_game() -> void:
@@ -159,10 +181,10 @@ func save_current_game() -> void:
 	if world.has_method("save_game"):
 		var err: int = int(world.call("save_game", SAVE_PATH))
 		if err == OK:
-			hud.show_toast("Đã lưu game thành công!", COL_OK)
+			hud.show_toast("Đã lưu game thành công!", UITheme.COL_OK)
 			audio.play_sfx("ui_click")
 			return
-	hud.show_toast("Lưu game chưa sẵn sàng trong SimWorld", COL_ERR)
+	hud.show_toast("Lưu game chưa sẵn sàng trong SimWorld", UITheme.COL_ERR)
 
 
 func _enable_sandbox_on_world() -> void:
@@ -189,6 +211,9 @@ func _bind_world_to_subsystems() -> void:
 
 	hud.set_world(world)
 	build_bar.set_world(world)
+	minimap.set_world(world)
+	minimap.set_camera(camera)
+	minimap.set_expanded(false)
 	tech_tree.set_world(world)
 	inspector.set_world(world)
 	inspector.close_inspector()
@@ -233,19 +258,41 @@ func _build_scene_graph() -> void:
 
 	hud = GameHUD.new()
 	hud.name = "GameHUD"
+	UITheme.apply_theme(hud)
 	_ui_layer.add_child(hud)
 
 	build_bar = BuildBar.new()
 	build_bar.name = "BuildBar"
+	UITheme.apply_theme(build_bar)
 	_ui_layer.add_child(build_bar)
 
-	tech_tree = TechTreePanel.new()
-	tech_tree.name = "TechTreePanel"
-	_ui_layer.add_child(tech_tree)
+	minimap = MinimapPanel.new()
+	minimap.name = "MinimapPanel"
+	UITheme.apply_theme(minimap)
+	_ui_layer.add_child(minimap)
 
 	inspector = BuildingInspector.new()
 	inspector.name = "BuildingInspector"
+	UITheme.apply_theme(inspector)
 	_ui_layer.add_child(inspector)
+
+	tech_tree = TechTreePanel.new()
+	tech_tree.name = "TechTreePanel"
+	UITheme.apply_theme(tech_tree)
+	_ui_layer.add_child(tech_tree)
+
+	_main_menu = MainMenu.new()
+	_main_menu.name = "MainMenu"
+	UITheme.apply_theme(_main_menu)
+	_ui_layer.add_child(_main_menu)
+
+	_build_pause_menu()
+	_build_gameover_menu()
+
+	_settings_modal = SettingsModal.new()
+	_settings_modal.name = "SettingsModal"
+	UITheme.apply_theme(_settings_modal)
+	_ui_layer.add_child(_settings_modal)
 
 	# Input Controller
 	input_ctrl = InputController.new()
@@ -260,7 +307,53 @@ func _build_scene_graph() -> void:
 	input_ctrl.audio = audio
 	add_child(input_ctrl)
 
-	# Connect UI signals
+	# Connect MainMenu signals
+	_main_menu.play_campaign_requested.connect(func(seed_val: int) -> void:
+		audio.play_sfx("ui_click")
+		start_new_game(false, seed_val)
+	)
+	_main_menu.play_sandbox_requested.connect(func(seed_val: int) -> void:
+		audio.play_sfx("ui_click")
+		start_new_game(true, seed_val)
+	)
+	_main_menu.continue_requested.connect(func() -> void:
+		audio.play_sfx("ui_click")
+		continue_saved_game()
+	)
+	_main_menu.open_database_requested.connect(func() -> void:
+		audio.play_sfx("ui_click")
+		tech_tree.open_database()
+		_sync_modal_state()
+		_relayout_ui()
+	)
+	_main_menu.open_settings_requested.connect(func() -> void:
+		audio.play_sfx("ui_click")
+		_open_settings_modal()
+	)
+	_main_menu.quit_requested.connect(func() -> void: get_tree().quit())
+
+	# Connect SettingsModal
+	_settings_modal.bind_systems(audio, camera)
+	_settings_modal.settings_applied.connect(_on_settings_applied)
+	_settings_modal.load_and_apply()
+	_on_settings_applied(_settings_modal.get_settings_dict())
+	_settings_modal.closed.connect(func() -> void:
+		_sync_modal_state()
+		_sync_hud_freecam_state(not camera.follow_drone)
+	)
+
+	# Connect MinimapPanel
+	minimap.pan_requested.connect(func(wpos: Vector2) -> void:
+		if camera != null:
+			camera.focus_world_pos(wpos, true)
+			_sync_hud_freecam_state(not camera.follow_drone)
+	)
+	minimap.expand_toggled.connect(func(_exp: bool) -> void:
+		_sync_modal_state()
+		_relayout_ui()
+	)
+
+	# Connect HUD signals (existing + P2.2 new signals)
 	hud.tech_tree_toggled.connect(_toggle_tech_tree)
 	hud.xray_toggled.connect(func() -> void: input_ctrl.toggle_xray())
 	hud.pause_toggled.connect(_toggle_tactical_pause)
@@ -268,7 +361,30 @@ func _build_scene_graph() -> void:
 	hud.menu_requested.connect(_toggle_pause_menu)
 	hud.mute_toggled.connect(_toggle_mute)
 	hud.call_wave_requested.connect(_on_call_wave_early)
+	if hud.has_signal("settings_requested"):
+		hud.connect("settings_requested", func() -> void:
+			audio.play_sfx("ui_click")
+			_open_settings_modal()
+		)
+	if hud.has_signal("minimap_toggled"):
+		hud.connect("minimap_toggled", func() -> void:
+			audio.play_sfx("ui_click")
+			minimap.toggle_expanded()
+		)
+	if hud.has_signal("freecam_toggled"):
+		hud.connect("freecam_toggled", func() -> void:
+			audio.play_sfx("ui_click")
+			var is_free: bool = camera.toggle_free_cam()
+			_sync_hud_freecam_state(is_free)
+		)
+	if hud.has_signal("auto_combat_toggled"):
+		hud.connect("auto_combat_toggled", func() -> void:
+			audio.play_sfx("ui_click")
+			input_ctrl.auto_combat_enabled = not input_ctrl.auto_combat_enabled
+			_sync_hud_auto_combat_state(input_ctrl.auto_combat_enabled)
+		)
 
+	# Connect BuildBar signals (existing + P2.2 new signals)
 	build_bar.building_selected.connect(func(bid: String) -> void:
 		audio.play_sfx("ui_click")
 		input_ctrl.set_active_building(bid)
@@ -283,85 +399,52 @@ func _build_scene_graph() -> void:
 			camera.focus_world_pos(cpos, true)
 	)
 	build_bar.tech_tree_requested.connect(_toggle_tech_tree)
+	if build_bar.has_signal("rotate_requested"):
+		build_bar.connect("rotate_requested", func() -> void:
+			input_ctrl.placement_dir = (input_ctrl.placement_dir + 1) % 4
+			_sync_build_bar_orientation()
+			input_ctrl._sync_overlay_preview()
+			audio.play_sfx("ui_rotate_toggle")
+		)
+	if build_bar.has_signal("flip_requested"):
+		build_bar.connect("flip_requested", func() -> void:
+			input_ctrl.placement_flipped = not input_ctrl.placement_flipped
+			_sync_build_bar_orientation()
+			input_ctrl._sync_overlay_preview()
+			audio.play_sfx("ui_rotate_toggle")
+		)
 
+	# Connect TechTree & Inspector
 	tech_tree.node_unlocked_sfx.connect(func() -> void: audio.play_sfx("tech_unlock_chime"))
+	tech_tree.closed.connect(_sync_modal_state)
 	inspector.set_rally_requested.connect(func(eid: int) -> void: input_ctrl.start_rally_targeting(eid))
 	inspector.mode_or_recipe_changed.connect(func() -> void: audio.play_sfx("ui_rotate_toggle"))
+	inspector.transfer_feedback.connect(func(msg: String, col: Color) -> void: hud.show_toast(msg, col))
 
+	# Connect InputController signals
 	input_ctrl.pause_toggle_requested.connect(_toggle_tactical_pause)
 	input_ctrl.pause_menu_requested.connect(_toggle_pause_menu)
-
-	_build_main_menu()
-	_build_pause_menu()
-	_build_gameover_menu()
-
-
-func _build_main_menu() -> void:
-	_main_menu = ColorRect.new()
-	_main_menu.name = "MainMenu"
-	_main_menu.color = COL_BACKDROP
-	_main_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_ui_layer.add_child(_main_menu)
-
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_main_menu.add_child(center)
-
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(440, 340)
-	card.add_theme_stylebox_override("panel", _make_sb(COL_PANEL, COL_FOCUS, 2))
-	center.add_child(card)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	card.add_child(vb)
-
-	var title := Label.new()
-	title.text = "MInd"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", COL_FOCUS)
-	vb.add_child(title)
-
-	var sub := Label.new()
-	sub.text = "Xây Dây Chuyền 3 Lớp & Phòng Thủ Chiến Thuật\n1 Hành tinh · 6 Vùng sinh thái · 81 Biến thể Công trình"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 13)
-	sub.add_theme_color_override("font_color", COL_TEXT_SECONDARY)
-	vb.add_child(sub)
-
-	var btn_surv := _make_menu_btn("Chơi Sinh tồn (Chiến dịch)", COL_OK)
-	btn_surv.pressed.connect(func() -> void:
-		audio.play_sfx("ui_click")
-		start_new_game(false, 42)
+	input_ctrl.minimap_toggle_requested.connect(func() -> void: minimap.toggle_expanded())
+	input_ctrl.freecam_state_changed.connect(_sync_hud_freecam_state)
+	input_ctrl.auto_combat_changed.connect(_sync_hud_auto_combat_state)
+	input_ctrl.quick_slot_requested.connect(func(slot_idx: int) -> void:
+		if build_bar.has_method("select_quick_slot"):
+			build_bar.call("select_quick_slot", slot_idx)
 	)
-	vb.add_child(btn_surv)
 
-	var btn_sand := _make_menu_btn("Chơi Sandbox (Mở hết công nghệ)", COL_FOCUS)
-	btn_sand.pressed.connect(func() -> void:
-		audio.play_sfx("ui_click")
-		start_new_game(true, 777)
-	)
-	vb.add_child(btn_sand)
-
-	_btn_continue = _make_menu_btn("Tiếp tục (Load Save)", COL_BORDER)
-	_btn_continue.pressed.connect(func() -> void:
-		audio.play_sfx("ui_click")
-		continue_saved_game()
-	)
-	vb.add_child(_btn_continue)
-
-	var btn_quit := _make_menu_btn("Thoát", COL_ERR)
-	btn_quit.pressed.connect(func() -> void: get_tree().quit())
-	vb.add_child(btn_quit)
+	var vp: Viewport = get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_relayout_ui):
+		vp.size_changed.connect(_relayout_ui)
+	_relayout_ui()
 
 
 func _build_pause_menu() -> void:
 	_pause_menu = ColorRect.new()
 	_pause_menu.name = "PauseMenu"
-	_pause_menu.color = COL_BACKDROP
+	_pause_menu.color = UITheme.COL_BG_BACKDROP_DIM
 	_pause_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_menu.visible = false
+	UITheme.apply_theme(_pause_menu)
 	_ui_layer.add_child(_pause_menu)
 
 	var center := CenterContainer.new()
@@ -369,8 +452,8 @@ func _build_pause_menu() -> void:
 	_pause_menu.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(360, 270)
-	card.add_theme_stylebox_override("panel", _make_sb(COL_PANEL, COL_FOCUS, 2))
+	card.custom_minimum_size = Vector2(360, 0)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 18, 16))
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
@@ -381,22 +464,29 @@ func _build_pause_menu() -> void:
 	title.text = "MENU TẠM DỪNG"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", COL_TEXT_PRIMARY)
+	title.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	vb.add_child(title)
 
-	var btn_res := _make_menu_btn("Tiếp tục", COL_OK)
+	var btn_res := _make_menu_btn("Tiếp tục", UITheme.COL_OK)
 	btn_res.pressed.connect(_toggle_pause_menu)
 	vb.add_child(btn_res)
 
-	var btn_save := _make_menu_btn("Lưu Game", COL_FOCUS)
+	var btn_save := _make_menu_btn("Lưu Game", UITheme.COL_FOCUS)
 	btn_save.pressed.connect(save_current_game)
 	vb.add_child(btn_save)
 
-	_btn_pause_mute = _make_menu_btn("Âm thanh: Bật", COL_BORDER)
+	var btn_settings := _make_menu_btn("Cài Đặt", UITheme.COL_BORDER)
+	btn_settings.pressed.connect(func() -> void:
+		audio.play_sfx("ui_click")
+		_open_settings_modal()
+	)
+	vb.add_child(btn_settings)
+
+	_btn_pause_mute = _make_menu_btn("Âm thanh: Bật", UITheme.COL_BORDER)
 	_btn_pause_mute.pressed.connect(_toggle_mute)
 	vb.add_child(_btn_pause_mute)
 
-	var btn_main := _make_menu_btn("Về Menu Chính", COL_ERR)
+	var btn_main := _make_menu_btn("Về Menu Chính", UITheme.COL_ERR)
 	btn_main.pressed.connect(_show_main_menu)
 	vb.add_child(btn_main)
 
@@ -404,9 +494,10 @@ func _build_pause_menu() -> void:
 func _build_gameover_menu() -> void:
 	_gameover_menu = ColorRect.new()
 	_gameover_menu.name = "GameOverMenu"
-	_gameover_menu.color = COL_BACKDROP
+	_gameover_menu.color = UITheme.COL_BG_BACKDROP_DIM
 	_gameover_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_gameover_menu.visible = false
+	UITheme.apply_theme(_gameover_menu)
 	_ui_layer.add_child(_gameover_menu)
 
 	var center := CenterContainer.new()
@@ -414,8 +505,8 @@ func _build_gameover_menu() -> void:
 	_gameover_menu.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(400, 240)
-	card.add_theme_stylebox_override("panel", _make_sb(COL_PANEL, COL_FOCUS, 2))
+	card.custom_minimum_size = Vector2(400, 0)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 18, 16))
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
@@ -431,36 +522,146 @@ func _build_gameover_menu() -> void:
 	_gameover_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gameover_reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_gameover_reason.add_theme_font_size_override("font_size", 14)
-	_gameover_reason.add_theme_color_override("font_color", COL_TEXT_SECONDARY)
+	_gameover_reason.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
 	vb.add_child(_gameover_reason)
 
-	var btn_retry := _make_menu_btn("Chơi lại", COL_OK)
+	var btn_retry := _make_menu_btn("Chơi lại", UITheme.COL_OK)
 	btn_retry.pressed.connect(func() -> void: start_new_game(_is_sandbox, 42))
 	vb.add_child(btn_retry)
 
-	var btn_menu := _make_menu_btn("Về Menu Chính", COL_BORDER)
+	var btn_menu := _make_menu_btn("Về Menu Chính", UITheme.COL_BORDER)
 	btn_menu.pressed.connect(_show_main_menu)
 	vb.add_child(btn_menu)
 
 
 func _show_main_menu() -> void:
 	_game_active = false
+	_pause_modal_open = false
 	input_ctrl.gameplay_active = false
 	_set_gameplay_ui_visible(false)
 	_pause_menu.visible = false
 	_gameover_menu.visible = false
+	_settings_modal.visible = false
+	tech_tree.close_panel()
 	_main_menu.visible = true
-	if _btn_continue != null:
-		_btn_continue.disabled = not FileAccess.file_exists(SAVE_PATH)
+	_main_menu.refresh_save_state(FileAccess.file_exists(SAVE_PATH))
+	_sync_modal_state()
 	audio.play_bgm("bgm_menu_theme")
 
 
 func _set_gameplay_ui_visible(vis: bool) -> void:
 	hud.visible = vis
 	build_bar.visible = vis
+	minimap.visible = vis
 	if not vis:
+		minimap.set_expanded(false)
 		tech_tree.visible = false
 		inspector.visible = false
+
+
+func _open_settings_modal() -> void:
+	_settings_modal.open_modal()
+	_sync_modal_state()
+
+
+func _on_settings_applied(cfg: Dictionary) -> void:
+	if audio != null:
+		audio.set_master_volume(float(cfg.get("master_pct", 85.0)) / 100.0)
+		audio.set_sfx_volume(float(cfg.get("sfx_pct", 90.0)) / 100.0)
+		audio.set_bgm_volume(float(cfg.get("bgm_pct", 80.0)) / 100.0)
+		audio.set_muted(bool(cfg.get("muted", false)))
+	var m: bool = audio.is_muted() if audio != null else false
+	if hud != null:
+		hud.set_mute_state(m)
+	if _btn_pause_mute != null:
+		_btn_pause_mute.text = "Âm thanh: Tắt" if m else "Âm thanh: Bật"
+	if camera != null:
+		_sync_hud_freecam_state(not camera.follow_drone)
+
+
+func _sync_modal_state() -> void:
+	var any_modal: bool = (
+		(_main_menu != null and _main_menu.visible)
+		or (_pause_menu != null and _pause_menu.visible)
+		or (_gameover_menu != null and _gameover_menu.visible)
+		or (_settings_modal != null and _settings_modal.visible)
+		or (tech_tree != null and tech_tree.visible)
+		or (minimap != null and minimap.is_expanded())
+	)
+	if input_ctrl != null:
+		input_ctrl.modal_open = any_modal
+	if camera != null:
+		camera.input_blocked = any_modal
+
+
+func _relayout_ui() -> void:
+	var vp: Viewport = get_viewport()
+	var vp_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1920.0, 1080.0)
+	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		vp_size = Vector2(1920.0, 1080.0)
+
+	if hud != null and hud.has_method("update_layout_for_viewport"):
+		hud.call("update_layout_for_viewport", vp_size)
+	if build_bar != null and build_bar.has_method("update_layout_for_viewport"):
+		build_bar.call("update_layout_for_viewport", vp_size)
+
+	var top_bar_bottom: float = 50.0
+	if hud != null and hud.has_method("get_top_bar_bottom"):
+		top_bar_bottom = maxf(46.0, float(hud.call("get_top_bar_bottom")))
+
+	if minimap != null:
+		minimap.set_top_inset(top_bar_bottom + 6.0)
+		minimap.update_layout_for_viewport(vp_size)
+
+	var build_bar_bottom_offset: float = 134.0
+	if build_bar != null:
+		var bar_h: float = -build_bar.offset_top if build_bar.offset_top < 0.0 else maxf(120.0, build_bar.size.y)
+		build_bar_bottom_offset = maxf(126.0, bar_h + 8.0)
+
+	var inspector_top: float = top_bar_bottom + 8.0
+	if minimap != null and minimap.visible and not minimap.is_expanded():
+		inspector_top = maxf(inspector_top, minimap.offset_bottom + 8.0)
+
+	if inspector != null:
+		inspector.update_layout_for_viewport(vp_size, inspector_top, build_bar_bottom_offset)
+
+	if tech_tree != null:
+		tech_tree.update_layout_for_viewport(vp_size)
+
+
+func _sync_hud_and_build_bar_live() -> void:
+	if input_ctrl != null:
+		if input_ctrl.placement_dir != _last_dir_synced or input_ctrl.placement_flipped != _last_flip_synced:
+			_sync_build_bar_orientation()
+		var rts_n: int = input_ctrl.selected_unit_ids.size()
+		if rts_n != _last_rts_count:
+			_last_rts_count = rts_n
+			if hud != null and hud.has_method("set_rts_selection_count"):
+				hud.call("set_rts_selection_count", rts_n)
+	if camera != null:
+		var is_free: bool = not camera.follow_drone
+		if is_free != _last_freecam_synced:
+			_sync_hud_freecam_state(is_free)
+
+
+func _sync_build_bar_orientation() -> void:
+	if input_ctrl == null:
+		return
+	_last_dir_synced = input_ctrl.placement_dir
+	_last_flip_synced = input_ctrl.placement_flipped
+	if build_bar != null and build_bar.has_method("set_orientation_state"):
+		build_bar.call("set_orientation_state", _last_dir_synced, _last_flip_synced)
+
+
+func _sync_hud_freecam_state(is_free: bool) -> void:
+	_last_freecam_synced = is_free
+	if hud != null and hud.has_method("set_freecam_state"):
+		hud.call("set_freecam_state", is_free)
+
+
+func _sync_hud_auto_combat_state(enabled: bool) -> void:
+	if hud != null and hud.has_method("set_auto_combat_state"):
+		hud.call("set_auto_combat_state", enabled)
 
 
 func _toggle_tech_tree() -> void:
@@ -469,6 +670,8 @@ func _toggle_tech_tree() -> void:
 		tech_tree.close_panel()
 	else:
 		tech_tree.open_panel()
+	_sync_modal_state()
+	_relayout_ui()
 
 
 func _toggle_tactical_pause() -> void:
@@ -486,6 +689,7 @@ func _toggle_pause_menu() -> void:
 		return
 	_pause_modal_open = not _pause_modal_open
 	_pause_menu.visible = _pause_modal_open
+	_sync_modal_state()
 	audio.set_paused_ducking(_tactical_paused or _pause_modal_open)
 	audio.play_sfx("ui_click")
 
@@ -501,20 +705,21 @@ func _on_call_wave_early() -> void:
 	if world != null and world.combat_system != null and world.combat_system.has_method("call_next_wave_early"):
 		if bool(world.combat_system.call("call_next_wave_early")):
 			audio.play_sfx("wave_warning_horn")
-			hud.show_toast("Đã gọi sóng địch kế tiếp!", GameHUD.COL_WARN)
+			hud.show_toast("Đã gọi sóng địch kế tiếp!", UITheme.COL_WARN)
 
 
 func _on_game_over(result: String, reason: String) -> void:
 	_pause_modal_open = true
 	input_ctrl.gameplay_active = false
 	_gameover_menu.visible = true
+	_sync_modal_state()
 	if result == "VICTORY":
 		_gameover_title.text = "CHIẾN THẮNG!"
-		_gameover_title.add_theme_color_override("font_color", COL_OK)
+		_gameover_title.add_theme_color_override("font_color", UITheme.COL_OK)
 		_gameover_reason.text = "Đã đẩy lùi toàn bộ sóng địch và bảo vệ C1 Core.\n(%s)" % reason
 	else:
 		_gameover_title.text = "THẤT BẠI!"
-		_gameover_title.add_theme_color_override("font_color", COL_ERR)
+		_gameover_title.add_theme_color_override("font_color", UITheme.COL_ERR)
 		_gameover_reason.text = "Nhà chính C1 Core đã bị phá hủy.\n(%s)" % reason
 
 
@@ -535,25 +740,9 @@ func _update_dynamic_bgm() -> void:
 	audio.play_bgm("bgm_boss_siege" if has_boss else "bgm_combat_wave")
 
 
-func _make_sb(bg: Color, border: Color, bw: int) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(bw)
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 16
-	sb.content_margin_bottom = 16
-	return sb
-
-
 func _make_menu_btn(txt: String, border: Color) -> Button:
 	var b := Button.new()
 	b.text = txt
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 40)
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_color_override("font_color", COL_TEXT_PRIMARY)
-	b.add_theme_stylebox_override("normal", _make_sb(COL_ELEVATED, border, 1))
-	b.add_theme_stylebox_override("hover", _make_sb(COL_ELEVATED.lightened(0.12), COL_FOCUS, 2))
+	b.custom_minimum_size = Vector2(0, 38)
+	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, 14)
 	return b
