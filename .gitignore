@@ -1,0 +1,9 @@
+# Godot 4 cache & temporary artifacts
+.godot/
+*.tmp
+*.log
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini
+*.import.tmp

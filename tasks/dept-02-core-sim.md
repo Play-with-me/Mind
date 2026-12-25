@@ -1,0 +1,114 @@
+# Task Board — Phòng 2: Core Simulation (`src/sim/`)
+
+- **Phạm vi sở hữu:** Toàn bộ tệp trong `src/sim/` (mô phỏng thuần logic — **headless**, không import code giao diện/đồ họa).
+- **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Mục 1 & 4), `contracts/ENGINE_SPEC.md`, `contracts/SIM_API.md`, `data/*.json`.
+- **Trạng thái:** `🟢 ĐÃ XONG Task 2.1 (28/28 PASS Godot 4.8 headless) · Chờ data/buildings.json & recipes.json (Task 1.2) để chạy Task 2.2`
+
+---
+
+## Task 2.1: Khởi tạo Godot 4, Lưới 2D 3 Lớp, Bản đồ lớn 6 Biomes, Drone người chơi & Sương mù (FoW)
+
+**Description:** Khởi tạo cấu trúc dự án Godot 4 (`project.godot` chuẩn Pixel Art Nearest-Neighbor theo `contracts/ENGINE_SPEC.md`), xây dựng `SimWorld` headless trong `src/sim/` gồm: lưới 2D 3 lớp (`L0/L1/L2`), bộ sinh **1 bản đồ lớn duy nhất chứa 6 Biomes** (trung tâm `plains_forest`, vành mở rộng sang `rocky_hills` và 4 biome còn lại), hệ thống đặt/phá hàng chờ (**hoàn trả đúng 70%**, **đầy `C1 Core` dừng băng chuyền**), **Drone người chơi** (bay Lớp 2, đào tay tài nguyên T0, xây/phá trong tầm, **KHÔNG có vũ khí bắn**, vỡ hồi sinh ở `C1`), mảng trạng thái **Fog of War** (`UNEXPLORED/EXPLORED/VISIBLE`), và khung **Tech Tree kết hợp A+B**.
+
+**Acceptance criteria:**
+- [x] `project.godot` chuẩn Godot 4 (`default_texture_filter = 0`, `viewport 1920×1080`, `canvas_items / expand`, input map cơ bản `WASD/R/Tab/Space/M`).
+- [x] Đặt/phá công trình mọi kích thước `1×1..5×5` đúng va chạm 3 lớp; phá công trình hoàn trả chính xác `floor(cost * 0.70)` về `C1 Core`; `core_try_insert` trả `0` khi đầy ngăn để dừng băng chuyền.
+- [x] **Player Drone** di chuyển mượt, đào tay tài nguyên cơ bản vào `C1`, xây theo hàng chờ trong tầm, tuyệt đối không có cơ chế bắn/tấn công.
+- [x] `FogOfWarGrid` cập nhật chính xác 3 trạng thái `0/1/2` quanh `C1`, công trình và `PlayerDrone` (chừa sẵn bán kính lớn cho `T5 Radar`).
+- [x] Toàn bộ `src/sim/` tuân thủ `contracts/SIM_API.md`, chạy fixed timestep `60 TPS` deterministic, không import `Node2D`/`Control`.
+
+**Verification:**
+- [x] Kiểm tra cú pháp & logic Typed GDScript (chạy `godot --headless --path c:\MInd --script res://src/sim/self_check.gd` — **28 passed, 0 failed**, 0 lỗi, 0 warning).
+- [x] Xác minh đúng luật đặt chồng `L0 + L1 + L2`, hoàn 70%, đầy Core trả 0, và Fog of War chuyển `0 → 2 → 1`.
+
+**Dependencies:** Checkpoint 0 (`contracts/ENGINE_SPEC.md`, `contracts/SIM_API.md`), Task 1.1 (`data/resources.json`, `data/biomes.json`)
+
+**Files likely touched:**
+- `project.godot`
+- `src/sim/sim_world.gd`
+- `src/sim/grid_map.gd`
+- `src/sim/map_gen.gd`
+- `src/sim/player_drone.gd`
+- `src/sim/fog_of_war.gd`
+
+**Estimated scope:** Medium (5–6 files)
+
+---
+
+## Task 2.2: Hệ thống Vận chuyển 3 Lớp & Luật Cổng vào/ra (M1)
+
+**Description:** Hiện thực hóa băng chuyền rắn Lớp 1 (`V1, V3`), kho đệm (`V2`), khớp điều hướng (`V4 Junction`, `V5 Chia/Overflow/Lọc`, `V6 Bridge 4 ô`, `V7 Unloader`, `V11 Van xả/Lò hủy`) và mạng ống chất lỏng Lớp 0 (`V8, V9, V10`) cùng quy tắc Strict Omni-In + Directional-Out.
+
+**Acceptance criteria:**
+- [ ] Băng chuyền không mất hàng, dừng sạch khi tắc đầu ra, chạy ổn định khi đi qua `V4` (cắt vuông góc không trộn) và `V6` (nhảy 4 ô).
+- [ ] Ống Lớp 0 khóa theo loại chất lỏng đầu tiên, không tự trộn 2 chất lỏng khác nhau, đi xuyên dưới băng chuyền Lớp 1 không cản trở; ống gốm báo hư hại/chặn nếu bơm Axit.
+- [ ] Đầu vào máy nhận ở mọi cạnh trống đúng loại yêu cầu (không chảy xuyên chất lỏng qua máy); đầu ra chỉ đẩy ra cạnh có hướng mũi tên.
+
+**Verification:**
+- [ ] Chạy test tự động cho chuỗi 100 ô băng chuyền + giao cắt + cầu vượt + xả tràn `V5 → V11`.
+- [ ] Xác minh 0 trường hợp đổ nhầm hàng sang băng chuyền chạy song song.
+
+**Dependencies:** Task 2.1
+
+**Files likely touched:**
+- `src/sim/belts.*`
+- `src/sim/fluids.*`
+- `src/sim/ports.*`
+
+**Estimated scope:** Medium (3–4 files)
+
+---
+
+## Task 2.3: Máy Khai thác (`K1–K6`) & Máy Chế biến (`M1–M6`)
+
+**Description:** Hiện thực hóa chu trình khai thác tài nguyên từ ô địa hình (`K1–K6`) và chu trình tiêu thụ/chế tạo của `M1–M6` đọc hoàn toàn từ `data/recipes.json`, hỗ trợ nút khóa chọn công thức, tiêu thụ nhiên liệu đốt (`Gỗ/Than`), tiêu thụ Nước bắt buộc hoặc tăng tốc.
+
+**Acceptance criteria:**
+- [ ] `K1/K4` chỉ đào đúng loại mỏ theo độ cứng; `K2` thu đúng sản phẩm theo biome (Rừng/Đồng cỏ/Đầm lầy); `K3` chạy cơ không cần điện; `K6` hút nước ngầm ở đất cạn với lưu lượng 35% `K3`.
+- [ ] Máy đa công thức (`M1, M2, M3, M5`) chỉ nhận đúng nguyên liệu của công thức đang chọn; đổi công thức sẽ xả/hoàn trả kho đệm nội bộ sạch sẽ.
+- [ ] Tốc độ máy phản hồi chính xác theo trạng thái nhiên liệu, điện (Brownout) và chất tăng tốc (Nước).
+
+**Verification:**
+- [ ] Test chạy 3.600 tick mô phỏng trọn chuỗi: `K1/K2/K3 → M1/M2 → M3/M4` tạo ra được `Thép` và `Bê tông` tự động về `C1 Core`.
+
+**Dependencies:** Task 2.2
+
+**Files likely touched:**
+- `src/sim/extractors.*`
+- `src/sim/crafters.*`
+
+**Estimated scope:** Small (2–3 files)
+
+---
+
+## Task 2.4: Mạng lưới Điện Lớp 2 (`D1–D5`) & Chống Vòng xoáy Chết Điện
+
+**Description:** Xây dựng đồ thị lưới điện Lớp 2 tự nối theo bán kính cột điện (`D2`), máy phát hơi nước (`D1`), pin lưu trữ (`D3`), công tắc & diode 1 chiều (`D4`), nguồn mồi thụ động (`D5`) và cơ chế sụt áp theo tỷ lệ (Brownout).
+
+**Acceptance criteria:**
+- [ ] Chia tách/gộp đồ thị lưới điện tức thì khi xây/phá cột điện hoặc bật/tắt `D4`.
+- [ ] `D4` ở chế độ Diode chỉ cho điện chảy 1 chiều (lưới nguồn ưu tiên nuôi bơm/khoan than trước khi cấp sang lưới tiêu thụ).
+- [ ] Khi cầu > cung, hiệu suất điện toàn nhánh giảm theo đúng tỷ lệ `supply / demand`; khi có pin `D3`, pin tự xả bù thiếu hụt trước khi tụt áp.
+
+**Verification:**
+- [ ] Test tự động kịch bản quá tải 200% điện → xác minh lưới phát điện sau Diode `D4` vẫn duy trì 100% và tự hồi phục được.
+
+**Dependencies:** Task 2.3
+
+**Files likely touched:**
+- `src/sim/power_grid.*`
+- `src/sim/generators.*`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+## Roadmap M2–M3 (Mở chi tiết sau Checkpoint 1)
+- **M2:** `K7–K9`, `V12–V14` (ghép kho vào `C1`), `M7–M12` (`M8` 3 phân đoạn + báo đầy ngăn), `D6–D7` (Địa nhiệt xả Đá), Dầu bôi trơn.
+- **M3:** `M13–M16`, `D8` (cơ chế quá nhiệt nổ sau 10s mất làm mát), Save/Load toàn trạng thái `WorldState`.
+
+## Yêu cầu lên PM / Nhật ký bàn giao
+- **[2026-12-25 · Task 2.1 — XONG]** Đã khởi tạo `project.godot` (Godot 4.8, Nearest-Neighbor, 1920×1080, `canvas_items/expand`, input map `WASD/R/Tab/Space/M`) và toàn bộ nền headless `src/sim/` (`SimWorld`, `SimGridMap`, `MapGen`, `PlayerDrone`, `FogOfWar`, `self_check.gd`).
+  - Lưu ý kỹ thuật: đổi tên class lưới từ `GridMap` → `SimGridMap` để tránh đụng class `GridMap` 3D có sẵn của Godot 4.
+  - Đã chạy `godot --headless --path c:\MInd --import` và `res://src/sim/self_check.gd` → **28 passed, 0 failed**, sạch warning/leak.
+  - **Phụ thuộc tiếp theo:** Cần Phòng 1 bàn giao `data/buildings.json` & `data/recipes.json` (Task 1.2) để triển khai **Task 2.2** (vận chuyển 3 lớp data-driven). Phòng 3 & Phòng 4 có thể bắt đầu tích hợp theo `SimWorld` ngay.

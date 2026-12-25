@@ -1,0 +1,302 @@
+{
+  "schema_version": "1.1.0",
+  "source_of_truth": "GDD.md v1.1 + data/resources.json + data/buildings.json",
+  "recipes": [
+    {
+      "recipe_id": "m1_brick", "building_id": "M1", "tier": 0, "duration_s": 1.6, "is_alternative": false,
+      "inputs": [{ "resource_id": "clay", "amount": 2 }],
+      "outputs": [{ "resource_id": "brick", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m1_glass", "building_id": "M1", "tier": 0, "duration_s": 1.8, "is_alternative": false,
+      "inputs": [{ "resource_id": "sand", "amount": 2 }],
+      "outputs": [{ "resource_id": "glass", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m1_cement", "building_id": "M1", "tier": 1, "duration_s": 2.0, "is_alternative": false,
+      "inputs": [{ "resource_id": "limestone", "amount": 2 }],
+      "outputs": [{ "resource_id": "cement", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m1_iron_ingot", "building_id": "M1", "tier": 0, "duration_s": 1.6, "is_alternative": false,
+      "inputs": [{ "resource_id": "iron_ore", "amount": 2 }],
+      "outputs": [{ "resource_id": "iron_ingot", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m1_copper_ingot", "building_id": "M1", "tier": 0, "duration_s": 1.6, "is_alternative": false,
+      "inputs": [{ "resource_id": "copper_ore", "amount": 2 }],
+      "outputs": [{ "resource_id": "copper_ingot", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m1_tin_ingot", "building_id": "M1", "tier": 1, "duration_s": 1.8, "is_alternative": false,
+      "inputs": [{ "resource_id": "tin_ore", "amount": 2 }],
+      "outputs": [{ "resource_id": "tin_ingot", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m1_lead_ingot", "building_id": "M1", "tier": 1, "duration_s": 1.8, "is_alternative": false,
+      "inputs": [{ "resource_id": "lead_ore", "amount": 2 }],
+      "outputs": [{ "resource_id": "lead_ingot", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m1_charcoal", "building_id": "M1", "tier": 0, "duration_s": 1.5, "is_alternative": false,
+      "inputs": [{ "resource_id": "wood", "amount": 2 }],
+      "outputs": [{ "resource_id": "charcoal", "amount": 1 }],
+      "fuel_required": true,
+      "notes": "Thay thế Than đá khi bản đồ thiếu mỏ Than."
+    },
+
+    {
+      "recipe_id": "m2_gravel", "building_id": "M2", "tier": 0, "duration_s": 1.2, "is_alternative": false,
+      "inputs": [{ "resource_id": "stone", "amount": 2 }],
+      "outputs": [{ "resource_id": "gravel", "amount": 2 }],
+      "fuel_required": true,
+      "notes": "Đầu vào cho Bê tông (M4) và rải đường +25% tốc độ cho Robot."
+    },
+    {
+      "recipe_id": "m2_copper_wire", "building_id": "M2", "tier": 0, "duration_s": 1.2, "is_alternative": false,
+      "inputs": [{ "resource_id": "copper_ingot", "amount": 1 }],
+      "outputs": [{ "resource_id": "copper_wire", "amount": 2 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m2_fabric", "building_id": "M2", "tier": 1, "duration_s": 1.5, "is_alternative": false,
+      "inputs": [{ "resource_id": "plant_fiber", "amount": 2 }],
+      "outputs": [{ "resource_id": "fabric", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m2_natural_rubber", "building_id": "M2", "tier": 1, "duration_s": 1.8, "is_alternative": false,
+      "inputs": [{ "resource_id": "resin", "amount": 2 }],
+      "outputs": [{ "resource_id": "natural_rubber", "amount": 1 }],
+      "fuel_required": true
+    },
+
+    {
+      "recipe_id": "k5_wood", "building_id": "K5", "tier": 1, "duration_s": 2.5, "is_alternative": true,
+      "inputs": [{ "resource_id": "seeds", "amount": 1 }, { "resource_id": "water", "amount": 2 }],
+      "outputs": [{ "resource_id": "wood", "amount": 3 }],
+      "notes": "Sản xuất Gỗ tái tạo công nghiệp (Hạt giống là mồi từ K2)."
+    },
+    {
+      "recipe_id": "k5_plant_fiber", "building_id": "K5", "tier": 1, "duration_s": 2.2, "is_alternative": true,
+      "inputs": [{ "resource_id": "seeds", "amount": 1 }, { "resource_id": "water", "amount": 2 }],
+      "outputs": [{ "resource_id": "plant_fiber", "amount": 4 }],
+      "notes": "Sản xuất Sợi cây tái tạo công nghiệp."
+    },
+    {
+      "recipe_id": "k5_biomass", "building_id": "K5", "tier": 1, "duration_s": 2.4, "is_alternative": false,
+      "inputs": [{ "resource_id": "algae", "amount": 2 }, { "resource_id": "water", "amount": 3 }],
+      "outputs": [{ "resource_id": "biomass", "amount": 2 }],
+      "notes": "Nuôi Tảo/Nấm thành Sinh khối."
+    },
+
+    {
+      "recipe_id": "m3_steel", "building_id": "M3", "tier": 1, "duration_s": 2.4, "is_alternative": false,
+      "inputs": [{ "resource_id": "iron_ingot", "amount": 2 }, { "resource_id": "coal", "amount": 1 }],
+      "outputs": [{ "resource_id": "steel", "amount": 1 }],
+      "fuel_required": true
+    },
+    {
+      "recipe_id": "m3_steel_charcoal", "building_id": "M3", "tier": 1, "duration_s": 2.6, "is_alternative": true,
+      "inputs": [{ "resource_id": "iron_ingot", "amount": 2 }, { "resource_id": "charcoal", "amount": 1 }],
+      "outputs": [{ "resource_id": "steel", "amount": 1 }],
+      "fuel_required": true,
+      "notes": "Nhánh thay thế dùng Than củi khi thiếu Than đá."
+    },
+    {
+      "recipe_id": "m3_bronze", "building_id": "M3", "tier": 1, "duration_s": 2.2, "is_alternative": false,
+      "inputs": [{ "resource_id": "copper_ingot", "amount": 2 }, { "resource_id": "tin_ingot", "amount": 1 }],
+      "outputs": [{ "resource_id": "bronze", "amount": 2 }],
+      "fuel_required": true,
+      "notes": "Thiếc tách riêng khỏi Chì để hợp kim Đồng thanh."
+    },
+
+    {
+      "recipe_id": "m4_concrete", "building_id": "M4", "tier": 1, "duration_s": 2.5, "is_alternative": false,
+      "inputs": [
+        { "resource_id": "cement", "amount": 2 },
+        { "resource_id": "sand", "amount": 2 },
+        { "resource_id": "gravel", "amount": 2 },
+        { "resource_id": "water", "amount": 4 }
+      ],
+      "outputs": [{ "resource_id": "concrete", "amount": 2 }],
+      "notes": "Bắt buộc Sỏi + Xi măng + Cát + Nước (5/12 cạnh)."
+    },
+
+    {
+      "recipe_id": "m5_acid", "building_id": "M5", "tier": 1, "duration_s": 2.0, "is_alternative": false,
+      "inputs": [{ "resource_id": "sulfur", "amount": 1 }, { "resource_id": "water", "amount": 4 }],
+      "outputs": [{ "resource_id": "acid", "amount": 4 }]
+    },
+    {
+      "recipe_id": "m5_electrolyte", "building_id": "M5", "tier": 1, "duration_s": 2.2, "is_alternative": false,
+      "inputs": [{ "resource_id": "salt", "amount": 2 }, { "resource_id": "water", "amount": 4 }],
+      "outputs": [{ "resource_id": "electrolyte", "amount": 4 }],
+      "notes": "Bắt buộc cho M13 Vi mạch và M16 Đạn hạng nặng."
+    },
+    {
+      "recipe_id": "m5_battery", "building_id": "M5", "tier": 1, "duration_s": 2.5, "is_alternative": false,
+      "inputs": [{ "resource_id": "lead_ingot", "amount": 2 }, { "resource_id": "acid", "amount": 4 }],
+      "outputs": [{ "resource_id": "battery", "amount": 1 }]
+    },
+    {
+      "recipe_id": "m5_synthetic_rubber", "building_id": "M5", "tier": 2, "duration_s": 2.2, "is_alternative": false,
+      "inputs": [{ "resource_id": "natural_gas", "amount": 4 }, { "resource_id": "sulfur", "amount": 1 }],
+      "outputs": [{ "resource_id": "synthetic_rubber", "amount": 2 }]
+    },
+
+    {
+      "recipe_id": "m6_coolant", "building_id": "M6", "tier": 2, "duration_s": 2.0, "is_alternative": false,
+      "inputs": [{ "resource_id": "ice", "amount": 2 }, { "resource_id": "water", "amount": 4 }],
+      "outputs": [{ "resource_id": "coolant", "amount": 6 }]
+    },
+    {
+      "recipe_id": "m6_melt_ice", "building_id": "M6", "tier": 2, "duration_s": 1.5, "is_alternative": true,
+      "inputs": [{ "resource_id": "ice", "amount": 2 }],
+      "outputs": [{ "resource_id": "water", "amount": 8 }],
+      "notes": "Nhánh tan Băng thành Nước ở Vùng Cực lạnh."
+    },
+
+    {
+      "recipe_id": "m7_silicon", "building_id": "M7", "tier": 2, "duration_s": 2.4, "is_alternative": false,
+      "inputs": [{ "resource_id": "sand", "amount": 3 }, { "resource_id": "coal", "amount": 1 }],
+      "outputs": [{ "resource_id": "silicon", "amount": 1 }]
+    },
+    {
+      "recipe_id": "m7_silicon_charcoal", "building_id": "M7", "tier": 2, "duration_s": 2.6, "is_alternative": true,
+      "inputs": [{ "resource_id": "sand", "amount": 3 }, { "resource_id": "charcoal", "amount": 1 }],
+      "outputs": [{ "resource_id": "silicon", "amount": 1 }]
+    },
+
+    {
+      "recipe_id": "m8_oil_distillation", "building_id": "M8", "tier": 2, "duration_s": 3.0, "is_alternative": false,
+      "inputs": [{ "resource_id": "crude_oil", "amount": 10 }, { "resource_id": "water", "amount": 5 }],
+      "outputs": [
+        { "resource_id": "liquid_fuel", "amount": 5, "port_id": "out_fuel" },
+        { "resource_id": "lubricant", "amount": 3, "port_id": "out_lubricant" },
+        { "resource_id": "plastic", "amount": 2, "port_id": "out_plastic" }
+      ],
+      "notes": "Tháp chưng cất tách 3 phân đoạn: Nhiên liệu lỏng (L0) + Dầu bôi trơn (L0) + Nhựa (L1)."
+    },
+
+    {
+      "recipe_id": "m9_bio_oil", "building_id": "M9", "tier": 2, "duration_s": 2.8, "is_alternative": true,
+      "inputs": [{ "resource_id": "biomass", "amount": 3 }],
+      "outputs": [{ "resource_id": "crude_oil", "amount": 6 }],
+      "notes": "Nhánh sinh học thay thế Dầu thô."
+    },
+    {
+      "recipe_id": "m9_bio_gas", "building_id": "M9", "tier": 2, "duration_s": 2.6, "is_alternative": true,
+      "inputs": [{ "resource_id": "biomass", "amount": 3 }],
+      "outputs": [{ "resource_id": "natural_gas", "amount": 6 }],
+      "notes": "Nhánh sinh học thay thế Khí tự nhiên."
+    },
+    {
+      "recipe_id": "m9_composite", "building_id": "M9", "tier": 2, "duration_s": 2.8, "is_alternative": false,
+      "inputs": [{ "resource_id": "fabric", "amount": 2 }, { "resource_id": "resin", "amount": 2 }],
+      "outputs": [{ "resource_id": "composite", "amount": 1 }]
+    },
+
+    {
+      "recipe_id": "m10_circuit_plastic", "building_id": "M10", "tier": 2, "duration_s": 3.0, "is_alternative": false,
+      "inputs": [
+        { "resource_id": "silicon", "amount": 2 },
+        { "resource_id": "copper_wire", "amount": 4 },
+        { "resource_id": "plastic", "amount": 2 }
+      ],
+      "outputs": [{ "resource_id": "circuit_board", "amount": 1 }]
+    },
+    {
+      "recipe_id": "m10_circuit_natural_rubber", "building_id": "M10", "tier": 2, "duration_s": 3.2, "is_alternative": true,
+      "inputs": [
+        { "resource_id": "silicon", "amount": 2 },
+        { "resource_id": "copper_wire", "amount": 4 },
+        { "resource_id": "natural_rubber", "amount": 2 }
+      ],
+      "outputs": [{ "resource_id": "circuit_board", "amount": 1 }],
+      "notes": "Nhánh tự nhiên dùng Cao su tự nhiên."
+    },
+    {
+      "recipe_id": "m10_circuit_synth_rubber", "building_id": "M10", "tier": 2, "duration_s": 3.0, "is_alternative": true,
+      "inputs": [
+        { "resource_id": "silicon", "amount": 2 },
+        { "resource_id": "copper_wire", "amount": 4 },
+        { "resource_id": "synthetic_rubber", "amount": 2 }
+      ],
+      "outputs": [{ "resource_id": "circuit_board", "amount": 1 }],
+      "notes": "Nhánh công nghiệp dùng Cao su tổng hợp."
+    },
+
+    {
+      "recipe_id": "m11_gunpowder", "building_id": "M11", "tier": 2, "duration_s": 2.0, "is_alternative": false,
+      "inputs": [
+        { "resource_id": "coal", "amount": 2 },
+        { "resource_id": "sulfur", "amount": 1 },
+        { "resource_id": "salt", "amount": 1 }
+      ],
+      "outputs": [{ "resource_id": "gunpowder", "amount": 2 }]
+    },
+    {
+      "recipe_id": "m11_explosive", "building_id": "M11", "tier": 2, "duration_s": 2.6, "is_alternative": false,
+      "inputs": [
+        { "resource_id": "gunpowder", "amount": 2 },
+        { "resource_id": "liquid_fuel", "amount": 3 }
+      ],
+      "outputs": [{ "resource_id": "explosive", "amount": 1 }]
+    },
+
+    {
+      "recipe_id": "m13_microchip", "building_id": "M13", "tier": 3, "duration_s": 4.0, "is_alternative": false,
+      "inputs": [
+        { "resource_id": "circuit_board", "amount": 2 },
+        { "resource_id": "glass", "amount": 2 },
+        { "resource_id": "plastic", "amount": 2 },
+        { "resource_id": "electrolyte", "amount": 4 },
+        { "resource_id": "coolant", "amount": 4 }
+      ],
+      "outputs": [{ "resource_id": "microchip", "amount": 1 }],
+      "notes": "Bắt buộc Hóa chất điện phân + Chất làm mát."
+    },
+    {
+      "recipe_id": "m14_super_frame", "building_id": "M14", "tier": 3, "duration_s": 4.5, "is_alternative": false,
+      "inputs": [
+        { "resource_id": "steel", "amount": 4 },
+        { "resource_id": "concrete", "amount": 3 },
+        { "resource_id": "composite", "amount": 2 },
+        { "resource_id": "lubricant", "amount": 3 },
+        { "resource_id": "coolant", "amount": 4 }
+      ],
+      "outputs": [{ "resource_id": "super_frame", "amount": 1 }],
+      "notes": "Bắt buộc Dầu bôi trơn + Chất làm mát."
+    },
+    {
+      "recipe_id": "m15_power_core", "building_id": "M15", "tier": 3, "duration_s": 5.0, "is_alternative": false,
+      "inputs": [
+        { "resource_id": "battery", "amount": 3 },
+        { "resource_id": "copper_wire", "amount": 6 },
+        { "resource_id": "lead_ingot", "amount": 4 },
+        { "resource_id": "coolant", "amount": 6 }
+      ],
+      "outputs": [{ "resource_id": "power_core", "amount": 1 }]
+    },
+    {
+      "recipe_id": "m16_heavy_ammo", "building_id": "M16", "tier": 3, "duration_s": 4.0, "is_alternative": false,
+      "inputs": [
+        { "resource_id": "explosive", "amount": 2 },
+        { "resource_id": "steel", "amount": 3 },
+        { "resource_id": "electrolyte", "amount": 4 },
+        { "resource_id": "liquid_fuel", "amount": 4 },
+        { "resource_id": "coolant", "amount": 4 }
+      ],
+      "outputs": [{ "resource_id": "heavy_ammo", "amount": 2 }],
+      "notes": "Bắt buộc Hóa chất điện phân + Nhiên liệu lỏng + Chất làm mát."
+    }
+  ]
+}

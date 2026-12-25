@@ -1,0 +1,293 @@
+{
+  "schema_version": "1.1.0",
+  "source_of_truth": "GDD.md v1.1 §6 (Luật Tech Tree Kết hợp A + B) + contracts/SIM_API.md",
+  "rule_summary": "A (Khám phá: chạm/chế/đưa tài nguyên mới về Core để hé lộ nhánh) + B (Tiêu tài nguyên trong Core để mở khóa chính thức).",
+  "nodes": [
+    {
+      "node_id": "t0_starter",
+      "name_vi": "Khởi đầu Sinh tồn (T0)",
+      "tier": 0,
+      "milestone": "M1",
+      "unlocked_by_default": true,
+      "requires_nodes": [],
+      "reveal_on_resources": [],
+      "unlock_cost": [],
+      "unlocks_buildings": ["C1", "K1", "K2", "V1", "V2", "M1", "M2", "T1a", "T1b", "W1"]
+    },
+    {
+      "node_id": "t1_power_water",
+      "name_vi": "Năng lượng Hơi nước & Thủy lợi",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t0_starter"],
+      "reveal_on_resources": ["brick", "iron_ingot", "copper_wire"],
+      "unlock_cost": [{ "resource_id": "iron_ingot", "amount": 20 }, { "resource_id": "brick", "amount": 15 }, { "resource_id": "copper_wire", "amount": 15 }],
+      "unlocks_buildings": ["K3", "K6", "V8a", "D1", "D2a", "D2b", "D4", "D5"]
+    },
+    {
+      "node_id": "t1_electric_mining",
+      "name_vi": "Khai thác Điện & Mỏ cứng",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_power_water"],
+      "reveal_on_resources": ["copper_wire", "iron_ingot"],
+      "unlock_cost": [{ "resource_id": "iron_ingot", "amount": 25 }, { "resource_id": "copper_wire", "amount": 20 }],
+      "unlocks_buildings": ["K4"]
+    },
+    {
+      "node_id": "t1_metallurgy",
+      "name_vi": "Luyện kim Hợp kim (Thép & Đồng thanh)",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_electric_mining"],
+      "reveal_on_resources": ["tin_ore", "coal"],
+      "unlock_cost": [{ "resource_id": "iron_ingot", "amount": 30 }, { "resource_id": "copper_ingot", "amount": 20 }, { "resource_id": "brick", "amount": 15 }],
+      "unlocks_buildings": ["M3"]
+    },
+    {
+      "node_id": "t1_logistics",
+      "name_vi": "Vận chuyển & Phân luồng Thông minh",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_metallurgy"],
+      "reveal_on_resources": ["bronze"],
+      "unlock_cost": [{ "resource_id": "iron_ingot", "amount": 25 }, { "resource_id": "bronze", "amount": 15 }],
+      "unlocks_buildings": ["V3", "V4", "V5", "V6", "V7", "V11"]
+    },
+    {
+      "node_id": "t1_concrete",
+      "name_vi": "Xây dựng Bê tông",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_metallurgy"],
+      "reveal_on_resources": ["limestone", "gravel"],
+      "unlock_cost": [{ "resource_id": "cement", "amount": 20 }, { "resource_id": "gravel", "amount": 20 }, { "resource_id": "bronze", "amount": 10 }],
+      "unlocks_buildings": ["M4"]
+    },
+    {
+      "node_id": "t1_bio_farming",
+      "name_vi": "Nhà kính & Sinh học Tái tạo",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_power_water"],
+      "reveal_on_resources": ["glass", "seeds"],
+      "unlock_cost": [{ "resource_id": "glass", "amount": 15 }, { "resource_id": "wood", "amount": 25 }],
+      "unlocks_buildings": ["K5"]
+    },
+    {
+      "node_id": "t1_fluids_chem",
+      "name_vi": "Ống Thủy tinh & Hóa chất Điện phân",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_electric_mining"],
+      "reveal_on_resources": ["glass", "lead_ore", "sulfur"],
+      "unlock_cost": [{ "resource_id": "glass", "amount": 25 }, { "resource_id": "brick", "amount": 20 }, { "resource_id": "copper_wire", "amount": 20 }],
+      "unlocks_buildings": ["V8b", "V9", "V10", "M5"]
+    },
+    {
+      "node_id": "t1_power_storage",
+      "name_vi": "Lưu trữ Điện Ắc quy",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_fluids_chem"],
+      "reveal_on_resources": ["battery"],
+      "unlock_cost": [{ "resource_id": "battery", "amount": 10 }, { "resource_id": "iron_ingot", "amount": 20 }],
+      "unlocks_buildings": ["D3"]
+    },
+    {
+      "node_id": "t1_defense",
+      "name_vi": "Phòng tuyến Cơ bản & Radar",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_metallurgy"],
+      "reveal_on_resources": ["bronze", "glass"],
+      "unlock_cost": [{ "resource_id": "iron_ingot", "amount": 30 }, { "resource_id": "bronze", "amount": 15 }, { "resource_id": "glass", "amount": 10 }],
+      "unlocks_buildings": ["T2", "T3", "T4a", "T5", "W2", "W3", "W4"]
+    },
+    {
+      "node_id": "t1_support_robots",
+      "name_vi": "Robot Hỗ trợ & Trạm Tập kết",
+      "tier": 1,
+      "milestone": "M1",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_power_storage"],
+      "reveal_on_resources": ["battery"],
+      "unlock_cost": [{ "resource_id": "battery", "amount": 12 }, { "resource_id": "bronze", "amount": 15 }, { "resource_id": "copper_wire", "amount": 15 }],
+      "unlocks_buildings": ["R1", "R2"]
+    },
+    {
+      "node_id": "t2_petrochem",
+      "name_vi": "Hóa dầu & Hạ tầng Áp suất",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_concrete", "t1_fluids_chem"],
+      "reveal_on_resources": ["crude_oil", "natural_gas", "steel"],
+      "unlock_cost": [{ "resource_id": "steel", "amount": 35 }, { "resource_id": "concrete", "amount": 25 }, { "resource_id": "glass", "amount": 20 }],
+      "unlocks_buildings": ["K8", "V12", "V13", "M8", "M12", "D7", "W5"]
+    },
+    {
+      "node_id": "t2_geothermal_sulfur",
+      "name_vi": "Địa nhiệt & Dung nham",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t2_petrochem"],
+      "reveal_on_resources": ["lava", "sulfur"],
+      "unlock_cost": [{ "resource_id": "steel", "amount": 30 }, { "resource_id": "concrete", "amount": 25 }, { "resource_id": "glass", "amount": 15 }],
+      "unlocks_buildings": ["K7", "D6"]
+    },
+    {
+      "node_id": "t2_cryo_coolant",
+      "name_vi": "Làm lạnh Công nghiệp",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_fluids_chem"],
+      "reveal_on_resources": ["ice"],
+      "unlock_cost": [{ "resource_id": "iron_ingot", "amount": 25 }, { "resource_id": "glass", "amount": 20 }, { "resource_id": "copper_ingot", "amount": 20 }],
+      "unlocks_buildings": ["M6"]
+    },
+    {
+      "node_id": "t2_bio_composite",
+      "name_vi": "Sinh khối, Composite & Robot Bay",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_bio_farming", "t1_metallurgy"],
+      "reveal_on_resources": ["biomass", "fabric", "natural_rubber"],
+      "unlock_cost": [{ "resource_id": "steel", "amount": 25 }, { "resource_id": "natural_rubber", "amount": 15 }, { "resource_id": "fabric", "amount": 15 }],
+      "unlocks_buildings": ["M9", "R4"]
+    },
+    {
+      "node_id": "t2_electronics",
+      "name_vi": "Silicon, Bảng mạch & Laser",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t2_petrochem"],
+      "reveal_on_resources": ["plastic", "steel"],
+      "unlock_cost": [{ "resource_id": "steel", "amount": 35 }, { "resource_id": "copper_wire", "amount": 30 }, { "resource_id": "glass", "amount": 20 }],
+      "unlocks_buildings": ["M7", "M10", "T9", "W7", "W8"]
+    },
+    {
+      "node_id": "t2_heavy_industry",
+      "name_vi": "Khai thác Công nghiệp & Tường Thép",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t2_electronics", "t2_cryo_coolant"],
+      "reveal_on_resources": ["circuit_board", "coolant"],
+      "unlock_cost": [{ "resource_id": "steel", "amount": 40 }, { "resource_id": "circuit_board", "amount": 15 }],
+      "unlocks_buildings": ["K9", "T7a", "T7b"]
+    },
+    {
+      "node_id": "t2_concrete_defense",
+      "name_vi": "Kho Công nghiệp & Pháo đài Bê tông",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_concrete"],
+      "reveal_on_resources": ["concrete"],
+      "unlock_cost": [{ "resource_id": "concrete", "amount": 35 }, { "resource_id": "steel", "amount": 20 }],
+      "unlocks_buildings": ["V14", "T6a", "T6b", "T8"]
+    },
+    {
+      "node_id": "t2_ordnance",
+      "name_vi": "Thuốc nổ & Pháo binh",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t2_petrochem", "t2_concrete_defense"],
+      "reveal_on_resources": ["salt", "sulfur", "liquid_fuel"],
+      "unlock_cost": [{ "resource_id": "concrete", "amount": 25 }, { "resource_id": "steel", "amount": 25 }, { "resource_id": "bronze", "amount": 15 }],
+      "unlocks_buildings": ["M11", "T4b", "W6"]
+    },
+    {
+      "node_id": "t2_combat_robots",
+      "name_vi": "Xưởng Robot Bộ binh & Tiếp vận",
+      "tier": 2,
+      "milestone": "M2",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t1_support_robots", "t2_electronics"],
+      "reveal_on_resources": ["circuit_board", "liquid_fuel"],
+      "unlock_cost": [{ "resource_id": "steel", "amount": 35 }, { "resource_id": "circuit_board", "amount": 18 }, { "resource_id": "battery", "amount": 10 }],
+      "unlocks_buildings": ["R3", "R5"]
+    },
+    {
+      "node_id": "t3_microchip",
+      "name_vi": "Vi mạch Điều khiển (T3)",
+      "tier": 3,
+      "milestone": "M3",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t2_electronics", "t2_cryo_coolant"],
+      "reveal_on_resources": ["circuit_board", "electrolyte", "coolant"],
+      "unlock_cost": [{ "resource_id": "circuit_board", "amount": 30 }, { "resource_id": "steel", "amount": 40 }, { "resource_id": "plastic", "amount": 30 }],
+      "unlocks_buildings": ["M13"]
+    },
+    {
+      "node_id": "t3_super_frame",
+      "name_vi": "Khung Siêu bền (T3)",
+      "tier": 3,
+      "milestone": "M3",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t2_heavy_industry", "t2_bio_composite"],
+      "reveal_on_resources": ["composite", "lubricant", "concrete"],
+      "unlock_cost": [{ "resource_id": "steel", "amount": 50 }, { "resource_id": "concrete", "amount": 40 }, { "resource_id": "composite", "amount": 20 }],
+      "unlocks_buildings": ["M14", "T10a", "T10b"]
+    },
+    {
+      "node_id": "t3_power_core",
+      "name_vi": "Lõi Năng lượng & Lò Phản ứng (T3)",
+      "tier": 3,
+      "milestone": "M3",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t3_microchip", "t3_super_frame"],
+      "reveal_on_resources": ["battery", "lead_ingot", "coolant"],
+      "unlock_cost": [{ "resource_id": "circuit_board", "amount": 25 }, { "resource_id": "super_frame", "amount": 15 }, { "resource_id": "microchip", "amount": 10 }],
+      "unlocks_buildings": ["M15", "D8"]
+    },
+    {
+      "node_id": "t3_heavy_ordnance",
+      "name_vi": "Đạn & Pháo Hạng nặng (T3)",
+      "tier": 3,
+      "milestone": "M3",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t2_ordnance", "t3_microchip", "t3_super_frame"],
+      "reveal_on_resources": ["explosive", "electrolyte", "microchip"],
+      "unlock_cost": [{ "resource_id": "super_frame", "amount": 20 }, { "resource_id": "microchip", "amount": 15 }, { "resource_id": "explosive", "amount": 20 }],
+      "unlocks_buildings": ["M16", "W9"]
+    },
+    {
+      "node_id": "t3_shield_defense",
+      "name_vi": "Khiên Năng lượng (T3)",
+      "tier": 3,
+      "milestone": "M3",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t3_power_core"],
+      "reveal_on_resources": ["power_core"],
+      "unlock_cost": [{ "resource_id": "super_frame", "amount": 20 }, { "resource_id": "microchip", "amount": 15 }, { "resource_id": "power_core", "amount": 2 }],
+      "unlocks_buildings": ["T11"]
+    },
+    {
+      "node_id": "t3_robot_upgrades",
+      "name_vi": "Bệ Nâng cấp Robot Bậc 2–3 (T3)",
+      "tier": 3,
+      "milestone": "M3",
+      "unlocked_by_default": false,
+      "requires_nodes": ["t3_power_core", "t2_combat_robots"],
+      "reveal_on_resources": ["power_core", "super_frame"],
+      "unlock_cost": [{ "resource_id": "super_frame", "amount": 25 }, { "resource_id": "microchip", "amount": 20 }, { "resource_id": "power_core", "amount": 2 }],
+      "unlocks_buildings": ["R6"]
+    }
+  ]
+}

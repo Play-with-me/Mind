@@ -1,0 +1,66 @@
+# Task Board — Phòng 4: UI/UX & Renderer (`src/render/`, `src/ui/`)
+
+- **Phạm vi sở hữu:** Toàn bộ tệp trong `src/render/` và `src/ui/`.
+- **Nguồn sự thật cần đọc:** `AGENTS.md`, `DESIGN.md`, `GDD.md` (Mục 1 & 5), `contracts/SIM_API.md`.
+- **Nguyên tắc UI bắt buộc:** Zero blind actions (đặt khối luôn hiện preview ô + hướng ra + vùng ảnh hưởng), Anti-Overflow CSS (`min-h-0`, `min-w-0`), không chồng lấn chữ, phản hồi thao tác mượt <250ms.
+- **Trạng thái:** `🟢 ĐÃ MỞ KHÓA Task 4.1 (DESIGN.md v1.1 + SimWorld Task 2.1 + data/buildings.json đã sẵn sàng)`
+
+---
+
+## Task 4.1: Viewport 2D, Camera Pan/Zoom & Bộ Vẽ 3 Lớp Chồng chéo
+
+**Description:** Xây dựng khung vẽ bản đồ lưới 2D mượt 60 FPS với Camera kéo/phóng thu (chuột + WASD), vẽ địa hình 2 Biomes, và hệ thống hiển thị **3 Lớp thông minh** để người chơi không bao giờ bị "mù ống ngầm".
+
+**Acceptance criteria:**
+- [ ] Vẽ rõ **3 lớp + Lớp Sương mù chiến tranh (Fog of War)** đúng thứ tự chiều sâu: địa hình → `Lớp 0 Ống` → `Lớp 1 Băng chuyền & Máy` → `Lớp 2 Dây điện, Drone người chơi, Đạn & Quân bay` → **Lớp Fog of War** (`UNEXPLORED` đen đặc / `EXPLORED` tối mờ / `VISIBLE` sáng rõ).
+- [ ] **Hỗ trợ điều khiển RTS & Drone:** Vẽ khung kéo khoanh chuột chọn nhiều Robot (`Box-Select`), vòng chọn dưới chân Robot, cờ lệnh di chuyển/tấn công, và khung bán kính tầm xây của **Player Drone**.
+- [ ] **Luật chống rối ống ngầm:** Bình thường ống `Lớp 0` dưới băng chuyền vẫn hiện bóng mờ ~35%; khi người chơi chọn công cụ ống hoặc nhấn/giữ `Tab`, `Lớp 0` sáng 100% có mũi tên hướng chảy + màu chất lỏng, còn `Lớp 1` tự giảm độ rõ xuống ~40%.
+- [ ] Hiện rõ bóng preview khi rê chuột đặt công trình: lưới ô chiếm dụng (`1×1..5×5`), màu xanh/đỏ hợp lệ, **mũi tên đầu ra xoay bằng phím `R`**, và vòng tầm bắn/tầm phủ điện.
+
+**Verification:**
+- [ ] Kiểm tra trực quan bằng mắt & benchmark giữ ổn định ≥60 FPS khi hiển thị >300 khối + vật phẩm chạy trên băng chuyền.
+- [ ] Kiểm tra đủ 3 chế độ nhìn: Mặc định, Cầm công cụ Ống, và Giữ `Tab`.
+
+**Dependencies:** Checkpoint 0, Task 2.1, Task 5.1
+
+**Files likely touched:**
+- `src/render/camera.*`
+- `src/render/renderer.*`
+- `src/render/layer_overlay.*`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+## Task 4.2: Thanh Xây dựng 8 Nhóm, HUD Tổng & Bảng Kiểm tra Công trình (Inspector)
+
+**Description:** Xây dựng toàn bộ giao diện tương tác chính cho M1: thanh chọn công trình chia đúng theo **8 nhóm** (`C, K, V, M, D, T, W, R`), thanh trạng thái trên cùng (kho Core, cân bằng Điện cung/cầu + cảnh báo Brownout, đếm ngược Sóng địch + nút gọi sóng sớm), và bảng Inspector khi bấm vào bất kỳ công trình nào.
+
+**Acceptance criteria:**
+- [ ] Thanh xây dựng lọc gọn theo 8 tab nhóm (hỗ trợ đủ **81 biến thể** của 74 mã GDD), kèm nút mở **Cây Công nghệ kết hợp (A+B)** hiển thị nhánh vừa hé lộ khi có tài nguyên mới và chi phí tiêu Core để mở khóa.
+- [ ] Khi bấm vào máy đa công thức (`M1, M2, M3, M5`), Inspector cho **chọn & khóa công thức** trong 1 click; khi bấm vào `V5`, cho chuyển chế độ `Chia đều / Overflow / Lọc 1 món`; khi bấm vào `D4`, cho bật/tắt `Công tắc / Diode 1 chiều`.
+- [ ] Hiện icon cảnh báo ngay trên nóc máy khi: thiếu điện, thiếu nước, thiếu nhiên liệu, hoặc đầy đầu ra (tắc máy).
+- [ ] Hỗ trợ **Tactical Pause** (`Space`): tạm dừng thời gian nhưng vẫn kéo camera, soi máy và đặt hàng chờ xây dựng được.
+
+**Verification:**
+- [ ] Kiểm tra giao diện không tràn khung ở cả 1280×720 và 1920×1080.
+- [ ] Đi trọn thao tác xây 1 dây chuyền hoàn chỉnh chỉ bằng chuột + phím tắt (`R`, `Tab`, `Space`, `Esc`) mà không cần đọc hướng dẫn ngoài.
+
+**Dependencies:** Task 4.1, Task 2.4, Task 3.2
+
+**Files likely touched:**
+- `src/ui/build_bar.*`
+- `src/ui/hud.*`
+- `src/ui/inspector.*`
+- `src/ui/input_controller.*`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+## Roadmap M2–M3 (Mở chi tiết sau Checkpoint 1)
+- **M2:** Hiển thị 3 vạch mức chứa trên nóc `M8 Tháp lọc dầu`, thanh chọn tài nguyên cho `R4 Drone Chở hàng`, bản đồ nhỏ (Minimap) đủ 6 Biomes.
+- **M3:** Từ điển tra công thức trong game (Codex tự sinh từ `data/*.json`), Menu Save/Load, hiệu ứng cảnh báo quá nhiệt `D8` và thanh máu Boss.
+
+## Yêu cầu lên PM / Nhật ký bàn giao
+*(Phòng 4 ghi cập nhật tại đây sau mỗi task)*

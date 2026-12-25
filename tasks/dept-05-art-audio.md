@@ -1,0 +1,87 @@
+# Task Board — Phòng 5: Art & Audio (`DESIGN.md`, `assets/`)
+
+- **Phạm vi sở hữu:** `DESIGN.md` và toàn bộ thư mục `assets/` (sprite, icon, tileset, VFX spec, SFX/BGM).
+- **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Mục 2 & 4), `data/resources.json` (khi Phòng 1 hoàn thành).
+- **Trạng thái:** `🟢 XONG Task 5.1 v1.1 (Chờ Phòng 1 xong data/buildings.json để chạy Task 5.2)`
+
+---
+
+## Task 5.1: Xây dựng `DESIGN.md` — Quy chuẩn Màu sắc, Hình khối & Độ dễ đọc 3 Lớp
+
+**Description:** Thiết lập bộ nhận diện thị giác độc bản cho game trong `DESIGN.md`: bảng màu địa hình 6 Biomes (tông dịu, không tranh tương phản với công trình), 21 màu + hình dạng riêng biệt cho 21 tài nguyên cơ bản (hỗ trợ người mù màu nhờ khác cả **hình khối lẫn màu**), và quy chuẩn phân tách thị giác giữa `Lớp 0 Ống` / `Lớp 1 Băng chuyền & Máy` / `Lớp 2 Điện & Drone`.
+
+**Acceptance criteria:**
+- [x] `DESIGN.md` v1.0 đã xong & đạt WCAG AA/AAA.
+- [x] **Cập nhật `DESIGN.md` v1.1 (Chốt Checkpoint 0 của Sếp):**
+  - Đổi hướng chính thức sang **Godot 4 + Pixel Art chia tỉ lệ linh hoạt kiểu Mindustry** (`32×32 px/ô`, vật phẩm băng chuyền `10–14 px`, công trình `32/64/96/128/160 px`, Robot/Địch/Tháp chia tỉ lệ pixel riêng theo kích thước thực tế, `Nearest-Neighbor`).
+  - Bổ sung quy chuẩn hiển thị **Sương mù chiến tranh (Fog of War)**: 3 trạng thái `UNEXPLORED / EXPLORED / VISIBLE` + đường viền mềm & quét sóng `T5 Radar`.
+  - Bổ sung quy chuẩn hình dáng cho **Drone người chơi (không vũ khí, có tia đào & tia xây)**, **7 mã biến thể đôi (81 khối)** và khung **Box-Select RTS** cho Robot.
+- [x] 21 tài nguyên cơ bản không trùng cặp `(Màu + Hình dáng)` — ví dụ `Thiếc` và `Chì`, `Sắt` và `Thép`, `Nước` và `Chất làm mát` phân biệt được ngay ở kích thước icon 12×12px chạy trên băng chuyền.
+- [x] Định nghĩa rõ ngôn ngữ ký hiệu cổng vào/ra, vạch đầy ngăn chứa (cho máy 2–3 đầu ra như `M8`), và cách vẽ bóng mờ Lớp 0 (~35%) không bị rối mắt.
+
+**Verification:**
+- [x] Kiểm tra đối chiếu đủ 21 tài nguyên + 6 Biomes + 8 nhóm công trình trong `GDD.md`.
+- [x] Trình PM & Sếp duyệt Checkpoint 0 và cập nhật v1.1 khớp 100% `contracts/ENGINE_SPEC.md` & `contracts/SIM_API.md`.
+
+**Handoff (Task 5.1 v1.1):**
+- **Files đã tạo/sửa:** `DESIGN.md` (v1.1), `tasks/dept-05-art-audio.md`
+- **Lệnh kiểm chứng & kết quả:** Script PowerShell đối chiếu **55/55** mục hợp đồng (`ENGINE_SPEC.md` & `SIM_API.md`), **6/6** `biome_id` (`data/biomes.json`), **21/21** `resource_id` cơ bản (`data/resources.json`) → PASS 100% (0 thiếu).
+- **Vấn đề/Phụ thuộc mới:** Không còn chờ duyệt phong cách. Đang chờ Phòng 1 hoàn thành `data/buildings.json` (Task 1.2) để triển khai `Task 5.2` (`assets/MANIFEST.json` + `assets/AUDIO_SPEC.md`).
+- **Bước tiếp theo:** Ngay khi Phòng 1 bàn giao `data/buildings.json`, chạy `Task 5.2`.
+
+**Dependencies:** None
+
+**Files likely touched:**
+- `DESIGN.md`
+
+**Estimated scope:** Small (1 file)
+
+---
+
+## Task 5.2: Lập Asset Manifest & Quy chuẩn Âm thanh (M1 → M3)
+
+**Description:** Lập danh sách chi tiết toàn bộ tài sản hình ảnh và âm thanh cần sản xuất, tách rõ gói **M1 (cần ngay)** và gói **M2–M3 (sau)** kèm quy ước đặt tên tệp đồng bộ 100% với `id` của Phòng 1 (`data/*.json`).
+
+**Acceptance criteria:**
+- [ ] `assets/MANIFEST.json` liệt kê đủ icon tài nguyên M1, tile địa hình 2 Biomes M1, sprite tĩnh + lớp xoay/hoạt ảnh cho toàn bộ công trình M1 (`C1`, `K1–K6`, `V1–V11`, `M1–M6`, `D1–D5`, `T1–T5`, `W1–W4`, `R1–R2`), địch M1 và Drone M1.
+- [ ] `assets/AUDIO_SPEC.md` mô tả bộ âm thanh phản hồi cốt lõi: đặt/phá khối, tiếng máy chạy êm, báo động Brownout/tắc máy, súng `W1–W4`, tiếng địch vỡ, và quy tắc tránh ầm ĩ khi có 50 máy chạy cùng lúc (audio pooling / cooldown).
+
+**Verification:**
+- [ ] Khớp 100% mã `id` với `data/resources.json` và `data/buildings.json` sau khi Phòng 1 xong Task 1.2.
+
+**Dependencies:** Task 5.1 (đối chiếu `id` với Task 1.1–1.2)
+
+**Files likely touched:**
+- `assets/MANIFEST.json`
+- `assets/AUDIO_SPEC.md`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+## Task 5.3: Sản xuất Bộ Tài sản M1 (Sprites / Icons / SFX)
+
+**Description:** Tạo đầy đủ bộ hình ảnh (SVG/PNG/atlas tùy Engine ở Checkpoint 0) và hiệu ứng âm thanh M1 theo đúng `DESIGN.md` và `assets/MANIFEST.json` để Phòng 4 gắn trực tiếp vào game.
+
+**Acceptance criteria:**
+- [ ] 100% mục M1 trong `assets/MANIFEST.json` có tệp thực tế (0 đường dẫn vỡ, đúng kích thước ô `1×1..5×5`).
+- [ ] Mỗi công trình có đủ trạng thái hiển thị tối thiểu: `idle`, `active` (hoạt ảnh đơn giản), `direction_arrow`, và `warning_overlay`.
+- [ ] Bộ SFX M1 nhẹ, không clipping, có file kiểm thử nghe/nhìn nhanh.
+
+**Verification:**
+- [ ] Script kiểm tra tồn tại tệp cho 100% mục M1 trong `assets/MANIFEST.json`.
+- [ ] Phòng 4 xác nhận nạp lên bản đồ 3 lớp rõ nét ở mức zoom 50%–200%.
+
+**Dependencies:** Checkpoint 0, Task 5.2
+
+**Files likely touched:**
+- `assets/icons/*`
+- `assets/sprites/*`
+- `assets/audio/*`
+
+**Estimated scope:** Medium (theo batch asset M1)
+
+---
+
+## Yêu cầu lên PM / Nhật ký bàn giao
+- **Task 5.1 v1.1 (Hoàn thành — Đã khóa theo Checkpoint 0):** Đã nâng cấp `DESIGN.md` lên **v1.1** khớp 100% `contracts/ENGINE_SPEC.md` và `contracts/SIM_API.md` (Godot 4.8 + Pixel Art chia tỉ lệ linh hoạt `32×32 px/ô`, `Nearest-Neighbor`, Fog of War 3 trạng thái, `PlayerDrone` không vũ khí, 7 cặp biến thể đôi 81 khối, 6 warning flags, UI RTS & Tech Tree). Chưa chạy `Task 5.2` — đang chờ Phòng 1 hoàn thành `data/buildings.json` (Task 1.2).

@@ -1,0 +1,85 @@
+# Task Board — Phòng 3: Combat & AI (`src/combat/`)
+
+- **Phạm vi sở hữu:** Toàn bộ tệp trong `src/combat/` (sóng địch, tìm đường, chiến đấu, tháp pháo, tường, robot/drone).
+- **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (Bảng 5, 6, 7), `contracts/SIM_API.md`, `data/combat.json`, `data/robots.json`, `data/waves.json`.
+- **Trạng thái:** `🟡 CHỜ Task 1.3 (data combat/waves/robots) & Task 2.1 (SimWorld API Godot 4)`
+
+---
+
+## Task 3.1: Hệ thống Tìm đường Flow-field, Sóng địch M1 & Phòng thủ bị động (`T1–T5`)
+
+**Description:** Xây dựng bộ tính trường hướng đi (Flow-field) nhắm tới `C1 Core` (có trọng số tránh/phá tường tùy loại địch), bộ sinh sóng địch theo `data/waves.json` (quân bộ + quân bay ở Lớp 2), cơ chế sát thương/phá hủy công trình và các khối phòng thủ bị động M1 (`T1–T5`).
+
+**Acceptance criteria:**
+- [ ] Flow-field tính lại chỉ khi lưới vật cản thay đổi (không tính lại mỗi frame), hỗ trợ mượt ≥100 kẻ địch đi bộ đồng thời.
+- [ ] Quân bay đi ở Lớp 2 bỏ qua tường; quân bộ đi vòng qua khe hở hoặc tấn công tường chắn; **cả 2 đều chủ động bắn hạ công trình/mỏ nằm cản đường hoặc trong tầm bắn** (ép phòng thủ mỏ xa).
+- [ ] `T3 Cổng cơ khí` tự mở cho Robot phe mình và chặn địch; `T4a` (bẫy nhựa T1) làm chậm & `T4b` (mìn T2) nổ; `T5 Radar` mở vùng **Fog of War** tầm siêu xa + báo sớm hướng và thành phần sóng kế tiếp.
+- [ ] Phá vỡ `C1 Core` kích hoạt đúng trạng thái Thua; sống sót hết sóng M1 kích hoạt trạng thái Thắng.
+
+**Verification:**
+- [ ] Test tự động: bịt tường chữ U quanh Core → địch đi đúng đường vòng; bịt kín hoàn toàn → địch tấn công điểm tường yếu nhất.
+- [ ] Đo hiệu năng cập nhật 100 địch trên lưới 128×128 đạt <2ms/tick.
+
+**Dependencies:** Checkpoint 0, Task 1.3, Task 2.1
+
+**Files likely touched:**
+- `src/combat/flow_field.*`
+- `src/combat/waves.*`
+- `src/combat/enemies.*`
+- `src/combat/defense_blocks.*`
+
+**Estimated scope:** Medium (4 files)
+
+---
+
+## Task 3.2: Tháp pháo M1 (`W1–W4`), Đạn dược & Chuyền đạn nối tiếp (`W2`)
+
+**Description:** Hiện thực hóa hệ thống ngắm bắn (ưu tiên địch gần nhất/nhắm đúng mục tiêu đất hoặc bay), tiêu thụ đạn từ băng chuyền/kho nội bộ, nhận nước tăng tốc bắn, và cơ chế chuyền đạn liên hoàn dọc hàng của `W2`.
+
+**Acceptance criteria:**
+- [ ] `W1` bắn Đá/Sắt không cần điện; `W3` trị quân bộ; `W4` chỉ nhắm quân bay Lớp 2 với đạn mảnh chùm.
+- [ ] Mỗi loại đạn áp dụng đúng sát thương/hiệu ứng từ `data/combat.json`; cấp Nước tăng đúng % tốc độ bắn.
+- [ ] Đặt chuỗi `W2` sau hàng tháp tự động phân phối đạn đều sang các tháp liền kề mà không cần kéo băng chuyền rẽ nhánh cho từng tháp.
+
+**Verification:**
+- [ ] Test mô phỏng 5 sóng đầu với cụm phòng thủ mẫu (`T1/T2 + W1–W4`) chạy ổn định, không rò rỉ đạn hoặc nhắm sai tầng (đất vs bay).
+
+**Dependencies:** Task 2.2, Task 3.1
+
+**Files likely touched:**
+- `src/combat/turrets.*`
+- `src/combat/projectiles.*`
+- `src/combat/ammo_relay.*`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+## Task 3.3: Robot Hỗ trợ M1 (`R1–R2`: Drone Đào mỏ & Xây/Sửa)
+
+**Description:** Xây dựng xưởng đúc Robot hỗ trợ (`R1`), Trạm Chỉ huy/Tập kết/Sửa Robot (`R2`, cộng `+6` Unit Cap/trạm), 2 loại Drone hỗ trợ ở Lớp 2 (đào mỏ & xây/sửa), **VÀ kiến trúc điều khiển khoanh chuột chọn quân kiểu RTS** (`select_units_in_rect`, `issue_rts_command`: di chuyển / tấn công mục tiêu / giữ vị trí / quay về điểm tập kết `R2`) sẵn sàng dùng ngay cho Robot chiến đấu `R3–R6`.
+
+**Acceptance criteria:**
+- [ ] `R1` tiêu thụ đúng nguyên liệu & điện để đúc Drone; tôn trọng giới hạn quân số từ tổng số `R2`.
+- [ ] Drone Đào mỏ tự tìm mỏ gần nhất, đào và chở về `C1 Core`; Drone Xây/Sửa tự bay tới công trình hỏng để hồi máu (tốn tài nguyên từ Core nếu cần).
+- [ ] Khi hết pin/năng lượng hoặc rảnh, Drone tự quay về vùng tập kết của `R2` để sạc/sửa.
+
+**Verification:**
+- [ ] Test tự động: làm hỏng 1 tường xuống 50% HP → Drone sửa tự bay tới hồi về 100% HP rồi quay về `R2`.
+
+**Dependencies:** Task 2.4, Task 3.1
+
+**Files likely touched:**
+- `src/combat/robots.*`
+- `src/combat/robot_stations.*`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+## Roadmap M2–M3 (Mở chi tiết sau Checkpoint 1)
+- **M2:** `T6–T9` (Trạm sửa + dập lửa, Tường luồn ống), `W5–W8` (Phun lửa, Pháo nổ, Laser, Đánh chặn tên lửa), `R3–R5` (Robot Bộ binh + Bay + Drone chở hàng tầm xa nối mỏ Núi lửa/Cực lạnh + Trạm tiếp dầu), hiệu ứng rải `Sỏi` tăng +25% tốc chạy bộ binh.
+- **M3:** `T10–T11` (Khiên năng lượng), `W9` (Pháo diệt Boss), `R6` (Robot tự đi/bay vào nâng cấp Bậc 2–3), Boss cuối màn.
+
+## Yêu cầu lên PM / Nhật ký bàn giao
+*(Phòng 3 ghi cập nhật tại đây sau mỗi task)*
