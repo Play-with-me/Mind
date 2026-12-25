@@ -40,3 +40,44 @@
 - `data/buildings.json`: `74` mã GDD / `81` biến thể duy nhất, `K6/K3 = 0.35`, **`0`** vi phạm cổng `≤50%`.
 - `data/recipes.json`: `40` công thức, **`0`** nguyên liệu ma, **`0`** nguyên liệu cụt đường, **`0`** vòng lặp khóa chết ở đồ thị chính.
 - `data/tech_tree.json`: `26` nút (Luật kết hợp A+B `reveal_on_resources` + `unlock_cost`), phủ **`81/81`** công trình, **`0`** vòng lặp, **`0`** nút tự khóa (`self-lock`).
+
+---
+
+## 5. Cân bằng Chiến đấu, Tháp pháo & 10 Sóng M1 (Task 1.3)
+
+### 5.1. Công thức Sát thương & Thông số Tháp M1 (`W1–W4`)
+- **Công thức sát thương chuẩn (`combat.json`):** `effective_damage = max(1.0, damage - max(0.0, target_armor - armor_pierce))`
+
+| Tháp | Tầm (ô) | Lớp mục tiêu | Đạn | DPS cơ bản (Khô) | Hệ số Nước | DPS khi bơm Nước | Ghi chú chiến thuật |
+|---|---:|---|---|---:|---:|---:|---|
+| **`W1`** | `10.0` | `[1]` Mặt đất | `stone` | **`28.0`** *(22.0 vs giáp 3)* | `—` | `28.0` | 0 điện; đủ thủ Sóng 1 bằng 1–2 tháp |
+| **`W1`** | `10.0` | `[1]` Mặt đất | `iron_ingot` | **`44.0`** *(42.0 vs giáp 3)* | `—` | `44.0` | Xuyên giáp `2`; gánh tốt Sóng 2–3 |
+| **`W3`** | `12.5` | `[1]` Mặt đất | `iron_ingot` | **`81.0`** | `1.45×` (`2.0/s`) | **`117.45`** | Bắn nhanh `4.5/s` trị đàn `swarmer_ground` |
+| **`W3`** | `12.5` | `[1]` Mặt đất | `steel` | **`135.0`** | `1.45×` (`2.0/s`) | **`195.75`** | Xuyên giáp `6`; trị `bruiser_ground` (giáp `3`) hiệu quả |
+| **`W4`** | `14.5` | `[2]` Trên không | `glass` | **`70.4`** *(2 mảnh, nổ `1.8` ô)* | `1.40×` (`2.0/s`) | **`98.56`** | Mở khóa từ Sóng 4 để chặn `flier_scout` |
+| **`W4`** | `14.5` | `[2]` Trên không | `lead_ingot` | **`114.4`** *(2 mảnh, nổ `1.8` ô)* | `1.40×` (`2.0/s`) | **`160.16`** | Xuyên giáp `4`; dọn bầy bay Sóng 6–10 |
+
+- **Độ bền Tường & Phòng thủ bị động M1:**
+  - `T1a` (`180 HP`, giáp `0`, cháy): chịu ~`13.6s` trước 1 `swarmer_ground` (`13.2 DPS`).
+  - `T1b` (`260 HP`, giáp `1`, không cháy): chịu ~`19.7s` trước 1 `swarmer_ground` (`12.2 DPS`) hoặc ~`10.7s` trước `bruiser_ground` (`24.3 DPS`).
+  - `T2` (`480 HP`, giáp `3`): giảm sát thương `swarmer` từ `12` → `9` (`10.8 DPS`, trụ `44.4s`) và `bruiser` từ `28` → `25` (`22.5 DPS`, trụ `21.3s`). Kết hợp `T4a` (`slow 45% / 3s`) tăng thời gian hỏa lực tháp thêm ~`45–80%`.
+
+### 5.2. Đối chiếu DPS Tháp M1 vs Tổng HP 10 Sóng đầu (`waves.json`)
+*(Giả định cửa sổ giao tranh trung bình khi địch đi qua tầm `10–12.5` ô + dừng trước tường `T1b/T2` là **`14s`–`20s`** tùy độ dài đợt spawn)*
+
+| Sóng | Nghỉ (s) | Tổng HP Đất | Tổng HP Bay | Tổng HP Sóng | Đội hình phòng thủ chuẩn & Tổng sát thương ước tính | Kết luận |
+|---:|---:|---:|---:|---:|---|---|
+| **1** | `150` | `375` | `0` | **`375`** | `1× W1 (stone)` = `28 DPS × 14s ≈ 392 dmg` · `2× W1 (stone)` = `784 dmg` | Thủ gọn bằng `W1` + đạn Đá/Sắt |
+| **2** | `90` | `1,080` | `0` | **`1,080`** | `2× W1 (iron)` = `88 DPS × 16s ≈ 1,408 dmg` + tường `T1b` | Khuyến khích chuyển sang đạn Sắt |
+| **3** | `95` | `1,690` | `0` | **`1,690`** | `1× W3 (iron)` + `2× W1 (iron)` = `169 DPS × 16s ≈ 2,704 dmg` | Xuất hiện `ranger_ground` (tầm `6.5` ô) |
+| **4** | `105` | `1,320` | `520` | **`1,840`** | Đất: `1× W3 + 2× W1` · Bay: `1× W4 (glass)` = `70.4 DPS × 12s ≈ 845 dmg` *(+splash)* | **Bắt buộc xây `W4`** trị `flier_scout` |
+| **5** | `110` | `2,150` | `650` | **`2,800`** | Đất: `1× W3 (water)` + `2× W1` = `205 DPS` · Bay: `1× W4 (glass+water)` = `98.6 DPS` | Đủ giữ tuyến khi nâng cấp bơm Nước |
+| **6** | `115` | `2,890` | `780` | **`3,670`** | Đất: `2× W3 (iron+water)` = `235 DPS × 18s ≈ 4,230 dmg` · Bay: `1× W4 (lead+water)` = `160 DPS` | Chuyển giao đạn `Chì` / `Thép` |
+| **7** | `120` | `3,390` | `1,040` | **`4,430`** | Đất: `1× W3 (steel+water)` + `1× W3 (iron+water)` = `313 DPS` · Bay: `2× W4 (glass+water)` = `197 DPS` | Cần tường `T2` + `T4a` giữ chân |
+| **8** | `125` | `4,240` | `1,300` | **`5,540`** | Đất: `2× W3 (steel+water)` = `391.5 DPS × 18s ≈ 7,047 dmg` · Bay: `2× W4 (lead)` = `229 DPS` | Ổn định nếu đủ sản lượng Thép |
+| **9** | `130` | `5,000` | `1,560` | **`6,560`** | Đất: `2× W3 (steel+water)` + `2× W1 (iron)` = `479.5 DPS` · Bay: `2× W4 (lead+water)` = `320 DPS` | Áp lực đồng đều hai lớp 1 & 2 |
+| **10** | `140` | `6,000` | `1,820` | **`7,820`** | Đất: `2× W3 (steel+water)` + `3× W1` (`523.5 DPS × 18s ≈ 9,423 dmg`) · Bay: `2× W4 (lead+water)` (`320 DPS × 12s ≈ 3,840 dmg`) | Cao trào M1 — vượt được trước khi mở M2 |
+
+### 5.3. Quy mô M2–M3 (`Waves 11–15`) & Robot
+- **Sóng 11–13 (`M2`):** Đưa vào `artillery_ground` (`projectile_interceptable: true`, tầm `12` ô), `heavy_tank_ground` (`850 HP`, giáp `9`), `bomber_air` (`420 HP`, giáp `4`) → ép người chơi lên `T6` Bê tông, `W5–W8`, `T9` Dập lửa/Sửa và đội Robot `R3/R4` (`affected_by_gravel: true`, `+25%` tốc trên đường Sỏi).
+- **Sóng 14–15 (`M3`):** Sóng 15 có `boss_juggernaut` (`9,500 HP`, giáp `18`, đạn đánh chặn được bởi `W8`) + hộ tống; đối trọng bằng `W9` (`heavy_ammo`: `420 dmg`, xuyên giáp `24`, `273 DPS`), `T10` (`8,800 HP`), `T11` (`3,500` khiên) và Robot bậc 2–3 nâng cấp từ `R6` (`tank_t2`, `gunship_t3`).

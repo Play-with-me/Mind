@@ -1,0 +1,535 @@
+{
+  "schema_version": "1.1.0",
+  "source_of_truth": "GDD.md v1.1 + data/buildings.json + data/resources.json",
+  "damage_formula": "max(1.0, damage - max(0.0, target_armor - armor_pierce))",
+  "turrets": [
+    {
+      "building_id": "W1",
+      "tier": 0,
+      "milestone": "M1",
+      "range_tiles": 10.0,
+      "fire_rate_per_s": 2.0,
+      "power_kw": 0,
+      "coolant_resource_id": "",
+      "coolant_rate_per_s": 0.0,
+      "coolant_speed_mult": 1.0,
+      "coolant_mandatory": false,
+      "target_layers": [1],
+      "splash_radius_tiles": 0.0,
+      "ammo_capacity": 20,
+      "ammo_options": [
+        {
+          "ammo_id": "stone",
+          "damage": 14.0,
+          "armor_pierce": 0.0,
+          "slow_factor": 0.0,
+          "burn_dps": 0.0,
+          "burst_count": 1
+        },
+        {
+          "ammo_id": "iron_ingot",
+          "damage": 22.0,
+          "armor_pierce": 2.0,
+          "slow_factor": 0.0,
+          "burn_dps": 0.0,
+          "burst_count": 1
+        }
+      ]
+    },
+    {
+      "building_id": "W2",
+      "tier": 1,
+      "milestone": "M1",
+      "range_tiles": 0.0,
+      "fire_rate_per_s": 0.0,
+      "power_kw": 0,
+      "coolant_resource_id": "",
+      "coolant_rate_per_s": 0.0,
+      "coolant_speed_mult": 1.0,
+      "coolant_mandatory": false,
+      "target_layers": [],
+      "splash_radius_tiles": 0.0,
+      "ammo_capacity": 20,
+      "is_ammo_relay": true,
+      "relay_rate_per_s": 8.0,
+      "buffer_capacity": 20,
+      "ammo_options": []
+    },
+    {
+      "building_id": "W3",
+      "tier": 1,
+      "milestone": "M1",
+      "range_tiles": 12.5,
+      "fire_rate_per_s": 4.5,
+      "power_kw": 0,
+      "coolant_resource_id": "water",
+      "coolant_rate_per_s": 2.0,
+      "coolant_speed_mult": 1.45,
+      "coolant_mandatory": false,
+      "target_layers": [1],
+      "splash_radius_tiles": 0.0,
+      "ammo_capacity": 30,
+      "ammo_options": [
+        {
+          "ammo_id": "iron_ingot",
+          "damage": 18.0,
+          "armor_pierce": 2.0,
+          "slow_factor": 0.0,
+          "burn_dps": 0.0,
+          "burst_count": 1
+        },
+        {
+          "ammo_id": "steel",
+          "damage": 30.0,
+          "armor_pierce": 6.0,
+          "slow_factor": 0.0,
+          "burn_dps": 0.0,
+          "burst_count": 1
+        }
+      ]
+    },
+    {
+      "building_id": "W4",
+      "tier": 1,
+      "milestone": "M1",
+      "range_tiles": 14.5,
+      "fire_rate_per_s": 2.2,
+      "power_kw": 0,
+      "coolant_resource_id": "water",
+      "coolant_rate_per_s": 2.0,
+      "coolant_speed_mult": 1.4,
+      "coolant_mandatory": false,
+      "target_layers": [2],
+      "splash_radius_tiles": 1.8,
+      "ammo_capacity": 30,
+      "ammo_options": [
+        {
+          "ammo_id": "glass",
+          "damage": 16.0,
+          "armor_pierce": 1.0,
+          "slow_factor": 0.0,
+          "burn_dps": 0.0,
+          "burst_count": 2
+        },
+        {
+          "ammo_id": "lead_ingot",
+          "damage": 26.0,
+          "armor_pierce": 4.0,
+          "slow_factor": 0.0,
+          "burn_dps": 0.0,
+          "burst_count": 2
+        }
+      ]
+    },
+    {
+      "building_id": "W5",
+      "tier": 2,
+      "milestone": "M2",
+      "range_tiles": 8.5,
+      "fire_rate_per_s": 6.0,
+      "power_kw": 0,
+      "coolant_resource_id": "",
+      "coolant_rate_per_s": 0.0,
+      "coolant_speed_mult": 1.0,
+      "coolant_mandatory": false,
+      "target_layers": [1],
+      "splash_radius_tiles": 1.4,
+      "ammo_capacity": 40,
+      "ammo_options": [
+        {
+          "ammo_id": "crude_oil",
+          "damage": 12.0,
+          "armor_pierce": 1.0,
+          "slow_factor": 0.25,
+          "burn_dps": 14.0,
+          "burst_count": 1
+        },
+        {
+          "ammo_id": "liquid_fuel",
+          "damage": 18.0,
+          "armor_pierce": 3.0,
+          "slow_factor": 0.2,
+          "burn_dps": 26.0,
+          "burst_count": 1
+        }
+      ]
+    },
+    {
+      "building_id": "W6",
+      "tier": 2,
+      "milestone": "M2",
+      "range_tiles": 17.5,
+      "fire_rate_per_s": 0.85,
+      "power_kw": -18,
+      "coolant_resource_id": "water",
+      "coolant_rate_per_s": 2.0,
+      "coolant_speed_mult": 1.35,
+      "coolant_mandatory": false,
+      "target_layers": [1],
+      "splash_radius_tiles": 2.8,
+      "ammo_capacity": 20,
+      "ammo_options": [
+        {
+          "ammo_id": "gunpowder",
+          "damage": 85.0,
+          "armor_pierce": 4.0,
+          "slow_factor": 0.0,
+          "burn_dps": 0.0,
+          "burst_count": 1
+        },
+        {
+          "ammo_id": "explosive",
+          "damage": 145.0,
+          "armor_pierce": 8.0,
+          "slow_factor": 0.0,
+          "burn_dps": 10.0,
+          "burst_count": 1
+        }
+      ]
+    },
+    {
+      "building_id": "W7",
+      "tier": 2,
+      "milestone": "M2",
+      "range_tiles": 13.5,
+      "fire_rate_per_s": 3.0,
+      "power_kw": -85,
+      "energy_per_shot_kj": 28.0,
+      "base_damage": 42.0,
+      "armor_pierce": 12.0,
+      "coolant_resource_id": "coolant",
+      "coolant_rate_per_s": 1.0,
+      "coolant_speed_mult": 1.5,
+      "coolant_mandatory": false,
+      "target_layers": [1, 2],
+      "splash_radius_tiles": 0.0,
+      "ammo_capacity": 0,
+      "ammo_options": []
+    },
+    {
+      "building_id": "W8",
+      "tier": 2,
+      "milestone": "M2",
+      "range_tiles": 15.5,
+      "fire_rate_per_s": 4.0,
+      "power_kw": -55,
+      "energy_per_shot_kj": 14.0,
+      "coolant_resource_id": "coolant",
+      "coolant_rate_per_s": 1.0,
+      "coolant_speed_mult": 1.4,
+      "coolant_mandatory": false,
+      "target_layers": [2],
+      "intercepts_projectiles": true,
+      "intercept_damage": 60.0,
+      "splash_radius_tiles": 0.5,
+      "ammo_capacity": 0,
+      "ammo_options": []
+    },
+    {
+      "building_id": "W9",
+      "tier": 3,
+      "milestone": "M3",
+      "range_tiles": 23.5,
+      "fire_rate_per_s": 0.65,
+      "power_kw": -150,
+      "coolant_resource_id": "coolant",
+      "coolant_rate_per_s": 2.0,
+      "coolant_speed_mult": 1.0,
+      "coolant_mandatory": true,
+      "target_layers": [1, 2],
+      "splash_radius_tiles": 2.5,
+      "ammo_capacity": 12,
+      "ammo_options": [
+        {
+          "ammo_id": "heavy_ammo",
+          "damage": 420.0,
+          "armor_pierce": 24.0,
+          "slow_factor": 0.15,
+          "burn_dps": 20.0,
+          "burst_count": 1
+        }
+      ]
+    }
+  ],
+  "defense_blocks": [
+    {
+      "building_id": "T1a",
+      "tier": 0,
+      "milestone": "M1",
+      "hp": 180,
+      "armor": 0,
+      "flammable": true
+    },
+    {
+      "building_id": "T1b",
+      "tier": 0,
+      "milestone": "M1",
+      "hp": 260,
+      "armor": 1,
+      "flammable": false
+    },
+    {
+      "building_id": "T2",
+      "tier": 1,
+      "milestone": "M1",
+      "hp": 480,
+      "armor": 3,
+      "flammable": false
+    },
+    {
+      "building_id": "T3",
+      "tier": 1,
+      "milestone": "M1",
+      "hp": 420,
+      "armor": 2,
+      "flammable": false,
+      "is_gate": true
+    },
+    {
+      "building_id": "T4a",
+      "tier": 1,
+      "milestone": "M1",
+      "hp": 110,
+      "armor": 0,
+      "flammable": false,
+      "is_trap": true,
+      "slow_factor": 0.45,
+      "slow_duration_s": 3.0
+    },
+    {
+      "building_id": "T4b",
+      "tier": 2,
+      "milestone": "M2",
+      "hp": 90,
+      "armor": 0,
+      "flammable": false,
+      "is_mine": true,
+      "explosion_damage": 140.0,
+      "explosion_radius_tiles": 2.2
+    },
+    {
+      "building_id": "T5",
+      "tier": 1,
+      "milestone": "M1",
+      "hp": 260,
+      "armor": 2,
+      "flammable": false,
+      "vision_radius_tiles": 28,
+      "reveals_wave_preview": true
+    },
+    {
+      "building_id": "T6a",
+      "tier": 2,
+      "milestone": "M2",
+      "hp": 900,
+      "armor": 5,
+      "flammable": false,
+      "blast_resistance": 0.5
+    },
+    {
+      "building_id": "T6b",
+      "tier": 2,
+      "milestone": "M2",
+      "hp": 3600,
+      "armor": 6,
+      "flammable": false,
+      "blast_resistance": 0.55
+    },
+    {
+      "building_id": "T7a",
+      "tier": 2,
+      "milestone": "M2",
+      "hp": 1150,
+      "armor": 7,
+      "flammable": false,
+      "absorbs_lightning": true
+    },
+    {
+      "building_id": "T7b",
+      "tier": 2,
+      "milestone": "M2",
+      "hp": 4600,
+      "armor": 8,
+      "flammable": false,
+      "absorbs_lightning": true
+    },
+    {
+      "building_id": "T8",
+      "tier": 2,
+      "milestone": "M2",
+      "hp": 800,
+      "armor": 5,
+      "flammable": false,
+      "pass_through": true
+    },
+    {
+      "building_id": "T9",
+      "tier": 2,
+      "milestone": "M2",
+      "hp": 360,
+      "armor": 3,
+      "flammable": false,
+      "repair_radius_tiles": 9,
+      "repair_hp_per_s": 25.0,
+      "extinguishes_fire": true,
+      "water_boost_mult": 1.5
+    },
+    {
+      "building_id": "T10a",
+      "tier": 3,
+      "milestone": "M3",
+      "hp": 2200,
+      "armor": 12,
+      "flammable": false
+    },
+    {
+      "building_id": "T10b",
+      "tier": 3,
+      "milestone": "M3",
+      "hp": 8800,
+      "armor": 14,
+      "flammable": false
+    },
+    {
+      "building_id": "T11",
+      "tier": 3,
+      "milestone": "M3",
+      "hp": 950,
+      "armor": 8,
+      "flammable": false,
+      "shield_radius_tiles": 10,
+      "shield_max_hp": 3500.0,
+      "shield_regen_per_s": 45.0
+    }
+  ],
+  "enemies": [
+    {
+      "enemy_id": "swarmer_ground",
+      "name_vi": "Bọ Xung Kích",
+      "tier": 0,
+      "milestone": "M1",
+      "layer": 1,
+      "hp": 75.0,
+      "armor": 0.0,
+      "speed_tiles_per_s": 2.8,
+      "attack_damage": 12.0,
+      "attack_range_tiles": 1.2,
+      "attack_rate_per_s": 1.2,
+      "size_px": 16,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": false
+    },
+    {
+      "enemy_id": "bruiser_ground",
+      "name_vi": "Giáp Thú Húc",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "hp": 240.0,
+      "armor": 3.0,
+      "speed_tiles_per_s": 1.6,
+      "attack_damage": 28.0,
+      "attack_range_tiles": 1.4,
+      "attack_rate_per_s": 0.9,
+      "size_px": 22,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": false
+    },
+    {
+      "enemy_id": "ranger_ground",
+      "name_vi": "Xạ Thủ Gai",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "hp": 110.0,
+      "armor": 1.0,
+      "speed_tiles_per_s": 2.0,
+      "attack_damage": 18.0,
+      "attack_range_tiles": 6.5,
+      "attack_rate_per_s": 1.0,
+      "size_px": 18,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": false
+    },
+    {
+      "enemy_id": "flier_scout",
+      "name_vi": "Ong Trinh Sát Bay",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 2,
+      "hp": 130.0,
+      "armor": 1.0,
+      "speed_tiles_per_s": 3.1,
+      "attack_damage": 16.0,
+      "attack_range_tiles": 4.5,
+      "attack_rate_per_s": 1.1,
+      "size_px": 20,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": false
+    },
+    {
+      "enemy_id": "artillery_ground",
+      "name_vi": "Pháo Sinh Học Tầm Xa",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "hp": 380.0,
+      "armor": 4.0,
+      "speed_tiles_per_s": 1.3,
+      "attack_damage": 65.0,
+      "attack_range_tiles": 12.0,
+      "attack_rate_per_s": 0.45,
+      "size_px": 26,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": true
+    },
+    {
+      "enemy_id": "heavy_tank_ground",
+      "name_vi": "Cua Thiết Giáp Nặng",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "hp": 850.0,
+      "armor": 9.0,
+      "speed_tiles_per_s": 1.2,
+      "attack_damage": 55.0,
+      "attack_range_tiles": 5.5,
+      "attack_rate_per_s": 0.7,
+      "size_px": 32,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": false
+    },
+    {
+      "enemy_id": "bomber_air",
+      "name_vi": "Chuồn Chuồn Ném Bom",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 2,
+      "hp": 420.0,
+      "armor": 4.0,
+      "speed_tiles_per_s": 2.4,
+      "attack_damage": 75.0,
+      "attack_range_tiles": 3.5,
+      "attack_rate_per_s": 0.5,
+      "size_px": 28,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": true
+    },
+    {
+      "enemy_id": "boss_juggernaut",
+      "name_vi": "Bạo Chúa Lõi Thép (Boss)",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "hp": 9500.0,
+      "armor": 18.0,
+      "speed_tiles_per_s": 0.85,
+      "attack_damage": 180.0,
+      "attack_range_tiles": 11.0,
+      "attack_rate_per_s": 0.6,
+      "size_px": 72,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": true
+    }
+  ]
+}

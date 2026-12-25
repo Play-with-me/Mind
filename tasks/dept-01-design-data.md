@@ -72,13 +72,13 @@
 **Description:** Thiết kế thông số cân bằng cho đạn dược, tường, tháp pháo (`T1–T5`, `W1–W4`), Robot hỗ trợ (`R1–R2`), kẻ địch cơ bản (đi bộ, tầm xa, bay) và lịch 10 sóng địch đầu tiên để Phòng 3 triển khai ngay ở M1.
 
 **Acceptance criteria:**
-- [ ] `data/combat.json` có thông số rõ: HP/giáp tường, tầm bắn/tốc độ bắn/sát thương theo từng loại đạn của `W1–W4`, hệ số tăng tốc khi bơm Nước.
-- [ ] `data/robots.json` định nghĩa Robot hỗ trợ M1 (Drone đào mỏ, Drone xây/sửa) và khung mở rộng cho Robot T2–T3 (tốc độ, năng lượng pin/xăng, sức chứa).
-- [ ] `data/waves.json` thiết kế nhịp 10 sóng có thời gian nghỉ xây dựng hợp lý (sóng 1 thủ được bằng `W1` + đạn Đá/Sắt; sóng 4 giới thiệu địch bay để ép người chơi xây `W4`).
+- [x] `data/combat.json` có thông số rõ: HP/giáp tường, tầm bắn/tốc độ bắn/sát thương theo từng loại đạn của `W1–W4`, hệ số tăng tốc khi bơm Nước.
+- [x] `data/robots.json` định nghĩa Robot hỗ trợ M1 (Drone đào mỏ, Drone xây/sửa) và khung mở rộng cho Robot T2–T3 (tốc độ, năng lượng pin/xăng, sức chứa).
+- [x] `data/waves.json` thiết kế nhịp 10 sóng có thời gian nghỉ xây dựng hợp lý (sóng 1 thủ được bằng `W1` + đạn Đá/Sắt; sóng 4 giới thiệu địch bay để ép người chơi xây `W4`).
 
 **Verification:**
-- [ ] Tính DPS tháp M1 vs tổng HP mỗi sóng trong `data/BALANCE.md` để đảm bảo không quá dễ cũng không bất khả thi.
-- [ ] Mọi `ammo_id` và `building_code` khớp `data/resources.json` & `data/buildings.json`.
+- [x] Tính DPS tháp M1 vs tổng HP mỗi sóng trong `data/BALANCE.md` để đảm bảo không quá dễ cũng không bất khả thi.
+- [x] Mọi `ammo_id` và `building_code` khớp `data/resources.json` & `data/buildings.json`.
 
 **Dependencies:** Task 1.2
 
@@ -96,7 +96,8 @@
 
 ### Nhật ký bàn giao
 - **Task 1.1 (Đã PM nghiệm thu `🟢`):** Đã tạo `data/resources.json` (21 gốc + 33 chế tạo = 54) và `data/biomes.json` (6 Biomes).
-- **Task 1.2 (Hoàn thành — Chờ PM nghiệm thu):** Đã đồng bộ `resources.json`/`biomes.json` theo `DESIGN.md` & `GDD.md v1.1`; tạo `buildings.json` (74 mã GDD / 81 biến thể), `recipes.json` (40 công thức), `tech_tree.json` (26 nút A+B), và `BALANCE.md`; kiểm chứng tự động đạt `PASS (0 errors)`.
+- **Task 1.2 (Đã PM nghiệm thu `🟢`):** Đã đồng bộ `resources.json`/`biomes.json` theo `DESIGN.md` & `GDD.md v1.1`; tạo `buildings.json` (74 mã GDD / 81 biến thể), `recipes.json` (40 công thức), `tech_tree.json` (26 nút A+B), và `BALANCE.md`; kiểm chứng tự động đạt `PASS (0 errors)`.
+- **Task 1.3 (Hoàn thành):** Đã tạo `data/combat.json` (9 tháp `W1–W9`, 16 khối phòng thủ `T1a–T11`, 8 loại địch M1–M3 gồm `boss_juggernaut`), `data/robots.json` (`player_drone` không tấn công + 8 đơn vị `R1–R6` + 2 trạm `R2/R5`), `data/waves.json` (15 sóng: Sóng 1–10 M1 có Sóng 4 mở địch bay `flier_scout`, Sóng 11–15 M2–M3 có Boss ở Sóng 15), và bổ sung Mục 5 tính toán DPS vs Wave HP vào `data/BALANCE.md`. Kiểm tra JSON & tham chiếu chéo `resources.json`/`buildings.json`: `VALIDATION_OK (0 errors)`. Lưu ý cho Phòng 3/6: `W6` trong `combat.json` chấp nhận cả `gunpowder` và `explosive` (bổ sung `gunpowder` so với `buildings.json` cũ theo yêu cầu Task 1.3).
 
 ### Yêu cầu lên PM (Cần chốt trước/trong Task 1.2 — không tự sửa `GDD.md`)
 1. **Nguồn `Lưu huỳnh` cho `Ắc quy` ở M1 (2 Biomes: Đồng bằng + Đồi đá):** `D3`, `R1`, `R2` thuộc T1 nhưng cần `Ắc quy` (`Chì + Axit` từ `Lưu huỳnh` ở Vành đai Núi lửa M2). Đề xuất: **(A — Khuyến nghị)** cho phép xuất hiện mỏ phụ nhỏ `sulfur` (khe khoáng) tại `rocky_hills` để giữ nguyên chuỗi công nghiệp thật mà không khóa `R1/R2/D3` ở M1; hoặc **(B)** lùi `D3/R1/R2` sang M2 / tách công thức sơ cấp.
