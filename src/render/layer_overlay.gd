@@ -51,11 +51,14 @@ var selected_radar_eid: int = -1
 var _cmd_visuals: Array[Dictionary] = []
 var _anim_time: float = 0.0
 var _z80_node: _Z80OverlayNode = null
+var _ui_font: Font = null
 
 
 func _ready() -> void:
 	z_index = 70
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists("res://assets/fonts/BeVietnamPro-SemiBold.ttf"):
+		_ui_font = ResourceLoader.load("res://assets/fonts/BeVietnamPro-SemiBold.ttf") as Font
 	_ensure_z80_node()
 
 
@@ -360,7 +363,7 @@ func _draw_drag_build_path() -> void:
 	elif eff_valid < total_count:
 		pill_col = COL_SOLID_ARROW
 
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = _ui_font if _ui_font != null else ThemeDB.fallback_font
 	if font != null:
 		var font_size: int = 12
 		var text_sz: Vector2 = font.get_string_size(pill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
@@ -572,7 +575,7 @@ func _draw_z80_alerts(canvas: CanvasItem) -> void:
 		var wave_r: float = fposmod(_anim_time * 90.0, 96.0) + 28.0
 		canvas.draw_arc(center, wave_r, 0.0, TAU, 24, Color(COL_INVALID_BORDER, 0.75), 2.5)
 		var sec_left: int = maxi(1, int(ceil(float(ent.get("overheat_countdown", 10.0 - float(ent.get("overheat_timer", 0.0)))))))
-		var font: Font = ThemeDB.fallback_font
+		var font: Font = _ui_font if _ui_font != null else ThemeDB.fallback_font
 		if font != null:
 			canvas.draw_string(font, center + Vector2(-12, -26), "%ds" % sec_left, HORIZONTAL_ALIGNMENT_CENTER, 32, 18, COL_INVALID_BORDER)
 

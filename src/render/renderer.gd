@@ -13,6 +13,8 @@ enum ViewMode { DEFAULT = 0, PIPE_XRAY = 1, POWER_GRID = 2 }
 # --- Palette Constants (DESIGN.md v1.1) ---
 const COL_OUTLINE := Color("#0E131A")
 const COL_LAVA_SHORE := Color("#1A1416")
+const COL_LAVA_THERMAL := Color("#6B2512")
+const HIT_FLASH_DURATION_S: float = 0.08
 const COL_L1_SHADOW := Color(0.031, 0.047, 0.071, 0.38)
 const COL_L2_SHADOW := Color(0.031, 0.047, 0.071, 0.22)
 const COL_POWER := Color("#FFE047")
@@ -104,6 +106,7 @@ var _layer1_node: _DrawRelayNode = null
 var _layer0_ghost_node: _DrawRelayNode = null
 var _layer1_actors_node: _DrawRelayNode = null
 var _top_gauges_node: _DrawRelayNode = null
+var _emissive_node: _DrawRelayNode = null
 var _l2_shadow_node: _DrawRelayNode = null
 var _layer2_node: _DrawRelayNode = null
 var _fog_sprite: Sprite2D = null
@@ -125,6 +128,10 @@ var _cached_power_entity_count: int = -1
 var _frame_fluid_snap: Dictionary = {}
 var _frame_turret_angles: Dictionary = {}
 var _drone_visual_angle: float = -PI * 0.5
+var _hit_flash_entities: Dictionary = {}
+var _hit_flash_enemies: Dictionary = {}
+var _prev_entity_hp: Dictionary = {}
+var _prev_enemy_hp: Dictionary = {}
 
 
 func _ready() -> void:
@@ -137,9 +144,17 @@ func set_world(p_world: SimWorld) -> void:
 	_ensure_layers_created()
 	_terrain_dirty = true
 	_cached_power_entity_count = -1
+	_hit_flash_entities.clear()
+	_hit_flash_enemies.clear()
+	_prev_entity_hp.clear()
+	_prev_enemy_hp.clear()
 	if world != null and world.grid != null:
 		rebuild_terrain_cache()
 		_update_fog_texture()
+
+
+func trigger_hit_flash(id: int) -> void:
+	_hit_flash_entities[id] = HIT_FLASH_DURATION_S
 
 
 func set_camera(p_camera: GameCamera) -> void:
@@ -170,10 +185,12 @@ func get_effective_view_mode() -> int:
 
 func _process(delta: float) -> void:
 	_anim_time += delta
+	_step_hit_flashes(delta)
 	if world == null:
 		return
 	if _terrain_dirty:
 		rebuild_terrain_cache()
+	_detect_hp_drop_flashes()
 	_apply_view_mode_modulation()
 	_update_fog_texture()
 	if world.has_method("get_fluid_snapshot"):
@@ -186,6 +203,62 @@ func _process(delta: float) -> void:
 			var t: Dictionary = t_var as Dictionary
 			_frame_turret_angles[int(t.get("entity_id", -1))] = float(t.get("aim_angle", 0.0))
 	_queue_redraw_layers()
+
+
+func _step_hit_flashes(delta: float) -> void:
+	if not _hit_flash_entities.is_empty():
+		var expired_ents: Array[int] = []
+		for k_var: Variant in _hit_flash_entities.keys():
+			var k: int = int(k_var)
+			var rem: float = float(_hit_flash_entities[k_var]) - delta
+			if rem <= 0.0:
+				expired_ents.append(k)
+			else:
+				_hit_flash_entities[k] = rem
+		for k: int in expired_ents:
+			_hit_flash_entities.erase(k)
+
+	if not _hit_flash_enemies.is_empty():
+		var expired_en: Array[int] = []
+		for k_var: Variant in _hit_flash_enemies.keys():
+			var k: int = int(k_var)
+			var rem: float = float(_hit_flash_enemies[k_var]) - delta
+			if rem <= 0.0:
+				expired_en.append(k)
+			else:
+				_hit_flash_enemies[k] = rem
+		for k: int in expired_en:
+			_hit_flash_enemies.erase(k)
+
+
+func _detect_hp_drop_flashes() -> void:
+	if world == null:
+		return
+	var next_ent_hp: Dictionary = {}
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		var eid: int = int(ent.get("entity_id", -1))
+		if eid == -1:
+			continue
+		var hp: float = float(ent.get("hp", 0.0))
+		next_ent_hp[eid] = hp
+		if _prev_entity_hp.has(eid) and hp < float(_prev_entity_hp[eid]) - 0.01:
+			_hit_flash_entities[eid] = HIT_FLASH_DURATION_S
+	_prev_entity_hp = next_ent_hp
+
+	var next_enemy_hp: Dictionary = {}
+	if world.combat_system != null:
+		var enemies_list: Array = _get_combat_array(world.combat_system, "get_enemies_snapshot", "enemies")
+		for e_var: Variant in enemies_list:
+			var e: Dictionary = e_var as Dictionary
+			var uid: int = int(e.get("uid", -1))
+			if uid == -1:
+				continue
+			var hp: float = float(e.get("hp", 0.0))
+			next_enemy_hp[uid] = hp
+			if _prev_enemy_hp.has(uid) and hp < float(_prev_enemy_hp[uid]) - 0.01:
+				_hit_flash_enemies[uid] = HIT_FLASH_DURATION_S
+	_prev_enemy_hp = next_enemy_hp
 
 
 func _ensure_layers_created() -> void:
@@ -213,6 +286,10 @@ func _ensure_layers_created() -> void:
 	_layer0_ghost_node = _make_relay("Layer0OverlayZ32", 32, _draw_layer0_under_or_xray)
 	_layer1_actors_node = _make_relay("Layer1ActorsZ35", 35, _draw_layer1_actors)
 	_top_gauges_node = _make_relay("TopGaugesZ40", 40, _draw_top_gauges_and_warnings)
+	_emissive_node = _make_relay("EmissiveZ45", 45, _draw_emissive_layer)
+	var emissive_mat := CanvasItemMaterial.new()
+	emissive_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_emissive_node.material = emissive_mat
 	_l2_shadow_node = _make_relay("Layer2ShadowsZ50", 50, _draw_l2_shadows)
 	_layer2_node = _make_relay("Layer2AirZ60", 60, _draw_layer2_air)
 
@@ -247,6 +324,7 @@ func _queue_redraw_layers() -> void:
 	_layer0_ghost_node.queue_redraw()
 	_layer1_actors_node.queue_redraw()
 	_top_gauges_node.queue_redraw()
+	_emissive_node.queue_redraw()
 	_l2_shadow_node.queue_redraw()
 	_layer2_node.queue_redraw()
 
@@ -263,6 +341,7 @@ func _apply_view_mode_modulation() -> void:
 			_layer1_node.modulate = Color(0.65, 0.72, 0.80, 0.40)
 			_layer1_actors_node.modulate = Color(0.75, 0.80, 0.86, 0.55)
 			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_emissive_node.modulate = Color(1.0, 1.0, 1.0, 0.40)
 			_layer2_node.modulate = Color(1.0, 1.0, 1.0, 0.60)
 		ViewMode.POWER_GRID:
 			_terrain_root.modulate = Color(0.85, 0.85, 0.85, 1.0)
@@ -272,6 +351,7 @@ func _apply_view_mode_modulation() -> void:
 			_layer1_node.modulate = Color(0.90, 0.90, 0.92, 0.75)
 			_layer1_actors_node.modulate = Color(1.0, 1.0, 1.0, 0.85)
 			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 0.20)
+			_emissive_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_layer2_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		_:
 			_terrain_root.modulate = Color(1.0, 1.0, 1.0, 1.0)
@@ -281,6 +361,7 @@ func _apply_view_mode_modulation() -> void:
 			_layer1_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_layer1_actors_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_emissive_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_layer2_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 
@@ -305,6 +386,24 @@ func rebuild_terrain_cache() -> void:
 	# Pre-build crisp 32x32 tile & deposit stamps once for ultra-fast C++ blit_rect
 	var biome_stamps: Dictionary = _build_biome_tile_stamps()
 	var deposit_stamps: Dictionary = _build_deposit_stamps()
+	var shore_n: Image = _load_tile_image("res://assets/tiles/water_shore_n.png")
+	var shore_e: Image = _load_tile_image("res://assets/tiles/water_shore_e.png")
+	var shore_s: Image = _load_tile_image("res://assets/tiles/water_shore_s.png")
+	var shore_w: Image = _load_tile_image("res://assets/tiles/water_shore_w.png")
+	var prop_imgs: Array[Image] = []
+	for prop_path: String in [
+		"res://assets/tiles/prop_tree_a.png",
+		"res://assets/tiles/prop_tree_b.png",
+		"res://assets/tiles/prop_rock_a.png",
+	]:
+		var p_img: Image = _load_tile_image(prop_path, 0.85)
+		if p_img != null:
+			prop_imgs.append(p_img)
+
+	var core_min_x: int = world.core_origin.x - 3
+	var core_min_y: int = world.core_origin.y - 3
+	var core_max_x: int = world.core_origin.x + world.core_size.x + 3
+	var core_max_y: int = world.core_origin.y + world.core_size.y + 3
 
 	var cx_count: int = int(ceil(float(gw) / float(CHUNK_TILES)))
 	var cy_count: int = int(ceil(float(gh) / float(CHUNK_TILES)))
@@ -329,26 +428,58 @@ func rebuild_terrain_cache() -> void:
 					var dst := Vector2i(lx * TILE_PX, ly * TILE_PX)
 					img.blit_rect(b_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
 
+					# Soft 2px checkerboard dithering across differing Biome borders
+					_blend_biome_dither_borders(img, tile, bid, dst)
+
 					var dep: String = world.grid.get_deposit(tile)
 					if not dep.is_empty():
 						if dep == "water":
 							var w_stamp: Image = deposit_stamps["water"] as Image
 							img.blit_rect(w_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+							if shore_n != null and not world.grid.is_water_tile(tile + Vector2i(0, -1)):
+								img.blend_rect(shore_n, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+							if shore_e != null and not world.grid.is_water_tile(tile + Vector2i(1, 0)):
+								img.blend_rect(shore_e, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+							if shore_s != null and not world.grid.is_water_tile(tile + Vector2i(0, 1)):
+								img.blend_rect(shore_s, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+							if shore_w != null and not world.grid.is_water_tile(tile + Vector2i(-1, 0)):
+								img.blend_rect(shore_w, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
 						elif dep == "lava":
 							var l_stamp: Image = deposit_stamps["lava"] as Image
 							img.blit_rect(l_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
-							# Mandatory 3px #1A1416 lava shore border against non-lava tiles (DESIGN.md §3)
-							if not world.grid.is_lava_tile(tile + Vector2i(-1, 0)):
+							# 1px inner dark-orange thermal rim (#6B2512) + 3px #1A1416 lava shore border
+							var edge_l: bool = not world.grid.is_lava_tile(tile + Vector2i(-1, 0))
+							var edge_r: bool = not world.grid.is_lava_tile(tile + Vector2i(1, 0))
+							var edge_u: bool = not world.grid.is_lava_tile(tile + Vector2i(0, -1))
+							var edge_d: bool = not world.grid.is_lava_tile(tile + Vector2i(0, 1))
+							if edge_l:
+								img.fill_rect(Rect2i(dst.x + 3, dst.y, 1, TILE_PX), COL_LAVA_THERMAL)
+							if edge_r:
+								img.fill_rect(Rect2i(dst.x + TILE_PX - 4, dst.y, 1, TILE_PX), COL_LAVA_THERMAL)
+							if edge_u:
+								img.fill_rect(Rect2i(dst.x, dst.y + 3, TILE_PX, 1), COL_LAVA_THERMAL)
+							if edge_d:
+								img.fill_rect(Rect2i(dst.x, dst.y + TILE_PX - 4, TILE_PX, 1), COL_LAVA_THERMAL)
+							if edge_l:
 								img.fill_rect(Rect2i(dst.x, dst.y, 3, TILE_PX), COL_LAVA_SHORE)
-							if not world.grid.is_lava_tile(tile + Vector2i(1, 0)):
+							if edge_r:
 								img.fill_rect(Rect2i(dst.x + TILE_PX - 3, dst.y, 3, TILE_PX), COL_LAVA_SHORE)
-							if not world.grid.is_lava_tile(tile + Vector2i(0, -1)):
+							if edge_u:
 								img.fill_rect(Rect2i(dst.x, dst.y, TILE_PX, 3), COL_LAVA_SHORE)
-							if not world.grid.is_lava_tile(tile + Vector2i(0, 1)):
+							if edge_d:
 								img.fill_rect(Rect2i(dst.x, dst.y + TILE_PX - 3, TILE_PX, 3), COL_LAVA_SHORE)
 						elif deposit_stamps.has(dep):
 							var d_stamp: Image = deposit_stamps[dep] as Image
 							img.blend_rect(d_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+					elif bid == "plains_forest" and not prop_imgs.is_empty():
+						var outside_core_margin: bool = (
+							tx < core_min_x or tx >= core_max_x or ty < core_min_y or ty >= core_max_y
+						)
+						if outside_core_margin:
+							var h: int = ((tx * 73856093) ^ (ty * 19349663) ^ (world.seed_val * 83492791)) & 0x7FFFFFFF
+							if (h % 100) < 7:
+								var p_img: Image = prop_imgs[(h / 100) % prop_imgs.size()]
+								img.blend_rect(p_img, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
 
 			var tex: ImageTexture = ImageTexture.create_from_image(img)
 			var sp := Sprite2D.new()
@@ -394,14 +525,80 @@ func _build_biome_tile_stamps() -> Dictionary:
 	return stamps
 
 
+func _load_tile_image(path: String, alpha_scale: float = 1.0) -> Image:
+	var tex: Texture2D = _load_optional_texture(path)
+	if tex == null:
+		return null
+	var src: Image = tex.get_image()
+	if src == null:
+		return null
+	var out: Image = src.duplicate()
+	if out.get_format() != Image.FORMAT_RGBA8:
+		out.convert(Image.FORMAT_RGBA8)
+	if out.get_size() != Vector2i(TILE_PX, TILE_PX):
+		out.resize(TILE_PX, TILE_PX, Image.INTERPOLATE_NEAREST)
+	if alpha_scale < 0.999:
+		for py: int in range(TILE_PX):
+			for px: int in range(TILE_PX):
+				var c: Color = out.get_pixel(px, py)
+				if c.a > 0.0:
+					c.a *= alpha_scale
+					out.set_pixel(px, py, c)
+	return out
+
+
+func _blend_biome_dither_borders(img: Image, tile: Vector2i, bid: String, dst: Vector2i) -> void:
+	var nb_n: Vector2i = tile + Vector2i(0, -1)
+	if world.grid.in_bounds(nb_n):
+		var b_n: String = world.grid.get_biome_id(nb_n)
+		if b_n != bid and BIOME_PALETTE.has(b_n):
+			var c_n: Color = (BIOME_PALETTE[b_n] as Dictionary)["a"] as Color
+			for py: int in range(2):
+				for px: int in range(TILE_PX):
+					if ((px + py) & 1) == 0:
+						img.set_pixel(dst.x + px, dst.y + py, c_n)
+
+	var nb_s: Vector2i = tile + Vector2i(0, 1)
+	if world.grid.in_bounds(nb_s):
+		var b_s: String = world.grid.get_biome_id(nb_s)
+		if b_s != bid and BIOME_PALETTE.has(b_s):
+			var c_s: Color = (BIOME_PALETTE[b_s] as Dictionary)["a"] as Color
+			for py: int in range(TILE_PX - 2, TILE_PX):
+				for px: int in range(TILE_PX):
+					if ((px + py) & 1) == 0:
+						img.set_pixel(dst.x + px, dst.y + py, c_s)
+
+	var nb_w: Vector2i = tile + Vector2i(-1, 0)
+	if world.grid.in_bounds(nb_w):
+		var b_w: String = world.grid.get_biome_id(nb_w)
+		if b_w != bid and BIOME_PALETTE.has(b_w):
+			var c_w: Color = (BIOME_PALETTE[b_w] as Dictionary)["a"] as Color
+			for py: int in range(TILE_PX):
+				for px: int in range(2):
+					if ((px + py) & 1) == 0:
+						img.set_pixel(dst.x + px, dst.y + py, c_w)
+
+	var nb_e: Vector2i = tile + Vector2i(1, 0)
+	if world.grid.in_bounds(nb_e):
+		var b_e: String = world.grid.get_biome_id(nb_e)
+		if b_e != bid and BIOME_PALETTE.has(b_e):
+			var c_e: Color = (BIOME_PALETTE[b_e] as Dictionary)["a"] as Color
+			for py: int in range(TILE_PX):
+				for px: int in range(TILE_PX - 2, TILE_PX):
+					if ((px + py) & 1) == 0:
+						img.set_pixel(dst.x + px, dst.y + py, c_e)
+
+
 func _build_deposit_stamps() -> Dictionary:
 	var stamps: Dictionary = {}
 
-	# Water tile (full 32x32 calm river/lake water)
-	var water_img: Image = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
-	water_img.fill(Color("#2C5970"))
-	water_img.fill_rect(Rect2i(4, 8, 10, 2), Color("#3A7CA0"))
-	water_img.fill_rect(Rect2i(16, 20, 10, 2), Color("#3A7CA0"))
+	# Water tile (prefer water_deep.png if available)
+	var water_img: Image = _load_tile_image("res://assets/tiles/water_deep.png")
+	if water_img == null:
+		water_img = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
+		water_img.fill(Color("#2C5970"))
+		water_img.fill_rect(Rect2i(4, 8, 10, 2), Color("#3A7CA0"))
+		water_img.fill_rect(Rect2i(16, 20, 10, 2), Color("#3A7CA0"))
 	stamps["water"] = water_img
 
 	# Lava tile (bright core + #D94E1F + #FF9A2E streaks)
@@ -412,10 +609,14 @@ func _build_deposit_stamps() -> Dictionary:
 	lava_img.fill_rect(Rect2i(8, 8, 5, 3), Color("#FFD23F"))
 	stamps["lava"] = lava_img
 
-	# Solid/hydrocarbon deposits (transparent background, crisp mineral/organic clusters)
+	# Solid/hydrocarbon deposits (prefer deposit_<id>.png, fallback to procedural)
 	for res_id_var: Variant in world.resources_by_id.keys():
 		var res_id: String = str(res_id_var)
 		if res_id == "water" or res_id == "lava":
+			continue
+		var dep_png: Image = _load_tile_image("res://assets/tiles/deposit_%s.png" % res_id)
+		if dep_png != null:
+			stamps[res_id] = dep_png
 			continue
 		var col: Color = _get_resource_color(res_id)
 		var dark: Color = col.darkened(0.32)
@@ -497,6 +698,18 @@ func _is_entity_revealed(ent: Dictionary) -> bool:
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
 			if world.fog.get_state(Vector2i(origin.x + dx, origin.y + dy)) != FogOfWar.UNEXPLORED:
+				return true
+	return false
+
+
+func _is_entity_visible(ent: Dictionary) -> bool:
+	if world == null or world.fog == null:
+		return true
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	for dy: int in range(size.y):
+		for dx: int in range(size.x):
+			if world.fog.get_state(Vector2i(origin.x + dx, origin.y + dy)) == FogOfWar.VISIBLE:
 				return true
 	return false
 
@@ -725,25 +938,47 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 
 
 func _draw_ground_building(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
+	_draw_ground_building_body(canvas, ent, rect)
+	var eid: int = int(ent.get("entity_id", -1))
+	if _hit_flash_entities.has(eid):
+		canvas.draw_rect(rect, Color(1.5, 1.5, 1.5, 0.75))
+
+
+func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
 	var bid: String = str(ent.get("building_id", ""))
 	var dir: int = int(ent.get("dir", 0)) % 4
 	var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
 
-	# Use Dept 5 PNG sprite if present on disk
+	# Use Dept 5 PNG sprite if present on disk (DO NOT return early before _top!)
 	var tex: Texture2D = _get_building_texture(bid, is_active)
 	if tex != null:
+		var center_px: Vector2 = rect.get_center()
 		if bid in DIRECTIONAL_SPRITE_BUILDINGS:
-			var center_px: Vector2 = rect.get_center()
 			var rot_rad: float = float(dir) * PI * 0.5
 			canvas.draw_set_transform(center_px, rot_rad, Vector2.ONE)
 			canvas.draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false)
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			if bid in ["V1", "V3", "V12"]:
-				_draw_belt_flow_chevrons(canvas, bid, rect, dir)
-			else:
-				_draw_building_directional_arrow(canvas, bid, rect, dir)
 		else:
 			canvas.draw_texture_rect(tex, rect, false)
+
+		var top_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_top.png" % bid)
+		if top_tex != null:
+			var top_rot: float = 0.0
+			if bid.begins_with("K"):
+				top_rot = _anim_time * (4.2 if is_active else 0.7)
+			elif bid == "C1":
+				top_rot = _anim_time * 0.45
+			elif bid in ["D1", "D6", "D8"]:
+				top_rot = _anim_time * (3.2 if is_active else 0.4)
+			else:
+				top_rot = _anim_time * (2.5 if is_active else 0.35)
+			canvas.draw_set_transform(center_px, top_rot, Vector2.ONE)
+			canvas.draw_texture_rect(top_tex, Rect2(-rect.size * 0.5, rect.size), false)
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+		if bid in ["V1", "V3", "V12"]:
+			_draw_belt_flow_chevrons(canvas, bid, rect, dir)
+		else:
 			_draw_building_directional_arrow(canvas, bid, rect, dir)
 		return
 
@@ -1228,6 +1463,20 @@ func _draw_queued_blueprints(canvas: CanvasItem, cull: Rect2) -> void:
 			if not out_mode.is_empty() and out_mode != "none" and out_mode != "pass_through_orthogonal":
 				_draw_filled_triangle(canvas, rect.get_center() + dv * (rect.size.x * 0.5 - 5.0), dv, 5.0, Color(COL_FLUID, 0.95))
 			if prog > 0.0:
+				var scan_t: float = fposmod(_anim_time * 3.0, 1.0)
+				var scan_y: float = rect.position.y + scan_t * rect.size.y
+				canvas.draw_line(Vector2(rect.position.x + 2.0, scan_y), Vector2(rect.end.x - 2.0, scan_y), Color(COL_FLUID, 0.90), 2.0)
+				canvas.draw_rect(Rect2(rect.position.x + 2.0, maxf(rect.position.y, scan_y - 3.0), rect.size.x - 4.0, 6.0), Color(COL_FLUID, 0.22))
+				var brk: float = minf(8.0, rect.size.x * 0.25)
+				var brk_col := Color("#38BDF8", 0.95)
+				canvas.draw_line(rect.position, rect.position + Vector2(brk, 0.0), brk_col, 2.0)
+				canvas.draw_line(rect.position, rect.position + Vector2(0.0, brk), brk_col, 2.0)
+				canvas.draw_line(Vector2(rect.end.x, rect.position.y), Vector2(rect.end.x - brk, rect.position.y), brk_col, 2.0)
+				canvas.draw_line(Vector2(rect.end.x, rect.position.y), Vector2(rect.end.x, rect.position.y + brk), brk_col, 2.0)
+				canvas.draw_line(Vector2(rect.position.x, rect.end.y), Vector2(rect.position.x + brk, rect.end.y), brk_col, 2.0)
+				canvas.draw_line(Vector2(rect.position.x, rect.end.y), Vector2(rect.position.x, rect.end.y - brk), brk_col, 2.0)
+				canvas.draw_line(rect.end, rect.end - Vector2(brk, 0.0), brk_col, 2.0)
+				canvas.draw_line(rect.end, rect.end - Vector2(0.0, brk), brk_col, 2.0)
 				var bar_bg := Rect2(rect.position.x + 2.0, rect.end.y - 5.0, rect.size.x - 4.0, 4.0)
 				canvas.draw_rect(bar_bg, COL_OUTLINE)
 				canvas.draw_rect(Rect2(bar_bg.position, Vector2(bar_bg.size.x * ratio, bar_bg.size.y)), COL_FLUID)
@@ -1315,6 +1564,77 @@ func _draw_warning_pill(canvas: CanvasItem, center: Vector2, w_code: String) -> 
 	else:
 		canvas.draw_line(center - Vector2(0, 4), center + Vector2(0, 1), glyph_col, 2.0)
 		canvas.draw_circle(center + Vector2(0, 3.5), 1.5, glyph_col)
+
+
+# ==============================================================================
+# HDR EMISSIVE PASS (Z=45, Additive Blend)
+# ==============================================================================
+func _draw_emissive_layer(canvas: CanvasItem) -> void:
+	if world == null:
+		return
+	var cull: Rect2 = _get_cull_rect()
+
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		var bid: String = str(ent.get("building_id", ""))
+		var em_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_emissive.png" % bid)
+		if em_tex == null:
+			continue
+
+		var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
+		var alpha_em: float = 1.0
+		if bid in ["C1", "D8", "T11"]:
+			alpha_em = 1.0
+		elif bid.begins_with("M"):
+			alpha_em = 1.0 if is_active else 0.45
+		else:
+			alpha_em = 1.0 if is_active else 0.65
+		if not _is_entity_visible(ent):
+			alpha_em = 0.25
+
+		var em_tint := Color(1.45, 1.45, 1.45, alpha_em)
+		if bid in DIRECTIONAL_SPRITE_BUILDINGS:
+			var dir: int = posmod(int(ent.get("dir", 0)), 4)
+			var center_px: Vector2 = rect.get_center()
+			canvas.draw_set_transform(center_px, float(dir) * PI * 0.5, Vector2.ONE)
+			canvas.draw_texture_rect(em_tex, Rect2(-rect.size * 0.5, rect.size), false, em_tint)
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			canvas.draw_texture_rect(em_tex, rect, false, em_tint)
+
+	# PlayerDrone emissive glow
+	if world.drone != null and world.drone.alive and cull.has_point(world.drone.position):
+		var pd_em: Texture2D = _load_optional_texture("res://assets/sprites/units/player_drone_emissive.png")
+		if pd_em != null:
+			var pd_sz: Vector2 = pd_em.get_size()
+			canvas.draw_set_transform(world.drone.position, _drone_visual_angle, Vector2.ONE)
+			canvas.draw_texture_rect(pd_em, Rect2(-pd_sz * 0.5, pd_sz), false, Color(1.45, 1.45, 1.45, 1.0))
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Visible projectiles / laser & pulse cores
+	if world.combat_system != null:
+		var projs: Array = _get_combat_array(world.combat_system, "get_projectiles_snapshot", "projectiles")
+		for p_var: Variant in projs:
+			var p: Dictionary = p_var as Dictionary
+			var pos: Vector2 = p.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_visible(tile):
+				continue
+			var is_drone_proj: bool = bool(p.get("is_player_drone", false)) and not bool(p.get("is_enemy", false))
+			var hdr_core := Color(1.35, 1.35, 1.35, 0.85)
+			if is_drone_proj:
+				var target_pos: Vector2 = p.get("target_pos", pos) as Vector2
+				var delta_v: Vector2 = target_pos - pos
+				var tracer_dir: Vector2 = delta_v.normalized() if delta_v.length_squared() > 0.001 else Vector2(1.0, 0.0)
+				canvas.draw_line(pos - tracer_dir * 6.0, pos + tracer_dir * 2.0, hdr_core, 2.0)
+				canvas.draw_circle(pos + tracer_dir * 1.5, 2.0, hdr_core)
+			else:
+				canvas.draw_circle(pos, 2.2, hdr_core)
 
 
 # ==============================================================================
@@ -1597,16 +1917,22 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		if not _is_tile_visible(tile):
 			continue
 		var eid_str: String = str(e.get("enemy_id", ""))
+		var e_uid: int = int(e.get("uid", -1))
 		var e_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % eid_str) if not eid_str.is_empty() else null
 		if e_tex != null:
 			var esz: Vector2 = e_tex.get_size()
-			canvas.draw_texture(e_tex, pos - esz * 0.5)
+			var er := Rect2(pos - esz * 0.5, esz)
+			canvas.draw_texture(e_tex, er.position)
+			if _hit_flash_enemies.has(e_uid):
+				canvas.draw_rect(er, Color(1.5, 1.5, 1.5, 0.75))
 			continue
 		var size_px: float = float(e.get("size_px", 18.0))
 		var half: float = size_px * 0.5
 		canvas.draw_circle(pos, half + 1.0, COL_OUTLINE)
 		canvas.draw_circle(pos, half, Color("#C0392B"))
 		canvas.draw_circle(pos, half * 0.45, Color("#2B1B24"))
+		if _hit_flash_enemies.has(e_uid):
+			canvas.draw_circle(pos, half, Color(1.5, 1.5, 1.5, 0.75))
 
 	# Projectiles & T11 Shield Domes (Layer 2 air pass)
 	if air_pass:
@@ -1742,6 +2068,13 @@ func _load_optional_texture(path: String) -> Texture2D:
 		return _texture_cache[path] as Texture2D
 	if _missing_texture_cache.has(path):
 		return null
+	var abs_path: String = ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path) or FileAccess.file_exists(abs_path):
+		var img: Image = Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			var itex: ImageTexture = ImageTexture.create_from_image(img)
+			_texture_cache[path] = itex
+			return itex
 	if ResourceLoader.exists(path):
 		var res: Resource = ResourceLoader.load(path)
 		if res is Texture2D:

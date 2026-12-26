@@ -278,12 +278,15 @@ func _process(delta: float) -> void:
 		_free_pan_offset = Vector2.ZERO
 
 	# Trauma decay & pixel-clean offset
-	if _trauma > 0.0:
+	if not shake_enabled:
+		_trauma = 0.0
+		offset = Vector2.ZERO
+	elif _trauma > 0.0:
 		_trauma = maxf(0.0, _trauma - delta * 1.8)
 		var shake_mag: float = _trauma * _trauma * 10.0
 		offset = Vector2(
-			_shake_rng.randf_range(-shake_mag, shake_mag),
-			_shake_rng.randf_range(-shake_mag, shake_mag)
+			roundf(_shake_rng.randf_range(-shake_mag, shake_mag)),
+			roundf(_shake_rng.randf_range(-shake_mag, shake_mag))
 		)
 	else:
 		offset = Vector2.ZERO

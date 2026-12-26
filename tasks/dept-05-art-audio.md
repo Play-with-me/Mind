@@ -121,3 +121,20 @@
   - `assets/fonts/JetBrainsMono-Medium.ttf` (`270,316` bytes, header `00 01 00 00`)
 - [x] Tạo `assets/fonts/OFL_LICENSE.txt` ghi đầy đủ tác giả, nguồn gốc và toàn văn giấy phép SIL OFL 1.1; kiểm tra đủ bảng glyph tiếng Việt (`Ă Â Đ Ê Ô Ơ Ư` + thanh điệu).
 - [x] Cập nhật `assets/MANIFEST.json` lên `schema_version = "1.2.0"` (`source_of_truth` trỏ `DESIGN.md v1.2`), bổ sung mục `fonts` và giữ nguyên toàn bộ `biomes`, `resources`, `buildings`, `units`, `audio`.
+
+---
+
+## Visual Overhaul (`feat/visual-overhaul`) — Wave 1 (`V-03`)
+
+### Task V-03: Bộ Sinh Pixel Art `tools/art_gen/pixel_forge.py` & Gói Core Slice
+- [x] Dựng `tools/art_gen/pixel_forge.py` (Python 3.12 + Pillow 13): thư viện primitive `chamfer_rect`, `octagon`, `fill_polygon_315`, 4 bậc sáng-tối `315°` (`+22%` / Midtone Bayer 2×2 & rãnh ghép / `-22%` / `-45%`), `1px #0E131A` outline, `draw_rivets`, `draw_vents`, `draw_hazard_stripe`, `draw_ao_corner`, `draw_port_socket`.
+- [x] Xuất gói Core Slice đa lớp (`_idle`, `_active`, `_top`/`_turret`, `_emissive` RGBA8 Nearest-Neighbor):
+  - `C1` (`160×160`: `C1_idle`, `C1_active`, `C1_top`, `C1_emissive` — 20 hốc cổng + pháo đài bát giác + lõi cyan)
+  - `K1` (`64×64`: `K1_idle`, `K1_active`, `K1_top` — khung giàn hở 4 chân nhìn xuyên mỏ + mũi khoan xoay)
+  - `V1` (`32×32`: `V1_idle`, `V1_active` — rãnh tối vân ngang, **0 chevron tĩnh**)
+  - `M1` (`64×64`: `M1_idle`, `M1_active`, `M1_emissive` — lò vát góc + vỉ lửa lộ thiên)
+  - `W1` (`32×32` base + `20×20` turret + `_emissive` hướng Đông `+X`)
+  - `T1b` (`32×32` phủ `x=1..30, y=1..30` gạch đá 3 hàng)
+  - `player_drone` (`22×22` + `player_drone_emissive` hướng Đông `+X`)
+- [x] Xuất địa hình, auto-tile bờ nước, 5 mỏ & 3 đạo cụ (`assets/tiles/`): `biome_plains_forest_{a,b}.png`, `water_deep.png`, `water_shore_{n,e,s,w}.png`, `deposit_{stone,iron_ore,copper_ore,coal,wood}.png`, `prop_{tree_a,tree_b,rock_a}.png`.
+- [x] Xuất `assets/previews/contact_sheet_wave1.png` và chạy audit tự động (`19/19` Hero sprites đạt `>= 7` màu opaque, mảng phẳng lớn nhất `<= 35%` ở cả hai chỉ số `MAX_CC%` và `MAX_1COL%`, `V1` 0 chevron tĩnh).

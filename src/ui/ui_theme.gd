@@ -26,9 +26,99 @@ const COL_TIER_1 := Color("#E5A93C")
 const COL_TIER_2 := Color("#38BDF8")
 const COL_TIER_3 := Color("#C084FC")
 
+const FONT_REGULAR_PATH := "res://assets/fonts/BeVietnamPro-Regular.ttf"
+const FONT_SEMIBOLD_PATH := "res://assets/fonts/BeVietnamPro-SemiBold.ttf"
+const FONT_BOLD_PATH := "res://assets/fonts/BeVietnamPro-Bold.ttf"
+const FONT_MONO_PATH := "res://assets/fonts/JetBrainsMono-Medium.ttf"
+
 static var _icon_cache: Dictionary = {}
 static var _missing_icons: Dictionary = {}
+static var _font_cache: Dictionary = {}
+static var _symbol_fallback: Font = null
 static var _shared_theme: Theme = null
+
+
+static func _get_symbol_fallback() -> Font:
+	if _symbol_fallback == null:
+		var sf := SystemFont.new()
+		sf.font_names = PackedStringArray(["Segoe UI Symbol", "Segoe UI Emoji", "Segoe UI", "Noto Sans Symbols", "Arial"])
+		sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		_symbol_fallback = sf
+	return _symbol_fallback
+
+
+static func _load_font_cached(cache_key: String, path: String, fallback_names: PackedStringArray, weight: int) -> Font:
+	if _font_cache.has(cache_key):
+		return _font_cache[cache_key] as Font
+	var loaded: Font = null
+	if not path.is_empty():
+		if ResourceLoader.exists(path):
+			var res: Resource = ResourceLoader.load(path)
+			if res is Font:
+				loaded = res as Font
+		if loaded == null and FileAccess.file_exists(path):
+			var ff := FontFile.new()
+			if ff.load_dynamic_font(path) == OK:
+				loaded = ff
+		if loaded is FontFile:
+			var ffile: FontFile = loaded as FontFile
+			if ffile.fallbacks.is_empty():
+				ffile.fallbacks = [_get_symbol_fallback()]
+	if loaded == null:
+		var sf := SystemFont.new()
+		sf.font_names = fallback_names
+		sf.font_weight = weight
+		sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		sf.fallbacks = [_get_symbol_fallback()]
+		loaded = sf
+	_font_cache[cache_key] = loaded
+	return loaded
+
+
+static func get_font_regular() -> Font:
+	return _load_font_cached(
+		"regular",
+		FONT_REGULAR_PATH,
+		PackedStringArray(["Be Vietnam Pro", "Inter", "Segoe UI", "Arial"]),
+		400
+	)
+
+
+static func get_font_semibold() -> Font:
+	return _load_font_cached(
+		"semibold",
+		FONT_SEMIBOLD_PATH,
+		PackedStringArray(["Be Vietnam Pro", "Inter", "Segoe UI", "Arial"]),
+		600
+	)
+
+
+static func get_font_bold() -> Font:
+	return _load_font_cached(
+		"bold",
+		FONT_BOLD_PATH,
+		PackedStringArray(["Be Vietnam Pro", "Inter", "Segoe UI", "Arial"]),
+		700
+	)
+
+
+static func get_font_mono() -> Font:
+	return _load_font_cached(
+		"mono",
+		FONT_MONO_PATH,
+		PackedStringArray(["JetBrains Mono", "Cascadia Mono", "Consolas", "monospace"]),
+		500
+	)
+
+
+static func apply_mono_font(ctrl: Control) -> void:
+	if ctrl == null:
+		return
+	var mono: Font = get_font_mono()
+	ctrl.add_theme_font_override("font", mono)
+	if ctrl is RichTextLabel:
+		ctrl.add_theme_font_override("normal_font", mono)
+		ctrl.add_theme_font_override("mono_font", mono)
 
 
 static func make_panel_style(
@@ -41,9 +131,14 @@ static func make_panel_style(
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
+	sb.border_blend = false
 	sb.set_border_width_all(bw)
 	sb.set_corner_radius_all(0)
 	sb.anti_aliasing = false
+	if bw > 0 and bg.a > 0.10 and bg != COL_BG_SLOT:
+		sb.shadow_color = Color(0.02, 0.03, 0.05, 0.45)
+		sb.shadow_size = 2
+		sb.shadow_offset = Vector2(0, 2)
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
@@ -61,9 +156,14 @@ static func make_button_style(
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
+	sb.border_blend = false
 	sb.set_border_width_all(bw)
 	sb.set_corner_radius_all(0)
 	sb.anti_aliasing = false
+	if bw > 0 and bg.a > 0.10:
+		sb.shadow_color = Color(0.02, 0.03, 0.05, 0.55)
+		sb.shadow_size = 1
+		sb.shadow_offset = Vector2(0, 1)
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
@@ -138,20 +238,26 @@ static func load_icon(path: String) -> Texture2D:
 		return _icon_cache[full_path] as Texture2D
 	if _missing_icons.has(full_path):
 		return null
-	if not ResourceLoader.exists(full_path):
-		_missing_icons[full_path] = true
-		return null
-	var res: Resource = ResourceLoader.load(full_path)
-	if res is Texture2D:
-		var tex: Texture2D = res as Texture2D
-		_icon_cache[full_path] = tex
-		return tex
+	var abs_path: String = ProjectSettings.globalize_path(full_path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			var img_tex: Texture2D = ImageTexture.create_from_image(img)
+			_icon_cache[full_path] = img_tex
+			return img_tex
+	if ResourceLoader.exists(full_path):
+		var res: Resource = ResourceLoader.load(full_path)
+		if res is Texture2D:
+			var tex: Texture2D = res as Texture2D
+			_icon_cache[full_path] = tex
+			return tex
 	_missing_icons[full_path] = true
 	return null
 
 
 static func _build_pixel_theme() -> Theme:
 	var t := Theme.new()
+	t.default_font = get_font_regular()
 	t.default_font_size = 13
 
 	# Panel & PanelContainer

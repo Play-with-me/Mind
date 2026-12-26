@@ -23,6 +23,7 @@ var _muted: bool = false
 var _screen_shake: bool = true
 var _fullscreen: bool = false
 var _free_cam_default: bool = false
+var _glow_enabled: bool = true
 
 var _ui_built: bool = false
 var _updating_ui: bool = false
@@ -38,6 +39,7 @@ var _chk_mute: CheckBox = null
 var _chk_shake: CheckBox = null
 var _chk_fullscreen: CheckBox = null
 var _chk_freecam: CheckBox = null
+var _chk_glow: CheckBox = null
 
 
 func _ready() -> void:
@@ -69,6 +71,7 @@ func load_and_apply() -> void:
 		_screen_shake = bool(cfg.get_value(SECTION_GAMEPLAY, "screen_shake", true))
 		_free_cam_default = bool(cfg.get_value(SECTION_GAMEPLAY, "free_cam_default", false))
 		_fullscreen = bool(cfg.get_value(SECTION_DISPLAY, "fullscreen", false))
+		_glow_enabled = bool(cfg.get_value(SECTION_DISPLAY, "glow_enabled", true))
 	else:
 		_master_pct = 85.0
 		_sfx_pct = 90.0
@@ -77,6 +80,7 @@ func load_and_apply() -> void:
 		_screen_shake = true
 		_free_cam_default = false
 		_fullscreen = _is_currently_fullscreen()
+		_glow_enabled = true
 
 	_sync_controls_from_state()
 	_apply_all_settings(true)
@@ -91,6 +95,7 @@ func save_settings() -> void:
 	cfg.set_value(SECTION_GAMEPLAY, "screen_shake", _screen_shake)
 	cfg.set_value(SECTION_GAMEPLAY, "free_cam_default", _free_cam_default)
 	cfg.set_value(SECTION_DISPLAY, "fullscreen", _fullscreen)
+	cfg.set_value(SECTION_DISPLAY, "glow_enabled", _glow_enabled)
 	cfg.save(CONFIG_PATH)
 
 
@@ -117,6 +122,7 @@ func get_settings_dict() -> Dictionary:
 		"screen_shake": _screen_shake,
 		"fullscreen": _fullscreen,
 		"free_cam_default": _free_cam_default,
+		"glow_enabled": _glow_enabled,
 	}
 
 
@@ -232,6 +238,12 @@ func _ensure_built() -> void:
 	_chk_freecam.toggled.connect(_on_freecam_toggled)
 	ctrl_vb.add_child(_chk_freecam)
 
+	_chk_glow = CheckBox.new()
+	_chk_glow.text = "Hiệu ứng Phát sáng HDR (Glow / Bloom)"
+	_chk_glow.focus_mode = Control.FOCUS_NONE
+	_chk_glow.toggled.connect(_on_glow_toggled)
+	ctrl_vb.add_child(_chk_glow)
+
 	# Footer Action Bar
 	var foot_hb := HBoxContainer.new()
 	foot_hb.add_theme_constant_override("separation", 8)
@@ -300,6 +312,7 @@ func _make_slider_row(label_txt: String, min_v: float, max_v: float, init_v: flo
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val_lbl.add_theme_font_size_override("font_size", 12)
 	val_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	UITheme.apply_mono_font(val_lbl)
 	hb.add_child(val_lbl)
 
 	return { "row": hb, "slider": slider, "value_label": val_lbl }
@@ -319,6 +332,8 @@ func _sync_controls_from_state() -> void:
 	_chk_shake.button_pressed = _screen_shake
 	_chk_fullscreen.button_pressed = _fullscreen
 	_chk_freecam.button_pressed = _free_cam_default
+	if _chk_glow != null:
+		_chk_glow.button_pressed = _glow_enabled
 	_updating_ui = false
 
 
@@ -381,6 +396,13 @@ func _on_freecam_toggled(pressed: bool) -> void:
 	settings_applied.emit(get_settings_dict())
 
 
+func _on_glow_toggled(pressed: bool) -> void:
+	if _updating_ui:
+		return
+	_glow_enabled = pressed
+	settings_applied.emit(get_settings_dict())
+
+
 func _on_reset_defaults() -> void:
 	_master_pct = 85.0
 	_sfx_pct = 90.0
@@ -389,6 +411,7 @@ func _on_reset_defaults() -> void:
 	_screen_shake = true
 	_fullscreen = false
 	_free_cam_default = false
+	_glow_enabled = true
 	_sync_controls_from_state()
 	_apply_all_settings(true)
 	save_settings()

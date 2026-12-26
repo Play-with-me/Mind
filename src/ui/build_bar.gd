@@ -59,7 +59,6 @@ var _btn_flip: Button = null
 var _btn_gravel: Button = null
 var _btn_deconstruct: Button = null
 var _btn_core: Button = null
-var _btn_tech: Button = null
 
 var _tooltip_panel: PanelContainer = null
 var _tooltip_title: Label = null
@@ -134,7 +133,7 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 
 	var margin_x: float = 8.0 if _compact_mode else 12.0
 	var bottom_margin: float = 6.0
-	var bar_h: float = 124.0 if _compact_mode else 126.0
+	var bar_h: float = 136.0
 	var bar_w: float = maxf(320.0, vp.x - margin_x * 2.0)
 
 	var use_short_tabs: bool = vp.x < 1680.0
@@ -151,8 +150,6 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 		_btn_deconstruct.text = "Phá [X]" if _compact_mode else "Phá hủy [X]"
 	if _btn_core != null:
 		_btn_core.text = "Core [C]" if _compact_mode else "Về Core [C]"
-	if _btn_tech != null:
-		_btn_tech.text = "CN [T]" if _compact_mode else "Công nghệ [T]"
 
 	var min_sz: Vector2 = get_combined_minimum_size()
 	var actual_h: float = maxf(bar_h, min_sz.y)
@@ -171,7 +168,7 @@ func _ensure_built() -> void:
 	_ui_built = true
 
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	custom_minimum_size = Vector2(0.0, 126.0)
+	custom_minimum_size = Vector2(0.0, 136.0)
 	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
 
 	var outer_vb := VBoxContainer.new()
@@ -250,16 +247,12 @@ func _ensure_built() -> void:
 	_btn_core.pressed.connect(func() -> void: center_core_requested.emit())
 	tab_hb.add_child(_btn_core)
 
-	_btn_tech = _make_tool_btn("Công nghệ [T]", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_FOCUS)
-	_btn_tech.pressed.connect(func() -> void: tech_tree_requested.emit())
-	tab_hb.add_child(_btn_tech)
-
 	# Row 2: Building slots for selected group
 	_items_scroll = ScrollContainer.new()
 	_items_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_items_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_items_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_items_scroll.custom_minimum_size = Vector2(0.0, 76.0)
+	_items_scroll.custom_minimum_size = Vector2(0.0, 88.0)
 	outer_vb.add_child(_items_scroll)
 
 	_items_box = HBoxContainer.new()
@@ -348,7 +341,7 @@ func _rebuild_items() -> void:
 		var slot_btn := Button.new()
 		slot_btn.focus_mode = Control.FOCUS_NONE
 		slot_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		slot_btn.custom_minimum_size = Vector2(82, 74)
+		slot_btn.custom_minimum_size = Vector2(78, 84)
 		slot_btn.set_meta("bid", bid)
 		slot_btn.set_meta("unlocked", unlocked)
 		slot_btn.set_meta("affordable", can_afford or not buildable)
@@ -387,6 +380,7 @@ func _rebuild_items() -> void:
 		hk_lbl.add_theme_font_size_override("font_size", 11)
 		hk_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS if unlocked else UITheme.COL_TEXT_MUTED)
 		hk_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UITheme.apply_mono_font(hk_lbl)
 		badge_hb.add_child(hk_lbl)
 
 		var st_lbl := Label.new()
@@ -407,10 +401,12 @@ func _rebuild_items() -> void:
 			st_lbl.add_theme_color_override("font_color", UITheme.COL_ERR)
 		badge_hb.add_child(st_lbl)
 
-		# 32x32 Nearest-Neighbor Building Sprite
+		# 36x36 Nearest-Neighbor Building Sprite (shrink/ignore native size for 64..160px sprites)
 		var tex_rect := TextureRect.new()
-		tex_rect.custom_minimum_size = Vector2(32, 32)
+		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex_rect.custom_minimum_size = Vector2(36, 36)
+		tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tex_rect.texture = UITheme.load_icon("res://assets/sprites/buildings/%s_idle.png" % bid)
@@ -435,6 +431,7 @@ func _rebuild_items() -> void:
 			code_col = UITheme.COL_ERR
 		code_lbl.add_theme_color_override("font_color", code_col)
 		code_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UITheme.apply_mono_font(code_lbl)
 		card_vb.add_child(code_lbl)
 
 		slot_btn.pressed.connect(func() -> void: _on_slot_pressed(bid, def))

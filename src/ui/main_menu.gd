@@ -157,6 +157,13 @@ func _ensure_built() -> void:
 	root_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_card.add_child(root_vb)
 
+	# Thin cyan accent strip at top of card
+	var top_strip := ColorRect.new()
+	top_strip.color = UITheme.COL_FOCUS
+	top_strip.custom_minimum_size = Vector2(0, 3)
+	top_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vb.add_child(top_strip)
+
 	# Header Row: Pixel Emblem + Title
 	var hdr_hb := HBoxContainer.new()
 	hdr_hb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -184,12 +191,14 @@ func _ensure_built() -> void:
 
 	_title_lbl = Label.new()
 	_title_lbl.text = "MInd"
-	_title_lbl.add_theme_font_size_override("font_size", 30)
+	_title_lbl.add_theme_font_override("font", UITheme.get_font_bold())
+	_title_lbl.add_theme_font_size_override("font_size", 34)
 	_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
 	title_vb.add_child(_title_lbl)
 
 	var tag_lbl := Label.new()
 	tag_lbl.text = "TACTICAL INDUSTRIAL FACTORY & DEFENSE"
+	UITheme.apply_mono_font(tag_lbl)
 	tag_lbl.add_theme_font_size_override("font_size", 11)
 	tag_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
 	title_vb.add_child(tag_lbl)
@@ -226,6 +235,9 @@ func _ensure_built() -> void:
 	_seed_spin.value = DEFAULT_SEED
 	_seed_spin.custom_minimum_size = Vector2(130, 30)
 	_seed_spin.tooltip_text = "Mã tạo bản đồ ngẫu nhiên (1..999999)"
+	var spin_le: LineEdit = _seed_spin.get_line_edit()
+	if spin_le != null:
+		UITheme.apply_mono_font(spin_le)
 	seed_hb.add_child(_seed_spin)
 
 	var btn_rand := Button.new()
@@ -325,4 +337,4 @@ func _update_responsive_layout() -> void:
 	var target_w: float = clampf(490.0 * sc, 360.0, maxf(360.0, vp.x - 40.0))
 	_card.custom_minimum_size = Vector2(target_w, 0.0)
 	if _title_lbl != null:
-		_title_lbl.add_theme_font_size_override("font_size", 26 if sc < 1.0 else 30)
+		_title_lbl.add_theme_font_size_override("font_size", 28 if sc < 1.0 else 34)

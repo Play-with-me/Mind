@@ -17,7 +17,9 @@ var combat: CombatSystem = null
 var camera: GameCamera = null
 var renderer: WorldRenderer = null
 var overlay: LayerOverlay = null
+var vfx_manager: Node2D = null
 var audio: AudioManager = null
+var _world_env: WorldEnvironment = null
 var hud: GameHUD = null
 var build_bar: BuildBar = null
 var minimap: MinimapPanel = null
@@ -210,6 +212,11 @@ func _bind_world_to_subsystems() -> void:
 	renderer.set_camera(camera)
 	overlay.set_world(world)
 	overlay.set_camera(camera)
+	if vfx_manager != null:
+		if vfx_manager.has_method("set_world"):
+			vfx_manager.call("set_world", world)
+		if vfx_manager.has_method("set_camera"):
+			vfx_manager.call("set_camera", camera)
 
 	hud.set_world(world)
 	build_bar.set_world(world)
@@ -237,6 +244,19 @@ func _bind_world_to_subsystems() -> void:
 
 
 func _build_scene_graph() -> void:
+	# HDR Bloom WorldEnvironment (DESIGN.md v1.2 §9.3)
+	_world_env = WorldEnvironment.new()
+	_world_env.name = "WorldEnvironment"
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CANVAS
+	env.glow_enabled = true
+	env.glow_hdr_threshold = 1.15
+	env.glow_intensity = 0.45
+	env.glow_bloom = 0.15
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	_world_env.environment = env
+	add_child(_world_env)
+
 	# World & Render Nodes
 	camera = GameCamera.new()
 	camera.name = "GameCamera"
@@ -249,6 +269,16 @@ func _build_scene_graph() -> void:
 	overlay = LayerOverlay.new()
 	overlay.name = "LayerOverlay"
 	add_child(overlay)
+
+	if ResourceLoader.exists("res://src/render/vfx_manager.gd"):
+		var vfx_script: Script = ResourceLoader.load("res://src/render/vfx_manager.gd") as Script
+		if vfx_script != null:
+			var vfx_inst: Variant = vfx_script.new()
+			if vfx_inst is Node2D:
+				vfx_manager = vfx_inst as Node2D
+				vfx_manager.name = "VfxManager"
+				vfx_manager.z_index = 62
+				add_child(vfx_manager)
 
 	audio = AudioManager.new()
 	audio.name = "AudioManager"
@@ -583,6 +613,11 @@ func _on_settings_applied(cfg: Dictionary) -> void:
 		_btn_pause_mute.text = "Âm thanh: Tắt" if m else "Âm thanh: Bật"
 	if camera != null:
 		_sync_hud_freecam_state(not camera.follow_drone)
+	var glow_on: bool = bool(cfg.get("glow_enabled", true))
+	if _world_env != null and _world_env.environment != null:
+		_world_env.environment.glow_enabled = glow_on
+	if vfx_manager != null and vfx_manager.has_method("set_vfx_enabled"):
+		vfx_manager.call("set_vfx_enabled", glow_on)
 
 
 func _sync_modal_state() -> void:

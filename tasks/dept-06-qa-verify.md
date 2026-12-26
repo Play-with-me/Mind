@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `tests/` và `qa-reports/`. **Không sửa mã nguồn sản phẩm (`src/`, `data/`, `assets/`)** — khi phát hiện lỗi phải lập phiếu lỗi rõ tái hiện để PM giao đúng phòng sửa.
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (đặc biệt Mục 5 Pre-Mortem Guardrails), `contracts/*`.
-- **Trạng thái:** `🟢 GATE 1 RE-GATE PASS (111 PASS / 0 FAIL) — 0 Blocker, 0 Major, QA-P01 = 4.941 ms/tick`
+- **Trạng thái:** `🟢 GATE 0 RE-GATE PASS (V-06) — Sẵn sàng mở khóa Wave 2` (`validate_visuals.py --scope wave1` PASS 52/52, `run_tests.gd` 201 PASS / 0 FAIL, soi trực tiếp 3 ảnh Re-Gate 0 đạt 6/6 tiêu chí)
 
 ---
 
@@ -73,6 +73,51 @@
 ---
 
 ## Yêu cầu lên PM / Nhật ký bàn giao
+
+### Bàn giao `Task V-06 · Re-Gate 0 Core Slice` (`🟢 PASS — Đạt 6/6 tiêu chí, Mở khóa Wave 2`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `Task V-06` (Re-Gate 0 `feat/visual-overhaul`)
+- **Files đã cập nhật/kiểm chứng:**
+  - `c:\MInd\qa-reports\screenshots\gate0_menu_1080p.png` (`1920×1080`, ghi đè sau reimport & fix)
+  - `c:\MInd\qa-reports\screenshots\gate0_gameplay_1080p.png` (`1920×1080`, ghi đè sau reimport & fix)
+  - `c:\MInd\qa-reports\screenshots\gate0_gameplay_720p.png` (`1280×720`, ghi đè sau reimport & fix)
+  - `c:\MInd\tests\validate_visuals.py`, `c:\MInd\tests\capture_visual_slice.gd`
+  - `c:\MInd\tasks\dept-06-qa-verify.md`
+- **Lệnh kiểm chứng & kết quả thực tế:**
+  - `python c:\MInd\tests\validate_visuals.py --scope wave1` → **Exit 0 (`PASS`, 52 checks, 0 errors)**
+  - `& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --path c:\MInd --script res://tests/capture_visual_slice.gd` → **Exit 0** (`1920×1080` & `1280×720`)
+  - `& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit 0 (`201 passed, 0 failed`)**
+- **Kết quả soi trực tiếp 3 ảnh Re-Gate 0 (`read_file`) theo 6 tiêu chí Gate 0:**
+  1. 🟢 **Chữ HUD & Menu sắc nét, 0 nhòe Bloom:** `Be Vietnam Pro` + `JetBrains Mono` sắc nét tuyệt đối trên Menu, HUD, Minimap, BuildBar; 0 quầng nhòe Bloom.
+  2. 🟢 **0 tràn chữ / chồng lấp UI (`1080p` & `720p`):** Cụm phải gọn 5 nút (`CN[T]`, `Ống`, `Map`, `⏸`, `⚙`), không lặp `CN [T]` trên `BuildBar`, **đã hết lỗi cắt đáy thẻ** (hiện đầy đủ `K1·2x2`..`K9·3x3`, icon `K8/K9` vừa khung `36×36`).
+  3. 🟢 **6 khối Hero + `PlayerDrone`:** `C1` bát giác + `C1_top` xoay, `K1` giàn hở 4 chân thấy rõ mỏ `iron_ore` bên dưới + `K1_top` xoay, `V1` lòng tối sạch không bết chevron đôi, `M1` vỉ lửa rực sáng, `W1` + `_turret`, `T1b` vát gạch 3D, `PlayerDrone` chi tiết sắc nét.
+  4. 🟢 **Bờ nước auto-tile & mỏ quặng/đạo cụ:** `water_deep` + `water_shore_n/e/s/w` sạch mượt; 5 mỏ `iron_ore/copper_ore/coal/stone/wood` + `prop_tree_a/b` & `prop_rock_a` tự nhiên.
+  5. 🟢 **HDR Glow & VFX:** Thấy rõ HDR Glow cộng tính trên lõi & 4 tia chéo `C1`, lửa lò `M1`, lõi `W1`, lõi `PlayerDrone`; thấy rõ tia lửa đào vàng tại `copper_ore` và khói bốc từ `M1`.
+  6. 🟢 **Regression Suite:** `run_tests.gd` xanh `201 PASS / 0 FAIL`.
+- **Phụ thuộc mở khóa:** `🟢 GO` — Sẵn sàng PM mở khóa **Wave 2** (`V-07`, `V-08`, `V-09`).
+
+### Bàn giao `Task V-06 · Gate 0 Core Slice` (`🔴 NO-GO Wave 2 — Cần sửa 1 🔴 Blocker + 1 🟡 Major`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `Task V-06` (`feat/visual-overhaul` Gate 0)
+- **Files đã tạo/sửa:**
+  - `c:\MInd\tests\validate_visuals.py` (Validator Python 3.12 + Pillow 13: hỗ trợ `--scope wave1|buildings|all`, kiểm tra 4 font `.ttf` > 20KB + header TTF/OTF + `OFL_LICENSE.txt`, đối chiếu `assets/MANIFEST.json`, kiểm tra `RGBA8`, `>= 6` màu opaque [`>= 4` cho `12×12 _belt`], mảng phẳng liên thông lớn nhất `<= 35%` [`<= 40%` cho `12×12 _belt`], và chặn chevron tĩnh trong lòng băng chuyền `y=10..21`).
+  - `c:\MInd\tests\capture_visual_slice.gd` (`SceneTree` chạy rasterizer thật không `--headless`, chụp `gate0_menu_1080p.png`, dựng cụm nhà máy mẫu quanh `C1` [`K1` trên `iron_ore` → `V1` → `M1` đang nung → `V1` → `C1`, ao nước auto-tile, 5 mỏ Wave 1, `T1b`, `2× W1`, `PlayerDrone` đang đào `copper_ore`], chạy 90 ticks + 8 frames, chụp `gate0_gameplay_1080p.png` và resize `1280×720` chụp `gate0_gameplay_720p.png`; hỗ trợ sẵn `-- --slice final` cho V-10).
+  - `c:\MInd\qa-reports\screenshots\gate0_menu_1080p.png` (`1920×1080`)
+  - `c:\MInd\qa-reports\screenshots\gate0_gameplay_1080p.png` (`1920×1080`)
+  - `c:\MInd\qa-reports\screenshots\gate0_gameplay_720p.png` (`1280×720`)
+  - `c:\MInd\tasks\dept-06-qa-verify.md` (cập nhật trạng thái và nhật ký Gate 0).
+- **Lệnh kiểm chứng & kết quả thực tế:**
+  - `python c:\MInd\tests\validate_visuals.py --scope wave1` → **Exit 0 (`PASS`, 52 checks, 0 errors)**
+  - `& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --path c:\MInd --script res://tests/capture_visual_slice.gd` → **Exit 0** (xuất đủ 3 ảnh thật `1920×1080` & `1280×720`)
+  - `& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit 0 (`201 passed, 0 failed`)**
+- **Kết quả soi trực tiếp 3 ảnh thật (`read_file`) theo 6 tiêu chí Gate 0:**
+  1. Chữ HUD & Menu sắc nét, 0 nhòe Bloom: **PASS** (`Be Vietnam Pro` + `JetBrains Mono` rõ nét, không nhòe).
+  2. Layout HUD/BuildBar `1080p` & `720p`: **🟡 MAJOR** — Cụm trên HUD & Minimap sạch, 0 chồng lấp, cụm phải đúng 5 nút + `[⚙]`, không lặp `CN [T]`; nhưng hàng thẻ công trình ở `BuildBar` (`src/ui/build_bar.gd`) bị cắt mất dòng nhãn mã dưới đáy (`K1·2x2`...) ở cả `1080p` và `720p`.
+  3. 6 khối Hero (`C1, K1, V1, M1, W1, T1b`) + `PlayerDrone`: **🔴 BLOCKER** — Trên màn hình thật vẫn hiển thị sprite **M1 cũ** (từ cache `.godot/imported/` chưa reimport; `V1` vẫn còn chevron tĩnh cũ bị vẽ chồng), chưa thấy các lớp `_top` (`C1_top`, `K1_top`).
+  4. Bờ nước auto-tile, mỏ quặng & đạo cụ: **🔴 BLOCKER** — `water_deep.png`, `water_shore_*`, `deposit_*.png`, `prop_*.png` không nạp được qua `ResourceLoader.exists()` vì thiếu file `.import`, rơi về fallback hình chữ nhật thô cũ.
+  5. HDR Glow & VFX: **🔴 BLOCKER (Glow)** — `VfxManager` có tia đào/hạt khói, nhưng tất cả `*_emissive.png` (`C1/M1/W1/player_drone`) chưa nạp được do thiếu `.import`, nên không có quầng sáng HDR Glow.
+  6. `run_tests.gd`: **PASS** (`201 passed, 0 failed`).
+- **Nguyên nhân gốc & Khuyến nghị PM điều phối trước khi mở Wave 2:**
+  1. **Re-import Godot & cơ chế load PNG trực tiếp (`dept-4a` + `dept-4b` + PM):** Chạy `godot --headless --import` để cập nhật `.import`/`.godot/imported/` cho `assets/*`, ĐỒNG THỜI bổ sung fallback `Image.load_from_file(path)` → `ImageTexture.create_from_image(img)` trong `WorldRenderer._load_optional_texture()` (`src/render/renderer.gd`) và `UITheme.load_icon()` (`src/ui/ui_theme.gd`) (hoặc ưu tiên file PNG trên đĩa khi chạy dev) để không bao giờ bị cache `.ctex` cũ làm sai ảnh.
+  2. **Sửa cắt đáy thẻ `BuildBar` (`dept-4b` · `src/ui/build_bar.gd`):** Tăng nhẹ chiều cao `BuildBar` (`~134–138px`) hoặc thu gọn padding dọc trong `slot_btn` (`card_vb`) để hiện đầy đủ dòng mã `K1·2x2` dưới mỗi thẻ ở cả `1080p` và `720p`.
 
 ### Bàn giao `Gate 1 Re-Gate Final` (`Task 6.2` & `Task 6.3` — `🟢 PASS`)
 - **Phòng ban & Task:** Phòng 6 (`dept-6`) · `Task 6.2` & `Task 6.3` (Gate 1 Re-Gate)

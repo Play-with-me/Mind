@@ -74,8 +74,10 @@ var _right_grid: GridContainer = null
 var _btn_tech: Button = null
 var _btn_xray: Button = null
 var _btn_map: Button = null
-var _btn_freecam: Button = null
 var _btn_pause: Button = null
+var _btn_sys_menu: Button = null
+var _system_popover: PanelContainer = null
+var _btn_freecam: Button = null
 var _btn_mute: Button = null
 var _btn_save: Button = null
 var _btn_settings: Button = null
@@ -127,10 +129,12 @@ func set_paused_state(paused: bool) -> void:
 	_ensure_built()
 	_pause_border.visible = _paused
 	_pause_banner.visible = _paused
-	_btn_pause.text = "Tiếp [Space]" if _paused else "Dừng [Space]"
-	UITheme.style_button(_btn_pause, UITheme.COL_BG_ELEVATED, UITheme.COL_FLUID if _paused else UITheme.COL_BORDER, 11)
+	_btn_pause.text = "▶" if _paused else "⏸"
+	_btn_pause.tooltip_text = "Tiếp tục chiến thuật [Space]" if _paused else "Tạm dừng chiến thuật [Space]"
+	UITheme.style_button(_btn_pause, UITheme.COL_BG_ELEVATED, UITheme.COL_FLUID if _paused else UITheme.COL_BORDER, 12)
+	_apply_compact_toolbar_padding(_btn_pause)
 	if _paused:
-		_btn_pause.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FLUID, 2))
+		_btn_pause.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FLUID, 2, 6, 4))
 	_update_overlay_anchors(_last_vp_size)
 
 
@@ -138,23 +142,22 @@ func set_xray_state(active: bool) -> void:
 	_xray_active = active
 	_ensure_built()
 	_btn_xray.button_pressed = active
-	_style_toggle_button(_btn_xray, active, UITheme.COL_FLUID)
+	_style_toggle_button(_btn_xray, active, UITheme.COL_FLUID, 6, 4)
 
 
 func set_mute_state(muted: bool) -> void:
 	_muted = muted
 	_ensure_built()
-	_btn_mute.text = "Âm: Tắt" if _muted else "Âm: Bật"
+	_btn_mute.text = "Âm thanh: Tắt" if _muted else "Âm thanh: Bật"
 	_style_toggle_button(_btn_mute, _muted, UITheme.COL_WARN)
 
 
 func set_freecam_state(is_free: bool) -> void:
 	_freecam_active = is_free
 	_ensure_built()
-	_btn_freecam.text = "Cam: Tự do [V]" if _freecam_active else "Cam [V]"
+	_btn_freecam.text = "Cam: Tự do [V]" if _freecam_active else "Cam: Theo Drone [V]"
 	_btn_freecam.button_pressed = _freecam_active
 	_style_toggle_button(_btn_freecam, _freecam_active, UITheme.COL_FOCUS)
-	_relayout_clusters(_last_vp_size)
 
 
 func set_auto_combat_state(enabled: bool) -> void:
@@ -186,11 +189,10 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 
 	var two_row: bool = vp.x <= 1360.0 or vp.x < 1440.0
 	var ultrawide: bool = vp.x >= 2200.0
-	var wide_toolbar: bool = vp.x >= 1800.0
 
 	_res_grid.columns = 8 if ultrawide else 4
 	_center_grid.columns = 2 if (two_row or ultrawide) else 1
-	_right_grid.columns = 9 if wide_toolbar else 5
+	_right_grid.columns = 5
 
 	_relayout_clusters(vp)
 
@@ -329,6 +331,7 @@ func _ensure_built() -> void:
 		lbl.custom_minimum_size = Vector2(28, 0)
 		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+		UITheme.apply_mono_font(lbl)
 		slot.add_child(lbl)
 		_res_labels[rid] = lbl
 		_res_grid.add_child(slot)
@@ -343,6 +346,7 @@ func _ensure_built() -> void:
 	_cap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cap_label.add_theme_font_size_override("font_size", 11)
 	_cap_label.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
+	UITheme.apply_mono_font(_cap_label)
 	left_meta.add_child(_cap_label)
 
 	_expand_btn = Button.new()
@@ -375,6 +379,7 @@ func _ensure_built() -> void:
 	_power_label.text = "⚡ 0/0 kW (100%)"
 	_power_label.add_theme_font_size_override("font_size", 12)
 	_power_label.add_theme_color_override("font_color", UITheme.COL_POWER)
+	UITheme.apply_mono_font(_power_label)
 	center_row1.add_child(_power_label)
 
 	_brownout_pill = PanelContainer.new()
@@ -397,6 +402,7 @@ func _ensure_built() -> void:
 	_wave_label.text = "Sóng 1/15 · 01:00"
 	_wave_label.add_theme_font_size_override("font_size", 12)
 	_wave_label.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+	UITheme.apply_mono_font(_wave_label)
 	center_row1.add_child(_wave_label)
 
 	_call_wave_btn = Button.new()
@@ -422,6 +428,7 @@ func _ensure_built() -> void:
 	_unit_cap_label.text = "Quân: 0/4"
 	_unit_cap_label.add_theme_font_size_override("font_size", 12)
 	_unit_cap_label.add_theme_color_override("font_color", UITheme.COL_FLUID)
+	UITheme.apply_mono_font(_unit_cap_label)
 	center_row2.add_child(_unit_cap_label)
 
 	_rts_sel_label = Label.new()
@@ -429,6 +436,7 @@ func _ensure_built() -> void:
 	_rts_sel_label.add_theme_font_size_override("font_size", 11)
 	_rts_sel_label.add_theme_color_override("font_color", UITheme.COL_OK)
 	_rts_sel_label.visible = false
+	UITheme.apply_mono_font(_rts_sel_label)
 	center_row2.add_child(_rts_sel_label)
 
 	_btn_auto_combat = Button.new()
@@ -440,11 +448,11 @@ func _ensure_built() -> void:
 	_btn_auto_combat.pressed.connect(func() -> void: auto_combat_toggled.emit())
 	center_row2.add_child(_btn_auto_combat)
 
-	# --- Cluster Right: Tactical Toolbar ---
+	# --- Cluster Right: Compact 5-Button Tactical Toolbar ---
 	_cluster_right = PanelContainer.new()
 	_cluster_right.name = "ClusterRightToolbar"
 	_cluster_right.custom_minimum_size = Vector2.ZERO
-	_cluster_right.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 5))
+	_cluster_right.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 6, 5))
 	_top_stage.add_child(_cluster_right)
 
 	_right_grid = GridContainer.new()
@@ -454,43 +462,75 @@ func _ensure_built() -> void:
 	_right_grid.custom_minimum_size = Vector2.ZERO
 	_cluster_right.add_child(_right_grid)
 
-	_btn_tech = _make_toolbar_btn("CN [T]", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER)
+	_btn_tech = _make_compact_toolbar_btn("CN[T]", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER, Vector2(46, 30), 11)
+	UITheme.apply_mono_font(_btn_tech)
 	_btn_tech.pressed.connect(func() -> void: tech_tree_toggled.emit())
 	_right_grid.add_child(_btn_tech)
 
-	_btn_xray = _make_toolbar_btn("Ngầm [Tab]", "Bật/tắt soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER)
+	_btn_xray = _make_compact_toolbar_btn("Ống", "Soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER, Vector2(36, 30), 11)
 	_btn_xray.toggle_mode = true
 	_btn_xray.pressed.connect(func() -> void: xray_toggled.emit())
 	_right_grid.add_child(_btn_xray)
 
-	_btn_map = _make_toolbar_btn("Map [M]", "Mở rộng / thu gọn Bản đồ chiến thuật [M]", UITheme.COL_BORDER)
+	_btn_map = _make_compact_toolbar_btn("Map", "Bản đồ chiến thuật [M]", UITheme.COL_BORDER, Vector2(38, 30), 11)
 	_btn_map.pressed.connect(func() -> void: minimap_toggled.emit())
 	_right_grid.add_child(_btn_map)
 
-	_btn_freecam = _make_toolbar_btn("Cam [V]", "Chuyển Camera Tự do / Theo Drone [V]", UITheme.COL_BORDER)
-	_btn_freecam.toggle_mode = true
-	_btn_freecam.pressed.connect(func() -> void: freecam_toggled.emit())
-	_right_grid.add_child(_btn_freecam)
-
-	_btn_pause = _make_toolbar_btn("Dừng [Space]", "Tạm dừng chiến thuật (vẫn xây & soi được) [Space]", UITheme.COL_BORDER)
+	_btn_pause = _make_compact_toolbar_btn("⏸", "Tạm dừng chiến thuật [Space]", UITheme.COL_BORDER, Vector2(32, 30), 12)
 	_btn_pause.pressed.connect(func() -> void: pause_toggled.emit())
 	_right_grid.add_child(_btn_pause)
 
-	_btn_mute = _make_toolbar_btn("Âm: Bật", "Bật/tắt âm thanh nhanh", UITheme.COL_BORDER)
+	_btn_sys_menu = _make_compact_toolbar_btn("⚙", "Menu Hệ thống: Lưu, Cài đặt, Âm thanh, Cam, Menu", UITheme.COL_BORDER, Vector2(32, 30), 13)
+	_btn_sys_menu.pressed.connect(_toggle_system_popover)
+	_right_grid.add_child(_btn_sys_menu)
+
+	# System Menu Popover (anchored under right cluster)
+	_system_popover = PanelContainer.new()
+	_system_popover.name = "SystemMenuPopover"
+	_system_popover.z_index = 25
+	_system_popover.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_system_popover.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 8, 8))
+	_system_popover.visible = false
+	add_child(_system_popover)
+
+	var sys_vb := VBoxContainer.new()
+	sys_vb.add_theme_constant_override("separation", 4)
+	_system_popover.add_child(sys_vb)
+
+	_btn_save = _make_toolbar_btn("Lưu Game", "Lưu tiến trình ván chơi hiện tại", UITheme.COL_BORDER)
+	_btn_save.custom_minimum_size = Vector2(180, 28)
+	_btn_save.pressed.connect(func() -> void:
+		_close_system_popover()
+		save_requested.emit()
+	)
+	sys_vb.add_child(_btn_save)
+
+	_btn_settings = _make_toolbar_btn("Cài Đặt", "Mở bảng Cài đặt âm thanh & hiển thị", UITheme.COL_BORDER)
+	_btn_settings.custom_minimum_size = Vector2(180, 28)
+	_btn_settings.pressed.connect(func() -> void:
+		_close_system_popover()
+		settings_requested.emit()
+	)
+	sys_vb.add_child(_btn_settings)
+
+	_btn_mute = _make_toolbar_btn("Âm thanh: Bật", "Bật/tắt âm thanh nhanh", UITheme.COL_BORDER)
+	_btn_mute.custom_minimum_size = Vector2(180, 28)
 	_btn_mute.pressed.connect(func() -> void: mute_toggled.emit())
-	_right_grid.add_child(_btn_mute)
+	sys_vb.add_child(_btn_mute)
 
-	_btn_save = _make_toolbar_btn("Lưu", "Lưu tiến trình ván chơi hiện tại", UITheme.COL_BORDER)
-	_btn_save.pressed.connect(func() -> void: save_requested.emit())
-	_right_grid.add_child(_btn_save)
+	_btn_freecam = _make_toolbar_btn("Cam: Theo Drone [V]", "Chuyển Camera Tự do / Theo Drone [V]", UITheme.COL_BORDER)
+	_btn_freecam.custom_minimum_size = Vector2(180, 28)
+	_btn_freecam.toggle_mode = true
+	_btn_freecam.pressed.connect(func() -> void: freecam_toggled.emit())
+	sys_vb.add_child(_btn_freecam)
 
-	_btn_settings = _make_toolbar_btn("Cài đặt", "Mở bảng Cài đặt âm thanh & hiển thị", UITheme.COL_BORDER)
-	_btn_settings.pressed.connect(func() -> void: settings_requested.emit())
-	_right_grid.add_child(_btn_settings)
-
-	_btn_menu = _make_toolbar_btn("Menu [Esc]", "Mở Menu tạm dừng / hệ thống [Esc]", UITheme.COL_BORDER)
-	_btn_menu.pressed.connect(func() -> void: menu_requested.emit())
-	_right_grid.add_child(_btn_menu)
+	_btn_menu = _make_toolbar_btn("Về Menu Chính [Esc]", "Mở Menu tạm dừng / hệ thống [Esc]", UITheme.COL_ERR)
+	_btn_menu.custom_minimum_size = Vector2(180, 28)
+	_btn_menu.pressed.connect(func() -> void:
+		_close_system_popover()
+		menu_requested.emit()
+	)
+	sys_vb.add_child(_btn_menu)
 
 	# 3. Tactical Pause Banner
 	_pause_banner = PanelContainer.new()
@@ -644,6 +684,16 @@ func _update_overlay_anchors(vp_size: Vector2) -> void:
 	_core_popup.offset_bottom = pop_top + max_pop_h
 	_core_popup.custom_minimum_size = Vector2(max_pop_w, max_pop_h)
 
+	if _system_popover != null and _cluster_right != null:
+		var sys_w: float = 198.0
+		var right_edge: float = _cluster_right.position.x + _cluster_right.size.x
+		var sys_x: float = clampf(right_edge - sys_w, 8.0, maxf(8.0, vp_size.x - sys_w - 8.0))
+		var sys_y: float = _top_bar_bottom + 6.0
+		_system_popover.custom_minimum_size = Vector2(sys_w, 0.0)
+		var sys_h: float = _system_popover.get_combined_minimum_size().y
+		_system_popover.position = Vector2(sys_x, sys_y)
+		_system_popover.size = Vector2(sys_w, sys_h)
+
 
 func _on_self_resized() -> void:
 	update_layout_for_viewport(_get_vp_size())
@@ -665,6 +715,22 @@ func _toggle_core_popup() -> void:
 	if _core_popup.visible:
 		_update_overlay_anchors(_last_vp_size)
 		_refresh_core_popup()
+
+
+func _toggle_system_popover() -> void:
+	if _system_popover == null:
+		return
+	_system_popover.visible = not _system_popover.visible
+	if _system_popover.visible:
+		_update_overlay_anchors(_last_vp_size)
+	_style_toggle_button(_btn_sys_menu, _system_popover.visible, UITheme.COL_FOCUS, 6, 4)
+
+
+func _close_system_popover() -> void:
+	if _system_popover != null:
+		_system_popover.visible = false
+	if _btn_sys_menu != null:
+		_style_toggle_button(_btn_sys_menu, false, UITheme.COL_BORDER, 6, 4)
 
 
 func _refresh_core_display() -> void:
@@ -794,8 +860,8 @@ func _refresh_tech_badge() -> void:
 
 	var prev_count: int = _ready_tech_count
 	_ready_tech_count = ready_count
-	_btn_tech.text = "CN [T] (%d)" % ready_count if ready_count > 0 else "CN [T]"
-	_style_toggle_button(_btn_tech, ready_count > 0, UITheme.COL_FOCUS)
+	_btn_tech.text = "CN[T](%d)" % ready_count if ready_count > 0 else "CN[T]"
+	_style_toggle_button(_btn_tech, ready_count > 0, UITheme.COL_FOCUS, 6, 4)
 	if prev_count != ready_count:
 		_relayout_clusters(_last_vp_size)
 
@@ -814,9 +880,27 @@ func _make_toolbar_btn(txt: String, tip: String, border: Color) -> Button:
 	return b
 
 
-func _style_toggle_button(b: Button, active: bool, accent: Color) -> void:
+func _make_compact_toolbar_btn(txt: String, tip: String, border: Color, min_sz: Vector2, font_sz: int) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.tooltip_text = tip
+	b.custom_minimum_size = min_sz
+	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, font_sz)
+	_apply_compact_toolbar_padding(b)
+	return b
+
+
+func _apply_compact_toolbar_padding(b: Button, border: Color = UITheme.COL_BORDER) -> void:
 	if b == null:
 		return
-	var sb: StyleBoxFlat = UITheme.make_button_style(UITheme.COL_BG_ELEVATED, accent if active else UITheme.COL_BORDER, 2 if active else 1)
+	b.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, border, 1, 6, 4))
+	b.add_theme_stylebox_override("hover", UITheme.make_button_style(UITheme.COL_BG_ELEVATED.lightened(0.10), UITheme.COL_FOCUS, 1, 6, 4))
+	b.add_theme_stylebox_override("pressed", UITheme.make_button_style(UITheme.COL_BG_ELEVATED.darkened(0.15), UITheme.COL_FOCUS, 2, 6, 4))
+
+
+func _style_toggle_button(b: Button, active: bool, accent: Color, pad_h: int = 10, pad_v: int = 5) -> void:
+	if b == null:
+		return
+	var sb: StyleBoxFlat = UITheme.make_button_style(UITheme.COL_BG_ELEVATED, accent if active else UITheme.COL_BORDER, 2 if active else 1, pad_h, pad_v)
 	b.add_theme_stylebox_override("normal", sb)
-	b.add_theme_stylebox_override("pressed", UITheme.make_button_style(UITheme.COL_BG_ELEVATED.darkened(0.1), accent, 2))
+	b.add_theme_stylebox_override("pressed", UITheme.make_button_style(UITheme.COL_BG_ELEVATED.darkened(0.1), accent, 2, pad_h, pad_v))
