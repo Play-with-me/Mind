@@ -1,0 +1,66 @@
+{
+	"height": 720,
+	"initial_png": "step_00.png",
+	"overall_frame_ms_p95": 4.429,
+	"steps": [
+		{
+			"cmd_id": 1,
+			"frame_count": 176,
+			"frame_ms_p95": 4.704,
+			"png": "step_01.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 2,
+			"frame_count": 150,
+			"frame_ms_p95": 4.442,
+			"png": "step_02.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 3,
+			"frame_count": 4314,
+			"frame_ms_p95": 4.406,
+			"png": "step_03.png",
+			"quitting": false,
+			"screenshots": [
+				"loaded_clean.png"
+			]
+		},
+		{
+			"cmd_id": 4,
+			"frame_count": 127,
+			"frame_ms_p95": 6.058,
+			"png": "step_04.png",
+			"quitting": false,
+			"screenshots": [
+				"core_hit_1.png",
+				"core_hit_2.png",
+				"core_hit_3.png",
+				"core_hit_4.png"
+			]
+		},
+		{
+			"cmd_id": 5,
+			"frame_count": 2036,
+			"frame_ms_p95": 4.466,
+			"png": "step_05.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 6,
+			"frame_count": 604,
+			"frame_ms_p95": 4.447,
+			"png": "step_06.png",
+			"quitting": false,
+			"screenshots": [
+				"rts_box_selected.png"
+			]
+		}
+	],
+	"trace": "C:\\Users\\kyuu4\\.gemini\\antigravity\\scratch\\teamwork_tmp\\58fbac35-9aed-4d22-be24-4e91d26e8993\\verify_fixes.json",
+	"width": 1280
+}

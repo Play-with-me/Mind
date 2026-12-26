@@ -36,6 +36,8 @@ static var _missing_icons: Dictionary = {}
 static var _font_cache: Dictionary = {}
 static var _symbol_fallback: Font = null
 static var _shared_theme: Theme = null
+static var _cb_unchecked_icon: Texture2D = null
+static var _cb_checked_icon: Texture2D = null
 
 
 static func _get_symbol_fallback() -> Font:
@@ -297,10 +299,19 @@ static func _build_pixel_theme() -> Theme:
 	t.set_color("font_color", "CheckBox", COL_TEXT_PRIMARY)
 	t.set_color("font_hover_color", "CheckBox", Color("#FFFFFF"))
 	t.set_color("font_pressed_color", "CheckBox", COL_FOCUS)
+	t.set_color("font_hover_pressed_color", "CheckBox", COL_FOCUS)
 	t.set_font_size("font_size", "CheckBox", 13)
+	t.set_constant("h_separation", "CheckBox", 8)
 	t.set_stylebox("normal", "CheckBox", make_button_style(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, 2))
 	t.set_stylebox("hover", "CheckBox", make_button_style(Color(COL_BG_ELEVATED, 0.5), COL_BORDER, 1, 4, 2))
 	t.set_stylebox("pressed", "CheckBox", make_button_style(Color(COL_BG_ELEVATED, 0.7), COL_FOCUS, 1, 4, 2))
+	t.set_stylebox("hover_pressed", "CheckBox", make_button_style(Color(COL_BG_ELEVATED, 0.7), COL_FOCUS, 1, 4, 2))
+	var cb_unchecked: Texture2D = _get_checkbox_icon(false)
+	var cb_checked: Texture2D = _get_checkbox_icon(true)
+	t.set_icon("unchecked", "CheckBox", cb_unchecked)
+	t.set_icon("checked", "CheckBox", cb_checked)
+	t.set_icon("unchecked_disabled", "CheckBox", cb_unchecked)
+	t.set_icon("checked_disabled", "CheckBox", cb_checked)
 
 	# HSlider
 	var slider_bg := make_panel_style(COL_BG_SLOT, COL_BORDER, 1, 0, 0)
@@ -314,10 +325,10 @@ static func _build_pixel_theme() -> Theme:
 	t.set_stylebox("grabber_area_highlight", "HSlider", make_panel_style(COL_FLUID, COL_FLUID, 0, 0, 0))
 
 	# Scrollbars (VScrollBar / HScrollBar)
-	var scroll_track := make_panel_style(COL_BG_SLOT, COL_BORDER, 1, 2, 2)
-	var grabber_norm := make_panel_style(COL_BORDER, COL_TEXT_MUTED, 1, 0, 0)
-	var grabber_hov := make_panel_style(COL_TEXT_MUTED, COL_FOCUS, 1, 0, 0)
-	var grabber_prs := make_panel_style(COL_FOCUS, COL_FOCUS, 1, 0, 0)
+	var scroll_track := make_panel_style(COL_BG_SLOT, COL_BORDER, 1, 4, 4)
+	var grabber_norm := make_panel_style(Color("#38495E"), COL_TEXT_MUTED, 1, 4, 4)
+	var grabber_hov := make_panel_style(COL_TEXT_MUTED, COL_FOCUS, 1, 4, 4)
+	var grabber_prs := make_panel_style(COL_FOCUS, COL_FOCUS, 1, 4, 4)
 	for sb_type: String in ["VScrollBar", "HScrollBar"]:
 		t.set_stylebox("scroll", sb_type, scroll_track)
 		t.set_stylebox("scroll_focus", sb_type, scroll_track)
@@ -348,3 +359,48 @@ static func _build_pixel_theme() -> Theme:
 	t.set_font_size("font_size", "ProgressBar", 11)
 
 	return t
+
+
+static func _get_checkbox_icon(checked: bool) -> Texture2D:
+	if checked and _cb_checked_icon != null:
+		return _cb_checked_icon
+	if not checked and _cb_unchecked_icon != null:
+		return _cb_unchecked_icon
+
+	var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+
+	var border_col: Color = COL_FOCUS if checked else Color("#6C829E")
+	var inner_col: Color = Color("#163244") if checked else Color("#101720")
+	var rim_col: Color = Color("#2C5773") if checked else Color("#2A3647")
+
+	for y: int in range(1, 15):
+		for x: int in range(1, 15):
+			var is_outer: bool = (x == 1 or x == 14 or y == 1 or y == 14)
+			var is_rim: bool = (x == 2 or x == 13 or y == 2 or y == 13)
+			if is_outer:
+				img.set_pixel(x, y, border_col)
+			elif is_rim:
+				img.set_pixel(x, y, border_col if checked else rim_col)
+			else:
+				img.set_pixel(x, y, inner_col)
+
+	if checked:
+		var check_col := Color("#2ED573")
+		var pts: Array[Vector2i] = [
+			Vector2i(4, 8), Vector2i(5, 9), Vector2i(6, 10),
+			Vector2i(7, 9), Vector2i(8, 8), Vector2i(9, 7),
+			Vector2i(10, 6), Vector2i(11, 5),
+			Vector2i(4, 9), Vector2i(5, 10), Vector2i(6, 11),
+			Vector2i(7, 10), Vector2i(8, 9), Vector2i(9, 8),
+			Vector2i(10, 7), Vector2i(11, 6),
+		]
+		for pt: Vector2i in pts:
+			img.set_pixel(pt.x, pt.y, check_col)
+
+	var tex := ImageTexture.create_from_image(img)
+	if checked:
+		_cb_checked_icon = tex
+	else:
+		_cb_unchecked_icon = tex
+	return tex

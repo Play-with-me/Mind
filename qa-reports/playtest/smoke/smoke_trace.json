@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "cmd_id": 1,
+      "actions": [
+        {
+          "type": "click",
+          "x": 640,
+          "y": 314,
+          "button": "left"
+        },
+        {
+          "type": "wait",
+          "seconds": 0.4
+        }
+      ],
+      "png": "step_01.png",
+      "ruler_png": "step_01_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 30.6797,
+      "dead_click_flag": false,
+      "frame_count": 105,
+      "frame_ms_p95": 4.407,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 2,
+      "actions": [
+        {
+          "type": "key_hold",
+          "key": "D",
+          "duration_s": 0.6
+        }
+      ],
+      "png": "step_02.png",
+      "ruler_png": "step_02_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 16.5162,
+      "dead_click_flag": false,
+      "frame_count": 150,
+      "frame_ms_p95": 4.517,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 3,
+      "actions": [
+        {
+          "type": "drag",
+          "x1": 700,
+          "y1": 360,
+          "x2": 500,
+          "y2": 360,
+          "button": "right",
+          "steps": 12,
+          "duration_s": 0.4
+        }
+      ],
+      "png": "step_03.png",
+      "ruler_png": "step_03_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 17.2012,
+      "dead_click_flag": false,
+      "frame_count": 111,
+      "frame_ms_p95": 4.812,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 4,
+      "actions": [
+        {
+          "type": "key_tap",
+          "key": "Tab"
+        }
+      ],
+      "png": "step_04.png",
+      "ruler_png": "step_04_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 17.606,
+      "dead_click_flag": false,
+      "frame_count": 6,
+      "frame_ms_p95": 19.549,
+      "new_stderr_lines": []
+    }
+  ],
+  "stderr_line_count": 0,
+  "stderr_lines": []
+}

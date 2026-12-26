@@ -15,6 +15,8 @@ const COL_OUTLINE := Color("#0E131A")
 const COL_LAVA_SHORE := Color("#1A1416")
 const COL_LAVA_THERMAL := Color("#6B2512")
 const HIT_FLASH_DURATION_S: float = 0.08
+const HIT_FLASH_MAX_ALPHA: float = 0.32
+const HIT_FLASH_TINT := Color(1.0, 0.96, 0.92, 1.0)
 const COL_L1_SHADOW := Color(0.031, 0.047, 0.071, 0.38)
 const COL_L2_SHADOW := Color(0.031, 0.047, 0.071, 0.22)
 const COL_POWER := Color("#FFE047")
@@ -120,6 +122,7 @@ var _fog_size: Vector2i = Vector2i.ZERO
 var _fog_shader_mat: ShaderMaterial = null
 
 var _texture_cache: Dictionary = {}
+var _silhouette_cache: Dictionary = {}
 var _missing_texture_cache: Dictionary = {}
 var _anim_time: float = 0.0
 
@@ -139,8 +142,10 @@ var _prev_enemy_pos: Dictionary = {}
 var _drone_visual_angle: float = -PI * 0.5
 var _hit_flash_entities: Dictionary = {}
 var _hit_flash_enemies: Dictionary = {}
+var _hit_flash_units: Dictionary = {}
 var _prev_entity_hp: Dictionary = {}
 var _prev_enemy_hp: Dictionary = {}
+var _prev_unit_hp: Dictionary = {}
 
 
 func _ready() -> void:
@@ -155,8 +160,10 @@ func set_world(p_world: SimWorld) -> void:
 	_cached_power_entity_count = -1
 	_hit_flash_entities.clear()
 	_hit_flash_enemies.clear()
+	_hit_flash_units.clear()
 	_prev_entity_hp.clear()
 	_prev_enemy_hp.clear()
+	_prev_unit_hp.clear()
 	_turret_recoil.clear()
 	_prev_turret_fired_tick.clear()
 	_prev_turret_cd.clear()
@@ -353,6 +360,18 @@ func _step_hit_flashes(delta: float) -> void:
 		for k: int in expired_en:
 			_hit_flash_enemies.erase(k)
 
+	if not _hit_flash_units.is_empty():
+		var expired_un: Array[int] = []
+		for k_var: Variant in _hit_flash_units.keys():
+			var k: int = int(k_var)
+			var rem: float = float(_hit_flash_units[k_var]) - delta
+			if rem <= 0.0:
+				expired_un.append(k)
+			else:
+				_hit_flash_units[k] = rem
+		for k: int in expired_un:
+			_hit_flash_units.erase(k)
+
 
 func _detect_hp_drop_flashes() -> void:
 	if world == null:
@@ -370,6 +389,7 @@ func _detect_hp_drop_flashes() -> void:
 	_prev_entity_hp = next_ent_hp
 
 	var next_enemy_hp: Dictionary = {}
+	var next_unit_hp: Dictionary = {}
 	if world.combat_system != null:
 		var enemies_list: Array = _get_combat_array(world.combat_system, "get_enemies_snapshot", "enemies")
 		for e_var: Variant in enemies_list:
@@ -381,7 +401,18 @@ func _detect_hp_drop_flashes() -> void:
 			next_enemy_hp[uid] = hp
 			if _prev_enemy_hp.has(uid) and hp < float(_prev_enemy_hp[uid]) - 0.01:
 				_hit_flash_enemies[uid] = HIT_FLASH_DURATION_S
+		var units_list: Array = _get_combat_array(world.combat_system, "get_units_snapshot", "units")
+		for u_var: Variant in units_list:
+			var u: Dictionary = u_var as Dictionary
+			var uid: int = int(u.get("unit_id", u.get("id", -1)))
+			if uid == -1:
+				continue
+			var hp: float = float(u.get("hp", 0.0))
+			next_unit_hp[uid] = hp
+			if _prev_unit_hp.has(uid) and hp < float(_prev_unit_hp[uid]) - 0.01:
+				_hit_flash_units[uid] = HIT_FLASH_DURATION_S
 	_prev_enemy_hp = next_enemy_hp
+	_prev_unit_hp = next_unit_hp
 
 
 func _ensure_layers_created() -> void:
@@ -1004,14 +1035,21 @@ func _draw_pipe_entity(
 
 	var tex: Texture2D = _get_building_texture(bid, has_fluid)
 	if tex != null:
+		var eid: int = int(ent.get("entity_id", -1))
+		var flash_ratio: float = 0.0 if ghost_desaturated else _get_entity_flash_ratio(eid)
 		var tint: Color = Color(0.70, 0.76, 0.82, alpha) if ghost_desaturated else Color(1.0, 1.0, 1.0, alpha)
 		if bid in DIRECTIONAL_SPRITE_BUILDINGS:
 			var rot: float = float(dir) * PI * 0.5
+			var rot_rect := Rect2(-rect.size * 0.5, rect.size)
 			canvas.draw_set_transform(center, rot, Vector2.ONE)
-			canvas.draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false, tint)
+			canvas.draw_texture_rect(tex, rot_rect, false, tint)
+			if flash_ratio > 0.0:
+				_draw_sprite_hit_flash(canvas, tex, rot_rect, flash_ratio)
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			canvas.draw_texture_rect(tex, rect, false, tint)
+			if flash_ratio > 0.0:
+				_draw_sprite_hit_flash(canvas, tex, rect, flash_ratio)
 
 		# Overlay liquid stream color / pulses cleanly on top of rotated PNG
 		if bid == "V4" or bid == "T8":
@@ -1168,15 +1206,14 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 
 func _draw_ground_building(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
 	_draw_ground_building_body(canvas, ent, rect)
-	var eid: int = int(ent.get("entity_id", -1))
-	if _hit_flash_entities.has(eid):
-		canvas.draw_rect(rect, Color(1.5, 1.5, 1.5, 0.75))
 
 
 func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
 	var bid: String = str(ent.get("building_id", ""))
 	var dir: int = int(ent.get("dir", 0)) % 4
 	var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
+	var eid: int = int(ent.get("entity_id", -1))
+	var flash_ratio: float = _get_entity_flash_ratio(eid)
 
 	# Use Dept 5 PNG sprite if present on disk (DO NOT return early before _top!)
 	var tex: Texture2D = _get_building_texture(bid, is_active)
@@ -1184,11 +1221,16 @@ func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2
 		var center_px: Vector2 = rect.get_center()
 		if bid in DIRECTIONAL_SPRITE_BUILDINGS:
 			var rot_rad: float = float(dir) * PI * 0.5
+			var rot_rect := Rect2(-rect.size * 0.5, rect.size)
 			canvas.draw_set_transform(center_px, rot_rad, Vector2.ONE)
-			canvas.draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false)
+			canvas.draw_texture_rect(tex, rot_rect, false)
+			if flash_ratio > 0.0:
+				_draw_sprite_hit_flash(canvas, tex, rot_rect, flash_ratio)
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			canvas.draw_texture_rect(tex, rect, false)
+			if flash_ratio > 0.0:
+				_draw_sprite_hit_flash(canvas, tex, rect, flash_ratio)
 
 		var top_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_top.png" % bid)
 		if top_tex != null:
@@ -1203,8 +1245,11 @@ func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2
 				top_rot = _anim_time * (3.2 if is_active else 0.0)
 			else:
 				top_rot = _anim_time * (2.5 if is_active else 0.35)
+			var top_rect := Rect2(-rect.size * 0.5, rect.size)
 			canvas.draw_set_transform(center_px, top_rot, Vector2.ONE)
-			canvas.draw_texture_rect(top_tex, Rect2(-rect.size * 0.5, rect.size), false)
+			canvas.draw_texture_rect(top_tex, top_rect, false)
+			if flash_ratio > 0.0:
+				_draw_sprite_hit_flash(canvas, top_tex, top_rect, flash_ratio)
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 		if bid in ["V1", "V3", "V12"]:
@@ -1212,6 +1257,14 @@ func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2
 		else:
 			_draw_building_directional_arrow(canvas, bid, rect, dir)
 		return
+
+	_draw_ground_building_procedural(canvas, ent, rect, bid, dir, is_active)
+	if flash_ratio > 0.0:
+		canvas.draw_rect(rect.grow(-1.0), Color(HIT_FLASH_TINT.r, HIT_FLASH_TINT.g, HIT_FLASH_TINT.b, 0.25 * flash_ratio))
+		canvas.draw_rect(rect.grow(-0.5), Color(HIT_FLASH_TINT.r, HIT_FLASH_TINT.g, HIT_FLASH_TINT.b, 0.65 * flash_ratio), false, 1.5)
+
+
+func _draw_ground_building_procedural(canvas: CanvasItem, ent: Dictionary, rect: Rect2, bid: String, dir: int, is_active: bool) -> void:
 
 	# Procedural Pixel Art fallback (100% faithful to DESIGN.md §5)
 	var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
@@ -1508,7 +1561,7 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		var eid: int = int(ent.get("entity_id", -1))
 		var angle: float = float(_frame_turret_angles.get(eid, ent.get("turret_angle", float(int(ent.get("dir", 0))) * PI * 0.5)))
 		var recoil_px: float = float(_turret_recoil.get(eid, 0.0))
-		_draw_turret_barrel(canvas, bid, rect.get_center(), angle, recoil_px)
+		_draw_turret_barrel(canvas, bid, rect.get_center(), angle, recoil_px, _get_entity_flash_ratio(eid))
 
 	for c_dict: Dictionary in _shell_casings:
 		var c_pos: Vector2 = c_dict["pos"] as Vector2
@@ -1570,13 +1623,16 @@ func _compute_belt_item_world_pos(center: Vector2, from_dir: int, exit_dir: int,
 	return p0 * (inv * inv) + center * (2.0 * inv * t) + p2 * (t * t)
 
 
-func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float, recoil_px: float = 0.0) -> void:
+func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float, recoil_px: float = 0.0, flash_ratio: float = 0.0) -> void:
 	var draw_center: Vector2 = center - Vector2.from_angle(angle) * recoil_px
 	var t_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_turret.png" % bid)
 	if t_tex != null:
 		var t_size: Vector2 = t_tex.get_size()
+		var t_rect := Rect2(-t_size * 0.5, t_size)
 		canvas.draw_set_transform(draw_center, angle, Vector2.ONE)
-		canvas.draw_texture_rect(t_tex, Rect2(-t_size * 0.5, t_size), false)
+		canvas.draw_texture_rect(t_tex, t_rect, false)
+		if flash_ratio > 0.0:
+			_draw_sprite_hit_flash(canvas, t_tex, t_rect, flash_ratio)
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var dir_v := Vector2(cos(angle), sin(angle))
@@ -2068,18 +2124,25 @@ func _draw_power_network(canvas: CanvasItem, cull: Rect2, eff: int) -> void:
 		var mode_s: String = str(ent.get("mode", "diode"))
 		var is_active_node: bool = (bid != "D4") or (mode_s != "switch_off")
 		var tex: Texture2D = _get_building_texture(bid, is_active_node)
+		var eid: int = int(ent.get("entity_id", -1))
+		var flash_ratio: float = _get_entity_flash_ratio(eid)
 
 		if tex != null:
 			if bid == "D4":
 				var tint: Color = Color(1.0, 0.55, 0.55, 1.0) if mode_s == "switch_off" else Color.WHITE
 				var rot_rad: float = float(dir) * PI * 0.5 if mode_s == "diode" else 0.0
+				var rot_rect := Rect2(-rect.size * 0.5, rect.size)
 				canvas.draw_set_transform(c, rot_rad, Vector2.ONE)
-				canvas.draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false, tint)
+				canvas.draw_texture_rect(tex, rot_rect, false, tint)
+				if flash_ratio > 0.0:
+					_draw_sprite_hit_flash(canvas, tex, rot_rect, flash_ratio)
 				canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 				if mode_s != "diode":
 					canvas.draw_circle(c, 3.5, COL_OK if mode_s == "switch_on" else COL_ERR)
 			else:
 				canvas.draw_texture_rect(tex, rect, false)
+				if flash_ratio > 0.0:
+					_draw_sprite_hit_flash(canvas, tex, rect, flash_ratio)
 		elif bid == "D2a":
 			# 1x1 Power Pole: single steel post + 2 yellow ceramic insulators
 			canvas.draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), COL_OUTLINE)
@@ -2247,14 +2310,18 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
 		if not cull.has_point(pos):
 			continue
+		var uid: int = int(u.get("unit_id", u.get("id", -1)))
+		var u_flash: float = _get_unit_flash_ratio(uid)
 		var uid_str: String = str(u.get("unit_id_str", u.get("type_id", "")))
 		var u_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % uid_str) if not uid_str.is_empty() else null
 		if u_tex != null:
-			var uid: int = int(u.get("unit_id", u.get("id", -1)))
 			var ang: float = float(_unit_angles.get(uid, 0.0))
 			var sz: Vector2 = u_tex.get_size()
+			var ur := Rect2(-sz * 0.5, sz)
 			canvas.draw_set_transform(pos, ang, Vector2.ONE)
-			canvas.draw_texture_rect(u_tex, Rect2(-sz * 0.5, sz), false)
+			canvas.draw_texture_rect(u_tex, ur, false)
+			if u_flash > 0.0:
+				_draw_sprite_hit_flash(canvas, u_tex, ur, u_flash)
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
 		var size_px: float = float(u.get("size_px", 20.0))
@@ -2262,6 +2329,8 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		canvas.draw_rect(Rect2(pos - Vector2(half + 1, half + 1), Vector2(size_px + 2, size_px + 2)), COL_OUTLINE)
 		canvas.draw_rect(Rect2(pos - Vector2(half, half), Vector2(size_px, size_px)), Color("#38BDF8"))
 		canvas.draw_circle(pos, half * 0.45, Color("#F5B73B"))
+		if u_flash > 0.0:
+			canvas.draw_rect(Rect2(pos - Vector2(half, half), Vector2(size_px, size_px)), Color(HIT_FLASH_TINT.r, HIT_FLASH_TINT.g, HIT_FLASH_TINT.b, HIT_FLASH_MAX_ALPHA * u_flash))
 
 	# Enemy units — HIDDEN outside FogState.VISIBLE (DESIGN.md §6.2)
 	var enemies_list: Array = _get_combat_array(cs, "get_enemies_snapshot", "enemies")
@@ -2278,6 +2347,7 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 			continue
 		var eid_str: String = str(e.get("enemy_id", ""))
 		var e_uid: int = int(e.get("uid", -1))
+		var e_flash: float = _get_enemy_flash_ratio(e_uid)
 		var e_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % eid_str) if not eid_str.is_empty() else null
 		if e_tex != null:
 			var ang: float = float(_enemy_angles.get(e_uid, 0.0))
@@ -2285,8 +2355,8 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 			var er := Rect2(-esz * 0.5, esz)
 			canvas.draw_set_transform(pos, ang, Vector2.ONE)
 			canvas.draw_texture_rect(e_tex, er, false)
-			if _hit_flash_enemies.has(e_uid):
-				canvas.draw_rect(er, Color(1.5, 1.5, 1.5, 0.75))
+			if e_flash > 0.0:
+				_draw_sprite_hit_flash(canvas, e_tex, er, e_flash)
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
 		var size_px: float = float(e.get("size_px", 18.0))
@@ -2294,8 +2364,8 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		canvas.draw_circle(pos, half + 1.0, COL_OUTLINE)
 		canvas.draw_circle(pos, half, Color("#C0392B"))
 		canvas.draw_circle(pos, half * 0.45, Color("#2B1B24"))
-		if _hit_flash_enemies.has(e_uid):
-			canvas.draw_circle(pos, half, Color(1.5, 1.5, 1.5, 0.75))
+		if e_flash > 0.0:
+			canvas.draw_circle(pos, half, Color(HIT_FLASH_TINT.r, HIT_FLASH_TINT.g, HIT_FLASH_TINT.b, HIT_FLASH_MAX_ALPHA * e_flash))
 
 	# Projectiles & T11 Shield Domes (Layer 2 air pass)
 	if air_pass:
@@ -2421,6 +2491,68 @@ func _resolve_recipe_primary_output(recipe_id: String) -> String:
 			var first: Dictionary = outs[0] as Dictionary
 			return str(first.get("resource_id", ""))
 	return ""
+
+
+func _get_entity_flash_ratio(eid: int) -> float:
+	if eid == -1 or not _hit_flash_entities.has(eid):
+		return 0.0
+	return clampf(float(_hit_flash_entities[eid]) / HIT_FLASH_DURATION_S, 0.0, 1.0)
+
+
+func _get_enemy_flash_ratio(uid: int) -> float:
+	if uid == -1 or not _hit_flash_enemies.has(uid):
+		return 0.0
+	return clampf(float(_hit_flash_enemies[uid]) / HIT_FLASH_DURATION_S, 0.0, 1.0)
+
+
+func _get_unit_flash_ratio(uid: int) -> float:
+	if uid == -1 or not _hit_flash_units.has(uid):
+		return 0.0
+	return clampf(float(_hit_flash_units[uid]) / HIT_FLASH_DURATION_S, 0.0, 1.0)
+
+
+func _draw_sprite_hit_flash(canvas: CanvasItem, tex: Texture2D, draw_rect: Rect2, flash_ratio: float) -> void:
+	if flash_ratio <= 0.0 or tex == null:
+		return
+	var mask_tex: Texture2D = _get_silhouette_texture(tex)
+	if mask_tex != null:
+		canvas.draw_texture_rect(
+			mask_tex,
+			draw_rect,
+			false,
+			Color(HIT_FLASH_TINT.r, HIT_FLASH_TINT.g, HIT_FLASH_TINT.b, HIT_FLASH_MAX_ALPHA * flash_ratio)
+		)
+
+
+func _get_silhouette_texture(src_tex: Texture2D) -> Texture2D:
+	if src_tex == null:
+		return null
+	if _silhouette_cache.has(src_tex):
+		return _silhouette_cache[src_tex] as Texture2D
+	var img: Image = src_tex.get_image()
+	if img == null or img.is_empty():
+		_silhouette_cache[src_tex] = null
+		return null
+	var mask: Image = img.duplicate() as Image
+	if mask.is_compressed():
+		mask.decompress()
+	if mask.get_format() != Image.FORMAT_RGBA8:
+		mask.convert(Image.FORMAT_RGBA8)
+	var w: int = mask.get_width()
+	var h: int = mask.get_height()
+	var bytes: PackedByteArray = mask.get_data()
+	var byte_len: int = bytes.size()
+	var idx: int = 0
+	while idx + 3 < byte_len:
+		if bytes[idx + 3] > 0:
+			bytes[idx] = 255
+			bytes[idx + 1] = 255
+			bytes[idx + 2] = 255
+		idx += 4
+	var out_img: Image = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, bytes)
+	var out_tex: ImageTexture = ImageTexture.create_from_image(out_img)
+	_silhouette_cache[src_tex] = out_tex
+	return out_tex
 
 
 func _get_building_texture(building_id: String, is_active: bool) -> Texture2D:

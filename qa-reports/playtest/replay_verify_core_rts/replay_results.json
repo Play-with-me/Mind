@@ -1,0 +1,49 @@
+{
+	"height": 720,
+	"initial_png": "step_00.png",
+	"overall_frame_ms_p95": 4.407,
+	"steps": [
+		{
+			"cmd_id": 1,
+			"frame_count": 6831,
+			"frame_ms_p95": 4.404,
+			"png": "step_01.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 2,
+			"frame_count": 166,
+			"frame_ms_p95": 6.131,
+			"png": "step_02.png",
+			"quitting": false,
+			"screenshots": [
+				"core_combat_1.png",
+				"core_combat_2.png",
+				"core_combat_3.png",
+				"core_combat_4.png",
+				"core_combat_5.png"
+			]
+		},
+		{
+			"cmd_id": 3,
+			"frame_count": 3104,
+			"frame_ms_p95": 4.406,
+			"png": "step_03.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 4,
+			"frame_count": 603,
+			"frame_ms_p95": 4.556,
+			"png": "step_04.png",
+			"quitting": false,
+			"screenshots": [
+				"rts_selected.png"
+			]
+		}
+	],
+	"trace": "C:\\Users\\kyuu4\\.gemini\\antigravity\\scratch\\teamwork_tmp\\58fbac35-9aed-4d22-be24-4e91d26e8993\\verify_core_rts.json",
+	"width": 1280
+}

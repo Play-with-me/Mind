@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `tests/` và `qa-reports/`. **Không sửa mã nguồn sản phẩm (`src/`, `data/`, `assets/`)** — khi phát hiện lỗi phải lập phiếu lỗi rõ tái hiện để PM giao đúng phòng sửa.
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (đặc biệt Mục 5 Pre-Mortem Guardrails), `contracts/*`.
-- **Trạng thái:** `🟢 WAVE 3 PASS (V-10 & V-11) — 0 Blocker, 0 Major, 207/207 PASS, 514/514 Visual PASS, QA-P01 = 5.230 ms/tick`
+- **Trạng thái:** `🟢 WAVE 3 PLAYTEST PASS (PT-07) — 0 Blocker, 0 Major, 0 STDERR, Replay A/B PASS, 207/207 PASS, 514/514 Visual PASS, QA-P01 = 6.060 ms/tick`
 
 ---
 
@@ -73,6 +73,57 @@
 ---
 
 ## Yêu cầu lên PM / Nhật ký bàn giao
+
+### Bàn giao `Task PT-07 · Wave 3 Replay Verification & Full Regression` (`🟢 GO — 0 Blocker / 0 Major / 0 STDERR`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `PT-07` (`feat/visual-overhaul`)
+- **Files đã tạo/cập nhật:**
+  - `c:\MInd\qa-reports\playtest\replay_a\*` (`25` bước, `overall_frame_ms_p95 = 5.613 ms`, `STDERR = 0`)
+  - `c:\MInd\qa-reports\playtest\replay_b\*` (`13` bước, `overall_frame_ms_p95 = 4.439 ms`, `STDERR = 0`)
+  - `c:\MInd\qa-reports\playtest\replay_verify_fixes\*` (`6` bước, `overall_frame_ms_p95 = 4.429 ms`, `STDERR = 0`)
+  - `c:\MInd\qa-reports\playtest\replay_verify_core_rts\*` (`4` bước, `overall_frame_ms_p95 = 4.407 ms`, `STDERR = 0`)
+  - `c:\MInd\qa-reports\user-playtest-report.md` (cập nhật mục 6 Re-Playtest Wave 3 + bảng đóng toàn bộ lỗi `PA-B01..03`, `PA-M01..02`, `PB-P01`)
+  - `c:\MInd\tasks\dept-06-qa-verify.md` (cập nhật trạng thái & nhật ký Wave 3)
+- **Kết quả kiểm thử toàn hệ thống:**
+  - `python c:\MInd\tests\validate_visuals.py --scope all` → **Exit 0 (`514 checks passed, 0 errors`)**
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File c:\MInd\tests\validate_data.ps1 -RunMutationCheck` → **Exit 0 (`PASS`, 5/5 mutation RED-proof)**
+  - `godot --headless --path c:\MInd --script res://src/sim/self_check.gd` → **Exit 0 (`29 passed, 0 failed`)**
+  - `godot --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit 0 (`207 passed, 0 failed`, `QA-P01 = 6.060 ms/tick`)**
+  - `godot --headless --path c:\MInd --quit` + `--check-only` (`player_bot_bridge.gd`, `run_tests.gd`, `capture_visual_slice.gd`) → **Exit 0**
+- **Trạng thái mở khóa tiếp:** **`🟢 GO`** — Sẵn sàng PM chốt **`PT-08`** (nhật ký, `README.md`, commit & push `feat/visual-overhaul`).
+
+### Bàn giao `Task PT-03, PT-04 & PT-05 · Wave 2 Black-Box Playtest (Persona A & B)` (`🔴 NO-GO — 3 Blocker, 2 Major, 3 Polish`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `PT-03`, `PT-04`, `PT-05` (`feat/visual-overhaul`)
+- **Files đã tạo/sửa:**
+  - `c:\MInd\qa-reports\playtest\persona_a\*` (`25` bước / `31` ảnh `*_ruler.png`, `godot_stdout.log`, `godot_stderr.log`)
+  - `c:\MInd\qa-reports\playtest\traces\trace_persona_a.json`
+  - `c:\MInd\qa-reports\playtest\persona_b\*` (`13` bước / `17` ảnh `*_ruler.png`, `godot_stdout.log`, `godot_stderr.log`)
+  - `c:\MInd\qa-reports\playtest\traces\trace_persona_b.json`
+  - `c:\MInd\qa-reports\user-playtest-report.md` (báo cáo độc lập chống nịnh đầy đủ bằng chứng + lệnh tái lập replay + giới hạn trung thực AI)
+  - `c:\MInd\tasks\dept-06-qa-verify.md` (cập nhật trạng thái & nhật ký Wave 2)
+- **Tóm tắt kết quả Wave 2:**
+  - **Persona A:** `4/7` chặng sạch, **`3` chặng lỗi `🔴/🟡`** (`18,474` dòng `STDERR`: `_pick_entity_at_tile` `Array` vs `Array[int]`, `BuildBar._clamp_tooltip_to_viewport` Stack Overflow `281.9 ms`, popover `[⚙]` dead-click & xuyên xuống Minimap, `C1 Core` hit-flash vuông trắng 160×160, `Kho Trung Tâm` cắt đáy ở 720p).
+  - **Persona B:** `5/5` chặng + `PlayMInd.bat` hoạt động đúng (`0 STDERR`), tái xác nhận lỗi popover `[⚙]` (`PA-B03`) và thêm `PB-P01`.
+- **Phân công đề xuất Wave 3 (`PT-06`):** `dept-4b` (`PA-B01`, `PA-B02`, `PA-B03`, `PA-M02`, `PB-P01`, `PA-P01/P02`) và `dept-4a` (`PA-M01`).
+
+### Bàn giao `Task PT-01 & PT-02 · Wave 1 Bộ Điều Khiển Người Chơi Mù Hộp Đen` (`🟢 PASS — Sẵn sàng Wave 2`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `PT-01` & `PT-02` (nhánh `feat/visual-overhaul`)
+- **Files đã tạo/sửa:**
+  - `c:\MInd\tests\player_bot_bridge.gd` (`SceneTree` hộp đen 100% chỉ nạp `res://src/ui/main.tscn`, cửa sổ Vulkan 1:1 `1280×720`, đơn kênh `Input.parse_input_event()`, đủ `keycode` + `physical_keycode` + `unicode`, `button_mask` + `Input.warp_mouse()` + `get_final_transform()`, đóng băng `Engine.time_scale = 0.0` giữa lượt, hỗ trợ `--session` & `--trace/--out`, đủ 10 action + `frame_ms_p95` + PNG capture).
+  - `c:\MInd\tests\bot_runner.py` (Python 3.12 + Pillow 13: `host`, `step`, `stop`, `replay`, log `godot_stdout.log` & `godot_stderr.log`, lưới thước `64px` `*_ruler.png`, Pillow RMS pixel-diff, cờ `[SUSPECT_DEAD_CLICK]`, `trace.json` phát lại được).
+  - `c:\MInd\qa-reports\playtest\smoke\*` (`step_00..04.png`, `step_00..04_ruler.png`, `smoke_trace.json`, `godot_stdout.log`, `godot_stderr.log`).
+  - `c:\MInd\qa-reports\playtest\smoke_replay\*` (`step_00..04.png`, `step_00..04_ruler.png`, `replay_results.json`, `replay_summary.json`).
+  - `c:\MInd\tasks\dept-06-qa-verify.md` (cập nhật trạng thái & nhật ký Wave 1).
+- **Kết quả kiểm tra cú pháp (`--check-only` & `py_compile`):**
+  - `python -m py_compile c:\MInd\tests\bot_runner.py` → **Exit 0**
+  - `& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --headless --path c:\MInd --check-only --script res://tests/player_bot_bridge.gd` → **Exit 0 (0 lỗi)**
+- **Bảng kết quả Smoke Test (`c:\MInd\qa-reports\playtest\smoke\`):**
+  - `step 0` (`MainMenu` 1280×720): `step_00_ruler.png` — đọc tọa độ thật nút `"Chơi Chiến Dịch (Sinh Tồn)"` tại `(640, 314)`
+  - `step 1` (`click(640, 314)` + `wait(0.4)`): `RMS = 30.6797`, `frame_ms_p95 = 4.407 ms`, `STDERR = 0` (`step_01_ruler.png` vào trận Chiến dịch thật)
+  - `step 2` (`key_hold("D", 0.6)`): `RMS = 16.5162`, `frame_ms_p95 = 4.517 ms`, `STDERR = 0` (`step_02_ruler.png` Drone bay sang phải rõ rệt)
+  - `step 3` (`drag(700, 360 -> 500, 360, "right")`): `RMS = 17.2012`, `frame_ms_p95 = 4.812 ms`, `STDERR = 0` (`step_03_ruler.png` camera pan)
+  - `step 4` (`key_tap("Tab")`): `RMS = 17.6060`, `frame_ms_p95 = 19.549 ms`, `STDERR = 0` (`step_04_ruler.png` nút `Ống` sáng xanh + X-Ray Lớp 0 BẬT đúng 1 lần, không double-fire)
+  - `replay` (`smoke_trace.json` → `smoke_replay\`): `4/4` bước tái lập chính xác (`RMS = 30.6971 / 16.5083 / 17.2140 / 17.6152`), `overall_frame_ms_p95 = 4.613 ms`, `dead_clicks = 0`, `STDERR = 0`, tiến trình Godot đóng gọn (`process_alive = False`).
+- **Trạng thái mở khóa tiếp:** Sẵn sàng PM giao **Wave 2 (`PT-03` Persona A & `PT-04` Persona B)**.
 
 ### Bàn giao `Task V-10 & V-11 · Wave 3 Nghiệm thu Toàn hệ thống` (`🟢 PASS — 0 Blocker / 0 Major`)
 - **Phòng ban & Task:** Phòng 6 (`dept-6`) · `Task V-10` & `Task V-11` (`feat/visual-overhaul` Wave 3)

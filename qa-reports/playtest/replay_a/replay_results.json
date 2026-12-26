@@ -1,0 +1,226 @@
+{
+	"height": 720,
+	"initial_png": "step_00.png",
+	"overall_frame_ms_p95": 5.613,
+	"steps": [
+		{
+			"cmd_id": 1,
+			"frame_count": 130,
+			"frame_ms_p95": 4.485,
+			"png": "step_01.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 2,
+			"frame_count": 381,
+			"frame_ms_p95": 4.418,
+			"png": "step_02.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 3,
+			"frame_count": 629,
+			"frame_ms_p95": 4.501,
+			"png": "step_03.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 4,
+			"frame_count": 706,
+			"frame_ms_p95": 5.338,
+			"png": "step_04.png",
+			"quitting": false,
+			"screenshots": [
+				"step_04_kho.png"
+			]
+		},
+		{
+			"cmd_id": 5,
+			"frame_count": 13,
+			"frame_ms_p95": 7.001,
+			"png": "step_05.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 6,
+			"frame_count": 19,
+			"frame_ms_p95": 27.504,
+			"png": "step_06.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 7,
+			"frame_count": 1176,
+			"frame_ms_p95": 5.891,
+			"png": "step_07.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 8,
+			"frame_count": 472,
+			"frame_ms_p95": 6.261,
+			"png": "step_08.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 9,
+			"frame_count": 339,
+			"frame_ms_p95": 6.76,
+			"png": "step_09.png",
+			"quitting": false,
+			"screenshots": [
+				"step_09_inspector_attempt.png"
+			]
+		},
+		{
+			"cmd_id": 10,
+			"frame_count": 10,
+			"frame_ms_p95": 41.919,
+			"png": "step_10.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 11,
+			"frame_count": 14,
+			"frame_ms_p95": 42.491,
+			"png": "step_11.png",
+			"quitting": false,
+			"screenshots": [
+				"step_11_coredb.png"
+			]
+		},
+		{
+			"cmd_id": 12,
+			"frame_count": 14,
+			"frame_ms_p95": 61.223,
+			"png": "step_12.png",
+			"quitting": false,
+			"screenshots": [
+				"step_12_coredb.png"
+			]
+		},
+		{
+			"cmd_id": 13,
+			"frame_count": 855,
+			"frame_ms_p95": 7.052,
+			"png": "step_13.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 14,
+			"frame_count": 1392,
+			"frame_ms_p95": 4.452,
+			"png": "step_14.png",
+			"quitting": false,
+			"screenshots": [
+				"step_14_q_off.png"
+			]
+		},
+		{
+			"cmd_id": 15,
+			"frame_count": 1503,
+			"frame_ms_p95": 4.4,
+			"png": "step_15.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 16,
+			"frame_count": 1326,
+			"frame_ms_p95": 4.595,
+			"png": "step_16.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 17,
+			"frame_count": 929,
+			"frame_ms_p95": 4.514,
+			"png": "step_17.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 18,
+			"frame_count": 960,
+			"frame_ms_p95": 4.467,
+			"png": "step_18.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 19,
+			"frame_count": 640,
+			"frame_ms_p95": 4.442,
+			"png": "step_19.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 20,
+			"frame_count": 830,
+			"frame_ms_p95": 4.435,
+			"png": "step_20.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 21,
+			"frame_count": 7,
+			"frame_ms_p95": 3.843,
+			"png": "step_21.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 22,
+			"frame_count": 187,
+			"frame_ms_p95": 4.414,
+			"png": "step_22.png",
+			"quitting": false,
+			"screenshots": [
+				"step_22_saved.png"
+			]
+		},
+		{
+			"cmd_id": 23,
+			"frame_count": 185,
+			"frame_ms_p95": 4.428,
+			"png": "step_23.png",
+			"quitting": false,
+			"screenshots": [
+				"step_23_saved.png"
+			]
+		},
+		{
+			"cmd_id": 24,
+			"frame_count": 80,
+			"frame_ms_p95": 4.506,
+			"png": "step_24.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 25,
+			"frame_count": 315,
+			"frame_ms_p95": 4.447,
+			"png": "step_25.png",
+			"quitting": false,
+			"screenshots": [
+				"step_25_saved.png",
+				"step_25_mainmenu.png"
+			]
+		}
+	],
+	"trace": "C:\\MInd\\qa-reports\\playtest\\traces\\trace_persona_a.json",
+	"width": 1280
+}

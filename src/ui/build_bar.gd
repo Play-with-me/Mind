@@ -67,6 +67,7 @@ var _tooltip_cost: RichTextLabel = null
 var _tooltip_notes: Label = null
 var _hovered_bid: String = ""
 var _hovered_global_x: float = 0.0
+var _clamping_tooltip: bool = false
 
 
 func _ready() -> void:
@@ -555,27 +556,32 @@ func _show_tooltip(bid: String, def: Dictionary, slot_global_x: float) -> void:
 	_tooltip_notes.text = str(def.get("notes", ""))
 	_tooltip_panel.visible = true
 	_clamp_tooltip_to_viewport()
+	call_deferred("_clamp_tooltip_to_viewport")
 
 
 func _clamp_tooltip_to_viewport() -> void:
-	if _tooltip_panel == null or not _tooltip_panel.visible:
+	if _clamping_tooltip or _tooltip_panel == null or not _tooltip_panel.visible:
 		return
+	_clamping_tooltip = true
 	var vp: Vector2 = _last_vp_size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		vp = _get_vp_size()
 
-	_tooltip_panel.custom_minimum_size = Vector2(minf(360.0, maxf(240.0, vp.x - 16.0)), 0.0)
-	_tooltip_panel.size = Vector2.ZERO
+	var max_w: float = maxf(240.0, vp.x - 16.0)
+	_tooltip_panel.custom_minimum_size = Vector2(minf(360.0, max_w), 0.0)
 	var min_sz: Vector2 = _tooltip_panel.get_combined_minimum_size()
-	var tip_w: float = clampf(maxf(340.0, min_sz.x), 240.0, maxf(240.0, vp.x - 16.0))
+	var tip_w: float = clampf(maxf(340.0, min_sz.x), 240.0, max_w)
 	var tip_h: float = clampf(maxf(112.0, min_sz.y), 96.0, maxf(96.0, vp.y - 16.0))
-	_tooltip_panel.size = Vector2(tip_w, tip_h)
+	var target_sz := Vector2(tip_w, tip_h)
+	if not _tooltip_panel.size.is_equal_approx(target_sz):
+		_tooltip_panel.size = target_sz
 
 	var desired_gx: float = _hovered_global_x
 	var desired_gy: float = global_position.y - tip_h - 8.0
 	var clamped_gx: float = clampf(desired_gx, 8.0, maxf(8.0, vp.x - tip_w - 8.0))
 	var clamped_gy: float = clampf(desired_gy, 8.0, maxf(8.0, vp.y - tip_h - 8.0))
 	_tooltip_panel.position = Vector2(clamped_gx, clamped_gy) - global_position
+	_clamping_tooltip = false
 
 
 func _is_building_unlocked(def: Dictionary) -> bool:

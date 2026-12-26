@@ -24,6 +24,13 @@ var _active_tab: String = TAB_TECH
 var _db_category: String = DB_CAT_BUILDINGS
 var _db_selected_id: String = ""
 var _static_loaded: bool = false
+var _static_core_loaded: bool = false
+var _db_row_buttons: Dictionary = {} # eid -> Button
+var _db_entries_by_id: Dictionary = {} # eid -> Dictionary
+var _db_style_normal: StyleBoxFlat = null
+var _db_style_selected: StyleBoxFlat = null
+var _db_style_hover: StyleBoxFlat = null
+var _db_style_pressed: StyleBoxFlat = null
 
 # Standalone fallback / full encyclopedia datasets
 var _db_resources: Dictionary = {}
@@ -648,6 +655,14 @@ func _refresh_db_list() -> void:
 		return
 	for c: Node in _db_list_vb.get_children():
 		c.queue_free()
+	_db_row_buttons.clear()
+	_db_entries_by_id.clear()
+
+	if _db_style_normal == null:
+		_db_style_normal = UITheme.make_button_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 4)
+		_db_style_selected = UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 2, 8, 4)
+		_db_style_hover = UITheme.make_button_style(UITheme.COL_BG_ELEVATED.lightened(0.10), UITheme.COL_FOCUS, 1, 8, 4)
+		_db_style_pressed = UITheme.make_button_style(UITheme.COL_BG_ELEVATED.darkened(0.15), UITheme.COL_FOCUS, 2, 8, 4)
 
 	var q: String = _db_search_edit.text.strip_edges().to_lower() if _db_search_edit != null else ""
 	var entries: Array[Dictionary] = _collect_db_entries(_db_category, q)
@@ -672,26 +687,28 @@ func _refresh_db_list() -> void:
 	if not found_sel:
 		_db_selected_id = str(selected_entry.get("id", ""))
 
+	var mono_font: Font = UITheme.get_font_mono()
 	for e: Dictionary in entries:
 		var eid: String = str(e.get("id", ""))
+		_db_entries_by_id[eid] = e
 		var is_sel: bool = (eid == _db_selected_id)
 		var row_btn := Button.new()
 		row_btn.custom_minimum_size = Vector2(0, 38)
 		row_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		UITheme.style_button(row_btn, UITheme.COL_BG_ELEVATED if is_sel else UITheme.COL_BG_PANEL, UITheme.COL_FOCUS if is_sel else UITheme.COL_BORDER, 12)
-		row_btn.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED if is_sel else UITheme.COL_BG_PANEL, UITheme.COL_FOCUS if is_sel else UITheme.COL_BORDER, 2 if is_sel else 1, 8, 4))
+		row_btn.focus_mode = Control.FOCUS_NONE
+		row_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row_btn.add_theme_stylebox_override("normal", _db_style_selected if is_sel else _db_style_normal)
+		row_btn.add_theme_stylebox_override("hover", _db_style_hover)
+		row_btn.add_theme_stylebox_override("pressed", _db_style_pressed)
 
 		var hb := HBoxContainer.new()
 		hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		hb.offset_left = 8.0
+		hb.offset_right = -8.0
 		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_theme_constant_override("separation", 8)
 		row_btn.add_child(hb)
-
-		var pad := Control.new()
-		pad.custom_minimum_size = Vector2(4, 0)
-		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hb.add_child(pad)
 
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -719,21 +736,29 @@ func _refresh_db_list() -> void:
 		tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag_lbl.add_theme_font_size_override("font_size", 11)
 		tag_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
-		UITheme.apply_mono_font(tag_lbl)
+		tag_lbl.add_theme_font_override("font", mono_font)
 		hb.add_child(tag_lbl)
 
-		var rpad := Control.new()
-		rpad.custom_minimum_size = Vector2(4, 0)
-		rpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hb.add_child(rpad)
-
-		row_btn.pressed.connect(func() -> void:
-			_db_selected_id = eid
-			_refresh_db_list()
-		)
+		row_btn.pressed.connect(func() -> void: _select_db_entry(eid))
 		_db_list_vb.add_child(row_btn)
+		_db_row_buttons[eid] = row_btn
 
 	_render_db_detail(selected_entry)
+
+
+func _select_db_entry(eid: String) -> void:
+	if eid == _db_selected_id or not _db_entries_by_id.has(eid):
+		return
+	if _db_row_buttons.has(_db_selected_id):
+		var prev_btn: Button = _db_row_buttons[_db_selected_id] as Button
+		if is_instance_valid(prev_btn):
+			prev_btn.add_theme_stylebox_override("normal", _db_style_normal)
+	_db_selected_id = eid
+	if _db_row_buttons.has(eid):
+		var next_btn: Button = _db_row_buttons[eid] as Button
+		if is_instance_valid(next_btn):
+			next_btn.add_theme_stylebox_override("normal", _db_style_selected)
+	_render_db_detail(_db_entries_by_id[eid] as Dictionary)
 
 
 func _collect_db_entries(cat: String, q: String) -> Array[Dictionary]:
@@ -1175,37 +1200,57 @@ func _add_resource_chip_row(header_txt: String, items: Dictionary, r_dict: Dicti
 # ---------------------------------------------------------------------------
 
 func _ensure_static_data_loaded() -> void:
+	var need_core: bool = (world == null or world.buildings_by_id.is_empty()) and not _static_core_loaded
+	if _static_loaded and not need_core:
+		return
+
+	if need_core:
+		_static_core_loaded = true
+		var res_json: Variant = _read_json("res://data/resources.json")
+		if res_json is Dictionary:
+			for r_var: Variant in ((res_json as Dictionary).get("resources", []) as Array):
+				var r: Dictionary = r_var as Dictionary
+				var rid: String = str(r.get("id", ""))
+				if not rid.is_empty():
+					_db_resources[rid] = r
+
+		var bldg_json: Variant = _read_json("res://data/buildings.json")
+		if bldg_json is Dictionary:
+			for b_var: Variant in ((bldg_json as Dictionary).get("buildings", []) as Array):
+				var b: Dictionary = (b_var as Dictionary).duplicate()
+				if not b.has("building_id") and b.has("id"):
+					b["building_id"] = b["id"]
+				if not b.has("cost"):
+					b["cost"] = _parse_cost_dict(b.get("build_cost", {}))
+				var bid: String = str(b.get("building_id", ""))
+				if not bid.is_empty():
+					_db_buildings[bid] = b
+
+		var rec_json: Variant = _read_json("res://data/recipes.json")
+		if rec_json is Dictionary:
+			for c_var: Variant in ((rec_json as Dictionary).get("recipes", []) as Array):
+				var rec: Dictionary = c_var as Dictionary
+				var cid: String = str(rec.get("recipe_id", rec.get("id", "")))
+				if not cid.is_empty():
+					_db_recipes[cid] = rec
+
+		var tech_json: Variant = _read_json("res://data/tech_tree.json")
+		if tech_json is Dictionary:
+			for t_var: Variant in ((tech_json as Dictionary).get("nodes", []) as Array):
+				var t: Dictionary = (t_var as Dictionary).duplicate()
+				if not t.has("requires") and t.has("requires_nodes"):
+					t["requires"] = t["requires_nodes"]
+				if not t.has("reveal_resources") and t.has("reveal_on_resources"):
+					t["reveal_resources"] = t["reveal_on_resources"]
+				if not t.has("cost"):
+					t["cost"] = _parse_cost_dict(t.get("unlock_cost", {}))
+				var tid: String = str(t.get("node_id", t.get("id", "")))
+				if not tid.is_empty():
+					_db_tech_nodes[tid] = t
+
 	if _static_loaded:
 		return
 	_static_loaded = true
-
-	var res_json: Variant = _read_json("res://data/resources.json")
-	if res_json is Dictionary:
-		for r_var: Variant in ((res_json as Dictionary).get("resources", []) as Array):
-			var r: Dictionary = r_var as Dictionary
-			var rid: String = str(r.get("id", ""))
-			if not rid.is_empty():
-				_db_resources[rid] = r
-
-	var bldg_json: Variant = _read_json("res://data/buildings.json")
-	if bldg_json is Dictionary:
-		for b_var: Variant in ((bldg_json as Dictionary).get("buildings", []) as Array):
-			var b: Dictionary = (b_var as Dictionary).duplicate()
-			if not b.has("building_id") and b.has("id"):
-				b["building_id"] = b["id"]
-			if not b.has("cost"):
-				b["cost"] = _parse_cost_dict(b.get("build_cost", {}))
-			var bid: String = str(b.get("building_id", ""))
-			if not bid.is_empty():
-				_db_buildings[bid] = b
-
-	var rec_json: Variant = _read_json("res://data/recipes.json")
-	if rec_json is Dictionary:
-		for c_var: Variant in ((rec_json as Dictionary).get("recipes", []) as Array):
-			var rec: Dictionary = c_var as Dictionary
-			var cid: String = str(rec.get("recipe_id", rec.get("id", "")))
-			if not cid.is_empty():
-				_db_recipes[cid] = rec
 
 	var bio_json: Variant = _read_json("res://data/biomes.json")
 	if bio_json is Dictionary:
@@ -1214,20 +1259,6 @@ func _ensure_static_data_loaded() -> void:
 			var bid: String = str(bio.get("id", ""))
 			if not bid.is_empty():
 				_db_biomes[bid] = bio
-
-	var tech_json: Variant = _read_json("res://data/tech_tree.json")
-	if tech_json is Dictionary:
-		for t_var: Variant in ((tech_json as Dictionary).get("nodes", []) as Array):
-			var t: Dictionary = (t_var as Dictionary).duplicate()
-			if not t.has("requires") and t.has("requires_nodes"):
-				t["requires"] = t["requires_nodes"]
-			if not t.has("reveal_resources") and t.has("reveal_on_resources"):
-				t["reveal_resources"] = t["reveal_on_resources"]
-			if not t.has("cost"):
-				t["cost"] = _parse_cost_dict(t.get("unlock_cost", {}))
-			var tid: String = str(t.get("node_id", t.get("id", "")))
-			if not tid.is_empty():
-				_db_tech_nodes[tid] = t
 
 	var rob_json: Variant = _read_json("res://data/robots.json")
 	if rob_json is Dictionary:

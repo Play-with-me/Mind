@@ -139,6 +139,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File c:\MInd\tests\validate_data.
 
 # 5. Chụp bộ ảnh nghiệm thu thực tế từ rasterizer Godot (1920×1080 & 1280×720)
 & "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --path c:\MInd --script res://tests/capture_visual_slice.gd -- --slice final
+
+# 6. Chạy phát lại bộ Playtest Người Dùng Thực Tế (Black-Box Vulkan 1280×720, chuột/phím thật)
+python c:\MInd\tests\bot_runner.py replay --trace c:\MInd\qa-reports\playtest\traces\trace_persona_a.json --out c:\MInd\qa-reports\playtest\replay_a
+python c:\MInd\tests\bot_runner.py replay --trace c:\MInd\qa-reports\playtest\traces\trace_persona_b.json --out c:\MInd\qa-reports\playtest\replay_b
 ```
 
 | Hạng mục Kiểm chứng | Kết quả thực tế | Trạng thái |
@@ -149,7 +153,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File c:\MInd\tests\validate_data.
 | `tests/run_tests.gd` (Toàn hệ thống) | **207 / 207 PASS**, bao gồm 80/80 công trình đặt được + 81/81 sprite, 21/21 mỏ gốc trên 6 Biomes, FoW, 5 lệnh RTS, 3 hành động `PlayerDrone`, HDR/VFX/UI layout `1280×720` → `2560×1080` | `🟢 PASS` |
 | Kiểm tra Cú pháp & Khởi chạy (`--check-only` & Smoke) | **41 / 41** tệp `.gd` sạch lỗi, chụp ảnh thật Vulkan `1280×720` & `1920×1080` sạch `STDERR` | `🟢 PASS` |
 | Kiểm tra Tài sản (`qa-reports/visual-overhaul-report.md`) | **518 PNG + 58 WAV + 4 TTF SIL OFL** 100% nguyên tác độc bản, khớp 1:1 `MANIFEST.json`, `0 missing` | `🟢 PASS` |
-| Hiệu năng Stress Test (`QA-P01`: 300 công trình + 50 địch) | **`5.230 ms/tick`** (vượt chuẩn `< 10.0 ms/tick` cho 60 FPS) | `🟢 PASS` |
+| Hiệu năng Stress Test (`QA-P01`: 300 công trình + 50 địch) | **`6.060 ms/tick`** (vượt chuẩn `< 10.0 ms/tick` cho 60 FPS) | `🟢 PASS` |
+| Playtest Người Dùng Thực Tế (`qa-reports/user-playtest-report.md`) | Phát lại `trace_persona_a.json` (`25` bước, `5.613 ms p95`) & `trace_persona_b.json` (`13` bước, `4.439 ms p95`), **`0 Blocker / 0 Major / 0 STDERR`** | `🟢 PASS` |
 
 ---
 
@@ -157,6 +162,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File c:\MInd\tests\validate_data.
 - [`GDD.md`](GDD.md) — Tài liệu Thiết kế Game đầy đủ (v1.1)
 - [`DESIGN.md`](DESIGN.md) — Quy chuẩn Mỹ thuật Pixel Art, WCAG AA/AAA, 3 Lớp & HDR Bloom (v1.2)
 - [`contracts/ENGINE_SPEC.md`](contracts/ENGINE_SPEC.md) & [`contracts/SIM_API.md`](contracts/SIM_API.md) — Giao ước Kỹ thuật & Interface
+- [`qa-reports/user-playtest-report.md`](qa-reports/user-playtest-report.md) — Báo cáo Chơi Thử Độc Lập Như Người Chơi Thật (Black-Box Visual Playtest `PT-01..PT-08`)
 - [`qa-reports/visual-overhaul-report.md`](qa-reports/visual-overhaul-report.md) — Báo cáo Nghiệm thu Đồ họa, VFX & UI/UX (`feat/visual-overhaul`)
 - [`qa-reports/asset-audit.md`](qa-reports/asset-audit.md) — Báo cáo Kiểm toán Tài sản & 81 Biến thể (`MANIFEST.json`)
 - [`qa-reports/phase3-handover.md`](qa-reports/phase3-handover.md) — Báo cáo Tổng kết & Bàn giao Overhaul Phase 1–3

@@ -9,3 +9,9 @@
 Thumbs.db
 desktop.ini
 MInd.lnk
+
+# Playtest IPC transient handshake files
+qa-reports/playtest/*/cmd_*.json
+qa-reports/playtest/*/result_*.json
+qa-reports/playtest/*/status.json
+qa-reports/playtest/*/session_pid.txt

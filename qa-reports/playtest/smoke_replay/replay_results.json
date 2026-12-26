@@ -1,0 +1,41 @@
+{
+	"height": 720,
+	"initial_png": "step_00.png",
+	"overall_frame_ms_p95": 4.613,
+	"steps": [
+		{
+			"cmd_id": 1,
+			"frame_count": 106,
+			"frame_ms_p95": 4.394,
+			"png": "step_01.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 2,
+			"frame_count": 151,
+			"frame_ms_p95": 4.489,
+			"png": "step_02.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 3,
+			"frame_count": 113,
+			"frame_ms_p95": 4.686,
+			"png": "step_03.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 4,
+			"frame_count": 6,
+			"frame_ms_p95": 6.544,
+			"png": "step_04.png",
+			"quitting": false,
+			"screenshots": []
+		}
+	],
+	"trace": "C:\\MInd\\qa-reports\\playtest\\smoke\\smoke_trace.json",
+	"width": 1280
+}

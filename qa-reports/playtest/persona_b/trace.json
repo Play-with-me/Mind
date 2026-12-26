@@ -1,0 +1,650 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "cmd_id": 1,
+      "actions": [
+        {
+          "type": "click",
+          "x": 640,
+          "y": 314,
+          "button": "left"
+        },
+        {
+          "type": "wait",
+          "seconds": 0.4
+        },
+        {
+          "type": "key_tap",
+          "key": "Space"
+        },
+        {
+          "type": "scroll",
+          "x": 640,
+          "y": 360,
+          "direction": "up",
+          "steps": 2
+        },
+        {
+          "type": "drag",
+          "x1": 700,
+          "y1": 360,
+          "x2": 600,
+          "y2": 360,
+          "button": "right",
+          "steps": 10,
+          "duration_s": 0.3
+        },
+        {
+          "type": "click",
+          "x": 255,
+          "y": 592,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 110,
+          "y": 650,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 464,
+          "y": 320,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 464,
+          "y": 360,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 464,
+          "y": 400,
+          "button": "left"
+        }
+      ],
+      "png": "step_01.png",
+      "ruler_png": "step_01_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 35.1335,
+      "dead_click_flag": false,
+      "frame_count": 223,
+      "frame_ms_p95": 5.548,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 2,
+      "actions": [
+        {
+          "type": "key_tap",
+          "key": "Space"
+        },
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "wait",
+          "seconds": 2.8
+        }
+      ],
+      "png": "step_02.png",
+      "ruler_png": "step_02_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 13.8987,
+      "dead_click_flag": false,
+      "frame_count": 630,
+      "frame_ms_p95": 4.4,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 3,
+      "actions": [
+        {
+          "type": "key_tap",
+          "key": "X"
+        },
+        {
+          "type": "click",
+          "x": 444,
+          "y": 312,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 444,
+          "y": 356,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 444,
+          "y": 400,
+          "button": "left"
+        },
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "wait",
+          "seconds": 2.0
+        }
+      ],
+      "png": "step_03.png",
+      "ruler_png": "step_03_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 6.8555,
+      "dead_click_flag": false,
+      "frame_count": 435,
+      "frame_ms_p95": 4.457,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 4,
+      "actions": [
+        {
+          "type": "key_tap",
+          "key": "T"
+        },
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "key_tap",
+          "key": "M"
+        },
+        {
+          "type": "screenshot",
+          "name": "step_04_map_big"
+        },
+        {
+          "type": "key_tap",
+          "key": "M"
+        },
+        {
+          "type": "click",
+          "x": 1252,
+          "y": 26,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 1160,
+          "y": 159,
+          "button": "left"
+        }
+      ],
+      "png": "step_04.png",
+      "ruler_png": "step_04_ruler.png",
+      "screenshots": [
+        "step_04_map_big.png"
+      ],
+      "extra_rulers": [
+        "C:\\MInd\\qa-reports\\playtest\\persona_b\\step_04_map_big_ruler.png"
+      ],
+      "rms_diff": 22.4412,
+      "dead_click_flag": false,
+      "frame_count": 30,
+      "frame_ms_p95": 31.755,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 5,
+      "actions": [
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "click",
+          "x": 640,
+          "y": 377,
+          "button": "left"
+        }
+      ],
+      "png": "step_05.png",
+      "ruler_png": "step_05_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 26.5332,
+      "dead_click_flag": false,
+      "frame_count": 11,
+      "frame_ms_p95": 6.214,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 6,
+      "actions": [
+        {
+          "type": "click",
+          "x": 440,
+          "y": 396,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 440,
+          "y": 488,
+          "button": "left"
+        },
+        {
+          "type": "screenshot",
+          "name": "step_06_settings_off"
+        },
+        {
+          "type": "click",
+          "x": 440,
+          "y": 396,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 440,
+          "y": 488,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 815,
+          "y": 536,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 640,
+          "y": 281,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 1235,
+          "y": 608,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 700,
+          "y": 360,
+          "button": "right"
+        },
+        {
+          "type": "move",
+          "x": 500,
+          "y": 360
+        },
+        {
+          "type": "key_hold",
+          "key": "D",
+          "duration_s": 0.6
+        }
+      ],
+      "png": "step_06.png",
+      "ruler_png": "step_06_ruler.png",
+      "screenshots": [
+        "step_06_settings_off.png"
+      ],
+      "extra_rulers": [
+        "C:\\MInd\\qa-reports\\playtest\\persona_b\\step_06_settings_off_ruler.png"
+      ],
+      "rms_diff": 34.0357,
+      "dead_click_flag": false,
+      "frame_count": 193,
+      "frame_ms_p95": 4.878,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 7,
+      "actions": [
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "click",
+          "x": 640,
+          "y": 473,
+          "button": "left"
+        },
+        {
+          "type": "wait",
+          "seconds": 0.3
+        },
+        {
+          "type": "click",
+          "x": 640,
+          "y": 364,
+          "button": "left"
+        },
+        {
+          "type": "wait",
+          "seconds": 0.5
+        },
+        {
+          "type": "click",
+          "x": 368,
+          "y": 592,
+          "button": "left"
+        }
+      ],
+      "png": "step_07.png",
+      "ruler_png": "step_07_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 27.2884,
+      "dead_click_flag": false,
+      "frame_count": 217,
+      "frame_ms_p95": 4.438,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 8,
+      "actions": [
+        {
+          "type": "click",
+          "x": 110,
+          "y": 650,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 448,
+          "y": 352,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 198,
+          "y": 592,
+          "button": "left"
+        },
+        {
+          "type": "wait",
+          "seconds": 1.5
+        }
+      ],
+      "png": "step_08.png",
+      "ruler_png": "step_08_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 16.3558,
+      "dead_click_flag": false,
+      "frame_count": 351,
+      "frame_ms_p95": 4.632,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 9,
+      "actions": [
+        {
+          "type": "click",
+          "x": 376,
+          "y": 650,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 352,
+          "y": 272,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 352,
+          "y": 352,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 352,
+          "y": 432,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 176,
+          "y": 650,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 448,
+          "y": 272,
+          "button": "left"
+        },
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "wait",
+          "seconds": 5.0
+        }
+      ],
+      "png": "step_09.png",
+      "ruler_png": "step_09_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 11.6005,
+      "dead_click_flag": false,
+      "frame_count": 1238,
+      "frame_ms_p95": 4.505,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 10,
+      "actions": [
+        {
+          "type": "click",
+          "x": 376,
+          "y": 650,
+          "button": "left"
+        },
+        {
+          "type": "screenshot",
+          "name": "step_10_click_376"
+        },
+        {
+          "type": "key_tap",
+          "key": "6"
+        },
+        {
+          "type": "click",
+          "x": 240,
+          "y": 352,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 240,
+          "y": 432,
+          "button": "left"
+        },
+        {
+          "type": "key_tap",
+          "key": "3"
+        },
+        {
+          "type": "click",
+          "x": 352,
+          "y": 448,
+          "button": "left"
+        },
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "wait",
+          "seconds": 5.5
+        }
+      ],
+      "png": "step_10.png",
+      "ruler_png": "step_10_ruler.png",
+      "screenshots": [
+        "step_10_click_376.png"
+      ],
+      "extra_rulers": [
+        "C:\\MInd\\qa-reports\\playtest\\persona_b\\step_10_click_376_ruler.png"
+      ],
+      "rms_diff": 14.9764,
+      "dead_click_flag": false,
+      "frame_count": 1357,
+      "frame_ms_p95": 4.437,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 11,
+      "actions": [
+        {
+          "type": "click",
+          "x": 368,
+          "y": 592,
+          "button": "left"
+        },
+        {
+          "type": "key_tap",
+          "key": "1"
+        },
+        {
+          "type": "click",
+          "x": 800,
+          "y": 352,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 198,
+          "y": 592,
+          "button": "left"
+        },
+        {
+          "type": "key_tap",
+          "key": "3"
+        },
+        {
+          "type": "click",
+          "x": 768,
+          "y": 288,
+          "button": "left"
+        },
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "wait",
+          "seconds": 6.0
+        }
+      ],
+      "png": "step_11.png",
+      "ruler_png": "step_11_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 13.4994,
+      "dead_click_flag": false,
+      "frame_count": 1476,
+      "frame_ms_p95": 4.419,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 12,
+      "actions": [
+        {
+          "type": "key_tap",
+          "key": "6"
+        },
+        {
+          "type": "click",
+          "x": 880,
+          "y": 352,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 880,
+          "y": 432,
+          "button": "left"
+        },
+        {
+          "type": "click",
+          "x": 86,
+          "y": 592,
+          "button": "left"
+        },
+        {
+          "type": "wait",
+          "seconds": 3.0
+        }
+      ],
+      "png": "step_12.png",
+      "ruler_png": "step_12_ruler.png",
+      "screenshots": [],
+      "extra_rulers": [],
+      "rms_diff": 20.1172,
+      "dead_click_flag": false,
+      "frame_count": 722,
+      "frame_ms_p95": 5.146,
+      "new_stderr_lines": []
+    },
+    {
+      "cmd_id": 13,
+      "actions": [
+        {
+          "type": "key_tap",
+          "key": "Escape"
+        },
+        {
+          "type": "wait",
+          "seconds": 2.0
+        },
+        {
+          "type": "drag",
+          "x1": 720,
+          "y1": 260,
+          "x2": 980,
+          "y2": 540,
+          "button": "left",
+          "steps": 12,
+          "duration_s": 0.4
+        },
+        {
+          "type": "screenshot",
+          "name": "step_13_box_selected"
+        },
+        {
+          "type": "click",
+          "x": 800,
+          "y": 180,
+          "button": "right"
+        },
+        {
+          "type": "wait",
+          "seconds": 2.0
+        }
+      ],
+      "png": "step_13.png",
+      "ruler_png": "step_13_ruler.png",
+      "screenshots": [
+        "step_13_box_selected.png"
+      ],
+      "extra_rulers": [
+        "C:\\MInd\\qa-reports\\playtest\\persona_b\\step_13_box_selected_ruler.png"
+      ],
+      "rms_diff": 10.8712,
+      "dead_click_flag": false,
+      "frame_count": 1086,
+      "frame_ms_p95": 4.448,
+      "new_stderr_lines": []
+    }
+  ],
+  "stderr_line_count": 0,
+  "stderr_lines": []
+}

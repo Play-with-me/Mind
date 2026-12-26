@@ -107,6 +107,39 @@ func _ready() -> void:
 	update_layout_for_viewport(_get_vp_size())
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		if not is_visible_in_tree():
+			close_popups()
+
+
+func _input(event: InputEvent) -> void:
+	if not _ui_built or not is_visible_in_tree():
+		return
+	if _system_popover != null and _system_popover.visible:
+		if event is InputEventKey:
+			var kev: InputEventKey = event as InputEventKey
+			if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE:
+				_close_system_popover()
+				var vp: Viewport = get_viewport()
+				if vp != null:
+					vp.set_input_as_handled()
+				return
+		elif event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.pressed:
+				var in_pop: bool = _system_popover.get_global_rect().has_point(mb.position)
+				var in_btn: bool = _btn_sys_menu != null and _btn_sys_menu.get_global_rect().has_point(mb.position)
+				if not in_pop and not in_btn:
+					_close_system_popover()
+
+
+func close_popups() -> void:
+	_close_system_popover()
+	if _core_popup != null:
+		_core_popup.visible = false
+
+
 func set_world(p_world: SimWorld) -> void:
 	world = p_world
 	_ensure_built()
@@ -488,6 +521,7 @@ func _ensure_built() -> void:
 	_system_popover = PanelContainer.new()
 	_system_popover.name = "SystemMenuPopover"
 	_system_popover.z_index = 25
+	_system_popover.mouse_filter = Control.MOUSE_FILTER_STOP
 	_system_popover.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_system_popover.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 8, 8))
 	_system_popover.visible = false
@@ -515,13 +549,19 @@ func _ensure_built() -> void:
 
 	_btn_mute = _make_toolbar_btn("Âm thanh: Bật", "Bật/tắt âm thanh nhanh", UITheme.COL_BORDER)
 	_btn_mute.custom_minimum_size = Vector2(180, 28)
-	_btn_mute.pressed.connect(func() -> void: mute_toggled.emit())
+	_btn_mute.pressed.connect(func() -> void:
+		_close_system_popover()
+		mute_toggled.emit()
+	)
 	sys_vb.add_child(_btn_mute)
 
 	_btn_freecam = _make_toolbar_btn("Cam: Theo Drone [V]", "Chuyển Camera Tự do / Theo Drone [V]", UITheme.COL_BORDER)
 	_btn_freecam.custom_minimum_size = Vector2(180, 28)
 	_btn_freecam.toggle_mode = true
-	_btn_freecam.pressed.connect(func() -> void: freecam_toggled.emit())
+	_btn_freecam.pressed.connect(func() -> void:
+		_close_system_popover()
+		freecam_toggled.emit()
+	)
 	sys_vb.add_child(_btn_freecam)
 
 	_btn_menu = _make_toolbar_btn("Về Menu Chính [Esc]", "Mở Menu tạm dừng / hệ thống [Esc]", UITheme.COL_ERR)
@@ -550,6 +590,7 @@ func _ensure_built() -> void:
 	# 4. Expandable All-54 Core Inventory Drawer
 	_core_popup = PanelContainer.new()
 	_core_popup.name = "CoreInventoryPopup"
+	_core_popup.mouse_filter = Control.MOUSE_FILTER_STOP
 	_core_popup.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_core_popup.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 8))
 	_core_popup.visible = false
@@ -557,6 +598,8 @@ func _ensure_built() -> void:
 
 	var pop_vb := VBoxContainer.new()
 	pop_vb.add_theme_constant_override("separation", 6)
+	pop_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pop_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pop_vb.custom_minimum_size = Vector2.ZERO
 	_core_popup.add_child(pop_vb)
 
@@ -577,6 +620,8 @@ func _ensure_built() -> void:
 	_core_popup_scroll = ScrollContainer.new()
 	_core_popup_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_core_popup_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_core_popup_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_core_popup_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_core_popup_scroll.custom_minimum_size = Vector2.ZERO
 	pop_vb.add_child(_core_popup_scroll)
 
@@ -584,7 +629,7 @@ func _ensure_built() -> void:
 	_core_popup_grid.columns = 3
 	_core_popup_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_core_popup_grid.add_theme_constant_override("h_separation", 8)
-	_core_popup_grid.add_theme_constant_override("v_separation", 4)
+	_core_popup_grid.add_theme_constant_override("v_separation", 3)
 	_core_popup_scroll.add_child(_core_popup_grid)
 
 	# 5. Toast feedback panel
@@ -676,13 +721,15 @@ func _update_overlay_anchors(vp_size: Vector2) -> void:
 	_toast_panel.offset_bottom = toast_top + 30.0
 
 	var pop_top: float = _top_bar_bottom + 6.0
-	var max_pop_h: float = clampf(vp_size.y - pop_top - 134.0, 140.0, 420.0)
-	var max_pop_w: float = minf(520.0, maxf(300.0, vp_size.x - 24.0))
+	var max_pop_h: float = clampf(vp_size.y - pop_top - 148.0, 140.0, 470.0)
+	var max_pop_w: float = minf(560.0, maxf(300.0, vp_size.x - 24.0))
 	_core_popup.offset_left = 8.0
 	_core_popup.offset_top = pop_top
 	_core_popup.offset_right = 8.0 + max_pop_w
 	_core_popup.offset_bottom = pop_top + max_pop_h
 	_core_popup.custom_minimum_size = Vector2(max_pop_w, max_pop_h)
+	_core_popup.position = Vector2(8.0, pop_top)
+	_core_popup.size = Vector2(max_pop_w, max_pop_h)
 
 	if _system_popover != null and _cluster_right != null:
 		var sys_w: float = 198.0
@@ -780,6 +827,7 @@ func _refresh_core_popup() -> void:
 		var name_vi: String = str(r_def.get("name_vi", rid))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.custom_minimum_size = Vector2.ZERO
 		var ic := TextureRect.new()
 		ic.custom_minimum_size = Vector2(16, 16)
@@ -790,6 +838,9 @@ func _refresh_core_popup() -> void:
 		row.add_child(ic)
 		var lbl := Label.new()
 		lbl.text = "%s: %d" % [name_vi, amt] if amt <= 0 else "%s: %d/%d" % [name_vi, amt, cap]
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.clip_text = true
+		lbl.custom_minimum_size = Vector2.ZERO
 		lbl.add_theme_font_size_override("font_size", 11)
 		var col: Color = UITheme.COL_WARN if amt >= cap else (UITheme.COL_TEXT_PRIMARY if amt > 0 else UITheme.COL_TEXT_MUTED)
 		lbl.add_theme_color_override("font_color", col)

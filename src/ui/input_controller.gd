@@ -561,7 +561,9 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 
 	var is_fluid_transport: bool = active_building_id in FLUID_TRANSPORTS
 	var target_layer: int = SimWorld.Layer.LAYER_FLUID if is_fluid_transport else SimWorld.Layer.LAYER_GROUND
-	var matching_transports: Array[String] = FLUID_TRANSPORTS if is_fluid_transport else GROUND_TRANSPORTS
+	var matching_transports: Array[String] = FLUID_TRANSPORTS
+	if not is_fluid_transport:
+		matching_transports = GROUND_TRANSPORTS
 
 	var pending_by_tile: Dictionary = {}
 	for q_plan: Dictionary in world.get_build_queue_snapshot():
@@ -582,7 +584,13 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 			else:
 				seg_dir = SimPorts.vec_to_dir(tile - path_tiles[i - 1])
 
-		# Check for existing or queued perpendicular transport on the same target layer -> Guarded Auto-V4
+		# If starting drag from an existing or queued perpendicular transport of the same type,
+		# rotate that corner tile into the new drag direction instead of trying to place a V4 Junction.
+		var is_start_corner: bool = (i == 0 and path_tiles.size() > 1)
+		var corner_eid: int = -1
+		var corner_pid: int = -1
+
+		# Check for existing or queued perpendicular transport on the same target layer -> Auto-Corner (at i==0) or Guarded Auto-V4
 		var perp_found: bool = false
 		var replace_eid: int = -1
 		var replace_pid: int = -1
@@ -593,15 +601,39 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 				var e_bid: String = str(ent.get("building_id", ""))
 				var e_dir: int = posmod(int(ent.get("dir", 0)), 4)
 				if e_bid in matching_transports and (e_dir % 2) != (seg_dir % 2):
-					perp_found = true
-					replace_eid = existing_eid
+					if is_start_corner and e_bid == active_building_id:
+						corner_eid = existing_eid
+					else:
+						perp_found = true
+						replace_eid = existing_eid
 			elif pending_by_tile.has(tile):
 				var p_plan: Dictionary = pending_by_tile[tile] as Dictionary
 				var p_bid: String = str(p_plan.get("building_id", ""))
 				var p_dir: int = posmod(int(p_plan.get("dir", 0)), 4)
 				if p_bid in matching_transports and (p_dir % 2) != (seg_dir % 2):
-					perp_found = true
-					replace_pid = int(p_plan.get("plan_id", -1))
+					if is_start_corner and p_bid == active_building_id:
+						corner_pid = int(p_plan.get("plan_id", -1))
+					else:
+						perp_found = true
+						replace_pid = int(p_plan.get("plan_id", -1))
+
+		if corner_eid != -1 or corner_pid > 0:
+			plans.append({
+				"building_id": active_building_id,
+				"origin": tile,
+				"tile": tile,
+				"dir": seg_dir,
+				"layer": target_layer,
+				"valid": true,
+				"reason": "",
+				"is_auto_junction": false,
+				"is_auto_corner": true,
+				"rotate_eid": corner_eid,
+				"rotate_plan_id": corner_pid,
+				"replace_eid": -1,
+				"replace_plan_id": -1,
+			})
+			continue
 
 		if perp_found:
 			var v4_unlocked: bool = world.sandbox_mode or _is_building_unlocked("V4")
@@ -688,6 +720,19 @@ func _commit_drag_build_path() -> void:
 		var origin: Vector2i = plan.get("origin", Vector2i.ZERO) as Vector2i
 		var seg_dir: int = posmod(int(plan.get("dir", 0)), 4)
 		var target_layer: int = int(plan.get("layer", SimWorld.Layer.LAYER_GROUND))
+		var is_auto_c: bool = bool(plan.get("is_auto_corner", false))
+		if is_auto_c:
+			var rot_pid: int = int(plan.get("rotate_plan_id", -1))
+			var rot_eid: int = int(plan.get("rotate_eid", -1))
+			if rot_pid > 0 and world.update_queued_build_dir(rot_pid, seg_dir):
+				placed_any = true
+				last_valid_dir = seg_dir
+			elif rot_eid != -1 and world.entities.has(rot_eid):
+				(world.entities[rot_eid] as Dictionary)["dir"] = seg_dir
+				placed_any = true
+				last_valid_dir = seg_dir
+			continue
+
 		var is_auto_j: bool = bool(plan.get("is_auto_junction", false))
 
 		if is_auto_j:
@@ -818,7 +863,9 @@ func _try_deconstruct_at(tile: Vector2i) -> void:
 func _pick_entity_at_tile(tile: Vector2i) -> int:
 	if not world.grid.in_bounds(tile):
 		return -1
-	var order: Array[int] = [SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR] if xray_active else [SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR, SimWorld.Layer.LAYER_FLUID]
+	var order: Array[int] = [SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR, SimWorld.Layer.LAYER_FLUID]
+	if xray_active:
+		order = [SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR]
 	for lyr: int in order:
 		var eid: int = world.grid.get_entity_at(tile, lyr)
 		if eid != -1:

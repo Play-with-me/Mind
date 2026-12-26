@@ -1,0 +1,42 @@
+{
+  "trace": "C:\\MInd\\qa-reports\\playtest\\smoke\\smoke_trace.json",
+  "out_dir": "C:\\MInd\\qa-reports\\playtest\\smoke_replay",
+  "overall_frame_ms_p95": 4.613,
+  "dead_click_count": 0,
+  "stderr_line_count": 0,
+  "stderr_lines": [],
+  "steps": [
+    {
+      "cmd_id": 1,
+      "png": "step_01.png",
+      "ruler_png": "step_01_ruler.png",
+      "rms_diff": 30.6971,
+      "dead_click_flag": false,
+      "frame_ms_p95": 4.394
+    },
+    {
+      "cmd_id": 2,
+      "png": "step_02.png",
+      "ruler_png": "step_02_ruler.png",
+      "rms_diff": 16.5083,
+      "dead_click_flag": false,
+      "frame_ms_p95": 4.489
+    },
+    {
+      "cmd_id": 3,
+      "png": "step_03.png",
+      "ruler_png": "step_03_ruler.png",
+      "rms_diff": 17.214,
+      "dead_click_flag": false,
+      "frame_ms_p95": 4.686
+    },
+    {
+      "cmd_id": 4,
+      "png": "step_04.png",
+      "ruler_png": "step_04_ruler.png",
+      "rms_diff": 17.6152,
+      "dead_click_flag": false,
+      "frame_ms_p95": 6.544
+    }
+  ]
+}

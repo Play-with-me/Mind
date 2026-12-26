@@ -291,16 +291,6 @@ func _build_scene_graph() -> void:
 	_ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_ui_layer)
 
-	hud = GameHUD.new()
-	hud.name = "GameHUD"
-	UITheme.apply_theme(hud)
-	_ui_layer.add_child(hud)
-
-	build_bar = BuildBar.new()
-	build_bar.name = "BuildBar"
-	UITheme.apply_theme(build_bar)
-	_ui_layer.add_child(build_bar)
-
 	minimap = MinimapPanel.new()
 	minimap.name = "MinimapPanel"
 	UITheme.apply_theme(minimap)
@@ -310,6 +300,16 @@ func _build_scene_graph() -> void:
 	inspector.name = "BuildingInspector"
 	UITheme.apply_theme(inspector)
 	_ui_layer.add_child(inspector)
+
+	build_bar = BuildBar.new()
+	build_bar.name = "BuildBar"
+	UITheme.apply_theme(build_bar)
+	_ui_layer.add_child(build_bar)
+
+	hud = GameHUD.new()
+	hud.name = "GameHUD"
+	UITheme.apply_theme(hud)
+	_ui_layer.add_child(hud)
 
 	tech_tree = TechTreePanel.new()
 	tech_tree.name = "TechTreePanel"
@@ -383,7 +383,14 @@ func _build_scene_graph() -> void:
 			camera.focus_world_pos(wpos, true)
 			_sync_hud_freecam_state(not camera.follow_drone)
 	)
-	minimap.expand_toggled.connect(func(_exp: bool) -> void:
+	minimap.expand_toggled.connect(func(exp: bool) -> void:
+		if exp and hud != null:
+			hud.close_popups()
+		if _ui_layer != null and minimap != null and hud != null:
+			if exp:
+				_ui_layer.move_child(minimap, hud.get_index())
+			else:
+				_ui_layer.move_child(minimap, 0)
 		_sync_modal_state()
 		_relayout_ui()
 	)
@@ -590,12 +597,15 @@ func _set_gameplay_ui_visible(vis: bool) -> void:
 	build_bar.visible = vis
 	minimap.visible = vis
 	if not vis:
+		hud.close_popups()
 		minimap.set_expanded(false)
 		tech_tree.visible = false
 		inspector.visible = false
 
 
 func _open_settings_modal() -> void:
+	if hud != null:
+		hud.close_popups()
 	_settings_modal.open_modal()
 	_sync_modal_state()
 
@@ -707,6 +717,8 @@ func _sync_hud_auto_combat_state(enabled: bool) -> void:
 
 func _toggle_tech_tree() -> void:
 	audio.play_sfx("ui_click")
+	if hud != null:
+		hud.close_popups()
 	if tech_tree.visible:
 		tech_tree.close_panel()
 	else:
@@ -728,6 +740,8 @@ func _toggle_tactical_pause() -> void:
 func _toggle_pause_menu() -> void:
 	if not _game_active:
 		return
+	if hud != null:
+		hud.close_popups()
 	_pause_modal_open = not _pause_modal_open
 	_pause_menu.visible = _pause_modal_open
 	_sync_modal_state()
@@ -750,6 +764,8 @@ func _on_call_wave_early() -> void:
 
 
 func _on_game_over(result: String, reason: String) -> void:
+	if hud != null:
+		hud.close_popups()
 	_pause_modal_open = true
 	input_ctrl.gameplay_active = false
 	_gameover_menu.visible = true
