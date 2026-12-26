@@ -271,6 +271,7 @@ func _ensure_built() -> void:
 	_db_count_lbl.text = "0 kết quả"
 	_db_count_lbl.add_theme_font_size_override("font_size", 12)
 	_db_count_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+	UITheme.apply_mono_font(_db_count_lbl)
 	search_hb.add_child(_db_count_lbl)
 
 	var cats_hb := HBoxContainer.new()
@@ -496,22 +497,31 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 				break
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(236, 98)
+	card.custom_minimum_size = Vector2(236, 102)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	var tier: int = clampi(int(node.get("tier", 0)), 0, 3)
+	var tier_col: Color = UITheme.get_tier_color(tier)
 
 	if is_readonly:
 		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 8, 6))
 	elif is_unlocked:
-		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#152420"), UITheme.COL_OK, 2, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#132620"), UITheme.COL_OK, 2, 8, 6))
 	elif is_revealed:
 		var ready: bool = (reqs_met and affordable)
 		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS if ready else UITheme.COL_WARN, 2 if ready else 1, 8, 6))
 	else:
-		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_BACKDROP, UITheme.COL_BORDER, 1, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_BACKDROP, Color("#1E293B"), 1, 8, 6))
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 4)
 	card.add_child(vb)
+
+	var tier_strip := ColorRect.new()
+	tier_strip.color = tier_col if (is_revealed or is_readonly) else Color(tier_col, 0.25)
+	tier_strip.custom_minimum_size = Vector2(0, 3)
+	tier_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(tier_strip)
 
 	var top_hb := HBoxContainer.new()
 	top_hb.add_theme_constant_override("separation", 6)
@@ -520,8 +530,11 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 	var unlocks: Array = node.get("unlocks_buildings", []) as Array
 	var icon_bid: String = str(unlocks[0]) if not unlocks.is_empty() else "C1"
 	var icon_rect := TextureRect.new()
-	icon_rect.custom_minimum_size = Vector2(26, 26)
+	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_rect.custom_minimum_size = Vector2(28, 28)
+	icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon_rect.texture = _get_building_icon(icon_bid)
 	icon_rect.modulate = Color(1, 1, 1, 1) if is_revealed else Color(0.3, 0.35, 0.45, 0.25)
@@ -566,6 +579,7 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 	unl_lbl.add_theme_font_size_override("font_size", 11)
 	unl_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
 	unl_lbl.text = "Mở: " + ", ".join(PackedStringArray(unlocks))
+	UITheme.apply_mono_font(unl_lbl)
 	vb.add_child(unl_lbl)
 
 	if is_unlocked and not is_readonly:
@@ -576,6 +590,7 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 	cost_rtl.fit_content = true
 	cost_rtl.scroll_active = false
 	cost_rtl.add_theme_font_size_override("normal_font_size", 11)
+	UITheme.apply_mono_font(cost_rtl)
 	var parts: PackedStringArray = []
 	for rid_var: Variant in cost.keys():
 		var rid: String = str(rid_var)
@@ -679,9 +694,11 @@ func _refresh_db_list() -> void:
 		hb.add_child(pad)
 
 		var ic := TextureRect.new()
-		ic.custom_minimum_size = Vector2(24, 24)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(24, 24)
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ic.texture = e.get("icon", null) as Texture2D
@@ -702,6 +719,7 @@ func _refresh_db_list() -> void:
 		tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag_lbl.add_theme_font_size_override("font_size", 11)
 		tag_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
+		UITheme.apply_mono_font(tag_lbl)
 		hb.add_child(tag_lbl)
 
 		var rpad := Control.new()
@@ -847,8 +865,11 @@ func _render_db_detail(entry: Dictionary) -> void:
 	hdr.add_child(ic_box)
 
 	var ic := TextureRect.new()
-	ic.custom_minimum_size = Vector2(40, 40)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(40, 40)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ic.texture = entry.get("icon", null) as Texture2D
 	ic_box.add_child(ic)
@@ -869,6 +890,7 @@ func _render_db_detail(entry: Dictionary) -> void:
 	sub_lbl.text = str(entry.get("tag", ""))
 	sub_lbl.add_theme_font_size_override("font_size", 12)
 	sub_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	UITheme.apply_mono_font(sub_lbl)
 	title_vb.add_child(sub_lbl)
 
 	match cat:
@@ -1131,8 +1153,11 @@ func _add_resource_chip_row(header_txt: String, items: Dictionary, r_dict: Dicti
 		chip.add_child(ch_hb)
 
 		var ic := TextureRect.new()
-		ic.custom_minimum_size = Vector2(16, 16)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(18, 18)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.texture = _get_resource_icon(rid)
 		ch_hb.add_child(ic)
@@ -1141,6 +1166,7 @@ func _add_resource_chip_row(header_txt: String, items: Dictionary, r_dict: Dicti
 		lbl.text = "%s ×%d" % [r_name, amt]
 		lbl.add_theme_font_size_override("font_size", 11)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+		UITheme.apply_mono_font(lbl)
 		ch_hb.add_child(lbl)
 
 

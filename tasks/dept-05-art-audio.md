@@ -138,3 +138,24 @@
   - `player_drone` (`22×22` + `player_drone_emissive` hướng Đông `+X`)
 - [x] Xuất địa hình, auto-tile bờ nước, 5 mỏ & 3 đạo cụ (`assets/tiles/`): `biome_plains_forest_{a,b}.png`, `water_deep.png`, `water_shore_{n,e,s,w}.png`, `deposit_{stone,iron_ore,copper_ore,coal,wood}.png`, `prop_{tree_a,tree_b,rock_a}.png`.
 - [x] Xuất `assets/previews/contact_sheet_wave1.png` và chạy audit tự động (`19/19` Hero sprites đạt `>= 7` màu opaque, mảng phẳng lớn nhất `<= 35%` ở cả hai chỉ số `MAX_CC%` và `MAX_1COL%`, `V1` 0 chevron tĩnh).
+
+---
+
+## Visual Overhaul (`feat/visual-overhaul`) — Wave 2 (`V-07`, `V-08`)
+
+### Task V-07: Nâng Cấp Toàn Bộ 81 Biến Thể Công Trình (`assets/sprites/buildings/`)
+- [x] Mở rộng `tools/art_gen/pixel_forge.py` hỗ trợ `--scope buildings`, `--scope resources_units_biomes`, `--scope all`.
+- [x] Xuất toàn bộ **81 biến thể công trình** khớp 1:1 `data/buildings.json` & `assets/MANIFEST.json` (`323` PNG công trình):
+  - Tiến hóa vật liệu rõ rệt `T0 → T3` (gỗ/đá → gạch/thép → bê tông/thép đen + vạch vàng-đen → titan tối/bạc + ống cyan).
+  - Giữ **0 chevron tĩnh** trong `V1_idle/active`, `V3_idle/active`, `V12_idle/active`.
+  - Tách biệt rõ 7 cặp biến thể đôi (`V8a/b`, `T1a/b`, `T4a/b`, `D2a/b`, `T6a/b`, `T7a/b`, `T10a/b`).
+  - Xuất lớp `_top.png` (`C1`, `K1–K9`, `D1`, `D6`, `D8`, `T5`), 9 nòng xoay `_turret.png` (`W1–W9`, tỉ lệ `20/36/56 px` hướng Đông `+X`), và `_emissive.png` cho toàn bộ công trình phát sáng (`M1–M16` gồm `M8` 3 tháp chưng cất, `D1–D8`, `T4b/T5/T7b/T9/T10a/T10b/T11`, `W1–W9`, `R1–R6`).
+- [x] Xuất `assets/previews/contact_sheet_buildings.png`.
+
+### Task V-08: Toàn Bộ 6 Biomes, Đạo Cụ, 19 Mỏ, 108 Icon Tài Nguyên & 17 Đơn Vị
+- [x] Xuất **6 Biomes** (`a/b`, `32×32 px`, seamless `<= 8%` delta) + `gravel_road.png` + `water_deep`/`water_shore_{n,e,s,w}` + `lava_deep`/`lava_shore_{n,e,s,w}` + **7 đạo cụ** (`prop_tree_{a,b}`, `prop_rock_a`, `prop_cactus_a`, `prop_swamp_moss_a`, `prop_volcanic_vent_a`, `prop_ice_crystal_a`) + **19 mỏ tài nguyên T0** (`assets/tiles/`: `49` PNG).
+- [x] Xuất **108 icon tài nguyên** (`54 × 12×12 _belt` + `54 × 24×24 UI`) tách biệt hoàn toàn 4 cặp nhạy cảm.
+- [x] Xuất **17 đơn vị** (`player_drone`, 8 đồng minh `R1–R6`, 8 địch gồm `boss_juggernaut` `80×80`) kèm **17 `<unit_id>_emissive.png`** (`34` PNG).
+- [x] Xuất `assets/previews/contact_sheet_resources.png` & `assets/previews/contact_sheet_units_biomes.png`.
+- [x] Đồng bộ `assets/MANIFEST.json` (giữ nguyên cấu trúc hợp lệ cho `validate_data.ps1`, bổ sung đường dẫn `_top`/`_emissive`).
+- [x] Kiểm chứng toàn diện: `python tests/validate_visuals.py --scope all` → **`[PASS] 514 checks passed, 0 errors`**; `tests/validate_data.ps1` → **`[PASS]`**.

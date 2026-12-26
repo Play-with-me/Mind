@@ -41,6 +41,7 @@ var _ui_built: bool = false
 var _backdrop: ColorRect = null
 var _center_wrap: CenterContainer = null
 var _card: PanelContainer = null
+var _accent_strip: ColorRect = null
 var _title_lbl: Label = null
 var _toggle_btn: Button = null
 var _canvas: _MinimapCanvas = null
@@ -182,6 +183,12 @@ func _ensure_built() -> void:
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_card.add_child(vb)
 
+	_accent_strip = ColorRect.new()
+	_accent_strip.color = UITheme.COL_BORDER
+	_accent_strip.custom_minimum_size = Vector2(0, 2)
+	_accent_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_accent_strip)
+
 	# Header
 	var hdr := HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", 4)
@@ -192,6 +199,7 @@ func _ensure_built() -> void:
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_lbl.add_theme_font_size_override("font_size", 11)
 	_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+	UITheme.apply_mono_font(_title_lbl)
 	hdr.add_child(_title_lbl)
 
 	_toggle_btn = Button.new()
@@ -266,13 +274,15 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		_title_lbl.add_theme_font_size_override("font_size", 14)
 		_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
 		_toggle_btn.text = "✕"
+		if _accent_strip != null:
+			_accent_strip.color = UITheme.COL_FOCUS
 		_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 10, 8))
 
 		var sq: float = clampf(minf(620.0, minf(vp.y - 120.0, vp.x - 80.0)), 200.0, 620.0)
 		if sq + 66.0 > vp.y - 16.0:
 			sq = maxf(180.0, vp.y - 82.0)
 		_canvas.custom_minimum_size = Vector2(sq, sq)
-		_card.custom_minimum_size = Vector2(sq + 22.0, sq + 64.0)
+		_card.custom_minimum_size = Vector2(sq + 22.0, sq + 68.0)
 	else:
 		_backdrop.visible = false
 		_legend_row.visible = false
@@ -280,6 +290,8 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		_title_lbl.add_theme_font_size_override("font_size", 11)
 		_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
 		_toggle_btn.text = "⤢"
+		if _accent_strip != null:
+			_accent_strip.color = UITheme.COL_BORDER
 		_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
 
 		var max_h: float = maxf(120.0, vp.y - _top_inset - 136.0)
@@ -496,3 +508,15 @@ class _MinimapCanvas extends Control:
 			var clamped_rect := Rect2(rx, ry, rw, rh).intersection(Rect2(Vector2.ZERO, size))
 			if clamped_rect.size.x > 1.0 and clamped_rect.size.y > 1.0:
 				draw_rect(clamped_rect, UITheme.COL_FOCUS, false, 1.0)
+
+		# Industrial tactical corner ticks inside minimap frame
+		var tk: float = 7.0
+		var tk_col := Color(UITheme.COL_FOCUS, 0.65)
+		draw_line(Vector2(1.0, 1.0), Vector2(tk, 1.0), tk_col, 1.5)
+		draw_line(Vector2(1.0, 1.0), Vector2(1.0, tk), tk_col, 1.5)
+		draw_line(Vector2(size.x - 1.0, 1.0), Vector2(size.x - tk, 1.0), tk_col, 1.5)
+		draw_line(Vector2(size.x - 1.0, 1.0), Vector2(size.x - 1.0, tk), tk_col, 1.5)
+		draw_line(Vector2(1.0, size.y - 1.0), Vector2(tk, size.y - 1.0), tk_col, 1.5)
+		draw_line(Vector2(1.0, size.y - 1.0), Vector2(1.0, size.y - tk), tk_col, 1.5)
+		draw_line(Vector2(size.x - 1.0, size.y - 1.0), Vector2(size.x - tk, size.y - 1.0), tk_col, 1.5)
+		draw_line(Vector2(size.x - 1.0, size.y - 1.0), Vector2(size.x - 1.0, size.y - tk), tk_col, 1.5)

@@ -6,7 +6,7 @@ extends Node2D
 
 const TILE_SIZE: float = 32.0
 const MAX_PARTICLES: int = 180
-const SMOKE_BUILDINGS: Array[String] = ["M1", "M2", "M3", "D1", "D5", "D8"]
+const SMOKE_POWER_BUILDINGS: Array[String] = ["D1", "D5", "D6", "D8"]
 
 var world: SimWorld = null
 var camera: GameCamera = null
@@ -25,6 +25,8 @@ var _has_prev_combat_snapshot: bool = false
 var _prev_proj_uids: Dictionary = {} # uid -> { pos, is_enemy, is_drone }
 var _prev_enemies: Dictionary = {}   # uid -> { pos, size_px, max_hp }
 var _prev_entities: Dictionary = {}  # eid -> { center, size_px }
+var _prev_turret_fired_tick: Dictionary = {}
+var _prev_turret_cd: Dictionary = {}
 
 
 func _init() -> void:
@@ -54,6 +56,8 @@ func set_world(p_world: SimWorld) -> void:
 	_prev_proj_uids.clear()
 	_prev_enemies.clear()
 	_prev_entities.clear()
+	_prev_turret_fired_tick.clear()
+	_prev_turret_cd.clear()
 	_clear_all_particles()
 
 
@@ -214,7 +218,7 @@ func _step_ambient_building_smoke(delta: float, cull: Rect2) -> void:
 	for ent_var: Variant in world.entities.values():
 		var ent: Dictionary = ent_var as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
-		if not (bid in SMOKE_BUILDINGS):
+		if not (bid.begins_with("M") or (bid in SMOKE_POWER_BUILDINGS)):
 			continue
 		var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
 		if not is_active:
@@ -318,7 +322,42 @@ func _step_combat_vfx(cull: Rect2) -> void:
 		_prev_proj_uids = cur_projs
 		_prev_enemies = cur_enemies
 		_prev_entities = cur_entities
+		if cs != null and cs.has_method("get_turrets_snapshot"):
+			for t_var: Variant in (cs.call("get_turrets_snapshot") as Array):
+				var t: Dictionary = t_var as Dictionary
+				var teid: int = int(t.get("entity_id", -1))
+				if teid != -1:
+					_prev_turret_fired_tick[teid] = int(t.get("last_fired_tick", -1))
+					_prev_turret_cd[teid] = float(t.get("cooldown_s", 0.0))
 		return
+
+	# Turret firing -> muzzle flash + brass shell casing spark (covers W1, W3-W9 including beams)
+	if cs != null and cs.has_method("get_turrets_snapshot"):
+		for t_var: Variant in (cs.call("get_turrets_snapshot") as Array):
+			var t: Dictionary = t_var as Dictionary
+			var teid: int = int(t.get("entity_id", -1))
+			if teid == -1:
+				continue
+			var last_ft: int = int(t.get("last_fired_tick", -1))
+			var cd: float = float(t.get("cooldown_s", 0.0))
+			var ang: float = float(t.get("aim_angle", 0.0))
+			var fired: bool = false
+			if last_ft >= 0 and _prev_turret_fired_tick.has(teid) and last_ft != int(_prev_turret_fired_tick[teid]):
+				fired = true
+			elif _prev_turret_cd.has(teid) and cd > float(_prev_turret_cd[teid]) + 0.02:
+				fired = true
+			_prev_turret_fired_tick[teid] = last_ft
+			_prev_turret_cd[teid] = cd
+
+			if fired and cur_entities.has(teid):
+				var tinfo: Dictionary = cur_entities[teid] as Dictionary
+				var tcenter: Vector2 = tinfo["center"] as Vector2
+				if cull.has_point(tcenter) and _is_world_pos_visible(tcenter):
+					var tsz: float = float(tinfo["size_px"])
+					var muzzle_pos: Vector2 = tcenter + Vector2.from_angle(ang) * (tsz * 0.42)
+					spawn_muzzle_flash(muzzle_pos, ang, Color("#FFE047"))
+					var eject_vel: Vector2 = Vector2.from_angle(ang + PI * 0.5) * _rng.randf_range(35.0, 58.0) - Vector2.from_angle(ang) * 14.0
+					spawn_particle(tcenter, eject_vel, Color("#E5A93C"), 2.0, 0.28, 90.0)
 
 	# Newly fired projectiles -> muzzle flash
 	for uid_var: Variant in cur_projs.keys():

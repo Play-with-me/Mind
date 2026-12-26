@@ -100,6 +100,7 @@ var selected_building_id: String = ""
 var _layers_ready: bool = false
 var _terrain_root: Node2D = null
 var _terrain_veil: ColorRect = null
+var _terrain_fx_node: _DrawRelayNode = null
 var _layer0_node: _DrawRelayNode = null
 var _l1_shadow_node: _DrawRelayNode = null
 var _layer1_node: _DrawRelayNode = null
@@ -127,6 +128,14 @@ var _cached_power_links: Array[Dictionary] = []
 var _cached_power_entity_count: int = -1
 var _frame_fluid_snap: Dictionary = {}
 var _frame_turret_angles: Dictionary = {}
+var _turret_recoil: Dictionary = {}
+var _prev_turret_fired_tick: Dictionary = {}
+var _prev_turret_cd: Dictionary = {}
+var _shell_casings: Array[Dictionary] = []
+var _unit_angles: Dictionary = {}
+var _prev_unit_pos: Dictionary = {}
+var _enemy_angles: Dictionary = {}
+var _prev_enemy_pos: Dictionary = {}
 var _drone_visual_angle: float = -PI * 0.5
 var _hit_flash_entities: Dictionary = {}
 var _hit_flash_enemies: Dictionary = {}
@@ -148,6 +157,14 @@ func set_world(p_world: SimWorld) -> void:
 	_hit_flash_enemies.clear()
 	_prev_entity_hp.clear()
 	_prev_enemy_hp.clear()
+	_turret_recoil.clear()
+	_prev_turret_fired_tick.clear()
+	_prev_turret_cd.clear()
+	_shell_casings.clear()
+	_unit_angles.clear()
+	_prev_unit_pos.clear()
+	_enemy_angles.clear()
+	_prev_enemy_pos.clear()
 	if world != null and world.grid != null:
 		rebuild_terrain_cache()
 		_update_fog_texture()
@@ -186,6 +203,7 @@ func get_effective_view_mode() -> int:
 func _process(delta: float) -> void:
 	_anim_time += delta
 	_step_hit_flashes(delta)
+	_step_turret_recoil_and_casings(delta)
 	if world == null:
 		return
 	if _terrain_dirty:
@@ -198,11 +216,116 @@ func _process(delta: float) -> void:
 	else:
 		_frame_fluid_snap.clear()
 	_frame_turret_angles.clear()
-	if world.combat_system != null and world.combat_system.has_method("get_turrets_snapshot"):
-		for t_var: Variant in (world.combat_system.call("get_turrets_snapshot") as Array):
-			var t: Dictionary = t_var as Dictionary
-			_frame_turret_angles[int(t.get("entity_id", -1))] = float(t.get("aim_angle", 0.0))
+	if world.combat_system != null:
+		if world.combat_system.has_method("get_turrets_snapshot"):
+			for t_var: Variant in (world.combat_system.call("get_turrets_snapshot") as Array):
+				var t: Dictionary = t_var as Dictionary
+				var eid: int = int(t.get("entity_id", -1))
+				if eid == -1:
+					continue
+				var ang: float = float(t.get("aim_angle", 0.0))
+				var cd: float = float(t.get("cooldown_s", 0.0))
+				var last_ft: int = int(t.get("last_fired_tick", -1))
+				_frame_turret_angles[eid] = ang
+
+				var fired: bool = false
+				if last_ft >= 0 and _prev_turret_fired_tick.has(eid) and last_ft != int(_prev_turret_fired_tick[eid]):
+					fired = true
+				elif _prev_turret_cd.has(eid) and cd > float(_prev_turret_cd[eid]) + 0.02:
+					fired = true
+				_prev_turret_fired_tick[eid] = last_ft
+				_prev_turret_cd[eid] = cd
+
+				if fired:
+					_turret_recoil[eid] = 3.2
+					_spawn_shell_casing_for_turret(eid, ang)
+		_update_actor_orientations()
 	_queue_redraw_layers()
+
+
+func _step_turret_recoil_and_casings(delta: float) -> void:
+	if not _turret_recoil.is_empty():
+		var done_recoil: Array[int] = []
+		var decay_rate: float = 3.2 / 0.14
+		for eid_var: Variant in _turret_recoil.keys():
+			var eid: int = int(eid_var)
+			var val: float = float(_turret_recoil[eid_var]) - decay_rate * delta
+			if val <= 0.0:
+				done_recoil.append(eid)
+			else:
+				_turret_recoil[eid] = val
+		for eid: int in done_recoil:
+			_turret_recoil.erase(eid)
+
+	var i: int = _shell_casings.size() - 1
+	while i >= 0:
+		var c: Dictionary = _shell_casings[i]
+		var ttl: float = float(c["ttl"]) - delta
+		if ttl <= 0.0:
+			_shell_casings.remove_at(i)
+		else:
+			var vel: Vector2 = c["vel"] as Vector2
+			c["pos"] = (c["pos"] as Vector2) + vel * delta
+			c["vel"] = vel * 0.90
+			c["ttl"] = ttl
+		i -= 1
+
+
+func _spawn_shell_casing_for_turret(eid: int, angle: float) -> void:
+	if _shell_casings.size() >= 48 or world == null or not world.entities.has(eid):
+		return
+	var ent: Dictionary = world.entities[eid] as Dictionary
+	if not _is_entity_revealed(ent):
+		return
+	var center: Vector2 = _entity_world_rect(ent).get_center()
+	var side_dir: Vector2 = Vector2.from_angle(angle + PI * 0.5)
+	var eject_vel: Vector2 = side_dir * 44.0 - Vector2.from_angle(angle) * 16.0
+	_shell_casings.append({
+		"pos": center + side_dir * 4.0,
+		"vel": eject_vel,
+		"ttl": 0.32,
+	})
+
+
+func _update_actor_orientations() -> void:
+	var cs: Variant = world.combat_system
+	if cs == null:
+		return
+	var next_u_pos: Dictionary = {}
+	for u_var: Variant in _get_combat_array(cs, "get_units_snapshot", "units"):
+		var u: Dictionary = u_var as Dictionary
+		var uid: int = int(u.get("unit_id", u.get("id", -1)))
+		if uid == -1:
+			continue
+		var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+		next_u_pos[uid] = pos
+		if _prev_unit_pos.has(uid):
+			var delta_v: Vector2 = pos - (_prev_unit_pos[uid] as Vector2)
+			if delta_v.length_squared() > 0.04:
+				_unit_angles[uid] = delta_v.angle()
+		elif not _unit_angles.has(uid):
+			var tpos: Vector2 = u.get("target_pos", pos) as Vector2
+			var td: Vector2 = tpos - pos
+			_unit_angles[uid] = td.angle() if td.length_squared() > 1.0 else 0.0
+	_prev_unit_pos = next_u_pos
+
+	var next_e_pos: Dictionary = {}
+	for e_var: Variant in _get_combat_array(cs, "get_enemies_snapshot", "enemies"):
+		var e: Dictionary = e_var as Dictionary
+		var uid: int = int(e.get("uid", -1))
+		if uid == -1:
+			continue
+		var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+		next_e_pos[uid] = pos
+		if _prev_enemy_pos.has(uid):
+			var delta_v: Vector2 = pos - (_prev_enemy_pos[uid] as Vector2)
+			if delta_v.length_squared() > 0.04:
+				_enemy_angles[uid] = delta_v.angle()
+		elif not _enemy_angles.has(uid):
+			var core_c: Vector2 = (Vector2(world.core_origin) + Vector2(world.core_size) * 0.5) * TILE_SIZE
+			var cd_v: Vector2 = core_c - pos
+			_enemy_angles[uid] = cd_v.angle() if cd_v.length_squared() > 1.0 else 0.0
+	_prev_enemy_pos = next_e_pos
 
 
 func _step_hit_flashes(delta: float) -> void:
@@ -280,6 +403,7 @@ func _ensure_layers_created() -> void:
 	_terrain_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_terrain_veil)
 
+	_terrain_fx_node = _make_relay("TerrainFxZ02", 2, _draw_terrain_waves_and_lava_fx)
 	_layer0_node = _make_relay("Layer0PipesZ10", 10, _draw_layer0_exposed)
 	_l1_shadow_node = _make_relay("Layer1ShadowsZ20", 20, _draw_l1_shadows)
 	_layer1_node = _make_relay("Layer1GroundZ30", 30, _draw_layer1_ground)
@@ -318,6 +442,7 @@ func _make_relay(node_name: String, z_ord: int, cb: Callable) -> _DrawRelayNode:
 
 
 func _queue_redraw_layers() -> void:
+	_terrain_fx_node.queue_redraw()
 	_layer0_node.queue_redraw()
 	_l1_shadow_node.queue_redraw()
 	_layer1_node.queue_redraw()
@@ -334,6 +459,7 @@ func _apply_view_mode_modulation() -> void:
 	match eff:
 		ViewMode.PIPE_XRAY:
 			_terrain_root.modulate = Color(0.60, 0.60, 0.60, 1.0)
+			_terrain_fx_node.modulate = Color(0.60, 0.60, 0.60, 0.50)
 			_terrain_veil.visible = true
 			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 0.35)
@@ -345,6 +471,7 @@ func _apply_view_mode_modulation() -> void:
 			_layer2_node.modulate = Color(1.0, 1.0, 1.0, 0.60)
 		ViewMode.POWER_GRID:
 			_terrain_root.modulate = Color(0.85, 0.85, 0.85, 1.0)
+			_terrain_fx_node.modulate = Color(0.85, 0.85, 0.85, 0.85)
 			_terrain_veil.visible = false
 			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 0.35)
 			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 0.75)
@@ -355,6 +482,7 @@ func _apply_view_mode_modulation() -> void:
 			_layer2_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		_:
 			_terrain_root.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_terrain_fx_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_terrain_veil.visible = false
 			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 0.90)
 			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
@@ -390,15 +518,32 @@ func rebuild_terrain_cache() -> void:
 	var shore_e: Image = _load_tile_image("res://assets/tiles/water_shore_e.png")
 	var shore_s: Image = _load_tile_image("res://assets/tiles/water_shore_s.png")
 	var shore_w: Image = _load_tile_image("res://assets/tiles/water_shore_w.png")
-	var prop_imgs: Array[Image] = []
+	var lava_shore_n: Image = _load_tile_image("res://assets/tiles/lava_shore_n.png")
+	var lava_shore_e: Image = _load_tile_image("res://assets/tiles/lava_shore_e.png")
+	var lava_shore_s: Image = _load_tile_image("res://assets/tiles/lava_shore_s.png")
+	var lava_shore_w: Image = _load_tile_image("res://assets/tiles/lava_shore_w.png")
+	var prop_cache: Dictionary = {}
 	for prop_path: String in [
 		"res://assets/tiles/prop_tree_a.png",
 		"res://assets/tiles/prop_tree_b.png",
 		"res://assets/tiles/prop_rock_a.png",
+		"res://assets/tiles/prop_cactus_a.png",
+		"res://assets/tiles/prop_swamp_moss_a.png",
+		"res://assets/tiles/prop_volcanic_vent_a.png",
+		"res://assets/tiles/prop_ice_crystal_a.png",
 	]:
 		var p_img: Image = _load_tile_image(prop_path, 0.85)
 		if p_img != null:
-			prop_imgs.append(p_img)
+			prop_cache[prop_path] = p_img
+
+	var props_by_biome: Dictionary = {
+		"plains_forest": _collect_prop_images(prop_cache, ["res://assets/tiles/prop_tree_a.png", "res://assets/tiles/prop_tree_b.png", "res://assets/tiles/prop_rock_a.png"]),
+		"rocky_hills": _collect_prop_images(prop_cache, ["res://assets/tiles/prop_rock_a.png"]),
+		"desert_salt_flats": _collect_prop_images(prop_cache, ["res://assets/tiles/prop_cactus_a.png", "res://assets/tiles/prop_rock_a.png"]),
+		"swamp_wetlands": _collect_prop_images(prop_cache, ["res://assets/tiles/prop_swamp_moss_a.png"]),
+		"volcanic_belt": _collect_prop_images(prop_cache, ["res://assets/tiles/prop_volcanic_vent_a.png"]),
+		"polar_tundra": _collect_prop_images(prop_cache, ["res://assets/tiles/prop_ice_crystal_a.png"]),
+	}
 
 	var core_min_x: int = world.core_origin.x - 3
 	var core_min_y: int = world.core_origin.y - 3
@@ -447,39 +592,48 @@ func rebuild_terrain_cache() -> void:
 						elif dep == "lava":
 							var l_stamp: Image = deposit_stamps["lava"] as Image
 							img.blit_rect(l_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
-							# 1px inner dark-orange thermal rim (#6B2512) + 3px #1A1416 lava shore border
 							var edge_l: bool = not world.grid.is_lava_tile(tile + Vector2i(-1, 0))
 							var edge_r: bool = not world.grid.is_lava_tile(tile + Vector2i(1, 0))
 							var edge_u: bool = not world.grid.is_lava_tile(tile + Vector2i(0, -1))
 							var edge_d: bool = not world.grid.is_lava_tile(tile + Vector2i(0, 1))
-							if edge_l:
-								img.fill_rect(Rect2i(dst.x + 3, dst.y, 1, TILE_PX), COL_LAVA_THERMAL)
-							if edge_r:
-								img.fill_rect(Rect2i(dst.x + TILE_PX - 4, dst.y, 1, TILE_PX), COL_LAVA_THERMAL)
 							if edge_u:
-								img.fill_rect(Rect2i(dst.x, dst.y + 3, TILE_PX, 1), COL_LAVA_THERMAL)
-							if edge_d:
-								img.fill_rect(Rect2i(dst.x, dst.y + TILE_PX - 4, TILE_PX, 1), COL_LAVA_THERMAL)
-							if edge_l:
-								img.fill_rect(Rect2i(dst.x, dst.y, 3, TILE_PX), COL_LAVA_SHORE)
+								if lava_shore_n != null:
+									img.blend_rect(lava_shore_n, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+								else:
+									img.fill_rect(Rect2i(dst.x, dst.y + 3, TILE_PX, 1), COL_LAVA_THERMAL)
+									img.fill_rect(Rect2i(dst.x, dst.y, TILE_PX, 3), COL_LAVA_SHORE)
 							if edge_r:
-								img.fill_rect(Rect2i(dst.x + TILE_PX - 3, dst.y, 3, TILE_PX), COL_LAVA_SHORE)
-							if edge_u:
-								img.fill_rect(Rect2i(dst.x, dst.y, TILE_PX, 3), COL_LAVA_SHORE)
+								if lava_shore_e != null:
+									img.blend_rect(lava_shore_e, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+								else:
+									img.fill_rect(Rect2i(dst.x + TILE_PX - 4, dst.y, 1, TILE_PX), COL_LAVA_THERMAL)
+									img.fill_rect(Rect2i(dst.x + TILE_PX - 3, dst.y, 3, TILE_PX), COL_LAVA_SHORE)
 							if edge_d:
-								img.fill_rect(Rect2i(dst.x, dst.y + TILE_PX - 3, TILE_PX, 3), COL_LAVA_SHORE)
+								if lava_shore_s != null:
+									img.blend_rect(lava_shore_s, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+								else:
+									img.fill_rect(Rect2i(dst.x, dst.y + TILE_PX - 4, TILE_PX, 1), COL_LAVA_THERMAL)
+									img.fill_rect(Rect2i(dst.x, dst.y + TILE_PX - 3, TILE_PX, 3), COL_LAVA_SHORE)
+							if edge_l:
+								if lava_shore_w != null:
+									img.blend_rect(lava_shore_w, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+								else:
+									img.fill_rect(Rect2i(dst.x + 3, dst.y, 1, TILE_PX), COL_LAVA_THERMAL)
+									img.fill_rect(Rect2i(dst.x, dst.y, 3, TILE_PX), COL_LAVA_SHORE)
 						elif deposit_stamps.has(dep):
 							var d_stamp: Image = deposit_stamps[dep] as Image
 							img.blend_rect(d_stamp, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
-					elif bid == "plains_forest" and not prop_imgs.is_empty():
-						var outside_core_margin: bool = (
-							tx < core_min_x or tx >= core_max_x or ty < core_min_y or ty >= core_max_y
-						)
-						if outside_core_margin:
-							var h: int = ((tx * 73856093) ^ (ty * 19349663) ^ (world.seed_val * 83492791)) & 0x7FFFFFFF
-							if (h % 100) < 7:
-								var p_img: Image = prop_imgs[(h / 100) % prop_imgs.size()]
-								img.blend_rect(p_img, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
+					elif props_by_biome.has(bid):
+						var biome_props: Array = props_by_biome[bid] as Array
+						if not biome_props.is_empty():
+							var outside_core_margin: bool = (
+								tx < core_min_x or tx >= core_max_x or ty < core_min_y or ty >= core_max_y
+							)
+							if outside_core_margin:
+								var h: int = ((tx * 73856093) ^ (ty * 19349663) ^ (world.seed_val * 83492791)) & 0x7FFFFFFF
+								if (h % 100) < 7:
+									var p_img: Image = biome_props[(h / 100) % biome_props.size()] as Image
+									img.blend_rect(p_img, Rect2i(0, 0, TILE_PX, TILE_PX), dst)
 
 			var tex: ImageTexture = ImageTexture.create_from_image(img)
 			var sp := Sprite2D.new()
@@ -589,6 +743,53 @@ func _blend_biome_dither_borders(img: Image, tile: Vector2i, bid: String, dst: V
 						img.set_pixel(dst.x + px, dst.y + py, c_e)
 
 
+func _collect_prop_images(cache: Dictionary, paths: Array[String]) -> Array[Image]:
+	var out: Array[Image] = []
+	for p: String in paths:
+		if cache.has(p):
+			out.append(cache[p] as Image)
+	return out
+
+
+func _draw_terrain_waves_and_lava_fx(canvas: CanvasItem) -> void:
+	if world == null or world.grid == null or world.grid.width <= 0 or world.grid.height <= 0:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	var min_tx: int = clampi(int(floor(cull.position.x / TILE_SIZE)), 0, world.grid.width - 1)
+	var max_tx: int = clampi(int(floor(cull.end.x / TILE_SIZE)), 0, world.grid.width - 1)
+	var min_ty: int = clampi(int(floor(cull.position.y / TILE_SIZE)), 0, world.grid.height - 1)
+	var max_ty: int = clampi(int(floor(cull.end.y / TILE_SIZE)), 0, world.grid.height - 1)
+
+	# Cap step if extremely zoomed out so terrain shimmer stays < 0.3 ms/frame
+	var span_tiles: int = (max_tx - min_tx + 1) * (max_ty - min_ty + 1)
+	var step_t: int = 2 if span_tiles > 4000 else 1
+
+	var ty: int = min_ty
+	while ty <= max_ty:
+		var tx: int = min_tx
+		while tx <= max_tx:
+			if ((tx * 5 + ty * 11) & 3) == 0:
+				var tile := Vector2i(tx, ty)
+				var is_w: bool = world.grid.is_water_tile(tile)
+				var is_l: bool = world.grid.is_lava_tile(tile)
+				if is_w or is_l:
+					var fog_st: int = world.fog.get_state(tile) if world.fog != null else FogOfWar.VISIBLE
+					if fog_st != FogOfWar.UNEXPLORED:
+						var vis_mult: float = 1.0 if fog_st == FogOfWar.VISIBLE else 0.40
+						var wx: float = float(tx) * TILE_SIZE
+						var wy: float = float(ty) * TILE_SIZE
+						if is_w:
+							var drift: float = sin(_anim_time * 1.6 + float(tx + ty) * 0.8) * 3.0
+							var w_alpha: float = (0.24 + 0.14 * sin(_anim_time * 2.1 + float(tx))) * vis_mult
+							var p0 := Vector2(wx + 8.0 + drift, wy + 13.0)
+							canvas.draw_line(p0, p0 + Vector2(9.0, 0.0), Color("#7BD5F5", w_alpha), 1.5)
+						else:
+							var pulse: float = (0.18 + 0.16 * sin(_anim_time * 2.8 + float(tx * 2 + ty))) * vis_mult
+							canvas.draw_rect(Rect2(wx + 9.0, wy + 11.0, 8.0, 4.0), Color("#FFD23F", pulse))
+			tx += step_t
+		ty += step_t
+
+
 func _build_deposit_stamps() -> Dictionary:
 	var stamps: Dictionary = {}
 
@@ -601,12 +802,14 @@ func _build_deposit_stamps() -> Dictionary:
 		water_img.fill_rect(Rect2i(16, 20, 10, 2), Color("#3A7CA0"))
 	stamps["water"] = water_img
 
-	# Lava tile (bright core + #D94E1F + #FF9A2E streaks)
-	var lava_img: Image = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
-	lava_img.fill(Color("#D94E1F"))
-	lava_img.fill_rect(Rect2i(6, 6, 12, 8), Color("#FF9A2E"))
-	lava_img.fill_rect(Rect2i(14, 18, 10, 7), Color("#FF9A2E"))
-	lava_img.fill_rect(Rect2i(8, 8, 5, 3), Color("#FFD23F"))
+	# Lava tile (prefer lava_deep.png if available)
+	var lava_img: Image = _load_tile_image("res://assets/tiles/lava_deep.png")
+	if lava_img == null:
+		lava_img = Image.create(TILE_PX, TILE_PX, false, Image.FORMAT_RGBA8)
+		lava_img.fill(Color("#D94E1F"))
+		lava_img.fill_rect(Rect2i(6, 6, 12, 8), Color("#FF9A2E"))
+		lava_img.fill_rect(Rect2i(14, 18, 10, 7), Color("#FF9A2E"))
+		lava_img.fill_rect(Rect2i(8, 8, 5, 3), Color("#FFD23F"))
 	stamps["lava"] = lava_img
 
 	# Solid/hydrocarbon deposits (prefer deposit_<id>.png, fallback to procedural)
@@ -903,6 +1106,32 @@ func _draw_l1_shadows(canvas: CanvasItem) -> void:
 			continue
 		canvas.draw_rect(Rect2(rect.position + Vector2(1.0, 2.0), rect.size), COL_L1_SHADOW)
 
+	# Ground unit & visible ground enemy shadows
+	if world.combat_system != null:
+		var shadow_off := Vector2(1.5, 2.5)
+		for u_var: Variant in _get_combat_array(world.combat_system, "get_units_snapshot", "units"):
+			var u: Dictionary = u_var as Dictionary
+			if bool(u.get("is_air", false)):
+				continue
+			var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_explored_or_visible(tile):
+				continue
+			canvas.draw_circle(pos + shadow_off, float(u.get("size_px", 20.0)) * 0.44, COL_L1_SHADOW)
+		for e_var: Variant in _get_combat_array(world.combat_system, "get_enemies_snapshot", "enemies"):
+			var e: Dictionary = e_var as Dictionary
+			if bool(e.get("is_air", false)):
+				continue
+			var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_visible(tile):
+				continue
+			canvas.draw_circle(pos + shadow_off, float(e.get("size_px", 18.0)) * 0.44, COL_L1_SHADOW)
+
 
 func _draw_layer1_ground(canvas: CanvasItem) -> void:
 	if world == null:
@@ -968,8 +1197,10 @@ func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2
 				top_rot = _anim_time * (4.2 if is_active else 0.7)
 			elif bid == "C1":
 				top_rot = _anim_time * 0.45
+			elif bid == "T5":
+				top_rot = _anim_time * 1.8
 			elif bid in ["D1", "D6", "D8"]:
-				top_rot = _anim_time * (3.2 if is_active else 0.4)
+				top_rot = _anim_time * (3.2 if is_active else 0.0)
 			else:
 				top_rot = _anim_time * (2.5 if is_active else 0.35)
 			canvas.draw_set_transform(center_px, top_rot, Vector2.ONE)
@@ -1265,7 +1496,7 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		var rid: String = str(item.get("resource_id", "stone"))
 		_draw_resource_icon(canvas, wpos, rid, 12.0)
 
-	# 2. Rotating Turret Barrels (W1..W9)
+	# 2. Rotating Turret Barrels (W1, W3..W9) with firing recoil + brass shell casings
 	for ent_var: Variant in world.entities.values():
 		var ent: Dictionary = ent_var as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
@@ -1276,7 +1507,14 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 			continue
 		var eid: int = int(ent.get("entity_id", -1))
 		var angle: float = float(_frame_turret_angles.get(eid, ent.get("turret_angle", float(int(ent.get("dir", 0))) * PI * 0.5)))
-		_draw_turret_barrel(canvas, bid, rect.get_center(), angle)
+		var recoil_px: float = float(_turret_recoil.get(eid, 0.0))
+		_draw_turret_barrel(canvas, bid, rect.get_center(), angle, recoil_px)
+
+	for c_dict: Dictionary in _shell_casings:
+		var c_pos: Vector2 = c_dict["pos"] as Vector2
+		if cull.has_point(c_pos):
+			var alpha_c: float = clampf(float(c_dict["ttl"]) / 0.32, 0.0, 1.0)
+			canvas.draw_rect(Rect2(c_pos - Vector2(1.0, 0.75), Vector2(2.0, 1.5)), Color("#F5B73B", alpha_c))
 
 	# 3. Ground Combat Units & Ground Enemies (if CombatSystem is attached)
 	if world.combat_system != null:
@@ -1332,11 +1570,12 @@ func _compute_belt_item_world_pos(center: Vector2, from_dir: int, exit_dir: int,
 	return p0 * (inv * inv) + center * (2.0 * inv * t) + p2 * (t * t)
 
 
-func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float) -> void:
+func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float, recoil_px: float = 0.0) -> void:
+	var draw_center: Vector2 = center - Vector2.from_angle(angle) * recoil_px
 	var t_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_turret.png" % bid)
 	if t_tex != null:
 		var t_size: Vector2 = t_tex.get_size()
-		canvas.draw_set_transform(center, angle, Vector2.ONE)
+		canvas.draw_set_transform(draw_center, angle, Vector2.ONE)
 		canvas.draw_texture_rect(t_tex, Rect2(-t_size * 0.5, t_size), false)
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
@@ -1345,14 +1584,14 @@ func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle
 	var barrel_len: float = 12.0 if bid == "W1" else (24.0 if bid == "W9" else 16.0)
 	var barrel_w: float = 4.0 if bid == "W1" else (8.0 if bid == "W9" else 5.5)
 
-	canvas.draw_line(center, center + dir_v * barrel_len, COL_OUTLINE, barrel_w + 2.0)
-	canvas.draw_line(center, center + dir_v * (barrel_len - 1.0), Color("#E64B4B"), barrel_w)
+	canvas.draw_line(draw_center, draw_center + dir_v * barrel_len, COL_OUTLINE, barrel_w + 2.0)
+	canvas.draw_line(draw_center, draw_center + dir_v * (barrel_len - 1.0), Color("#E64B4B"), barrel_w)
 	if bid == "W3" or bid == "W4":
 		# Twin barrel repeater / flak
-		canvas.draw_line(center + perp * 3.0, center + perp * 3.0 + dir_v * (barrel_len - 2.0), Color("#CBD5E1"), 2.0)
-		canvas.draw_line(center - perp * 3.0, center - perp * 3.0 + dir_v * (barrel_len - 2.0), Color("#CBD5E1"), 2.0)
-	canvas.draw_circle(center, barrel_w + 1.0, COL_OUTLINE)
-	canvas.draw_circle(center, barrel_w - 0.5, Color("#94A3B8"))
+		canvas.draw_line(draw_center + perp * 3.0, draw_center + perp * 3.0 + dir_v * (barrel_len - 2.0), Color("#CBD5E1"), 2.0)
+		canvas.draw_line(draw_center - perp * 3.0, draw_center - perp * 3.0 + dir_v * (barrel_len - 2.0), Color("#CBD5E1"), 2.0)
+	canvas.draw_circle(draw_center, barrel_w + 1.0, COL_OUTLINE)
+	canvas.draw_circle(draw_center, barrel_w - 0.5, Color("#94A3B8"))
 
 
 # ==============================================================================
@@ -1580,6 +1819,7 @@ func _draw_emissive_layer(canvas: CanvasItem) -> void:
 		if not rect.intersects(cull) or not _is_entity_revealed(ent):
 			continue
 		var bid: String = str(ent.get("building_id", ""))
+		var eid: int = int(ent.get("entity_id", -1))
 		var em_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_emissive.png" % bid)
 		if em_tex == null:
 			continue
@@ -1596,6 +1836,12 @@ func _draw_emissive_layer(canvas: CanvasItem) -> void:
 			alpha_em = 0.25
 
 		var em_tint := Color(1.45, 1.45, 1.45, alpha_em)
+		if bid == "D8":
+			var is_overheat: bool = float(ent.get("overheat_timer", 0.0)) > 0.0 or world.get_building_warnings(eid).has("OVERHEAT")
+			if is_overheat:
+				var pulse_red: float = 0.65 + 0.35 * absf(sin(_anim_time * 8.0))
+				em_tint = Color(1.75, 0.35, 0.25, pulse_red)
+
 		if bid in DIRECTIONAL_SPRITE_BUILDINGS:
 			var dir: int = posmod(int(ent.get("dir", 0)), 4)
 			var center_px: Vector2 = rect.get_center()
@@ -1614,9 +1860,85 @@ func _draw_emissive_layer(canvas: CanvasItem) -> void:
 			canvas.draw_texture_rect(pd_em, Rect2(-pd_sz * 0.5, pd_sz), false, Color(1.45, 1.45, 1.45, 1.0))
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Visible projectiles / laser & pulse cores
+	# Friendly units, VISIBLE enemies, T11 Hexagonal Shield Domes & projectiles
 	if world.combat_system != null:
-		var projs: Array = _get_combat_array(world.combat_system, "get_projectiles_snapshot", "projectiles")
+		var cs: Variant = world.combat_system
+		var hdr_unit_tint := Color(1.45, 1.45, 1.45, 1.0)
+		for u_var: Variant in _get_combat_array(cs, "get_units_snapshot", "units"):
+			var u: Dictionary = u_var as Dictionary
+			var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_visible(tile):
+				continue
+			var uid_str: String = str(u.get("unit_id_str", u.get("type_id", "")))
+			if uid_str.is_empty():
+				continue
+			var u_em: Texture2D = _load_optional_texture("res://assets/sprites/units/%s_emissive.png" % uid_str)
+			if u_em != null:
+				var uid: int = int(u.get("unit_id", u.get("id", -1)))
+				var ang: float = float(_unit_angles.get(uid, 0.0))
+				var usz: Vector2 = u_em.get_size()
+				canvas.draw_set_transform(pos, ang, Vector2.ONE)
+				canvas.draw_texture_rect(u_em, Rect2(-usz * 0.5, usz), false, hdr_unit_tint)
+				canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+		for e_var: Variant in _get_combat_array(cs, "get_enemies_snapshot", "enemies"):
+			var e: Dictionary = e_var as Dictionary
+			var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_visible(tile):
+				continue
+			var eid_str: String = str(e.get("enemy_id", ""))
+			if eid_str.is_empty():
+				continue
+			var e_em: Texture2D = _load_optional_texture("res://assets/sprites/units/%s_emissive.png" % eid_str)
+			if e_em != null:
+				var e_uid: int = int(e.get("uid", -1))
+				var ang: float = float(_enemy_angles.get(e_uid, 0.0))
+				var esz: Vector2 = e_em.get_size()
+				canvas.draw_set_transform(pos, ang, Vector2.ONE)
+				canvas.draw_texture_rect(e_em, Rect2(-esz * 0.5, esz), false, hdr_unit_tint)
+				canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+		# T11 Hexagonal HDR Shield corner rays & glowing edges
+		if cs is Object:
+			var db_var: Variant = (cs as Object).get("defense_blocks")
+			if db_var is Object:
+				var shields_var: Variant = (db_var as Object).get("shields")
+				if shields_var is Dictionary:
+					var hex_rot: float = _anim_time * 0.12
+					for s_eid_var: Variant in (shields_var as Dictionary).keys():
+						var s_eid: int = int(s_eid_var)
+						if not world.entities.has(s_eid):
+							continue
+						var s_ent: Dictionary = world.entities[s_eid] as Dictionary
+						if not _is_entity_revealed(s_ent):
+							continue
+						var sh: Dictionary = (shields_var as Dictionary)[s_eid_var] as Dictionary
+						var sh_hp: float = float(sh.get("hp", 0.0))
+						var sh_max: float = maxf(1.0, float(sh.get("max_hp", 1.0)))
+						var sh_rad: float = float(sh.get("radius_px", 320.0))
+						if sh_hp <= 0.0 or sh_rad <= 0.0:
+							continue
+						var sh_center: Vector2 = _entity_world_rect(s_ent).get_center()
+						var sh_rect := Rect2(sh_center - Vector2(sh_rad, sh_rad), Vector2(sh_rad * 2.0, sh_rad * 2.0))
+						if not sh_rect.intersects(cull):
+							continue
+						var hp_ratio: float = clampf(sh_hp / sh_max, 0.2, 1.0)
+						var hex_pts: PackedVector2Array = _build_hexagon_points(sh_center, sh_rad, hex_rot, true)
+						canvas.draw_polyline(hex_pts, Color(0.35, 1.25, 1.55, 0.34 * hp_ratio), 2.0)
+						var ray_col := Color(0.55, 1.45, 1.65, 0.72 * hp_ratio)
+						for k: int in range(6):
+							var pt: Vector2 = hex_pts[k]
+							var inward: Vector2 = (sh_center - pt).normalized()
+							canvas.draw_line(pt, pt + inward * 9.0, ray_col, 1.5)
+							canvas.draw_circle(pt, 2.2, ray_col)
+
+		var projs: Array = _get_combat_array(cs, "get_projectiles_snapshot", "projectiles")
 		for p_var: Variant in projs:
 			var p: Dictionary = p_var as Dictionary
 			var pos: Vector2 = p.get("position", Vector2.ZERO) as Vector2
@@ -1635,6 +1957,15 @@ func _draw_emissive_layer(canvas: CanvasItem) -> void:
 				canvas.draw_circle(pos + tracer_dir * 1.5, 2.0, hdr_core)
 			else:
 				canvas.draw_circle(pos, 2.2, hdr_core)
+
+
+func _build_hexagon_points(center: Vector2, radius: float, rot_rad: float, closed: bool) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var count: int = 7 if closed else 6
+	for i: int in range(count):
+		var a: float = rot_rad + float(i % 6) * (TAU / 6.0)
+		pts.append(center + Vector2(cos(a), sin(a)) * radius)
+	return pts
 
 
 # ==============================================================================
@@ -1659,6 +1990,31 @@ func _draw_l2_shadows(canvas: CanvasItem) -> void:
 	# PlayerDrone shadow
 	if world.drone != null and world.drone.alive and cull.has_point(world.drone.position):
 		canvas.draw_circle(world.drone.position + shadow_off, 10.0, COL_L2_SHADOW)
+
+	# Air friendly drones & visible air enemy shadows
+	if world.combat_system != null:
+		for u_var: Variant in _get_combat_array(world.combat_system, "get_units_snapshot", "units"):
+			var u: Dictionary = u_var as Dictionary
+			if not bool(u.get("is_air", false)):
+				continue
+			var pos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_explored_or_visible(tile):
+				continue
+			canvas.draw_circle(pos + shadow_off, float(u.get("size_px", 18.0)) * 0.45, COL_L2_SHADOW)
+		for e_var: Variant in _get_combat_array(world.combat_system, "get_enemies_snapshot", "enemies"):
+			var e: Dictionary = e_var as Dictionary
+			if not bool(e.get("is_air", false)):
+				continue
+			var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_visible(tile):
+				continue
+			canvas.draw_circle(pos + shadow_off, float(e.get("size_px", 20.0)) * 0.45, COL_L2_SHADOW)
 
 
 func _draw_layer2_air(canvas: CanvasItem) -> void:
@@ -1894,8 +2250,12 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		var uid_str: String = str(u.get("unit_id_str", u.get("type_id", "")))
 		var u_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % uid_str) if not uid_str.is_empty() else null
 		if u_tex != null:
+			var uid: int = int(u.get("unit_id", u.get("id", -1)))
+			var ang: float = float(_unit_angles.get(uid, 0.0))
 			var sz: Vector2 = u_tex.get_size()
-			canvas.draw_texture(u_tex, pos - sz * 0.5)
+			canvas.draw_set_transform(pos, ang, Vector2.ONE)
+			canvas.draw_texture_rect(u_tex, Rect2(-sz * 0.5, sz), false)
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
 		var size_px: float = float(u.get("size_px", 20.0))
 		var half: float = size_px * 0.5
@@ -1920,11 +2280,14 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		var e_uid: int = int(e.get("uid", -1))
 		var e_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % eid_str) if not eid_str.is_empty() else null
 		if e_tex != null:
+			var ang: float = float(_enemy_angles.get(e_uid, 0.0))
 			var esz: Vector2 = e_tex.get_size()
-			var er := Rect2(pos - esz * 0.5, esz)
-			canvas.draw_texture(e_tex, er.position)
+			var er := Rect2(-esz * 0.5, esz)
+			canvas.draw_set_transform(pos, ang, Vector2.ONE)
+			canvas.draw_texture_rect(e_tex, er, false)
 			if _hit_flash_enemies.has(e_uid):
 				canvas.draw_rect(er, Color(1.5, 1.5, 1.5, 0.75))
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
 		var size_px: float = float(e.get("size_px", 18.0))
 		var half: float = size_px * 0.5
@@ -1959,8 +2322,13 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 						if not sh_rect.intersects(cull):
 							continue
 						var hp_ratio: float = clampf(sh_hp / sh_max, 0.2, 1.0)
-						canvas.draw_circle(sh_center, sh_rad, Color(COL_FLUID, 0.06 * hp_ratio))
-						canvas.draw_arc(sh_center, sh_rad, 0.0, TAU, 40, Color(COL_FLUID, 0.42 * hp_ratio), 1.5)
+						var hex_rot: float = _anim_time * 0.12
+						var hex_fill: PackedVector2Array = _build_hexagon_points(sh_center, sh_rad, hex_rot, false)
+						var hex_border: PackedVector2Array = _build_hexagon_points(sh_center, sh_rad, hex_rot, true)
+						var hex_inner: PackedVector2Array = _build_hexagon_points(sh_center, sh_rad * 0.92, -hex_rot * 1.5, true)
+						canvas.draw_colored_polygon(hex_fill, Color(COL_FLUID, 0.07 * hp_ratio))
+						canvas.draw_polyline(hex_border, Color(COL_FLUID, 0.52 * hp_ratio), 1.5)
+						canvas.draw_polyline(hex_inner, Color(COL_FLUID, 0.22 * hp_ratio), 1.0)
 
 		var projs: Array = _get_combat_array(cs, "get_projectiles_snapshot", "projectiles")
 		for p_var: Variant in projs:

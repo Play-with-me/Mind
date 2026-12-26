@@ -181,12 +181,16 @@ func _ensure_built() -> void:
 	root_vb.add_child(hp_hb)
 	_hp_bar = ProgressBar.new()
 	_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hp_bar.custom_minimum_size = Vector2(0, 14)
 	_hp_bar.show_percentage = false
+	_hp_bar.add_theme_stylebox_override("background", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
+	_hp_bar.add_theme_stylebox_override("fill", UITheme.make_panel_style(UITheme.COL_OK, UITheme.COL_OK, 0, 0, 0))
 	hp_hb.add_child(_hp_bar)
 	_hp_lbl = Label.new()
 	_hp_lbl.add_theme_font_size_override("font_size", 11)
 	_hp_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+	UITheme.apply_mono_font(_hp_lbl)
 	hp_hb.add_child(_hp_lbl)
 
 	# Scrollable body (min_h_0 + min_w_0)
@@ -214,6 +218,7 @@ func _ensure_built() -> void:
 	_live_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_live_stats_lbl.add_theme_font_size_override("font_size", 12)
 	_live_stats_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+	UITheme.apply_mono_font(_live_stats_lbl)
 	body_vb.add_child(_live_stats_lbl)
 
 	_buffers_box = VBoxContainer.new()
@@ -497,9 +502,11 @@ func _rebuild_transfer_controls() -> void:
 		vb.add_child(row)
 
 		var ic := TextureRect.new()
-		ic.custom_minimum_size = Vector2(16, 16)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(18, 18)
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.texture = _get_resource_tex(rid)
 		row.add_child(ic)
@@ -511,6 +518,7 @@ func _rebuild_transfer_controls() -> void:
 		lbl.text = "%s (%d)" % [r_name, int(core_inv.get(rid, 0))]
 		lbl.add_theme_font_size_override("font_size", 11)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+		UITheme.apply_mono_font(lbl)
 		row.add_child(lbl)
 		_core_count_labels[rid] = lbl
 
@@ -748,10 +756,13 @@ func _refresh_live_stats() -> void:
 				g_row.add_child(gl)
 			var pb := ProgressBar.new()
 			pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			pb.max_value = 100.0
 			pb.value = r_val * 100.0
 			pb.custom_minimum_size = Vector2(0, 12)
+			pb.show_percentage = false
 			var bar_col: Color = _get_gauge_color(bid, i, r_val)
+			pb.add_theme_stylebox_override("background", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
 			pb.add_theme_stylebox_override("fill", UITheme.make_panel_style(bar_col, bar_col, 0, 0, 0))
 			g_row.add_child(pb)
 			_gauges_box.add_child(g_row)
@@ -806,9 +817,11 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 		vb.add_child(row)
 
 		var ic := TextureRect.new()
-		ic.custom_minimum_size = Vector2(16, 16)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(18, 18)
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.texture = _get_resource_tex(rid)
 		row.add_child(ic)
@@ -820,6 +833,7 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 		lbl.text = "%s: %d" % [r_name, amt]
 		lbl.add_theme_font_size_override("font_size", 11)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+		UITheme.apply_mono_font(lbl)
 		row.add_child(lbl)
 
 		var btn := _make_btn("Thu về Core", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
@@ -870,8 +884,11 @@ func _add_buffer_slot_section(title_txt: String, buf: Dictionary, accent_col: Co
 		chip.add_child(ch_hb)
 
 		var ic := TextureRect.new()
-		ic.custom_minimum_size = Vector2(16, 16)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(20, 20)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.texture = _get_resource_tex(rid)
 		ch_hb.add_child(ic)
@@ -880,6 +897,7 @@ func _add_buffer_slot_section(title_txt: String, buf: Dictionary, accent_col: Co
 		v_lbl.text = "%s %s" % [r_name, ("%.1f" % val) if is_fluid else str(int(round(val)))]
 		v_lbl.add_theme_font_size_override("font_size", 11)
 		v_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+		UITheme.apply_mono_font(v_lbl)
 		ch_hb.add_child(v_lbl)
 
 
