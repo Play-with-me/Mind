@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `tests/` và `qa-reports/`. **Không sửa mã nguồn sản phẩm (`src/`, `data/`, `assets/`)** — khi phát hiện lỗi phải lập phiếu lỗi rõ tái hiện để PM giao đúng phòng sửa.
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (đặc biệt Mục 5 Pre-Mortem Guardrails), `contracts/*`.
-- **Trạng thái:** `🟢 GATE 0 RE-GATE PASS (V-06) — Sẵn sàng mở khóa Wave 2` (`validate_visuals.py --scope wave1` PASS 52/52, `run_tests.gd` 201 PASS / 0 FAIL, soi trực tiếp 3 ảnh Re-Gate 0 đạt 6/6 tiêu chí)
+- **Trạng thái:** `🟢 WAVE 3 PASS (V-10 & V-11) — 0 Blocker, 0 Major, 207/207 PASS, 514/514 Visual PASS, QA-P01 = 5.230 ms/tick`
 
 ---
 
@@ -73,6 +73,27 @@
 ---
 
 ## Yêu cầu lên PM / Nhật ký bàn giao
+
+### Bàn giao `Task V-10 & V-11 · Wave 3 Nghiệm thu Toàn hệ thống` (`🟢 PASS — 0 Blocker / 0 Major`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `Task V-10` & `Task V-11` (`feat/visual-overhaul` Wave 3)
+- **Files đã tạo/sửa:**
+  - `c:\MInd\tests\run_tests.gd` (bổ sung suite `_run_visual_overhaul_tests()` với 6 assertion kiểm tra `hdr_2d == true`, `FontFile` thật, `WorldEnvironment` `glow_hdr_threshold >= 1.1`, `VfxManager.MAX_PARTICLES <= 180`, `GameHUD._right_grid` 5 nút + `_system_popover`, `BuildBar` không lặp `CN[T]`, `SettingsModal` có `_chk_glow`/`_chk_shake`).
+  - `c:\MInd\tests\capture_visual_slice.gd` (mở rộng luồng `-- --slice final` dựng khu nhà máy đa tầng `C1/K1/K4/V1/V3/V12/M1/M8/D1/D2a/D2b/D5/D6/T5/T11/R1/W1/W3/W4`, ao nước + hồ dung nham auto-tile, mạng ống Lớp 0 `V8a/V8b/V9/V13`, và sóng địch + `boss_juggernaut`).
+  - `c:\MInd\qa-reports\screenshots\main_menu_1080p.png` (`1920×1080`)
+  - `c:\MInd\qa-reports\screenshots\gameplay_base_1080p.png` (`1920×1080`)
+  - `c:\MInd\qa-reports\screenshots\gameplay_xray_1080p.png` (`1920×1080`)
+  - `c:\MInd\qa-reports\screenshots\gameplay_combat_1080p.png` (`1920×1080`)
+  - `c:\MInd\qa-reports\screenshots\gameplay_720p.png` (`1280×720`)
+  - `c:\MInd\qa-reports\visual-overhaul-report.md` (báo cáo nghiệm thu Trước/Sau + bảng kết quả toàn bộ cổng kiểm thử)
+  - `c:\MInd\tasks\dept-06-qa-verify.md` (cập nhật trạng thái & nhật ký Wave 3)
+- **Lệnh kiểm chứng & kết quả thực tế:**
+  - `python c:\MInd\tests\validate_visuals.py --scope all` → **Exit 0 (`514 checks passed, 0 errors`)**
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File c:\MInd\tests\validate_data.ps1 -RunMutationCheck` → **Exit 0 (`PASS`, 5/5 mutation RED-proof)**
+  - `& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --headless --path c:\MInd --script res://src/sim/self_check.gd` → **Exit 0 (`29 passed, 0 failed`)**
+  - `& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit 0 (`207 passed, 0 failed`, `QA-P01`: `313.78 ms / 60 ticks = 5.230 ms/tick`)**
+  - `--check-only` trên `self_check.gd`, `run_tests.gd`, `capture_visual_slice.gd` + `godot --headless --quit` toàn dự án (`41` `.gd` files) → **Exit 0 (`0` lỗi)**
+  - `& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --path c:\MInd --script res://tests/capture_visual_slice.gd -- --slice final` → **Exit 0** (xuất 5 ảnh thật `1080p`/`720p`)
+- **Kết quả soi trực tiếp 5 ảnh cuối & 4 Contact Sheets (`read_file`):** `0 🔴 Blocker`, `0 🟡 Major`, sẵn sàng PM chốt **Task V-12** (cập nhật `README.md`, `PROJECT_MEMORY.md`, commit & push GitHub).
 
 ### Bàn giao `Task V-06 · Re-Gate 0 Core Slice` (`🟢 PASS — Đạt 6/6 tiêu chí, Mở khóa Wave 2`)
 - **Phòng ban & Task:** Phòng 6 (`dept-6`) · `Task V-06` (Re-Gate 0 `feat/visual-overhaul`)

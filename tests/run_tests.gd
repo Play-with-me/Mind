@@ -15,6 +15,7 @@ func _initialize() -> void:
 	await _run_phase2_ui_ux_tests()
 	await _run_phase3_full_coverage_tests()
 	await _run_gate2_regression_tests()
+	await _run_visual_overhaul_tests()
 	print("=== Summary: %d passed, 0 failed ===" % _passed if _failed == 0 else "=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -1940,3 +1941,77 @@ func _run_gate2_regression_tests() -> void:
 			rf_sav.close()
 	elif FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+
+# ---------------------------------------------------------------------------
+# Wave 3 Visual Overhaul Assertions (V-10)
+# ---------------------------------------------------------------------------
+
+func _collect_buttons_recursive(node: Node, out: Array[Button]) -> void:
+	for ch: Node in node.get_children():
+		if ch is Button:
+			out.append(ch as Button)
+		_collect_buttons_recursive(ch, out)
+
+
+func _run_visual_overhaul_tests() -> void:
+	print("--- Visual Overhaul (HDR Glow, VFX Pool, HUD Declutter, Fonts) Tests ---")
+
+	var hdr_2d_on: bool = bool(ProjectSettings.get_setting("rendering/viewport/hdr_2d", false))
+	_assert(hdr_2d_on, "V10 ProjectSettings rendering/viewport/hdr_2d == true")
+
+	var f_reg: Font = UITheme.get_font_regular()
+	var f_mono: Font = UITheme.get_font_mono()
+	_assert(f_reg is FontFile and f_mono is FontFile, "V10 UITheme loads real FontFile assets (BeVietnamPro & JetBrainsMono)")
+
+	var packed_scene: PackedScene = load("res://src/ui/main.tscn") as PackedScene
+	if packed_scene == null:
+		_assert(false, "V10 loaded res://src/ui/main.tscn")
+		return
+
+	var main_node: MainGame = packed_scene.instantiate() as MainGame
+	get_root().add_child(main_node)
+	await process_frame
+	main_node.start_new_game(true, 42)
+	await process_frame
+
+	var env_ok: bool = (
+		main_node._world_env != null
+		and main_node._world_env.environment != null
+		and main_node._world_env.environment.glow_enabled
+		and main_node._world_env.environment.glow_hdr_threshold >= 1.1
+	)
+	_assert(env_ok, "V10 MainGame WorldEnvironment glow_enabled==true and glow_hdr_threshold >= 1.1 (UI Bloom safe)")
+
+	var vfx_ok: bool = main_node.vfx_manager != null and VfxManager.MAX_PARTICLES <= 180
+	if main_node.vfx_manager != null:
+		for _i: int in range(220):
+			main_node.vfx_manager.call("spawn_spark", Vector2(2048.0, 2048.0), Color("#FFE047"), 1)
+		var active_cnt: int = int(main_node.vfx_manager.get("_active_count"))
+		vfx_ok = vfx_ok and active_cnt <= VfxManager.MAX_PARTICLES
+	_assert(vfx_ok, "V10 VfxManager attached with MAX_PARTICLES <= 180 and bounded pool")
+
+	var hud_declutter_ok: bool = (
+		main_node.hud != null
+		and main_node.hud._right_grid != null
+		and main_node.hud._right_grid.get_child_count() == 5
+		and main_node.hud._system_popover != null
+	)
+	_assert(hud_declutter_ok, "V10 GameHUD right cluster has exact 5 buttons and _system_popover exists")
+
+	var build_btns: Array[Button] = []
+	_collect_buttons_recursive(main_node.build_bar, build_btns)
+	var dup_tech_btn: bool = false
+	for b: Button in build_btns:
+		if b.text.find("CN") != -1 or b.text.find("Công nghệ") != -1:
+			dup_tech_btn = true
+			break
+	var settings_vfx_ok: bool = (
+		main_node._settings_modal != null
+		and main_node._settings_modal._chk_glow != null
+		and main_node._settings_modal._chk_shake != null
+	)
+	_assert(not dup_tech_btn and settings_vfx_ok, "V10 BuildBar has no duplicate CN[T] button and SettingsModal exposes glow/shake toggles")
+
+	get_root().remove_child(main_node)
+	main_node.free()

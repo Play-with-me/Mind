@@ -11,16 +11,16 @@
 - **Phụ trách:** PM (Ban Quản lý Dự án) + **`dept-5` (Phòng 5 · Mỹ thuật & Âm thanh)** (`DESIGN.md`)
 - **Mô tả:** Tạo nhánh `feat/visual-overhaul` từ `feat/mindustry-overhaul` (`1466609`). Bổ sung Mục 9 vào `DESIGN.md` (lên **v1.2**): chuẩn 3 lớp sprite (`_idle` base / `_top` animated / `_emissive` HDR), bảng 6 phom dáng công trình (cấm ô vuông + chấm tròn), thông số `WorldEnvironment` (`hdr_2d=true`, `glow_hdr_threshold=1.15`), và bố cục HUD rút gọn (`5` nút icon + `[⚙]`).
 - **Tiêu chí nghiệm thu:**
-  - [ ] Nhánh `main` (`58fb7bf`) và `feat/mindustry-overhaul` (`1466609`) còn nguyên vẹn; `HEAD` nằm trên `feat/visual-overhaul`.
-  - [ ] `DESIGN.md` v1.2 ghi đầy đủ thông số 6 phom dáng, quy tắc màu/bevel 4 bậc, và ma trận nút HUD mới.
+  - [x] Nhánh `main` (`58fb7bf`) và `feat/mindustry-overhaul` (`1466609`) còn nguyên vẹn; `HEAD` nằm trên `feat/visual-overhaul`.
+  - [x] `DESIGN.md` v1.2 ghi đầy đủ thông số 6 phom dáng, quy tắc màu/bevel 4 bậc, và ma trận nút HUD mới.
 - **Files chạm:** `DESIGN.md` · **Phạm vi:** XS (1 file)
 
 ### Task V-02: Đóng gói Font Tiếng Việt Miễn Phí (SIL OFL) vào `assets/fonts/`
 - **Phụ trách:** **`dept-5` (Phòng 5 · Mỹ thuật & Âm thanh)**
 - **Mô tả:** Tải/đóng gói các tệp `.ttf` chính thức giấy phép **SIL OFL** vào `assets/fonts/`: `BeVietnamPro-Regular.ttf`, `BeVietnamPro-SemiBold.ttf`, `BeVietnamPro-Bold.ttf`, `JetBrainsMono-Medium.ttf` kèm `assets/fonts/OFL_LICENSE.txt` và cập nhật mục `fonts` trong `assets/MANIFEST.json`. (Nếu mạng chặn, tạo script tải lại + ghi rõ cấu hình fallback `SystemFont` cho `ui-ux`).
 - **Tiêu chí nghiệm thu:**
-  - [ ] Tồn tại đầy đủ các tệp `.ttf` hợp lệ (`> 20 KB`/file, kiểm tra header TTF/OTF) trong `assets/fonts/` và file giấy phép `OFL_LICENSE.txt`.
-  - [ ] Đủ dấu tiếng Việt (`Ă Â Đ Ê Ô Ơ Ư` + thanh điệu).
+  - [x] Tồn tại đầy đủ các tệp `.ttf` hợp lệ (`> 20 KB`/file, kiểm tra header TTF/OTF) trong `assets/fonts/` và file giấy phép `OFL_LICENSE.txt`.
+  - [x] Đủ dấu tiếng Việt (`Ă Â Đ Ê Ô Ơ Ư` + thanh điệu).
 - **Files chạm:** `assets/fonts/*`, `assets/MANIFEST.json` · **Phạm vi:** S (5 files)
 
 ---
@@ -34,8 +34,8 @@
   - **Địa hình & Mỏ Core Slice:** `biome_plains_forest_{a,b}.png` có hạt cỏ tinh tế; bộ tile bờ nước (`water_deep`, `water_shore_*`); bộ sprite mỏ quặng thật (`deposit_stone`, `deposit_iron_ore`, `deposit_copper_ore`, `deposit_coal`, `deposit_wood`) với tinh thể phản sáng; 3 đạo cụ môi trường (`prop_tree_a/b`, `prop_rock_a`).
   - Xuất bảng xem trước `4×` (`qa-reports/screenshots/contact_sheet_wave1.png` — hoặc giao vào `assets/previews/` cho QA xem).
 - **Tiêu chí nghiệm thu:**
-  - [ ] Mọi sprite Hero đạt `>= 6` sắc độ không trong suốt, không có mảng phẳng đơn sắc `> 35%` diện tích, đúng chuẩn RGBA8 & kích thước MANIFEST.
-  - [ ] `V1_idle.png` không chứa chevron tĩnh; `C1`, `K1`, `M1`, `player_drone` có đủ lớp `_top` / `_emissive` tách sạch alpha.
+  - [x] Mọi sprite Hero đạt `>= 6` sắc độ không trong suốt, không có mảng phẳng đơn sắc `> 35%` diện tích, đúng chuẩn RGBA8 & kích thước MANIFEST.
+  - [x] `V1_idle.png` không chứa chevron tĩnh; `C1`, `K1`, `M1`, `player_drone` có đủ lớp `_top` / `_emissive` tách sạch alpha.
 - **Dependencies:** V-01
 - **Files chạm:** `tools/art_gen/pixel_forge.py`, `assets/sprites/buildings/{C1,K1,V1,M1,W1,T1b}_*.png`, `assets/sprites/units/player_drone*.png`, `assets/tiles/*` · **Phạm vi:** M
 
@@ -51,8 +51,8 @@
   3. Tạo `src/render/vfx_manager.gd`: hệ thống pool tối đa `180` hạt nhẹ (0 tạo node mỗi frame): khói lò `M1/M3/D1`, tia lửa đào/hàn của `PlayerDrone`, chớp nòng + vệt đạn sáng, sóng nổ & mảnh vỡ khi phá hủy.
   4. Bổ sung `add_trauma(amount: float)` + tùy chọn `shake_enabled: bool` vào `src/render/camera.gd` (decay bằng thời gian thực độc lập pause/hit-stop).
 - **Tiêu chí nghiệm thu:**
-  - [ ] `src/render/*.gd` vượt `--check-only` 0 lỗi, 0 cảnh báo; không sửa bất kỳ file nào trong `src/sim/` hoặc `src/combat/`.
-  - [ ] Khi chạy thực tế: thấy rõ đầu khoan `K1` xoay, lõi `C1` & lò `M1` phát sáng HDR, khói/tia lửa bay mượt, bờ nước mượt không còn ô vuông thô.
+  - [x] `src/render/*.gd` vượt `--check-only` 0 lỗi, 0 cảnh báo; không sửa bất kỳ file nào trong `src/sim/` hoặc `src/combat/`.
+  - [x] Khi chạy thực tế: thấy rõ đầu khoan `K1` xoay, lõi `C1` & lò `M1` phát sáng HDR, khói/tia lửa bay mượt, bờ nước mượt không còn ô vuông thô.
 - **Dependencies:** V-03
 - **Files chạm:** `project.godot`, `src/render/renderer.gd`, `src/render/vfx_manager.gd`, `src/render/camera.gd`, `src/render/layer_overlay.gd` · **Phạm vi:** M (5 files)
 
@@ -67,8 +67,8 @@
   4. Cập nhật `src/ui/main.gd` & `src/ui/settings_modal.gd`: gắn `WorldEnvironment` (`BG_CANVAS`, `glow_enabled=true`, `glow_hdr_threshold=1.15`, `glow_intensity=0.45`, `glow_bloom=0.15`), kết nối `VfxManager`, và thêm 2 tùy chọn trong `SettingsModal` (`Bật/Tắt Hiệu ứng Glow`, `Bật/Tắt Rung màn hình`).
   5. Đánh bóng `src/ui/main_menu.gd` với font mới & khung tiêu đề sắc nét.
 - **Tiêu chí nghiệm thu:**
-  - [ ] Toàn bộ UI dùng `Be Vietnam Pro` + `JetBrains Mono` sắc nét tiếng Việt, 0 chữ bị nhòe do Bloom.
-  - [ ] Số nút chữ trên thanh HUD giảm `>= 45%`, không còn nút `CN [T]` bị lặp; kiểm tra layout sạch tại `1280×720`, `1920×1080`, `2560×1080`.
+  - [x] Toàn bộ UI dùng `Be Vietnam Pro` + `JetBrains Mono` sắc nét tiếng Việt, 0 chữ bị nhòe do Bloom.
+  - [x] Số nút chữ trên thanh HUD giảm `>= 45%`, không còn nút `CN [T]` bị lặp; kiểm tra layout sạch tại `1280×720`, `1920×1080`, `2560×1080`.
 - **Dependencies:** V-02, V-04 (kết nối `VfxManager` & `camera.shake_enabled`)
 - **Files chạm:** `src/ui/ui_theme.gd`, `src/ui/hud.gd`, `src/ui/build_bar.gd`, `src/ui/main.gd`, `src/ui/settings_modal.gd`, `src/ui/main_menu.gd` · **Phạm vi:** M (6 files — tách làm 2 commit nhỏ nếu cần)
 
@@ -79,9 +79,9 @@
   2. Tạo `tests/capture_visual_slice.gd`: khởi chạy `MainGame` trên seed 42, dựng nhanh cụm nhà máy mẫu quanh `C1` (`K1`, `V1`, `M1`, `W1`, `T1b`, `player_drone` đang đào/xây, bờ nước + mỏ), chạy 90 tick, và lưu ảnh chụp thật `qa-reports/screenshots/gate0_gameplay_1080p.png`, `gate0_gameplay_720p.png`, `gate0_menu_1080p.png`.
   3. **Dùng `read_file` soi trực tiếp các ảnh chụp thật & Contact Sheet** để kiểm chứng 6 tiêu chí thị giác Gate 0; nếu đạt mới báo Coordinator mở khóa Wave 2.
 - **Tiêu chí nghiệm thu:**
-  - [ ] `validate_visuals.py --scope wave1` báo `PASS`.
-  - [ ] Ảnh chụp thật `1080p` & `720p` xác nhận: HUD sắc nét không bị nhòe Bloom, 0 tràn chữ/chồng lấp, 6 khối Hero có chiều sâu bevel + ánh sáng + hạt VFX rõ ràng.
-  - [ ] Toàn bộ `tests/run_tests.gd` (`201+` tests) vẫn `PASS` 100%.
+  - [x] `validate_visuals.py --scope wave1` báo `PASS`.
+  - [x] Ảnh chụp thật `1080p` & `720p` xác nhận: HUD sắc nét không bị nhòe Bloom, 0 tràn chữ/chồng lấp, 6 khối Hero có chiều sâu bevel + ánh sáng + hạt VFX rõ ràng.
+  - [x] Toàn bộ `tests/run_tests.gd` (`201+` tests) vẫn `PASS` 100%.
 - **Dependencies:** V-03, V-04, V-05
 - **Files chạm:** `tests/validate_visuals.py`, `tests/capture_visual_slice.gd`, `qa-reports/screenshots/*` · **Phạm vi:** S (2 scripts + screenshots)
 
@@ -93,8 +93,8 @@
 - **Phụ trách:** **`dept-5` (Phòng 5 · Mỹ thuật & Âm thanh)**
 - **Mô tả:** Mở rộng `tools/art_gen/pixel_forge.py` xuất toàn bộ **81 biến thể công trình** (`C1`, `K1–K9`, `V1–V14`, `M1–M16`, `D1–D8`, `T1a–T11`, `W1–W9`, `R1–R6`) theo đúng 6 phom dáng, tiến hóa vật liệu rõ rệt `T0 → T3` (gỗ/đá → gạch/sắt → bê tông/thép + vạch an toàn → hợp kim titan tối + ống phát sáng cyan), đủ lớp `_idle`, `_active`, `_top` (nơi có bộ phận quay/chuyển động), `_emissive` (nơi có lửa/điện/lõi), và **8 nòng pháo xoay chi tiết** (`W1, W3–W9`). Đặc biệt chăm chút các khối biểu tượng: `M8` (3 tháp chưng cất có kính màu 3 phân đoạn), `D6` (địa nhiệt), `D8` (lò lõi 4×4), `T11` (máy tạo khiên), `R6` (bệ nâng cấp 4×4).
 - **Tiêu chí nghiệm thu:**
-  - [ ] 100% 81 biến thể vượt `tests/validate_visuals.py --scope buildings`.
-  - [ ] Xuất Contact Sheet tổng hợp theo 8 nhóm (`C..R`) để kiểm tra trực quan không bị lặp khuôn vuông.
+  - [x] 100% 81 biến thể vượt `tests/validate_visuals.py --scope buildings`.
+  - [x] Xuất Contact Sheet tổng hợp theo 8 nhóm (`C..R`) để kiểm tra trực quan không bị lặp khuôn vuông.
 - **Dependencies:** V-06 (Gate 0 PASS)
 - **Files chạm:** `tools/art_gen/pixel_forge.py`, `assets/sprites/buildings/*`, `assets/MANIFEST.json` · **Phạm vi:** M (batch generator)
 
@@ -105,8 +105,8 @@
   - 21 sprite mỏ tài nguyên sắc nét (`assets/tiles/deposit_*.png`) và **108 icon tài nguyên** (`54× 12×12 _belt` + `54× 24×24 HUD`) có vát sáng & viền tối `1px` phân biệt tuyệt đối các cặp nhạy cảm (`Sắt/Thép`, `Thiếc/Chì`, `Nước/Làm mát`, `Dầu thô/Xăng/Dầu bôi trơn`).
   - **17 sprite đơn vị** (`player_drone`, 8 Robot `R1–R6`, 8 Địch + `boss_juggernaut` `80×80`) kèm `_emissive.png` cho mắt/lõi/động cơ đẩy.
 - **Tiêu chí nghiệm thu:**
-  - [ ] 100% tile/icon/unit vượt `tests/validate_visuals.py --scope all`.
-  - [ ] Xuất Contact Sheet cho 54 tài nguyên & 17 đơn vị để kiểm chứng độ dễ đọc ở kích thước thật.
+  - [x] 100% tile/icon/unit vượt `tests/validate_visuals.py --scope all`.
+  - [x] Xuất Contact Sheet cho 54 tài nguyên & 17 đơn vị để kiểm chứng độ dễ đọc ở kích thước thật.
 - **Dependencies:** V-06 (Gate 0 PASS)
 - **Files chạm:** `tools/art_gen/pixel_forge.py`, `assets/tiles/*`, `assets/icons/resources/*`, `assets/sprites/units/*`, `assets/MANIFEST.json` · **Phạm vi:** M
 
@@ -116,8 +116,8 @@
   - **`dept-4a`:** Nối toàn bộ `_top` & `_emissive` mới cho 81 công trình và 17 đơn vị trong `renderer.gd`; thêm giật lùi nòng pháo + vỏ đạn khi bắn (`W1–W9`), nhịp chớp đỏ cảnh báo quá nhiệt cho `D8`, vạch kính 3 phân đoạn đẹp cho `M8`, vòm lục giác bán trong suốt phát sáng cho `T11`, và chuyển động sóng nhẹ trên nước/dung nham.
   - **`dept-4b`:** Đánh bóng đồng bộ `inspector.gd` (thẻ thông số gọn có thanh tiến độ sắc nét + icon tài nguyên lớn), `tech_tree_panel.gd` (thẻ node có viền tầng rõ, lọc/tìm kiếm mượt), `minimap_panel.gd` (khung radar vát góc + nút mở rộng gọn).
 - **Tiêu chí nghiệm thu:**
-  - [ ] Toàn bộ `src/render/*.gd` & `src/ui/*.gd` sạch lỗi `--check-only`, 0 cảnh báo runtime khi chạy chế độ cửa sổ.
-  - [ ] X-Ray Lớp 0 (`Tab`) vẫn hiển thị rõ `100%` ống ngầm + làm mờ Lớp 1 `40%` như `DESIGN.md`.
+  - [x] Toàn bộ `src/render/*.gd` & `src/ui/*.gd` sạch lỗi `--check-only`, 0 cảnh báo runtime khi chạy chế độ cửa sổ.
+  - [x] X-Ray Lớp 0 (`Tab`) vẫn hiển thị rõ `100%` ống ngầm + làm mờ Lớp 1 `40%` như `DESIGN.md`.
 - **Dependencies:** V-07, V-08
 - **Files chạm:** `src/render/renderer.gd`, `src/render/vfx_manager.gd`, `src/ui/inspector.gd`, `src/ui/tech_tree_panel.gd`, `src/ui/minimap_panel.gd` · **Phạm vi:** M (5 files)
 
@@ -135,7 +135,7 @@
   5. `--check-only` toàn bộ tệp `.gd` (`0` lỗi).
   6. Chụp bộ ảnh nghiệm thu cuối (`main_menu_1080p`, `gameplay_base_1080p`, `gameplay_xray_1080p`, `gameplay_combat_1080p`, `gameplay_720p`) bằng `tests/capture_visual_slice.gd`.
 - **Tiêu chí nghiệm thu:**
-  - [ ] 100% lệnh kiểm thử trả Exit `0`, `0` regression trên lõi mô phỏng & chiến đấu.
+  - [x] 100% lệnh kiểm thử trả Exit `0`, `0` regression trên lõi mô phỏng & chiến đấu.
 - **Dependencies:** V-09
 - **Files chạm:** `tests/run_tests.gd`, `tests/capture_visual_slice.gd`, `qa-reports/screenshots/*` · **Phạm vi:** S
 
@@ -143,7 +143,7 @@
 - **Phụ trách:** **`dept-6` (Phòng 6 · Kiểm thử & Nghiệm thu)**
 - **Mô tả:** Dùng `read_file` kiểm tra trực tiếp toàn bộ bộ ảnh chụp cuối + Contact Sheet, kiểm tra `1280×720` và `1920×1080` không tràn/chồng lấp/nhòe Bloom, tổng hợp báo cáo Trước/Sau kèm bảng kết quả kiểm thử vào `qa-reports/visual-overhaul-report.md`. Nếu còn lỗi thị giác `🔴`, hoàn trả đúng luồng (`art-lead`/`render-vfx`/`ui-ux`) sửa dứt điểm trước khi ký PASS.
 - **Tiêu chí nghiệm thu:**
-  - [ ] `0` lỗi `🔴 Blocker` và `0` lỗi `🟡 Major` trong `qa-reports/visual-overhaul-report.md`.
+  - [x] `0` lỗi `🔴 Blocker` và `0` lỗi `🟡 Major` trong `qa-reports/visual-overhaul-report.md`.
 - **Dependencies:** V-10
 - **Files chạm:** `qa-reports/visual-overhaul-report.md`, `tasks/dept-06-qa-verify.md` · **Phạm vi:** S
 
@@ -151,6 +151,6 @@
 - **Phụ trách:** **PM (Ban Quản lý Dự án / Coordinator)**
 - **Mô tả:** Cập nhật `README.md` tiếng Việt (mô tả nhánh `feat/visual-overhaul`, tính năng đồ họa/HDR Glow/VFX/UI mới, cách mở bằng `PlayMInd.vbs`/`PlayMInd.bat`/`MInd.lnk`), cập nhật `.agents/PROJECT_MEMORY.md` & đánh dấu `[x]` toàn bộ `tasks/visual-overhaul-tasks.md`, kiểm tra launcher Windows chạy sạch, commit gọn và `git push -u origin feat/visual-overhaul` lên `https://github.com/Play-with-me/Mind.git`.
 - **Tiêu chí nghiệm thu:**
-  - [ ] `git status` sạch (`working tree clean`), `main` (`58fb7bf`) & `feat/mindustry-overhaul` (`1466609`) không bị thay đổi, `origin/feat/visual-overhaul` đã push thành công.
+  - [x] `git status` sạch (`working tree clean`), `main` (`58fb7bf`) & `feat/mindustry-overhaul` (`1466609`) không bị thay đổi, `origin/feat/visual-overhaul` đã push thành công.
 - **Dependencies:** V-11
 - **Files chạm:** `README.md`, `.agents/PROJECT_MEMORY.md`, `tasks/visual-overhaul-tasks.md` · **Phạm vi:** XS

@@ -3,10 +3,20 @@
 ![Engine](https://img.shields.io/badge/Engine-Godot%204.8%20Stable-478CBF?style=flat-square&logo=godotengine&logoColor=white)
 ![Language](https://img.shields.io/badge/Code-Typed%20GDScript-2E7D32?style=flat-square)
 ![Art](https://img.shields.io/badge/Art-Pixel%20Art%2032px%20Nearest-F59E0B?style=flat-square)
-![QA](https://img.shields.io/badge/QA%20Headless-201%2F201%20PASS-22C55E?style=flat-square)
-![Assets](https://img.shields.io/badge/Assets-394%20PNG%20%2B%2058%20WAV%20(100%25%20%C4%90%E1%BB%99c%20b%E1%BA%A3n)-8B5CF6?style=flat-square)
+![QA](https://img.shields.io/badge/QA%20Headless-207%2F207%20PASS-22C55E?style=flat-square)
+![Visuals](https://img.shields.io/badge/Visual%20Checks-514%2F514%20PASS-06B6D4?style=flat-square)
+![Assets](https://img.shields.io/badge/Assets-518%20PNG%20%2B%2058%20WAV%20%2B%204%20Fonts-8B5CF6?style=flat-square)
 
-**MInd** là tựa game xây dựng nhà máy tự động hóa 3 lớp kết hợp phòng thủ tháp (Tower Defense) và điều khiển quân đội thời gian thực (RTS) theo phong cách Mindustry trên một hành tinh duy nhất. Trò chơi được phát triển hoàn toàn độc bản trên **Godot 4.8 Stable (Typed GDScript)** với đồ họa **Pixel Art `32×32 px/ô` (`Nearest-Neighbor`)**, tự động co giãn chuẩn xác qua các khung hình **`1280×720` → `1920×1080` → `2560×1080`**.
+**MInd** là tựa game xây dựng nhà máy tự động hóa 3 lớp kết hợp phòng thủ tháp (Tower Defense) và điều khiển quân đội thời gian thực (RTS) theo phong cách Mindustry trên một hành tinh duy nhất. Trò chơi được phát triển hoàn toàn độc bản trên **Godot 4.8 Stable (Typed GDScript)** với đồ họa **Pixel Art đa lớp `32×32 px/ô` (`Nearest-Neighbor`)**, ánh sáng **HDR Bloom (`hdr_2d=true`)**, hiệu ứng **VFX**, địa hình **Auto-Tile**, và tự động co giãn chuẩn xác qua các khung hình **`1280×720` → `1920×1080` → `2560×1080`**.
+
+---
+
+## Nâng cấp Đồ họa, VFX & UI/UX (`feat/visual-overhaul`)
+
+- **Pixel Art Đa Lớp (`_idle` / `_top` / `_turret` / `_emissive`) & 6 Phom Dáng Công Nghiệp:** Toàn bộ **81 công trình**, **17 đơn vị/địch/Boss**, **54×2 icon tài nguyên** và **19 mỏ** được dựng lại bằng `tools/art_gen/pixel_forge.py` với 4 bậc sáng-tối `315°`, vát góc chamfer, đinh tán, dithering kim loại nhẹ và viền `#0E131A`; tách riêng đầu khoan/chảo radar `_top`, 8 nòng pháo giật lùi `_turret`, và băng chuyền `V1/V3/V12` sạch chevron tĩnh.
+- **Ánh sáng HDR Bloom An Toàn Cho UI:** Bật `rendering/viewport/hdr_2d=true` kèm `WorldEnvironment` (`glow_hdr_threshold=1.15`) giúp các lõi năng lượng `C1`, lửa lò `M1/M8/D6/D8`, vòm khiên lục giác `T11`, đạn và động cơ Drone phát sáng rực ở pass `EmissiveZ45` mà **tuyệt đối không làm nhòe chữ HUD**.
+- **Địa hình Auto-Tile 4 Cạnh & Hệ thống VFX (`VfxManager`):** Tự động nối bờ nước (`water_shore_*`), bờ dung nham (`lava_shore_*`), chuyển tiếp dithered giữa 6 Biomes và rải đạo cụ môi trường (`prop_*`); pool `<= 180` hạt VFX nhẹ (khói lò, tia lửa đào/hàn, chớp nòng, vỏ đạn, nổ, hit-flash `80ms`, tia hologram xây dựng) cùng Trauma Camera Shake.
+- **Typography Tiếng Việt & UI Tinh Gọn:** Nhúng bộ font miễn phí **SIL OFL** (`Be Vietnam Pro` + `JetBrains Mono`) vào `assets/fonts/`; rút gọn cụm phải `GameHUD` xuống **5 nút icon + menu popover `[⚙]`**, xóa nút `CN [T]` bị lặp trên `BuildBar`, và thêm tùy chọn bật/tắt **Glow HDR** + **Rung màn hình** trong `SettingsModal`.
 
 ---
 
@@ -39,8 +49,8 @@
 ## Hệ thống Giao diện (UI/UX Pixel Art)
 
 - **`MainMenu`:** Chọn **Chiến dịch**, **Sandbox**, **Tiếp tục** (`user://savegame.json`), tùy chỉnh **Seed** bản đồ, mở **Cơ sở dữ liệu Lõi**, **Cài đặt** hoặc **Thoát**.
-- **`SettingsModal` (`user://settings.cfg`):** Điều chỉnh âm lượng Tổng / SFX / Nhạc nền, Tắt tiếng, Rung màn hình (Screen Shake), Toàn màn hình, và tùy chọn Cam tự do mặc định.
-- **`GameHUD` 3 cụm không tràn:** Bố cục tự thích nghi từ `1280×720` đến `2560×1080`, gồm Kho Core (kèm ngăn mở rộng đủ 54 vật phẩm), Thanh Điện / Sóng địch / Quân số & RTS / Pill `[Q]` Tự bắn, và Thanh công cụ nhanh.
+- **`SettingsModal` (`user://settings.cfg`):** Điều chỉnh âm lượng Tổng / SFX / Nhạc nền, Tắt tiếng, **Hiệu ứng Phát sáng HDR (Glow / Bloom)**, **Rung màn hình (Screen Shake)**, Toàn màn hình, và tùy chọn Cam tự do mặc định.
+- **`GameHUD` 3 cụm không tràn:** Bố cục tự thích nghi từ `1280×720` đến `2560×1080`, gồm Kho Core (kèm ngăn mở rộng đủ 54 vật phẩm), Thanh Điện / Sóng địch / Quân số & RTS / Pill `[Q]` Tự bắn, và cụm công cụ phải tinh gọn (`CN[T]`, `Ống`, `Map`, `⏸`, `[⚙]` popover).
 - **`BuildBar` 8 nhóm theo tầng (`T0..T3`):** Phân nhóm `K, V, M, D, T, W, R, C`, phím nhanh `[1..9]` theo tab đang chọn, nhãn hướng xoay `[R]`/`[F]`, công cụ Rải Sỏi & Phá hủy `[X]`, cùng tooltip chống cắt mép màn hình.
 - **`MinimapPanel` (`[M]`):** Minimap pixel thu gọn góc phải & bản đồ phóng lớn (hiển thị Biome, công trình, Fog of War, chấm địch, khung Camera — click/kéo để lia camera).
 - **`BuildingInspector`:** Xem live ngăn vào/ra/lưu trữ, thanh đa đầu ra (`M8, D6, K2`), nút **Nạp từ Core / Thu về Core**, khóa công thức, chế độ `V5/V7/D4`, chọn loại Robot `R1/R3/R4`, đặt điểm tập kết `R2`, cảnh báo trạng thái & phá hoàn 70%.
@@ -100,10 +110,11 @@ c:\MInd\
 ├── src/
 │   ├── sim/                                 # [Phòng 2] Lõi mô phỏng headless 60 TPS (deterministic)
 │   ├── combat/                              # [Phòng 3] Flow-Field, Sóng địch, Tháp pháo, Robot RTS
-│   ├── render/                              # [Phòng 4] Camera, Renderer 3 lớp, Overlay, Fog of War
-│   └── ui/                                  # [Phòng 4] MainMenu, Settings, Minimap, HUD, BuildBar, Inspector, Tech/DB
-├── assets/                                  # [Phòng 5] MANIFEST.json, AUDIO_SPEC.md, 394 PNG + 58 WAV (100% độc bản)
-├── tests/ & qa-reports/                     # [Phòng 6] validate_data.ps1, run_tests.gd & báo cáo nghiệm thu
+│   ├── render/                              # [Phòng 4a] Camera, Renderer 3 lớp + HDR, VfxManager, Overlay, FoW
+│   └── ui/                                  # [Phòng 4b] MainMenu, Settings, Minimap, HUD, BuildBar, Inspector, Tech/DB
+├── tools/art_gen/                           # [Phòng 5] pixel_forge.py sinh Pixel Art đa lớp
+├── assets/                                  # [Phòng 5] MANIFEST.json, AUDIO_SPEC.md, fonts/, 518 PNG + 58 WAV (100% độc bản)
+├── tests/ & qa-reports/                     # [Phòng 6] validate_visuals.py, validate_data.ps1, run_tests.gd, screenshots & báo cáo
 └── tasks/                                   # Kế hoạch tổng (plan.md, todo.md) & bảng task 6 phòng ban
 ```
 
@@ -114,32 +125,40 @@ c:\MInd\
 Chạy toàn bộ bộ kiểm thử tự động không cần giao diện (headless):
 
 ```powershell
-# 1. Kiểm tra toàn vẹn 8 tệp JSON dữ liệu + 5 bài thử đột biến bắt lỗi (RED-Proof)
+# 1. Kiểm tra chất lượng đồ họa Pixel Art, kích thước MANIFEST & Font SIL OFL
+python c:\MInd\tests\validate_visuals.py --scope all
+
+# 2. Kiểm tra toàn vẹn 8 tệp JSON dữ liệu + 5 bài thử đột biến bắt lỗi (RED-Proof)
 powershell -NoProfile -ExecutionPolicy Bypass -File c:\MInd\tests\validate_data.ps1 -RunMutationCheck
 
-# 2. Kiểm tra bộ tự kiểm lõi SimWorld (29 bài test)
+# 3. Kiểm tra bộ tự kiểm lõi SimWorld (29 bài test)
 & "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --headless --path c:\MInd --script res://src/sim/self_check.gd
 
-# 3. Kiểm tra tích hợp toàn hệ thống (201 bài test: 81 biến thể, 21 tài nguyên, 6 Biomes, UI đa độ phân giải, RTS, Combat, Save/Load)
+# 4. Kiểm tra tích hợp toàn hệ thống (207 bài test: 81 biến thể, 21 tài nguyên, 6 Biomes, HDR/VFX/UI, RTS, Combat, Save/Load)
 & "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --headless --path c:\MInd --script res://tests/run_tests.gd
+
+# 5. Chụp bộ ảnh nghiệm thu thực tế từ rasterizer Godot (1920×1080 & 1280×720)
+& "C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd" --path c:\MInd --script res://tests/capture_visual_slice.gd -- --slice final
 ```
 
 | Hạng mục Kiểm chứng | Kết quả thực tế | Trạng thái |
 |---|---|---|
+| `validate_visuals.py --scope all` | **514 / 514 checks PASS**, 0 lỗi (4 font SIL OFL, 81 công trình, 6 Biomes, 54×2 icon, 19 mỏ, 17 đơn vị, bờ nước/dung nham, `V1/V3/V12` 0 chevron tĩnh) | `🟢 PASS` |
 | `validate_data.ps1 -RunMutationCheck` | `54` tài nguyên (`21` gốc), `6` Biomes, `81` biến thể (`74` mã GDD), `40` công thức, `26` Tech Nodes · **5/5** mutation `RED` | `🟢 PASS` |
 | `src/sim/self_check.gd` | **29 / 29 PASS**, 0 cảnh báo, 0 rò rỉ | `🟢 PASS` |
-| `tests/run_tests.gd` (Toàn hệ thống) | **201 / 201 PASS**, bao gồm 80/80 công trình đặt được + 81/81 sprite, 21/21 mỏ gốc trên 6 Biomes, FoW, 5 lệnh RTS, 3 hành động `PlayerDrone`, layout `1280×720` → `2560×1080` | `🟢 PASS` |
-| Kiểm tra Cú pháp & Khởi chạy (`--check-only` & Smoke) | **39 / 39** tệp `.gd` sạch lỗi, chạy thực tế `1280×720` & `1920×1080` sạch `STDERR` | `🟢 PASS` |
-| Kiểm tra Tài sản (`qa-reports/asset-audit.md`) | **394 PNG + 58 WAV** 100% nguyên tác độc bản, khớp 1:1 `MANIFEST.json`, `0 missing` | `🟢 PASS` |
-| Hiệu năng Stress Test (`QA-P01`: 300 công trình + 50 địch) | **`5.503 ms/tick`** (vượt chuẩn `< 10.0 ms/tick` cho 60 FPS) | `🟢 PASS` |
+| `tests/run_tests.gd` (Toàn hệ thống) | **207 / 207 PASS**, bao gồm 80/80 công trình đặt được + 81/81 sprite, 21/21 mỏ gốc trên 6 Biomes, FoW, 5 lệnh RTS, 3 hành động `PlayerDrone`, HDR/VFX/UI layout `1280×720` → `2560×1080` | `🟢 PASS` |
+| Kiểm tra Cú pháp & Khởi chạy (`--check-only` & Smoke) | **41 / 41** tệp `.gd` sạch lỗi, chụp ảnh thật Vulkan `1280×720` & `1920×1080` sạch `STDERR` | `🟢 PASS` |
+| Kiểm tra Tài sản (`qa-reports/visual-overhaul-report.md`) | **518 PNG + 58 WAV + 4 TTF SIL OFL** 100% nguyên tác độc bản, khớp 1:1 `MANIFEST.json`, `0 missing` | `🟢 PASS` |
+| Hiệu năng Stress Test (`QA-P01`: 300 công trình + 50 địch) | **`5.230 ms/tick`** (vượt chuẩn `< 10.0 ms/tick` cho 60 FPS) | `🟢 PASS` |
 
 ---
 
 ## Tài liệu Nội bộ Dự án
 - [`GDD.md`](GDD.md) — Tài liệu Thiết kế Game đầy đủ (v1.1)
-- [`DESIGN.md`](DESIGN.md) — Quy chuẩn Mỹ thuật Pixel Art, WCAG AA/AAA & 3 Lớp (v1.1)
+- [`DESIGN.md`](DESIGN.md) — Quy chuẩn Mỹ thuật Pixel Art, WCAG AA/AAA, 3 Lớp & HDR Bloom (v1.2)
 - [`contracts/ENGINE_SPEC.md`](contracts/ENGINE_SPEC.md) & [`contracts/SIM_API.md`](contracts/SIM_API.md) — Giao ước Kỹ thuật & Interface
-- [`qa-reports/asset-audit.md`](qa-reports/asset-audit.md) — Báo cáo Kiểm toán Tài sản & 81 Biến thể (`394 PNG + 58 WAV`)
+- [`qa-reports/visual-overhaul-report.md`](qa-reports/visual-overhaul-report.md) — Báo cáo Nghiệm thu Đồ họa, VFX & UI/UX (`feat/visual-overhaul`)
+- [`qa-reports/asset-audit.md`](qa-reports/asset-audit.md) — Báo cáo Kiểm toán Tài sản & 81 Biến thể (`MANIFEST.json`)
 - [`qa-reports/phase3-handover.md`](qa-reports/phase3-handover.md) — Báo cáo Tổng kết & Bàn giao Overhaul Phase 1–3
 - [`qa-reports/m1-report.md`](qa-reports/m1-report.md) — Báo cáo Nghiệm thu QA Gate 1 nền tảng
-- [`tasks/plan.md`](tasks/plan.md) & [`tasks/todo.md`](tasks/todo.md) — Lộ trình và Bảng theo dõi Tiến độ Studio
+- [`tasks/plan-visual-overhaul.md`](tasks/plan-visual-overhaul.md) & [`tasks/visual-overhaul-tasks.md`](tasks/visual-overhaul-tasks.md) — Kế hoạch & Danh sách Task Visual Overhaul (`V-01` → `V-12`)
