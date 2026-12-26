@@ -1,6 +1,6 @@
 # DESIGN.md — Quy Chuẩn Mỹ Thuật, Màu Sắc & Độ Dễ Đọc 3 Lớp
 
-> **Phiên bản:** **v1.1** (ĐÃ KHÓA Checkpoint 0 theo `GDD.md v1.1`, `contracts/ENGINE_SPEC.md` & `contracts/SIM_API.md`) · **Sở hữu:** Phòng 5 (Art & Audio)  
+> **Phiên bản:** **v1.2** (Cập nhật Visual Overhaul trên nền Checkpoint 0 `GDD.md v1.1`, `contracts/ENGINE_SPEC.md` & `contracts/SIM_API.md`) · **Sở hữu:** Phòng 5 (Art & Audio)  
 > **Engine chuẩn:** **Godot 4.8 Stable** (`Typed GDScript`, `Nearest-Neighbor`, `32×32 px/ô`)  
 > **Nguồn sự thật:** `GDD.md v1.1` (1 Hành tinh · 6 Biomes · 21 Tài nguyên cơ bản · 74 mã GDD / **81 biến thể thực tế** · 3 Lớp vận chuyển + Fog of War)  
 > **Đối tượng sử dụng:** Phòng 4 (`src/render/`, `src/ui/`), Phòng 5 (`assets/`), Phòng 6 (kiểm thử hiển thị).
@@ -314,3 +314,61 @@ Nền bảng Tech Tree dùng `--ui-bg-panel` (`#121821`), đường nối `2px` 
 - **Trạng thái bắt buộc mỗi công trình ở Task 5.3:** Tối thiểu đủ 4 lớp/trạng thái: `idle`, `active`, `direction_arrow`, `warning_overlay` (thêm `turret` xoay riêng cho `W1–W9` và `fill_gauge` cho `M8/D6/K2`).
 - **Quy tắc xuất file Godot 4:** Mọi PNG bật `RGBA`, không bleed viền nền giả (transparent thật), tắt mipmap & lọc `Nearest-Neighbor` trong `project.godot`.
 - **Trạng thái hiện tại:** Đã **KHÓA `DESIGN.md` v1.1** theo Checkpoint 0. Đang chờ Phòng 1 hoàn thành `data/buildings.json` (Task 1.2) để Phòng 5 chạy **`Task 5.2` (`assets/MANIFEST.json` + `assets/AUDIO_SPEC.md`)**.
+
+---
+
+## 9. Chuẩn Đồ Họa Đa Lớp, HDR Bloom & Giao Diện Tinh Gọn (v1.2)
+
+> **Mục tiêu v1.2:** Loại bỏ hoàn toàn sprite hình học phẳng, lỗi vẽ chồng chevron băng chuyền, thiếu chiều sâu ánh sáng và tình trạng HUD nhồi nút chữ; đồng thời giữ nguyên 100% logic mô phỏng & tương thích ngược với `assets/MANIFEST.json`.
+
+### 9.1. Kiến trúc Sprite 3 Lớp (Base / Animated Top / Emissive HDR)
+
+Thay cho 1 tệp ảnh phẳng duy nhất, mọi công trình và đơn vị cốt lõi được tách thành 3 lớp sprite chuẩn `RGBA8` (`Nearest-Neighbor`, `32×32 px/ô`):
+
+| Lớp Sprite | Quy ước đặt tên | Nội dung & Chuẩn Pixel Art bắt buộc | Cách `renderer.gd` hiển thị |
+|---|---|---|---|
+| **Lớp 1: Base Hull** | `<id>_idle.png` | Thân công trình có **4 mức sáng–tối theo hướng sáng `315°`**: **Highlight (`+22%`)** mép trên-trái, **Midtone**, **Shadow (`-22%`)** mép dưới-phải, **Deep Recess (`-45%`)**; viền tối **`1px #0E131A`**; vát góc chamfer, đinh tán, rãnh tản nhiệt, dithering kim loại nhẹ. Bắt buộc đạt **`>= 6` sắc độ opaque** và **không có mảng phẳng đơn sắc `> 35%` diện tích**. | Vẽ cố định tại `Z=30` (Lớp 1); sau khi vẽ `<id>_idle.png` **KHÔNG `return` sớm** để luôn vẽ tiếp lớp `_top` và `_emissive`. |
+| **Lớp 2: Animated Top / Turret** | `<id>_top.png` *(riêng pháo `W1, W3–W9` dùng `<id>_turret.png`)* | Bộ phận chuyển động tách rời hoàn toàn trên nền trong suốt: **đầu khoan (`K1–K9`)**, **cánh tuabin (`D1`, `D6`)**, **nắp lõi xoay (`C1`, `D8`)**, và **nòng pháo xoay `360°` (`W1, W3–W9`)**. | Xoay/giật lùi (`2–3px` cho nòng pháo) mượt theo trạng thái `active` và tốc độ sản xuất thực. |
+| **Lớp 3: HDR Glow Mask** | `<id>_emissive.png` | Nền **trong suốt `100%`**, chỉ vẽ vùng phát sáng (lõi `C1`, vỉ lửa lò `M1/M3`, vòng điện `D2/D8`, tia laser `W7`, mắt/động cơ `PlayerDrone` & Boss). | Thu thập vẽ trên pass **`EmissiveZ45`** với `CanvasItemMaterial.BLEND_MODE_ADD` và **`modulate = Color(1.45, 1.45, 1.45, 1.0)`** để kích hoạt HDR Glow có kiểm soát. |
+
+- **Luật riêng cho Băng chuyền (`V1`, `V3`, `V12`):** **BẮT BUỘC xóa sạch chevron tĩnh khỏi `<id>_idle.png`**. Ảnh `_idle.png` chỉ vẽ 2 gờ đường ray kim loại có đinh tán + lòng rãnh băng tối sâu; toàn bộ mũi tên/vạch chuyển động được vẽ bằng 1 lớp code/shader động duy nhất bên trong rãnh tối (triệt tiêu lỗi vẽ đè nhòe bẩn).
+
+### 9.2. Bảng 6 Phom Dáng Công Trình (Silhouette-First)
+
+Cấm vẽ công trình thành "hình vuông + chấm tròn". Mọi tài sản phải bám 1 trong 6 phom dáng đặc trưng sau:
+
+| STT | Phom dáng (Silhouette) | Nhóm áp dụng | Đặc điểm hình khối & Đọc nhanh từ trên xuống |
+|---:|---|---|---|
+| 1 | **Pháo đài bát giác vát sâu** | `C1` (`5×5`), `W1–W9` (`1×1..3×3`) | 8 cạnh giáp tầng vát mép `45°`, hốc tròn chìm đặt lõi/ụ xoay ở tâm, 4 trụ gia cố góc rõ ràng. |
+| 2 | **Khung giàn hở 4 chân** | `K1–K9` (`2×2..3×3`) | Khung thép 4 chân neo góc có **khoảng hở trong suốt ở tâm/cạnh để nhìn xuyên thấy mỏ khoáng bên dưới**, cụm đầu khoan/pít-tông `_top` xoay tại trục giữa. |
+| 3 | **Bồn trụ / Tháp tròn có cầu ống** | `M8` (`3×3` 3 cột), `V10`, `D1`, `D7` | Thân trụ tròn chuyển sáng theo chiều ngang (cylindrical shading), có đai thép ngang, cầu ống nối và kính đo mức chất lỏng. |
+| 4 | **Xưởng hộp vát góc lộ họng lửa/bể** | `M1–M16` (`2×2..3×3`) | Thân hộp công nghiệp vát góc, rãnh quạt tản nhiệt bên hông, họng lửa rực (`M1/M3`) hoặc bể hóa chất/kính phản ứng (`M5/M9`) lộ thiên ở mặt trên. |
+| 5 | **Tường vát 3D liền mạch & Băng chuyền rãnh sâu** | `T1a–T11`, `V1–V14` | Tường vát cạnh 3D tự nối viền khi đặt cạnh nhau (`96%` ô); băng chuyền & ống có rãnh sâu, khớp nối đầu cuối dứt khoát. |
+| 6 | **Đơn vị cơ khí có cánh / xích / bóng đổ** | **17 units** (`player_drone`, `R1–R6`, Địch, Boss) | Phân tách rõ thân giáp, cánh quạt/xích xe/động cơ đẩy `_emissive` và bóng đổ tách lớp dưới thân (`6–10px` với đơn vị bay). |
+
+### 9.3. Thông số HDR Bloom An Toàn Cho UI (`project.godot` + `WorldEnvironment`)
+
+Để lõi năng lượng, lửa lò và tia laser phát sáng rực rỡ mà **tuyệt đối không làm nhòe chữ hoặc icon giao diện**, cấu hình bắt buộc:
+
+| Tham số | Nơi cấu hình | Giá trị chuẩn | Tác dụng |
+|---|---|---|---|
+| `rendering/viewport/hdr_2d` | `project.godot` | **`true`** | Bật buffer HDR cho viewport 2D trước bước hậu kỳ. |
+| `background_mode` | `WorldEnvironment` (`main.gd`) | **`BG_CANVAS`** | Giữ nền canvas 2D trực giao không bị skybox che. |
+| `glow_enabled` | `WorldEnvironment` (`main.gd`) | **`true`** | Bật hậu kỳ Bloom (có nút tắt nhanh trong `SettingsModal`). |
+| `glow_hdr_threshold` | `WorldEnvironment` (`main.gd`) | **`1.15`** | **Khóa an toàn:** Mọi chữ, icon và panel UI ở dải **LDR (`<= 1.0`)** không bao giờ bị Bloom làm nhòe. |
+| `glow_intensity` | `WorldEnvironment` (`main.gd`) | **`0.45`** | Quầng sáng vừa đủ sắc nét quanh lõi/tia năng lượng. |
+| `glow_bloom` | `WorldEnvironment` (`main.gd`) | **`0.15`** | Độ lan quầng sáng mềm, tránh lóa bản đồ khi đặt nhiều máy. |
+| `glow_blend_mode` | `WorldEnvironment` (`main.gd`) | **`GLOW_BLEND_MODE_ADDITIVE`** | Cộng sáng sạch trên vùng `_emissive` (`Color(1.45, 1.45, 1.45, 1.0)`). |
+
+### 9.4. Ma trận HUD Tinh Gọn & Font Tiếng Việt (`assets/fonts/`)
+
+- **Gói Font SIL OFL 1.1 đóng gói sẵn (`assets/fonts/`):** `BeVietnamPro-Regular.ttf`, `BeVietnamPro-SemiBold.ttf`, `BeVietnamPro-Bold.ttf` (toàn bộ nhãn & tiêu đề tiếng Việt) và `JetBrainsMono-Medium.ttf` (`tabular-nums` chống rung cho số lượng tài nguyên, công suất `kW`, đếm ngược sóng). Kèm giấy phép tại `assets/fonts/OFL_LICENSE.txt`.
+- **Cắt giảm cụm phải `hud.gd` từ 9 nút chữ → 5 nút icon vuông `32×32 px` gọn:**
+
+| Vị trí | Nút trên Thanh HUD | Phím tắt | Vai trò & Quy tắc |
+|---:|---|---|---|
+| 1 | **`[Ngầm Tab]`** | `Tab` | Bật/tắt chế độ X-Ray soi ống Lớp 0. |
+| 2 | **`[Map M]`** | `M` | Mở/đóng bản đồ lớn toàn khu vực. |
+| 3 | **`[Dừng Space]`** | `Space` | Bật/tắt Tạm dừng Chiến thuật. |
+| 4 | **`[CN T]`** | `T` | Mở Cây Công nghệ (**giữ duy nhất 1 nút tại HUD — BẮT BUỘC xóa nút `CN [T]` bị trùng trên `build_bar.gd`**). |
+| 5 | **`[⚙]`** | — | Mở popover Menu Hệ thống gọn gồm: **`Lưu`**, **`Cài đặt`** *(gồm bật/tắt Glow & Rung màn hình)*, **`Âm`**, **`Cam [V]`**, **`Menu [Esc]`**. |

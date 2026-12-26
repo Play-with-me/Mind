@@ -104,3 +104,20 @@
 ## Yêu cầu lên PM / Nhật ký bàn giao
 - **Task 5.1 v1.1 (Hoàn thành — Đã khóa theo Checkpoint 0):** Đã nâng cấp `DESIGN.md` lên **v1.1** khớp 100% `contracts/ENGINE_SPEC.md` và `contracts/SIM_API.md` (Godot 4.8 + Pixel Art chia tỉ lệ linh hoạt `32×32 px/ô`, `Nearest-Neighbor`, Fog of War 3 trạng thái, `PlayerDrone` không vũ khí, 7 cặp biến thể đôi 81 khối, 6 warning flags, UI RTS & Tech Tree).
 - **Task 5.3 (Hoàn thành — Đủ M1→M3):** Đã sản xuất toàn bộ **394 PNG** (`13` tiles, `108` resource icons `12×12` & `24×24`, `256` building sprites cho đủ 81 `building_id`, `17` unit/enemy sprites) và **58 WAV** (`53 SFX + 5 BGM`, 16-bit PCM, 0 clipping), kiểm chứng khớp 100% với `assets/MANIFEST.json`. Sẵn sàng cho Phòng 4 nạp vào Renderer & AudioManager.
+
+---
+
+## Visual Overhaul (`feat/visual-overhaul`) — Wave 0 (`V-01`, `V-02`)
+
+### Task V-01: Cập nhật `DESIGN.md` lên v1.2
+- [x] Giữ nguyên toàn bộ Mục 1..8, nâng tiêu đề phiên bản lên **v1.2**.
+- [x] Bổ sung **Mục 9: Chuẩn Đồ Họa Đa Lớp, HDR Bloom & Giao Diện Tinh Gọn (v1.2)** (9.1 Kiến trúc Sprite 3 Lớp `_idle`/`_top`/`_emissive` & xóa chevron tĩnh trên `V1/V3/V12`; 9.2 Bảng 6 Phom Dáng Công Trình; 9.3 Thông số HDR Bloom `hdr_2d = true`, `glow_hdr_threshold = 1.15`, an toàn UI LDR; 9.4 Ma trận HUD tinh gọn 5 nút icon + popover `[⚙]`, xóa nút `CN [T]` trùng trên `build_bar.gd`).
+
+### Task V-02: Đóng gói Font Tiếng Việt Miễn Phí (SIL OFL 1.1) vào `assets/fonts/`
+- [x] Tải đầy đủ 4 font `.ttf` chính thức từ GitHub (`google/fonts` `ofl/bevietnampro` & `JetBrains/JetBrainsMono`):
+  - `assets/fonts/BeVietnamPro-Regular.ttf` (`132,948` bytes, header `00 01 00 00`)
+  - `assets/fonts/BeVietnamPro-SemiBold.ttf` (`136,736` bytes, header `00 01 00 00`)
+  - `assets/fonts/BeVietnamPro-Bold.ttf` (`140,300` bytes, header `00 01 00 00`)
+  - `assets/fonts/JetBrainsMono-Medium.ttf` (`270,316` bytes, header `00 01 00 00`)
+- [x] Tạo `assets/fonts/OFL_LICENSE.txt` ghi đầy đủ tác giả, nguồn gốc và toàn văn giấy phép SIL OFL 1.1; kiểm tra đủ bảng glyph tiếng Việt (`Ă Â Đ Ê Ô Ơ Ư` + thanh điệu).
+- [x] Cập nhật `assets/MANIFEST.json` lên `schema_version = "1.2.0"` (`source_of_truth` trỏ `DESIGN.md v1.2`), bổ sung mục `fonts` và giữ nguyên toàn bộ `biomes`, `resources`, `buildings`, `units`, `audio`.

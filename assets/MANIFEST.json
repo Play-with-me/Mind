@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.1.0",
-  "source_of_truth": "DESIGN.md v1.1 + data/biomes.json + data/resources.json + data/buildings.json",
+  "schema_version": "1.2.0",
+  "source_of_truth": "DESIGN.md v1.2 + data/biomes.json + data/resources.json + data/buildings.json",
   "base_tile_px": 32,
   "texture_filter": "nearest",
   "summary": {
@@ -9,7 +9,8 @@
     "building_count": 81,
     "unit_count": 17,
     "sfx_count": 53,
-    "bgm_count": 5
+    "bgm_count": 5,
+    "font_count": 4
   },
   "biomes": [
     {
@@ -4251,6 +4252,57 @@
         "bus": "Ambience",
         "loop": true,
         "bpm": 136
+      }
+    ]
+  },
+  "fonts": {
+    "license_file": "assets/fonts/OFL_LICENSE.txt",
+    "license": "SIL Open Font License 1.1",
+    "vietnamese_support": true,
+    "items": [
+      {
+        "id": "be_vietnam_pro_regular",
+        "family": "Be Vietnam Pro",
+        "weight": "Regular",
+        "role": "ui_body",
+        "path": "assets/fonts/BeVietnamPro-Regular.ttf",
+        "license": "SIL OFL 1.1",
+        "authors": "The Be Vietnam Pro Project Authors (Lam Bao, Vietanh Nguyen, Gabriel Lam)",
+        "source_url": "https://github.com/google/fonts/tree/main/ofl/bevietnampro",
+        "size_bytes": 132948
+      },
+      {
+        "id": "be_vietnam_pro_semibold",
+        "family": "Be Vietnam Pro",
+        "weight": "SemiBold",
+        "role": "ui_heading",
+        "path": "assets/fonts/BeVietnamPro-SemiBold.ttf",
+        "license": "SIL OFL 1.1",
+        "authors": "The Be Vietnam Pro Project Authors (Lam Bao, Vietanh Nguyen, Gabriel Lam)",
+        "source_url": "https://github.com/google/fonts/tree/main/ofl/bevietnampro",
+        "size_bytes": 136736
+      },
+      {
+        "id": "be_vietnam_pro_bold",
+        "family": "Be Vietnam Pro",
+        "weight": "Bold",
+        "role": "ui_title",
+        "path": "assets/fonts/BeVietnamPro-Bold.ttf",
+        "license": "SIL OFL 1.1",
+        "authors": "The Be Vietnam Pro Project Authors (Lam Bao, Vietanh Nguyen, Gabriel Lam)",
+        "source_url": "https://github.com/google/fonts/tree/main/ofl/bevietnampro",
+        "size_bytes": 140300
+      },
+      {
+        "id": "jetbrains_mono_medium",
+        "family": "JetBrains Mono",
+        "weight": "Medium",
+        "role": "ui_numeric_tabular",
+        "path": "assets/fonts/JetBrainsMono-Medium.ttf",
+        "license": "SIL OFL 1.1",
+        "authors": "JetBrains & Philipp Nurullin",
+        "source_url": "https://github.com/JetBrains/JetBrainsMono",
+        "size_bytes": 270316
       }
     ]
   }
