@@ -584,13 +584,14 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 			else:
 				seg_dir = SimPorts.vec_to_dir(tile - path_tiles[i - 1])
 
-		# If starting drag from an existing or queued perpendicular transport of the same type,
-		# rotate that corner tile into the new drag direction instead of trying to place a V4 Junction.
-		var is_start_corner: bool = (i == 0 and path_tiles.size() > 1)
+		# If starting click or drag on an existing or queued transport of the same type
+		# with a different direction (90° turn or 180° reverse), rotate it in-place
+		# instead of trying to place a V4 Junction or failing TILE_OCCUPIED.
+		var is_start_corner: bool = (i == 0 and (active_building_id in GROUND_TRANSPORTS or active_building_id in FLUID_TRANSPORTS))
 		var corner_eid: int = -1
 		var corner_pid: int = -1
 
-		# Check for existing or queued perpendicular transport on the same target layer -> Auto-Corner (at i==0) or Guarded Auto-V4
+		# Check for existing or queued transport on the same target layer -> Auto-Corner (at i==0) or Guarded Auto-V4
 		var perp_found: bool = false
 		var replace_eid: int = -1
 		var replace_pid: int = -1
@@ -600,22 +601,20 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 				var ent: Dictionary = world.get_entity(existing_eid)
 				var e_bid: String = str(ent.get("building_id", ""))
 				var e_dir: int = posmod(int(ent.get("dir", 0)), 4)
-				if e_bid in matching_transports and (e_dir % 2) != (seg_dir % 2):
-					if is_start_corner and e_bid == active_building_id:
-						corner_eid = existing_eid
-					else:
-						perp_found = true
-						replace_eid = existing_eid
+				if is_start_corner and e_bid == active_building_id and e_dir != seg_dir:
+					corner_eid = existing_eid
+				elif e_bid in matching_transports and (e_dir % 2) != (seg_dir % 2):
+					perp_found = true
+					replace_eid = existing_eid
 			elif pending_by_tile.has(tile):
 				var p_plan: Dictionary = pending_by_tile[tile] as Dictionary
 				var p_bid: String = str(p_plan.get("building_id", ""))
 				var p_dir: int = posmod(int(p_plan.get("dir", 0)), 4)
-				if p_bid in matching_transports and (p_dir % 2) != (seg_dir % 2):
-					if is_start_corner and p_bid == active_building_id:
-						corner_pid = int(p_plan.get("plan_id", -1))
-					else:
-						perp_found = true
-						replace_pid = int(p_plan.get("plan_id", -1))
+				if is_start_corner and p_bid == active_building_id and p_dir != seg_dir:
+					corner_pid = int(p_plan.get("plan_id", -1))
+				elif p_bid in matching_transports and (p_dir % 2) != (seg_dir % 2):
+					perp_found = true
+					replace_pid = int(p_plan.get("plan_id", -1))
 
 		if corner_eid != -1 or corner_pid > 0:
 			plans.append({
@@ -729,6 +728,10 @@ func _commit_drag_build_path() -> void:
 				last_valid_dir = seg_dir
 			elif rot_eid != -1 and world.entities.has(rot_eid):
 				(world.entities[rot_eid] as Dictionary)["dir"] = seg_dir
+				if world.belts != null and world.belts.slots.has(rot_eid):
+					(world.belts.slots[rot_eid] as Dictionary)["dir"] = seg_dir
+				if world.fluids != null and world.fluids.pipes.has(rot_eid):
+					(world.fluids.pipes[rot_eid] as Dictionary)["flow_dir"] = seg_dir
 				placed_any = true
 				last_valid_dir = seg_dir
 			continue

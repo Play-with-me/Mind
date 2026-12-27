@@ -1,32 +1,32 @@
 class_name MinimapPanel
 extends Control
 
-# Live Tactical Pixel Minimap & Expanded Map Modal (DESIGN.md v1.1 §3, §6.2)
-# Renders Nearest-Neighbor ImageTexture from SimWorld grid, Fog of War,
-# buildings, visible enemies, PlayerDrone, and GameCamera viewport rectangle.
+# Live Tactical Pixel Minimap & Expanded Map Modal (UI v5.1)
+# Collapsed: single 1px stone border #3A414A, crisp flat 22x22 expand button, faint FoW grid.
+# Expanded: modal brass frame, clean legend without stray gray swatch.
 
 signal pan_requested(world_pos: Vector2)
 signal expand_toggled(expanded: bool)
 
 const REFRESH_INTERVAL_S: float = 0.20
 
-const COL_FOG_UNEXPLORED := Color("#070A0F")
-const COL_FOG_EXPLORED_TINT := Color("#0B1018")
-const COL_WATER := Color("#2C5970")
-const COL_LAVA := Color("#D94E1F")
-const COL_CORE := Color("#FFE047")
-const COL_BUILDING := Color("#2ED573")
-const COL_ENEMY := Color("#FF5252")
-const COL_DRONE := Color("#56CCF2")
-const COL_ALLY_UNIT := Color("#A6DCFF")
+const COL_FOG_UNEXPLORED := Color("#121519")
+const COL_FOG_EXPLORED_TINT := Color("#1B1E23")
+const COL_WATER := Color("#223C4D")
+const COL_LAVA := Color("#B8502E")
+const COL_CORE := Color("#E6C468")
+const COL_BUILDING := Color("#6B9E68")
+const COL_ENEMY := Color("#C95B4E")
+const COL_DRONE := Color("#C69B53")
+const COL_ALLY_UNIT := Color("#8ED0EE")
 
 const BIOME_COLORS: Dictionary = {
-	"plains_forest": Color("#4A5943"),
-	"rocky_hills": Color("#4C515A"),
-	"desert_salt_flats": Color("#7D6B52"),
-	"swamp_wetlands": Color("#374B45"),
-	"volcanic_belt": Color("#2E2A2D"),
-	"polar_tundra": Color("#6C7E8C"),
+	"plains_forest": Color("#4A583E"),
+	"rocky_hills": Color("#52575D"),
+	"desert_salt_flats": Color("#8A6D53"),
+	"swamp_wetlands": Color("#3C4D42"),
+	"volcanic_belt": Color("#362B29"),
+	"polar_tundra": Color("#788085"),
 }
 
 var world: SimWorld = null
@@ -42,8 +42,10 @@ var _backdrop: ColorRect = null
 var _center_wrap: CenterContainer = null
 var _card: PanelContainer = null
 var _accent_strip: ColorRect = null
+var _hdr_row: HBoxContainer = null
 var _title_lbl: Label = null
 var _toggle_btn: Button = null
+var _floating_expand_btn: Button = null
 var _canvas: _MinimapCanvas = null
 var _legend_row: HBoxContainer = null
 
@@ -174,58 +176,73 @@ func _ensure_built() -> void:
 
 	_card = PanelContainer.new()
 	_card.name = "MinimapCard"
-	_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
+	_card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 3, 3))
 	_center_wrap.add_child(_card)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 5)
+	vb.add_theme_constant_override("separation", 4)
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_card.add_child(vb)
 
 	_accent_strip = ColorRect.new()
-	_accent_strip.color = UITheme.COL_BORDER
+	_accent_strip.color = UITheme.COL_FOCUS
 	_accent_strip.custom_minimum_size = Vector2(0, 2)
 	_accent_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_accent_strip.visible = false
 	vb.add_child(_accent_strip)
 
-	# Header
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 4)
-	vb.add_child(hdr)
+	# Header (visible only in Expanded modal mode)
+	_hdr_row = HBoxContainer.new()
+	_hdr_row.add_theme_constant_override("separation", 4)
+	_hdr_row.visible = false
+	vb.add_child(_hdr_row)
 
 	_title_lbl = Label.new()
-	_title_lbl.text = "BẢN ĐỒ [M]"
+	_title_lbl.text = "BẢN ĐỒ CHIẾN THUẬT [M]"
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_lbl.add_theme_font_size_override("font_size", 11)
-	_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+	_title_lbl.add_theme_font_size_override("font_size", 14)
+	_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	UITheme.apply_mono_font(_title_lbl)
-	hdr.add_child(_title_lbl)
+	_hdr_row.add_child(_title_lbl)
 
 	_toggle_btn = Button.new()
-	_toggle_btn.text = "⤢"
-	_toggle_btn.tooltip_text = "Mở rộng / Thu gọn Bản đồ [M]"
+	_toggle_btn.text = "✕"
+	_toggle_btn.tooltip_text = "Thu gọn Bản đồ [M]"
 	_toggle_btn.custom_minimum_size = Vector2(24, 22)
 	UITheme.style_button(_toggle_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
+	_toggle_btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 0, 0))
+	_toggle_btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 0, 0))
 	_toggle_btn.pressed.connect(func() -> void: toggle_expanded())
-	hdr.add_child(_toggle_btn)
+	_hdr_row.add_child(_toggle_btn)
 
-	# Map Canvas
-	var canvas_frame := PanelContainer.new()
-	canvas_frame.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 1, 1))
-	canvas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	canvas_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(canvas_frame)
-
+	# Map Canvas directly inside vb (single border on _card — no nested double border!)
 	_canvas = _MinimapCanvas.new()
 	_canvas.name = "MapCanvas"
 	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas.pan_callback = Callable(self, "_on_canvas_pan")
-	canvas_frame.add_child(_canvas)
+	vb.add_child(_canvas)
 
-	# Legend footer (shown in Expanded modal)
+	_floating_expand_btn = Button.new()
+	_floating_expand_btn.name = "FloatingExpandBtn"
+	_floating_expand_btn.text = "⤢"
+	_floating_expand_btn.tooltip_text = "Mở rộng Bản đồ [M]"
+	_floating_expand_btn.custom_minimum_size = Vector2(22, 22)
+	_floating_expand_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_floating_expand_btn.offset_left = -24.0
+	_floating_expand_btn.offset_right = -2.0
+	_floating_expand_btn.offset_top = 2.0
+	_floating_expand_btn.offset_bottom = 24.0
+	UITheme.style_button(_floating_expand_btn, Color(UITheme.COL_BG_PANEL, 0.88), UITheme.COL_BORDER, 11)
+	_floating_expand_btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color(UITheme.COL_BG_PANEL, 0.88), UITheme.COL_BORDER, 1, 0, 0))
+	_floating_expand_btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 0, 0))
+	_floating_expand_btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 0, 0))
+	_floating_expand_btn.pressed.connect(func() -> void: toggle_expanded())
+	_canvas.add_child(_floating_expand_btn)
+
+	# Legend footer (shown in Expanded modal — plain hint without gray square)
 	_legend_row = HBoxContainer.new()
 	_legend_row.add_theme_constant_override("separation", 12)
 	_legend_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -236,7 +253,12 @@ func _ensure_built() -> void:
 	_add_legend_chip(_legend_row, COL_BUILDING, "Công trình")
 	_add_legend_chip(_legend_row, COL_DRONE, "Drone")
 	_add_legend_chip(_legend_row, COL_ENEMY, "Địch")
-	_add_legend_chip(_legend_row, UITheme.COL_TEXT_MUTED, "Click/Kéo để di chuyển Camera")
+
+	var hint_lbl := Label.new()
+	hint_lbl.text = "· Click/Kéo để di chuyển Camera"
+	hint_lbl.add_theme_font_size_override("font_size", 11)
+	hint_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
+	_legend_row.add_child(hint_lbl)
 
 
 func _add_legend_chip(parent: HBoxContainer, col: Color, text_val: String) -> void:
@@ -270,13 +292,16 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		offset_bottom = 0.0
 		_backdrop.visible = true
 		_legend_row.visible = true
+		_hdr_row.visible = true
+		_accent_strip.visible = true
+		_floating_expand_btn.visible = false
 		_title_lbl.text = "BẢN ĐỒ CHIẾN THUẬT [M]"
 		_title_lbl.add_theme_font_size_override("font_size", 14)
-		_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+		_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 		_toggle_btn.text = "✕"
-		if _accent_strip != null:
-			_accent_strip.color = UITheme.COL_FOCUS
+		_accent_strip.color = UITheme.COL_FOCUS
 		_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 10, 8))
+		UITheme.attach_cyber_brackets(_card, UITheme.COL_FOCUS, 6.0, 1.0, 2.0)
 
 		var sq: float = clampf(minf(620.0, minf(vp.y - 120.0, vp.x - 80.0)), 200.0, 620.0)
 		if sq + 66.0 > vp.y - 16.0:
@@ -286,17 +311,15 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 	else:
 		_backdrop.visible = false
 		_legend_row.visible = false
-		_title_lbl.text = "BẢN ĐỒ [M]"
-		_title_lbl.add_theme_font_size_override("font_size", 11)
-		_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
-		_toggle_btn.text = "⤢"
-		if _accent_strip != null:
-			_accent_strip.color = UITheme.COL_BORDER
-		_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
+		_hdr_row.visible = false
+		_accent_strip.visible = false
+		_floating_expand_btn.visible = true
+		_card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 3, 3))
+		UITheme.attach_cyber_brackets(_card, UITheme.COL_BORDER, 0.0, 0.0, 0.0)
 
-		var max_h: float = maxf(120.0, vp.y - _top_inset - 136.0)
-		var corner_w: float = minf(172.0, maxf(120.0, vp.x - _right_inset - 16.0))
-		var corner_h: float = minf(196.0, max_h)
+		var sq_c: float = 144.0
+		var corner_w: float = sq_c + 6.0
+		var corner_h: float = sq_c + 6.0
 
 		anchor_left = 1.0
 		anchor_right = 1.0
@@ -308,7 +331,7 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		offset_bottom = _top_inset + corner_h
 
 		_card.custom_minimum_size = Vector2(corner_w, corner_h)
-		_canvas.custom_minimum_size = Vector2(maxf(64.0, corner_w - 18.0), maxf(64.0, corner_h - 42.0))
+		_canvas.custom_minimum_size = Vector2(sq_c, sq_c)
 
 
 func _on_backdrop_gui_input(event: InputEvent) -> void:
@@ -360,7 +383,7 @@ func _rebuild_map_image() -> void:
 				col = COL_LAVA
 			else:
 				var bid: String = world.grid.get_biome_id(t)
-				col = BIOME_COLORS.get(bid, Color("#4A5943")) as Color
+				col = BIOME_COLORS.get(bid, Color("#4A583E")) as Color
 				var dep: String = world.grid.get_deposit(t)
 				if not dep.is_empty():
 					col = col.lightened(0.14)
@@ -471,6 +494,18 @@ class _MinimapCanvas extends Control:
 		if map_tex != null:
 			draw_texture_rect(map_tex, Rect2(Vector2.ZERO, size), false)
 
+		# Subtle cartographic grid over map (helps read UNEXPLORED FoW region)
+		var step: float = maxf(24.0, minf(size.x, size.y) * 0.25)
+		var g_col := Color(UITheme.COL_BORDER_TECH, 0.20)
+		var gx: float = step
+		while gx < size.x:
+			draw_line(Vector2(gx, 0.0), Vector2(gx, size.y), g_col, 1.0)
+			gx += step
+		var gy: float = step
+		while gy < size.y:
+			draw_line(Vector2(0.0, gy), Vector2(size.x, gy), g_col, 1.0)
+			gy += step
+
 		if world == null or world.grid == null or size.x <= 1.0 or size.y <= 1.0:
 			return
 
@@ -483,7 +518,7 @@ class _MinimapCanvas extends Control:
 		if world.drone != null and world.drone.alive:
 			var d_norm: Vector2 = world.drone.position / map_px
 			var d_pt := Vector2(clampf(d_norm.x, 0.0, 1.0) * size.x, clampf(d_norm.y, 0.0, 1.0) * size.y)
-			draw_rect(Rect2(d_pt - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), UITheme.COL_FOCUS, true)
+			draw_rect(Rect2(d_pt - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), UITheme.COL_FOCUS_LIGHT, true)
 
 		# Wave radar ping indicator on edge if active or radar online
 		if world.combat_system != null and world.combat_system.has_method("get_combat_snapshot"):
@@ -498,7 +533,7 @@ class _MinimapCanvas extends Control:
 					var ping_pt: Vector2 = size * 0.5 + dv * (minf(size.x, size.y) * 0.45)
 					draw_circle(ping_pt, 3.5, UITheme.COL_ERR_ICON)
 
-		# Camera viewport rectangle (#56CCF2 1px)
+		# Camera viewport rectangle (burnished brass 1px)
 		if camera != null and is_instance_valid(camera):
 			var vrect: Rect2 = camera.get_visible_world_rect(0.0)
 			var rx: float = clampf(vrect.position.x / map_px.x, 0.0, 1.0) * size.x
@@ -508,15 +543,3 @@ class _MinimapCanvas extends Control:
 			var clamped_rect := Rect2(rx, ry, rw, rh).intersection(Rect2(Vector2.ZERO, size))
 			if clamped_rect.size.x > 1.0 and clamped_rect.size.y > 1.0:
 				draw_rect(clamped_rect, UITheme.COL_FOCUS, false, 1.0)
-
-		# Industrial tactical corner ticks inside minimap frame
-		var tk: float = 7.0
-		var tk_col := Color(UITheme.COL_FOCUS, 0.65)
-		draw_line(Vector2(1.0, 1.0), Vector2(tk, 1.0), tk_col, 1.5)
-		draw_line(Vector2(1.0, 1.0), Vector2(1.0, tk), tk_col, 1.5)
-		draw_line(Vector2(size.x - 1.0, 1.0), Vector2(size.x - tk, 1.0), tk_col, 1.5)
-		draw_line(Vector2(size.x - 1.0, 1.0), Vector2(size.x - 1.0, tk), tk_col, 1.5)
-		draw_line(Vector2(1.0, size.y - 1.0), Vector2(tk, size.y - 1.0), tk_col, 1.5)
-		draw_line(Vector2(1.0, size.y - 1.0), Vector2(1.0, size.y - tk), tk_col, 1.5)
-		draw_line(Vector2(size.x - 1.0, size.y - 1.0), Vector2(size.x - tk, size.y - 1.0), tk_col, 1.5)
-		draw_line(Vector2(size.x - 1.0, size.y - 1.0), Vector2(size.x - 1.0, size.y - tk), tk_col, 1.5)

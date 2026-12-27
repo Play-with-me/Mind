@@ -16,6 +16,7 @@ func _initialize() -> void:
 	await _run_phase3_full_coverage_tests()
 	await _run_gate2_regression_tests()
 	await _run_visual_overhaul_tests()
+	await _run_jx128_topology_tests()
 	print("=== Summary: %d passed, 0 failed ===" % _passed if _failed == 0 else "=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -1983,13 +1984,13 @@ func _run_visual_overhaul_tests() -> void:
 	)
 	_assert(env_ok, "V10 MainGame WorldEnvironment glow_enabled==true and glow_hdr_threshold >= 1.1 (UI Bloom safe)")
 
-	var vfx_ok: bool = main_node.vfx_manager != null and VfxManager.MAX_PARTICLES <= 180
+	var vfx_ok: bool = main_node.vfx_manager != null and VfxManager.MAX_PARTICLES <= 420
 	if main_node.vfx_manager != null:
-		for _i: int in range(220):
+		for _i: int in range(460):
 			main_node.vfx_manager.call("spawn_spark", Vector2(2048.0, 2048.0), Color("#FFE047"), 1)
 		var active_cnt: int = int(main_node.vfx_manager.get("_active_count"))
 		vfx_ok = vfx_ok and active_cnt <= VfxManager.MAX_PARTICLES
-	_assert(vfx_ok, "V10 VfxManager attached with MAX_PARTICLES <= 180 and bounded pool")
+	_assert(vfx_ok, "V10 VfxManager attached with MAX_PARTICLES <= 420 and bounded pool")
 
 	var hud_declutter_ok: bool = (
 		main_node.hud != null
@@ -2015,3 +2016,130 @@ func _run_visual_overhaul_tests() -> void:
 
 	get_root().remove_child(main_node)
 	main_node.free()
+
+
+# ---------------------------------------------------------------------------
+# Gate 0++ Ultra-HD 128x128 TopologyResolver & PA-P01 Rotation Tests (JX-05)
+# ---------------------------------------------------------------------------
+
+func _run_jx128_topology_tests() -> void:
+	print("--- JX-05 TopologyResolver & PA-P01 In-Place Rotation Tests ---")
+
+	var w: SimWorld = _make_clean_world(1401, Vector2i(64, 64), true, false)
+	var base := Vector2i(20, 20)
+	_clear_terrain_rect(w, base - Vector2i(4, 4), Vector2i(16, 16))
+
+	# 1. Belt shapes: straight, bend_l, bend_r, t_l, t_r, cross
+	var b_straight: int = _place_or_fail(w, "V1", base, SimWorld.Direction.EAST)
+	var s_straight: Dictionary = TopologyResolver.resolve_belt_shape(w, base, "V1", SimWorld.Direction.EAST)
+	_assert(str(s_straight.get("shape", "")) == "straight", "JX05 isolated V1 resolves to 'straight'")
+	w.destroy_entity(b_straight)
+
+	# bend_l: dir EAST, left neighbor is NORTH (base + (0,-1)) pushing SOUTH
+	_place_or_fail(w, "V1", base, SimWorld.Direction.EAST)
+	var feeder_n: int = _place_or_fail(w, "V1", base + Vector2i(0, -1), SimWorld.Direction.SOUTH)
+	_assert(str(TopologyResolver.resolve_belt_shape(w, base, "V1", SimWorld.Direction.EAST)["shape"]) == "bend_l", "JX05 V1 fed from left resolves to 'bend_l'")
+
+	# t_l: add back neighbor (WEST pushing EAST)
+	var feeder_w: int = _place_or_fail(w, "V1", base + Vector2i(-1, 0), SimWorld.Direction.EAST)
+	_assert(str(TopologyResolver.resolve_belt_shape(w, base, "V1", SimWorld.Direction.EAST)["shape"]) == "t_l", "JX05 V1 fed from left+back resolves to 't_l'")
+
+	# cross: add right neighbor (SOUTH pushing NORTH)
+	var feeder_s: int = _place_or_fail(w, "V1", base + Vector2i(0, 1), SimWorld.Direction.NORTH)
+	_assert(str(TopologyResolver.resolve_belt_shape(w, base, "V1", SimWorld.Direction.EAST)["shape"]) == "cross", "JX05 V1 fed from left+right resolves to 'cross'")
+
+	# t_r: remove left (NORTH) feeder -> back + right
+	w.destroy_entity(feeder_n)
+	_assert(str(TopologyResolver.resolve_belt_shape(w, base, "V1", SimWorld.Direction.EAST)["shape"]) == "t_r", "JX05 V1 fed from right+back resolves to 't_r'")
+
+	# bend_r: remove back (WEST) feeder -> right only
+	w.destroy_entity(feeder_w)
+	_assert(str(TopologyResolver.resolve_belt_shape(w, base, "V1", SimWorld.Direction.EAST)["shape"]) == "bend_r", "JX05 V1 fed from right resolves to 'bend_r'")
+	w.destroy_entity(feeder_s)
+
+	# 2. V6 bridge skip: V6 at (25,20) EAST bridging to V6 at (27,20) EAST does NOT feed (26,20)
+	var v6_mid := base + Vector2i(6, 0)
+	_place_or_fail(w, "V6", base + Vector2i(5, 0), SimWorld.Direction.EAST)
+	_place_or_fail(w, "V1", v6_mid, SimWorld.Direction.NORTH)
+	_place_or_fail(w, "V6", base + Vector2i(7, 0), SimWorld.Direction.EAST)
+	var mid_res: Dictionary = TopologyResolver.resolve_belt_shape(w, v6_mid, "V1", SimWorld.Direction.NORTH)
+	_assert(not bool(mid_res.get("has_left", true)) and str(mid_res.get("shape", "")) == "straight", "JX05 V6 bridge skips intermediate belt underneath span")
+
+	# 3. K4 dock_out == false (drill is not a solid machine receiver)
+	var k4_tile := base + Vector2i(1, 6)
+	for dy: int in range(2):
+		for dx: int in range(2):
+			w.grid.set_deposit(k4_tile + Vector2i(dx, dy), "iron_ore")
+	_place_or_fail(w, "K4", k4_tile, SimWorld.Direction.EAST)
+	var belt_into_k4 := k4_tile + Vector2i(-1, 0)
+	_place_or_fail(w, "V1", belt_into_k4, SimWorld.Direction.EAST)
+	var k4_dock_res: Dictionary = TopologyResolver.resolve_belt_shape(w, belt_into_k4, "V1", SimWorld.Direction.EAST)
+	_assert(not bool(k4_dock_res.get("dock_out", true)), "JX05 K4 drill gives dock_out=false (no false magnetic collar)")
+
+	# 4. V9 1-way valve & conflict_mask on mismatched fluid_id
+	var p_base := base + Vector2i(-2, 10)
+	var p_w: int = _place_or_fail(w, "V8b", p_base, SimWorld.Direction.EAST)
+	var p_o: int = _place_or_fail(w, "V8b", p_base + Vector2i(1, 0), SimWorld.Direction.EAST)
+	(w.get_entity(p_w) as Dictionary)["fluid_id"] = "water"
+	(w.get_entity(p_o) as Dictionary)["fluid_id"] = "crude_oil"
+	var p_conflict: Dictionary = TopologyResolver.resolve_pipe_shape(w, p_base, "V8b", SimWorld.Direction.EAST, "water")
+	_assert(int(p_conflict.get("conflict_mask", 0)) & TopologyResolver.MASK_EAST != 0, "JX05 mismatched water/crude_oil pipe sets conflict_mask EAST bit")
+
+	var v9_tile := p_base + Vector2i(4, 0)
+	_place_or_fail(w, "V9", v9_tile, SimWorld.Direction.EAST)
+	_place_or_fail(w, "V8b", v9_tile + Vector2i(0, -1), SimWorld.Direction.SOUTH)
+	var v9_res: Dictionary = TopologyResolver.resolve_pipe_shape(w, v9_tile, "V9", SimWorld.Direction.EAST, "water")
+	_assert(str(v9_res.get("shape", "")) == "straight" and not bool(v9_res.get("has_left", true)), "JX05 V9 check valve stays strictly 1-way straight")
+
+	# 5. wall_mask & gravel_mask (placed well away from C1 Core at center of 64x64 map)
+	var wm_tile := Vector2i(12, 12)
+	_clear_terrain_rect(w, wm_tile - Vector2i(2, 2), Vector2i(8, 8))
+	_place_or_fail(w, "T1b", wm_tile, SimWorld.Direction.EAST)
+	_place_or_fail(w, "T1b", wm_tile + Vector2i(0, -1), SimWorld.Direction.EAST)
+	_place_or_fail(w, "T1b", wm_tile + Vector2i(1, 0), SimWorld.Direction.EAST)
+	_assert(
+		TopologyResolver.resolve_wall_mask(w, wm_tile) == (TopologyResolver.MASK_NORTH | TopologyResolver.MASK_EAST),
+		"JX05 wall_mask detects N+E neighbors"
+	)
+
+	w.core_try_insert("gravel", 20)
+	var gm_tile := Vector2i(12, 16)
+	_clear_terrain_rect(w, gm_tile - Vector2i(2, 2), Vector2i(6, 6))
+	w.place_gravel_road(gm_tile)
+	w.place_gravel_road(gm_tile + Vector2i(-1, 0))
+	w.place_gravel_road(gm_tile + Vector2i(0, 1))
+	_assert(
+		TopologyResolver.resolve_gravel_mask(w, gm_tile) == (TopologyResolver.MASK_WEST | TopologyResolver.MASK_SOUTH),
+		"JX05 gravel_mask detects W+S neighbors"
+	)
+
+	# 6. PA-P01: InputController in-place rotation syncs belts.slots & fluids.pipes
+	var ic := InputController.new()
+	ic.world = w
+	ic.active_building_id = "V1"
+	ic.placement_dir = SimWorld.Direction.SOUTH
+	var rot_tile := base + Vector2i(-6, 0)
+	var rot_b_eid: int = _place_or_fail(w, "V1", rot_tile, SimWorld.Direction.EAST)
+	w.belts.try_insert_solid(w, rot_b_eid, "iron_ore", SimWorld.Direction.EAST)
+	ic._drag_start_tile = rot_tile
+	ic._rebuild_drag_path_preview(rot_tile)
+	ic._commit_drag_build_path()
+	_assert(
+		int((w.get_entity(rot_b_eid) as Dictionary).get("dir", -1)) == SimWorld.Direction.SOUTH
+		and int((w.belts.slots[rot_b_eid] as Dictionary).get("dir", -1)) == SimWorld.Direction.SOUTH,
+		"JX05 PA-P01 in-place V1 rotation syncs entity.dir and belts.slots.dir"
+	)
+
+	ic.active_building_id = "V8b"
+	ic.placement_dir = SimWorld.Direction.NORTH
+	var rot_p_eid: int = _place_or_fail(w, "V8b", rot_tile, SimWorld.Direction.EAST)
+	w.fluids.try_insert_fluid(w, rot_p_eid, "water", 5.0, SimWorld.Direction.EAST)
+	ic._drag_start_tile = rot_tile
+	ic._rebuild_drag_path_preview(rot_tile)
+	ic._commit_drag_build_path()
+	_assert(
+		int((w.get_entity(rot_p_eid) as Dictionary).get("dir", -1)) == SimWorld.Direction.NORTH
+		and int((w.fluids.pipes[rot_p_eid] as Dictionary).get("flow_dir", -1)) == SimWorld.Direction.NORTH,
+		"JX05 PA-P01 in-place V8b rotation syncs entity.dir and fluids.pipes.flow_dir"
+	)
+	ic.free()

@@ -15,3 +15,21 @@ qa-reports/playtest/*/cmd_*.json
 qa-reports/playtest/*/result_*.json
 qa-reports/playtest/*/status.json
 qa-reports/playtest/*/session_pid.txt
+
+# Heavy raw DCC / source caches (keep reproducible scripts & final compressed assets)
+tools/blender_forge/_cache*/
+tools/blender_forge/*.blend
+tools/blender_forge/*.blend1
+tools/audio_forge/_cache*/
+__pycache__/
+*.pyc
+assets/_raw/
+
+# Superseded intermediate Gate 0 visual dumps (keep final approved milestones & reports)
+qa-reports/screenshots/gate0_hd/
+qa-reports/screenshots/gate0_cyber/
+qa-reports/screenshots/gate0_sharp/
+qa-reports/screenshots/gate0_jx128/
+qa-reports/screenshots/ui_audit_v5/
+qa-reports/previews/gate0_*.png
+

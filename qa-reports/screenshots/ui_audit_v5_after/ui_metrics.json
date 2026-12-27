@@ -1,0 +1,8191 @@
+{
+	"01_main_menu_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildTooltip": {
+				"min_size": [
+					340.0,
+					77.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					339.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					56.0,
+					313.5,
+					440.0,
+					453.0
+				],
+				"visible": true
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "menu_title",
+				"min_size": [
+					78.0,
+					44.0
+				],
+				"rect": [
+					136.0,
+					341.5,
+					340.0,
+					44.0
+				],
+				"role": "title_MInd",
+				"text": "MInd"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "menu_subtitle",
+				"min_size": [
+					1.0,
+					15.0
+				],
+				"rect": [
+					136.0,
+					387.5,
+					340.0,
+					15.0
+				],
+				"role": "subtitle_MainMenu",
+				"text": "CHIẾN TRƯỜNG CÔNG NGHIỆP · PHÒNG THỦ 3 LỚP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#9a9486",
+				"id": "menu_footer",
+				"min_size": [
+					1.0,
+					33.0
+				],
+				"rect": [
+					76.0,
+					717.5,
+					400.0,
+					33.0
+				],
+				"role": "footer_MainMenu",
+				"text": "Phím tắt: WASD Drone · R/F Xoay · Tab Soi Ngầm · M Bản đồ · Space Tạm dừng · Q Tự bắn"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_campaign",
+				"min_size": [
+					210.0,
+					42.0
+				],
+				"rect": [
+					76.0,
+					474.5,
+					400.0,
+					42.0
+				],
+				"role": "normal",
+				"text": "Chơi Chiến Dịch (Sinh Tồn)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_sandbox",
+				"min_size": [
+					198.0,
+					38.0
+				],
+				"rect": [
+					76.0,
+					526.5,
+					400.0,
+					38.0
+				],
+				"role": "normal",
+				"text": "Chơi Sandbox (Mở Toàn Bộ)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_continue",
+				"min_size": [
+					162.0,
+					36.0
+				],
+				"rect": [
+					76.0,
+					574.5,
+					400.0,
+					36.0
+				],
+				"role": "disabled",
+				"text": "Tiếp Tục (Tải Bản Lưu)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_database",
+				"min_size": [
+					123.0,
+					34.0
+				],
+				"rect": [
+					76.0,
+					620.5,
+					196.0,
+					34.0
+				],
+				"role": "normal",
+				"text": "Cơ Sở Dữ Liệu Lõi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_settings",
+				"min_size": [
+					66.0,
+					34.0
+				],
+				"rect": [
+					280.0,
+					620.5,
+					196.0,
+					34.0
+				],
+				"role": "normal",
+				"text": "Cài Đặt"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "menu_btn_quit",
+				"min_size": [
+					56.0,
+					32.0
+				],
+				"rect": [
+					76.0,
+					664.5,
+					400.0,
+					32.0
+				],
+				"role": "normal",
+				"text": "Thoát"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	},
+	"01b_main_menu_720p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildTooltip": {
+				"min_size": [
+					340.0,
+					77.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					284.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					339.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					253.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					448.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					41.0,
+					133.5,
+					440.0,
+					453.0
+				],
+				"visible": true
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "menu_title",
+				"min_size": [
+					68.0,
+					39.0
+				],
+				"rect": [
+					121.0,
+					161.5,
+					340.0,
+					39.0
+				],
+				"role": "title_MInd",
+				"text": "MInd"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "menu_subtitle",
+				"min_size": [
+					1.0,
+					15.0
+				],
+				"rect": [
+					121.0,
+					202.5,
+					340.0,
+					15.0
+				],
+				"role": "subtitle_MainMenu",
+				"text": "CHIẾN TRƯỜNG CÔNG NGHIỆP · PHÒNG THỦ 3 LỚP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#9a9486",
+				"id": "menu_footer",
+				"min_size": [
+					1.0,
+					33.0
+				],
+				"rect": [
+					61.0,
+					532.5,
+					400.0,
+					33.0
+				],
+				"role": "footer_MainMenu",
+				"text": "Phím tắt: WASD Drone · R/F Xoay · Tab Soi Ngầm · M Bản đồ · Space Tạm dừng · Q Tự bắn"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_campaign",
+				"min_size": [
+					210.0,
+					42.0
+				],
+				"rect": [
+					61.0,
+					289.5,
+					400.0,
+					42.0
+				],
+				"role": "normal",
+				"text": "Chơi Chiến Dịch (Sinh Tồn)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_sandbox",
+				"min_size": [
+					198.0,
+					38.0
+				],
+				"rect": [
+					61.0,
+					341.5,
+					400.0,
+					38.0
+				],
+				"role": "normal",
+				"text": "Chơi Sandbox (Mở Toàn Bộ)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_continue",
+				"min_size": [
+					162.0,
+					36.0
+				],
+				"rect": [
+					61.0,
+					389.5,
+					400.0,
+					36.0
+				],
+				"role": "disabled",
+				"text": "Tiếp Tục (Tải Bản Lưu)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_database",
+				"min_size": [
+					123.0,
+					34.0
+				],
+				"rect": [
+					61.0,
+					435.5,
+					196.0,
+					34.0
+				],
+				"role": "normal",
+				"text": "Cơ Sở Dữ Liệu Lõi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "menu_btn_settings",
+				"min_size": [
+					66.0,
+					34.0
+				],
+				"rect": [
+					265.0,
+					435.5,
+					196.0,
+					34.0
+				],
+				"role": "normal",
+				"text": "Cài Đặt"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "menu_btn_quit",
+				"min_size": [
+					56.0,
+					32.0
+				],
+				"rect": [
+					61.0,
+					479.5,
+					400.0,
+					32.0
+				],
+				"role": "normal",
+				"text": "Thoát"
+			}
+		],
+		"viewport": [
+			1280.0,
+			720.0
+		]
+	},
+	"02_gameplay_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					600.0,
+					978.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					606.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					810.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					810.0,
+					857.0,
+					360.0,
+					113.0
+				],
+				"visible": true
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					874.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					475.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					722.5,
+					4.0,
+					475.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					347.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1724.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					139.0,
+					16.0
+				],
+				"rect": [
+					729.5,
+					13.0,
+					139.0,
+					16.0
+				],
+				"role": "power",
+				"text": "Điện: 23/160 kW (14%)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					879.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					938.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:29"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					1057.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1729.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1844.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					606.0,
+					981.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					655.0,
+					981.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					701.0,
+					981.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					749.0,
+					981.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					799.0,
+					981.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					844.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					900.0,
+					981.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					944.0,
+					981.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					1054.0,
+					981.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					1122.0,
+					981.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1202.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1260.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "tooltip_title",
+				"min_size": [
+					320.0,
+					20.0
+				],
+				"rect": [
+					820.0,
+					865.0,
+					340.0,
+					20.0
+				],
+				"role": "tooltip_title",
+				"text": "Máy khoan điện [K4]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "tooltip_meta",
+				"min_size": [
+					320.0,
+					15.0
+				],
+				"rect": [
+					820.0,
+					888.0,
+					340.0,
+					15.0
+				],
+				"role": "tooltip_meta",
+				"text": "Tầng T1 · 2x2 · L1 Mặt đất · -25 kW"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "tooltip_cost",
+				"min_size": [
+					320.0,
+					16.0
+				],
+				"rect": [
+					820.0,
+					906.0,
+					340.0,
+					16.0
+				],
+				"role": "tooltip_cost",
+				"text": "Chi phí: Sắt thỏi: 500/14, Dây đồng: 500/10"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "tooltip_notes",
+				"min_size": [
+					320.0,
+					37.0
+				],
+				"rect": [
+					820.0,
+					925.0,
+					340.0,
+					37.0
+				],
+				"role": "tooltip_notes",
+				"text": "Đào nhanh & mở khóa mỏ cứng độ cứng 2 (Đá vôi, Thiếc, Chì, Muối, Lưu huỳnh, Băng)."
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1881.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	},
+	"02b_gameplay_720p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					280.0,
+					618.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					286.0,
+					646.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					490.0,
+					646.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					490.0,
+					497.0,
+					360.0,
+					113.0
+				],
+				"visible": true
+			},
+			"BuildingInspector": {
+				"min_size": [
+					284.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					521.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					409.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					435.5,
+					4.0,
+					409.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					253.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					253.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1084.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1280.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1118.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1118.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					73.0,
+					16.0
+				],
+				"rect": [
+					442.5,
+					13.0,
+					73.0,
+					16.0
+				],
+				"role": "power",
+				"text": "P: 23/160kW"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					526.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					585.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:29"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					704.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1089.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1204.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					286.0,
+					621.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					335.0,
+					621.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					381.0,
+					621.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					429.0,
+					621.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					479.0,
+					621.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					524.0,
+					621.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					580.0,
+					621.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					624.0,
+					621.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					734.0,
+					621.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					802.0,
+					621.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					882.0,
+					621.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					940.0,
+					621.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "tooltip_title",
+				"min_size": [
+					320.0,
+					20.0
+				],
+				"rect": [
+					500.0,
+					505.0,
+					340.0,
+					20.0
+				],
+				"role": "tooltip_title",
+				"text": "Máy khoan điện [K4]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "tooltip_meta",
+				"min_size": [
+					320.0,
+					15.0
+				],
+				"rect": [
+					500.0,
+					528.0,
+					340.0,
+					15.0
+				],
+				"role": "tooltip_meta",
+				"text": "Tầng T1 · 2x2 · L1 Mặt đất · -25 kW"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "tooltip_cost",
+				"min_size": [
+					320.0,
+					16.0
+				],
+				"rect": [
+					500.0,
+					546.0,
+					340.0,
+					16.0
+				],
+				"role": "tooltip_cost",
+				"text": "Chi phí: Sắt thỏi: 500/14, Dây đồng: 500/10"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "tooltip_notes",
+				"min_size": [
+					320.0,
+					37.0
+				],
+				"rect": [
+					500.0,
+					565.0,
+					340.0,
+					37.0
+				],
+				"role": "tooltip_notes",
+				"text": "Đào nhanh & mở khóa mỏ cứng độ cứng 2 (Đá vôi, Thiếc, Chì, Muối, Lưu huỳnh, Băng)."
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1241.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			}
+		],
+		"viewport": [
+			1280.0,
+			720.0
+		]
+	},
+	"03_inspector_building_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					600.0,
+					978.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					606.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					810.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					1592.0,
+					204.0,
+					316.0,
+					764.0
+				],
+				"visible": true
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					874.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					475.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					722.5,
+					4.0,
+					475.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					347.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1724.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					139.0,
+					16.0
+				],
+				"rect": [
+					729.5,
+					13.0,
+					139.0,
+					16.0
+				],
+				"role": "power",
+				"text": "Điện: 23/160 kW (14%)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					879.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					938.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:29"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					1057.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1729.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1844.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					606.0,
+					981.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					655.0,
+					981.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					701.0,
+					981.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					749.0,
+					981.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					799.0,
+					981.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					844.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					900.0,
+					981.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					944.0,
+					981.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					1054.0,
+					981.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					1122.0,
+					981.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1202.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1260.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1881.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "inspector_title",
+				"min_size": [
+					1.0,
+					20.0
+				],
+				"rect": [
+					1602.0,
+					214.0,
+					264.0,
+					20.0
+				],
+				"role": "normal",
+				"text": "Lò nung cơ bản [M1]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#9a9486",
+				"id": "inspector_meta",
+				"min_size": [
+					1.0,
+					15.0
+				],
+				"rect": [
+					1602.0,
+					242.0,
+					296.0,
+					15.0
+				],
+				"role": "muted",
+				"text": "Tầng T0 · 2x2 · L1 Mặt đất · ID #5"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "inspector_hp_lbl",
+				"min_size": [
+					80.0,
+					16.0
+				],
+				"rect": [
+					1818.0,
+					263.0,
+					80.0,
+					16.0
+				],
+				"role": "normal",
+				"text": "220 / 220 HP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "inspector_live_stats",
+				"min_size": [
+					1.0,
+					17.0
+				],
+				"rect": [
+					1602.0,
+					293.0,
+					296.0,
+					17.0
+				],
+				"role": "secondary",
+				"text": "Tiến độ chu kỳ: 59% · Nhiệt dự trữ: 4.5s"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "inspector_btn_deconstruct",
+				"min_size": [
+					164.0,
+					30.0
+				],
+				"rect": [
+					1602.0,
+					930.0,
+					296.0,
+					30.0
+				],
+				"role": "error",
+				"text": "Phá công trình (Hoàn 70%)"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	},
+	"04_tech_tree_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					600.0,
+					978.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					606.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					810.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					874.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					475.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					722.5,
+					4.0,
+					475.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					347.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1724.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechCard_t0_starter": {
+				"min_size": [
+					226.0,
+					102.0
+				],
+				"pad": [
+					8.0,
+					6.0,
+					8.0,
+					6.0
+				],
+				"rect": [
+					466.0,
+					340.0,
+					226.0,
+					102.0
+				],
+				"visible": true
+			},
+			"TechCard_t1_logistics": {
+				"min_size": [
+					226.0,
+					139.0
+				],
+				"pad": [
+					8.0,
+					6.0,
+					8.0,
+					6.0
+				],
+				"rect": [
+					728.0,
+					1013.0,
+					226.0,
+					139.0
+				],
+				"visible": true
+			},
+			"TechCard_t1_metallurgy": {
+				"min_size": [
+					226.0,
+					143.0
+				],
+				"pad": [
+					8.0,
+					6.0,
+					8.0,
+					6.0
+				],
+				"rect": [
+					728.0,
+					1162.0,
+					226.0,
+					143.0
+				],
+				"visible": true
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					440.0,
+					220.0,
+					1040.0,
+					640.0
+				],
+				"visible": true
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					139.0,
+					16.0
+				],
+				"rect": [
+					729.5,
+					13.0,
+					139.0,
+					16.0
+				],
+				"role": "power",
+				"text": "Điện: 23/160 kW (14%)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					879.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					938.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:29"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					1057.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1729.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1844.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					606.0,
+					981.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					655.0,
+					981.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					701.0,
+					981.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					749.0,
+					981.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					799.0,
+					981.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					844.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					900.0,
+					981.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					944.0,
+					981.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					1054.0,
+					981.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					1122.0,
+					981.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1202.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1260.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1881.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "tech_tab_tech",
+				"min_size": [
+					160.0,
+					32.0
+				],
+				"rect": [
+					452.0,
+					230.0,
+					160.0,
+					32.0
+				],
+				"role": "normal",
+				"text": "Cây Công Nghệ [T]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "tech_tab_db",
+				"min_size": [
+					170.0,
+					32.0
+				],
+				"rect": [
+					620.0,
+					230.0,
+					170.0,
+					32.0
+				],
+				"role": "normal",
+				"text": "Cơ Sở Dữ Liệu Lõi"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	},
+	"04b_tech_tree_720p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					280.0,
+					618.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					286.0,
+					646.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					490.0,
+					646.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					284.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					521.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					409.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					435.5,
+					4.0,
+					409.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					253.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					253.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1084.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1280.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					448.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1118.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1118.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechCard_t0_starter": {
+				"min_size": [
+					226.0,
+					102.0
+				],
+				"pad": [
+					8.0,
+					6.0,
+					8.0,
+					6.0
+				],
+				"rect": [
+					146.0,
+					160.0,
+					226.0,
+					102.0
+				],
+				"visible": true
+			},
+			"TechCard_t1_logistics": {
+				"min_size": [
+					226.0,
+					139.0
+				],
+				"pad": [
+					8.0,
+					6.0,
+					8.0,
+					6.0
+				],
+				"rect": [
+					408.0,
+					833.0,
+					226.0,
+					139.0
+				],
+				"visible": true
+			},
+			"TechCard_t1_metallurgy": {
+				"min_size": [
+					226.0,
+					143.0
+				],
+				"pad": [
+					8.0,
+					6.0,
+					8.0,
+					6.0
+				],
+				"rect": [
+					408.0,
+					982.0,
+					226.0,
+					143.0
+				],
+				"visible": true
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					120.0,
+					40.0,
+					1040.0,
+					640.0
+				],
+				"visible": true
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					73.0,
+					16.0
+				],
+				"rect": [
+					442.5,
+					13.0,
+					73.0,
+					16.0
+				],
+				"role": "power",
+				"text": "P: 23/160kW"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					526.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					585.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:28"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					704.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1089.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1204.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					286.0,
+					621.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					335.0,
+					621.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					381.0,
+					621.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					429.0,
+					621.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					479.0,
+					621.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					524.0,
+					621.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					580.0,
+					621.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					624.0,
+					621.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					734.0,
+					621.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					802.0,
+					621.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					882.0,
+					621.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					940.0,
+					621.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1241.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "tech_tab_tech",
+				"min_size": [
+					160.0,
+					32.0
+				],
+				"rect": [
+					132.0,
+					50.0,
+					160.0,
+					32.0
+				],
+				"role": "normal",
+				"text": "Cây Công Nghệ [T]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "tech_tab_db",
+				"min_size": [
+					170.0,
+					32.0
+				],
+				"rect": [
+					300.0,
+					50.0,
+					170.0,
+					32.0
+				],
+				"role": "normal",
+				"text": "Cơ Sở Dữ Liệu Lõi"
+			}
+		],
+		"viewport": [
+			1280.0,
+			720.0
+		]
+	},
+	"05_settings_modal_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					600.0,
+					978.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					606.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					810.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					874.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					475.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					722.5,
+					4.0,
+					475.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					347.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1724.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					700.0,
+					324.0,
+					520.0,
+					432.0
+				],
+				"visible": true
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					139.0,
+					16.0
+				],
+				"rect": [
+					729.5,
+					13.0,
+					139.0,
+					16.0
+				],
+				"role": "power",
+				"text": "Điện: 23/160 kW (14%)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					879.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					938.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:28"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					1057.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1729.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1844.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					606.0,
+					981.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					655.0,
+					981.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					701.0,
+					981.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					749.0,
+					981.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					799.0,
+					981.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					844.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					900.0,
+					981.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					944.0,
+					981.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					1054.0,
+					981.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					1122.0,
+					981.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1202.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1260.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1881.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "settings_chk_mute",
+				"min_size": [
+					234.0,
+					26.0
+				],
+				"rect": [
+					728.0,
+					491.0,
+					464.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Tắt toàn bộ âm thanh (Mute All)"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	},
+	"06_core_storage_kho_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					600.0,
+					978.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					606.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					810.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					874.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					475.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					722.5,
+					4.0,
+					475.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					347.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1724.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					8.0,
+					44.0,
+					640.0,
+					470.0
+				],
+				"visible": true
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					139.0,
+					16.0
+				],
+				"rect": [
+					729.5,
+					13.0,
+					139.0,
+					16.0
+				],
+				"role": "power",
+				"text": "Điện: 23/160 kW (14%)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					879.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					938.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:28"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					1057.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1729.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1844.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					606.0,
+					981.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					655.0,
+					981.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					701.0,
+					981.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					749.0,
+					981.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					799.0,
+					981.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					844.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					900.0,
+					981.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					944.0,
+					981.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					1054.0,
+					981.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					1122.0,
+					981.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1202.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1260.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1881.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	},
+	"07_system_popover_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					600.0,
+					978.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					606.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					810.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					874.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					475.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					722.5,
+					4.0,
+					475.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					347.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1724.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					1550.0,
+					44.0,
+					198.0,
+					172.0
+				],
+				"visible": true
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					139.0,
+					16.0
+				],
+				"rect": [
+					729.5,
+					13.0,
+					139.0,
+					16.0
+				],
+				"role": "power",
+				"text": "Điện: 23/160 kW (14%)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					879.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					938.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:28"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					1057.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1729.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1844.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_sys_btn_save",
+				"min_size": [
+					180.0,
+					28.0
+				],
+				"rect": [
+					1558.0,
+					52.0,
+					182.0,
+					28.0
+				],
+				"role": "normal",
+				"text": "Lưu Game"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_sys_btn_menu",
+				"min_size": [
+					180.0,
+					28.0
+				],
+				"rect": [
+					1558.0,
+					180.0,
+					182.0,
+					28.0
+				],
+				"role": "error_border",
+				"text": "Về Menu Chính [Esc]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					606.0,
+					981.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					655.0,
+					981.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					701.0,
+					981.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					749.0,
+					981.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					799.0,
+					981.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					844.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					900.0,
+					981.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					944.0,
+					981.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					1054.0,
+					981.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					1122.0,
+					981.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1202.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1260.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1881.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	},
+	"08_minimap_expanded_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					600.0,
+					978.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					606.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					810.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					874.5,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					475.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					722.5,
+					4.0,
+					475.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					347.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1724.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					1080.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					642.0,
+					688.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					639.0,
+					196.0,
+					642.0,
+					688.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					139.0,
+					16.0
+				],
+				"rect": [
+					729.5,
+					13.0,
+					139.0,
+					16.0
+				],
+				"role": "power",
+				"text": "Điện: 23/160 kW (14%)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					879.5,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_wave_label",
+				"min_size": [
+					113.0,
+					16.0
+				],
+				"rect": [
+					938.5,
+					13.0,
+					113.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · 02:28"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					1057.5,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1729.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1844.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "||"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					606.0,
+					981.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					655.0,
+					981.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					701.0,
+					981.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					749.0,
+					981.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					799.0,
+					981.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					844.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					900.0,
+					981.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					944.0,
+					981.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					1054.0,
+					981.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					1122.0,
+					981.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1202.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1260.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	},
+	"09_pause_and_combat_hud_1080p": {
+		"panels": {
+			"BuildBar": {
+				"min_size": [
+					281.0,
+					96.0
+				],
+				"pad": [
+					6.0,
+					3.0,
+					6.0,
+					3.0
+				],
+				"rect": [
+					600.0,
+					978.0,
+					720.0,
+					96.0
+				],
+				"visible": true
+			},
+			"BuildCard_K1": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					606.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildCard_K4": {
+				"min_size": [
+					64.0,
+					60.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					810.0,
+					1006.0,
+					64.0,
+					60.0
+				],
+				"visible": true
+			},
+			"BuildTooltip": {
+				"min_size": [
+					360.0,
+					113.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"BuildingInspector": {
+				"min_size": [
+					316.0,
+					125.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_BrownoutPill": {
+				"min_size": [
+					51.0,
+					17.0
+				],
+				"pad": [
+					5.0,
+					1.0,
+					5.0,
+					1.0
+				],
+				"rect": [
+					769.0,
+					8.0,
+					51.0,
+					26.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterCenter": {
+				"min_size": [
+					686.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					617.0,
+					4.0,
+					686.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterLeft": {
+				"min_size": [
+					347.0,
+					34.0
+				],
+				"pad": [
+					7.0,
+					4.0,
+					7.0,
+					4.0
+				],
+				"rect": [
+					8.0,
+					4.0,
+					347.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_ClusterRight": {
+				"min_size": [
+					188.0,
+					34.0
+				],
+				"pad": [
+					5.0,
+					4.0,
+					5.0,
+					4.0
+				],
+				"rect": [
+					1724.0,
+					4.0,
+					188.0,
+					34.0
+				],
+				"visible": true
+			},
+			"HUD_CorePopup": {
+				"min_size": [
+					640.0,
+					470.0
+				],
+				"pad": [
+					10.0,
+					8.0,
+					10.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_PauseBanner": {
+				"min_size": [
+					189.0,
+					27.0
+				],
+				"pad": [
+					14.0,
+					4.0,
+					14.0,
+					4.0
+				],
+				"rect": [
+					820.0,
+					44.0,
+					280.0,
+					30.0
+				],
+				"visible": true
+			},
+			"HUD_SystemPopover": {
+				"min_size": [
+					198.0,
+					172.0
+				],
+				"pad": [
+					8.0,
+					8.0,
+					8.0,
+					8.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"HUD_TopStage": {
+				"min_size": [
+					0.0,
+					38.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					1920.0,
+					38.0
+				],
+				"visible": true
+			},
+			"MainMenuCard": {
+				"min_size": [
+					440.0,
+					453.0
+				],
+				"pad": [
+					20.0,
+					16.0,
+					20.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"Minimap": {
+				"min_size": [
+					0.0,
+					0.0
+				],
+				"pad": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"MinimapCard": {
+				"min_size": [
+					150.0,
+					150.0
+				],
+				"pad": [
+					3.0,
+					3.0,
+					3.0,
+					3.0
+				],
+				"rect": [
+					1758.0,
+					46.0,
+					150.0,
+					150.0
+				],
+				"visible": true
+			},
+			"SettingsCard": {
+				"min_size": [
+					520.0,
+					432.0
+				],
+				"pad": [
+					18.0,
+					16.0,
+					18.0,
+					16.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			},
+			"TechTreePanel": {
+				"min_size": [
+					1040.0,
+					640.0
+				],
+				"pad": [
+					12.0,
+					10.0,
+					12.0,
+					10.0
+				],
+				"rect": [
+					0.0,
+					0.0,
+					0.0,
+					0.0
+				],
+				"visible": false
+			}
+		},
+		"samples": [
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_power_label",
+				"min_size": [
+					139.0,
+					16.0
+				],
+				"rect": [
+					624.0,
+					13.0,
+					139.0,
+					16.0
+				],
+				"role": "power",
+				"text": "Điện: 23/195 kW (12%)"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_brownout_text",
+				"min_size": [
+					41.0,
+					15.0
+				],
+				"rect": [
+					774.0,
+					13.0,
+					41.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "SỤT ÁP"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "hud_wave_label",
+				"min_size": [
+					126.0,
+					16.0
+				],
+				"rect": [
+					833.0,
+					13.0,
+					126.0,
+					16.0
+				],
+				"role": "error_or_normal",
+				"text": "Sóng 1/15 · Địch: 5"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#d69f4c",
+				"id": "hud_wave_dir_label",
+				"min_size": [
+					62.0,
+					15.0
+				],
+				"rect": [
+					1030.0,
+					13.0,
+					62.0,
+					15.0
+				],
+				"role": "warning",
+				"text": "Hướng: Bắc"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#8ed0ee",
+				"id": "hud_unit_cap_label",
+				"min_size": [
+					66.0,
+					16.0
+				],
+				"rect": [
+					1105.0,
+					13.0,
+					66.0,
+					16.0
+				],
+				"role": "fluid",
+				"text": "Quân: 2/10"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#84b880",
+				"id": "hud_rts_sel_label",
+				"min_size": [
+					47.0,
+					16.0
+				],
+				"rect": [
+					1176.0,
+					13.0,
+					47.0,
+					16.0
+				],
+				"role": "normal_ok",
+				"text": "Chọn: 1"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_call_wave_btn",
+				"min_size": [
+					59.0,
+					26.0
+				],
+				"rect": [
+					965.0,
+					8.0,
+					59.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "Gọi Sóng"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_tech",
+				"min_size": [
+					36.0,
+					26.0
+				],
+				"rect": [
+					1729.0,
+					8.0,
+					36.0,
+					26.0
+				],
+				"role": "normal",
+				"text": "CN"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "hud_btn_pause",
+				"min_size": [
+					28.0,
+					26.0
+				],
+				"rect": [
+					1844.0,
+					8.0,
+					28.0,
+					26.0
+				],
+				"role": "fluid",
+				"text": "▶"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#8ed0ee",
+				"id": "hud_pause_banner_lbl",
+				"min_size": [
+					161.0,
+					19.0
+				],
+				"rect": [
+					834.0,
+					49.0,
+					252.0,
+					19.0
+				],
+				"role": "fluid",
+				"text": "TẠM DỪNG CHIẾN THUẬT"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#deb86e",
+				"id": "build_tab_K",
+				"min_size": [
+					47.0,
+					22.0
+				],
+				"rect": [
+					606.0,
+					981.0,
+					47.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "K·Khai"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_V",
+				"min_size": [
+					44.0,
+					22.0
+				],
+				"rect": [
+					655.0,
+					981.0,
+					44.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "V·Vận"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_M",
+				"min_size": [
+					46.0,
+					22.0
+				],
+				"rect": [
+					701.0,
+					981.0,
+					46.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "M·Chế"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_D",
+				"min_size": [
+					48.0,
+					22.0
+				],
+				"rect": [
+					749.0,
+					981.0,
+					48.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "D·Điện"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_T",
+				"min_size": [
+					43.0,
+					22.0
+				],
+				"rect": [
+					799.0,
+					981.0,
+					43.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "T·Thủ"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_W",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					844.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "W·Pháo"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_R",
+				"min_size": [
+					42.0,
+					22.0
+				],
+				"rect": [
+					900.0,
+					981.0,
+					42.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "R·Bot"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#c2bcb0",
+				"id": "build_tab_C",
+				"min_size": [
+					50.0,
+					22.0
+				],
+				"rect": [
+					944.0,
+					981.0,
+					50.0,
+					22.0
+				],
+				"role": "buildbar_tab",
+				"text": "C·Core"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_rotate",
+				"min_size": [
+					64.0,
+					22.0
+				],
+				"rect": [
+					1054.0,
+					981.0,
+					64.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Đông [R]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_flip",
+				"min_size": [
+					76.0,
+					22.0
+				],
+				"rect": [
+					1122.0,
+					981.0,
+					76.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Lật: Tắt [F]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "build_btn_gravel",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1202.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Rải Sỏi"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#e58577",
+				"id": "build_btn_deconstruct",
+				"min_size": [
+					54.0,
+					22.0
+				],
+				"rect": [
+					1260.0,
+					981.0,
+					54.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "Phá [X]"
+			},
+			{
+				"clipped_x": false,
+				"font_color": "#eae5da",
+				"id": "minimap_expand_btn",
+				"min_size": [
+					22.0,
+					22.0
+				],
+				"rect": [
+					1881.0,
+					51.0,
+					22.0,
+					22.0
+				],
+				"role": "normal",
+				"text": "⤢"
+			}
+		],
+		"viewport": [
+			1920.0,
+			1080.0
+		]
+	}
+}

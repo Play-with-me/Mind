@@ -1,0 +1,210 @@
+{
+  "trace": "C:\\MInd\\qa-reports\\playtest\\traces\\trace_persona_a.json",
+  "out_dir": "C:\\MInd\\qa-reports\\playtest\\cyber_gate0_replay_a",
+  "overall_frame_ms_p95": 10.347,
+  "dead_click_count": 1,
+  "stderr_line_count": 0,
+  "stderr_lines": [],
+  "steps": [
+    {
+      "cmd_id": 1,
+      "png": "step_01.png",
+      "ruler_png": "step_01_ruler.png",
+      "rms_diff": 94.6864,
+      "dead_click_flag": false,
+      "frame_ms_p95": 11.353
+    },
+    {
+      "cmd_id": 2,
+      "png": "step_02.png",
+      "ruler_png": "step_02_ruler.png",
+      "rms_diff": 36.6226,
+      "dead_click_flag": false,
+      "frame_ms_p95": 5.585
+    },
+    {
+      "cmd_id": 3,
+      "png": "step_03.png",
+      "ruler_png": "step_03_ruler.png",
+      "rms_diff": 2.5791,
+      "dead_click_flag": false,
+      "frame_ms_p95": 6.013
+    },
+    {
+      "cmd_id": 4,
+      "png": "step_04.png",
+      "ruler_png": "step_04_ruler.png",
+      "rms_diff": 19.2797,
+      "dead_click_flag": false,
+      "frame_ms_p95": 9.972
+    },
+    {
+      "cmd_id": 5,
+      "png": "step_05.png",
+      "ruler_png": "step_05_ruler.png",
+      "rms_diff": 3.6286,
+      "dead_click_flag": false,
+      "frame_ms_p95": 11.682
+    },
+    {
+      "cmd_id": 6,
+      "png": "step_06.png",
+      "ruler_png": "step_06_ruler.png",
+      "rms_diff": 7.6964,
+      "dead_click_flag": false,
+      "frame_ms_p95": 45.714
+    },
+    {
+      "cmd_id": 7,
+      "png": "step_07.png",
+      "ruler_png": "step_07_ruler.png",
+      "rms_diff": 9.4672,
+      "dead_click_flag": false,
+      "frame_ms_p95": 10.727
+    },
+    {
+      "cmd_id": 8,
+      "png": "step_08.png",
+      "ruler_png": "step_08_ruler.png",
+      "rms_diff": 15.8071,
+      "dead_click_flag": false,
+      "frame_ms_p95": 11.679
+    },
+    {
+      "cmd_id": 9,
+      "png": "step_09.png",
+      "ruler_png": "step_09_ruler.png",
+      "rms_diff": 39.9938,
+      "dead_click_flag": false,
+      "frame_ms_p95": 10.678
+    },
+    {
+      "cmd_id": 10,
+      "png": "step_10.png",
+      "ruler_png": "step_10_ruler.png",
+      "rms_diff": 63.2649,
+      "dead_click_flag": false,
+      "frame_ms_p95": 49.855
+    },
+    {
+      "cmd_id": 11,
+      "png": "step_11.png",
+      "ruler_png": "step_11_ruler.png",
+      "rms_diff": 0.2577,
+      "dead_click_flag": true,
+      "frame_ms_p95": 111.699
+    },
+    {
+      "cmd_id": 12,
+      "png": "step_12.png",
+      "ruler_png": "step_12_ruler.png",
+      "rms_diff": 87.9341,
+      "dead_click_flag": false,
+      "frame_ms_p95": 122.884
+    },
+    {
+      "cmd_id": 13,
+      "png": "step_13.png",
+      "ruler_png": "step_13_ruler.png",
+      "rms_diff": 18.9914,
+      "dead_click_flag": false,
+      "frame_ms_p95": 12.059
+    },
+    {
+      "cmd_id": 14,
+      "png": "step_14.png",
+      "ruler_png": "step_14_ruler.png",
+      "rms_diff": 33.1353,
+      "dead_click_flag": false,
+      "frame_ms_p95": 10.332
+    },
+    {
+      "cmd_id": 15,
+      "png": "step_15.png",
+      "ruler_png": "step_15_ruler.png",
+      "rms_diff": 28.3162,
+      "dead_click_flag": false,
+      "frame_ms_p95": 10.621
+    },
+    {
+      "cmd_id": 16,
+      "png": "step_16.png",
+      "ruler_png": "step_16_ruler.png",
+      "rms_diff": 38.2729,
+      "dead_click_flag": false,
+      "frame_ms_p95": 10.44
+    },
+    {
+      "cmd_id": 17,
+      "png": "step_17.png",
+      "ruler_png": "step_17_ruler.png",
+      "rms_diff": 77.1761,
+      "dead_click_flag": false,
+      "frame_ms_p95": 5.661
+    },
+    {
+      "cmd_id": 18,
+      "png": "step_18.png",
+      "ruler_png": "step_18_ruler.png",
+      "rms_diff": 18.2822,
+      "dead_click_flag": false,
+      "frame_ms_p95": 9.456
+    },
+    {
+      "cmd_id": 19,
+      "png": "step_19.png",
+      "ruler_png": "step_19_ruler.png",
+      "rms_diff": 2.7924,
+      "dead_click_flag": false,
+      "frame_ms_p95": 10.212
+    },
+    {
+      "cmd_id": 20,
+      "png": "step_20.png",
+      "ruler_png": "step_20_ruler.png",
+      "rms_diff": 1.8129,
+      "dead_click_flag": false,
+      "frame_ms_p95": 5.551
+    },
+    {
+      "cmd_id": 21,
+      "png": "step_21.png",
+      "ruler_png": "step_21_ruler.png",
+      "rms_diff": 8.9683,
+      "dead_click_flag": false,
+      "frame_ms_p95": 5.798
+    },
+    {
+      "cmd_id": 22,
+      "png": "step_22.png",
+      "ruler_png": "step_22_ruler.png",
+      "rms_diff": 9.3146,
+      "dead_click_flag": false,
+      "frame_ms_p95": 5.785
+    },
+    {
+      "cmd_id": 23,
+      "png": "step_23.png",
+      "ruler_png": "step_23_ruler.png",
+      "rms_diff": 7.6376,
+      "dead_click_flag": false,
+      "frame_ms_p95": 12.116
+    },
+    {
+      "cmd_id": 24,
+      "png": "step_24.png",
+      "ruler_png": "step_24_ruler.png",
+      "rms_diff": 10.517,
+      "dead_click_flag": false,
+      "frame_ms_p95": 10.66
+    },
+    {
+      "cmd_id": 25,
+      "png": "step_25.png",
+      "ruler_png": "step_25_ruler.png",
+      "rms_diff": 2.8409,
+      "dead_click_flag": false,
+      "frame_ms_p95": 11.553
+    }
+  ]
+}

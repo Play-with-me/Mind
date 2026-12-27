@@ -1,9 +1,9 @@
 class_name BuildBar
 extends PanelContainer
 
-# Categorized & Tier-Badged Mindustry-Style Build Dock (DESIGN.md v1.1 §2, §5, §7)
-# Supports 8 groups (K..C), 81 variants sorted T0->T3, 1..9 quick slots,
-# R/F orientation badge, and height-aware anti-clipping hover tooltip.
+# Slim Centered Earthy Tactical Build Dock (UI v5.1)
+# <= 100px locked height, top_level=true clamped BuildTooltip, flat 2px brass underline tabs,
+# 1px divider before R/F/Gravel/Deconstruct flat tools, S0 #15191E cards with >= 11px labels.
 
 signal building_selected(building_id: String)
 signal deconstruct_toggled(active: bool)
@@ -47,18 +47,17 @@ var _compact_mode: bool = false
 var _ui_built: bool = false
 
 var _tab_buttons: Dictionary = {} # group_id -> Button
+var _tab_hb: HBoxContainer = null
 var _tabs_scroll: ScrollContainer = null
 var _items_scroll: ScrollContainer = null
 var _items_box: HBoxContainer = null
 var _slot_entries: Array[Dictionary] = []
 
-var _orient_badge: PanelContainer = null
-var _orient_lbl: Label = null
+var _orient_lbl: Label = null # Hidden state alias preserved for tests (P2:1435)
 var _btn_rotate: Button = null
 var _btn_flip: Button = null
 var _btn_gravel: Button = null
 var _btn_deconstruct: Button = null
-var _btn_core: Button = null
 
 var _tooltip_panel: PanelContainer = null
 var _tooltip_title: Label = null
@@ -78,6 +77,13 @@ func _ready() -> void:
 	if vp != null and not vp.size_changed.is_connected(_on_vp_resized):
 		vp.size_changed.connect(_on_vp_resized)
 	update_layout_for_viewport(_get_vp_size())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		if not is_visible_in_tree() and _tooltip_panel != null:
+			_tooltip_panel.visible = false
+			_hovered_bid = ""
 
 
 func set_world(p_world: SimWorld) -> void:
@@ -132,31 +138,34 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	_last_vp_size = vp
 	_compact_mode = vp.x <= 1360.0
 
-	var margin_x: float = 8.0 if _compact_mode else 12.0
 	var bottom_margin: float = 6.0
-	var bar_h: float = 136.0
-	var bar_w: float = maxf(320.0, vp.x - margin_x * 2.0)
+	var bar_h: float = 96.0
+	var max_bar_w: float = maxf(320.0, vp.x - 16.0)
 
-	var use_short_tabs: bool = vp.x < 1680.0
 	for g: Dictionary in GROUPS:
 		var gid: String = str(g["id"])
 		if _tab_buttons.has(gid):
 			var btn: Button = _tab_buttons[gid] as Button
-			btn.text = str(g["short"]) if use_short_tabs else str(g["label"])
+			btn.text = str(g["short"])
 
 	_refresh_orientation_label()
 	if _btn_gravel != null:
-		_btn_gravel.text = "Rải Sỏi" if _compact_mode else "Rải Sỏi (+25%)"
+		_btn_gravel.text = "Rải Sỏi"
 	if _btn_deconstruct != null:
-		_btn_deconstruct.text = "Phá [X]" if _compact_mode else "Phá hủy [X]"
-	if _btn_core != null:
-		_btn_core.text = "Core [C]" if _compact_mode else "Về Core [C]"
+		_btn_deconstruct.text = "Phá [X]"
+
+	var slots_w: float = float(_slot_entries.size()) * 68.0 + 16.0
+	var tabs_w: float = 720.0
+	if _tab_hb != null:
+		tabs_w = maxf(tabs_w, _tab_hb.get_combined_minimum_size().x + 16.0)
+	var desired_w: float = clampf(maxf(tabs_w, slots_w), 720.0, minf(980.0, max_bar_w))
+	var bar_w: float = minf(max_bar_w, desired_w)
 
 	var min_sz: Vector2 = get_combined_minimum_size()
-	var actual_h: float = maxf(bar_h, min_sz.y)
+	var actual_h: float = minf(100.0, maxf(bar_h, min_sz.y))
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	custom_minimum_size = Vector2(0.0, actual_h)
-	position = Vector2(margin_x, vp.y - bottom_margin - actual_h)
+	position = Vector2(maxf(8.0, (vp.x - bar_w) * 0.5), vp.y - bottom_margin - actual_h)
 	size = Vector2(bar_w, actual_h)
 
 	if _tooltip_panel != null and _tooltip_panel.visible:
@@ -169,72 +178,84 @@ func _ensure_built() -> void:
 	_ui_built = true
 
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	custom_minimum_size = Vector2(0.0, 136.0)
-	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
+	custom_minimum_size = Vector2(0.0, 96.0)
+	add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 6, 3))
 
 	var outer_vb := VBoxContainer.new()
-	outer_vb.add_theme_constant_override("separation", 5)
+	outer_vb.add_theme_constant_override("separation", 3)
 	outer_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	outer_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer_vb.custom_minimum_size = Vector2.ZERO
 	add_child(outer_vb)
 
-	# Row 1: Group Tabs + Orientation Badge + Right-Side Tool Buttons
-	var tab_hb := HBoxContainer.new()
-	tab_hb.add_theme_constant_override("separation", 4)
-	tab_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab_hb.custom_minimum_size = Vector2.ZERO
-	outer_vb.add_child(tab_hb)
+	# Row 1: Flat Underline Group Tabs + 1px Divider + Flat Tool Buttons
+	_tab_hb = HBoxContainer.new()
+	_tab_hb.add_theme_constant_override("separation", 4)
+	_tab_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_hb.custom_minimum_size = Vector2.ZERO
+	outer_vb.add_child(_tab_hb)
 
 	_tabs_scroll = ScrollContainer.new()
 	_tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_tabs_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tabs_scroll.custom_minimum_size = Vector2(0.0, 28.0)
-	tab_hb.add_child(_tabs_scroll)
+	_tabs_scroll.custom_minimum_size = Vector2(0.0, 22.0)
+	_tab_hb.add_child(_tabs_scroll)
 
 	var tabs_inner := HBoxContainer.new()
-	tabs_inner.add_theme_constant_override("separation", 3)
+	tabs_inner.add_theme_constant_override("separation", 2)
 	_tabs_scroll.add_child(tabs_inner)
 
 	for g: Dictionary in GROUPS:
 		var gid: String = str(g["id"])
 		var btn := Button.new()
-		btn.text = str(g["label"])
+		btn.text = str(g["short"])
+		btn.custom_minimum_size = Vector2(0, 22)
 		UITheme.style_button(btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
+		btn.add_theme_stylebox_override("normal", UITheme.make_tab_style(gid == active_group, 6, 2))
+		btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, Color(0, 0, 0, 0), 0, 6, 2))
+		btn.add_theme_stylebox_override("pressed", UITheme.make_tab_style(true, 6, 2))
 		btn.pressed.connect(func() -> void: _select_group(gid))
 		tabs_inner.add_child(btn)
 		_tab_buttons[gid] = btn
 
-	# Live Orientation Badge
-	_orient_badge = PanelContainer.new()
-	_orient_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 6, 3))
-	tab_hb.add_child(_orient_badge)
-
+	# Hidden orientation text alias preserved for automated tests (P2:1435)
 	_orient_lbl = Label.new()
-	_orient_lbl.text = "Hướng: Đông [R] · Lật: [F]"
-	_orient_lbl.add_theme_font_size_override("font_size", 11)
-	_orient_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
-	_orient_badge.add_child(_orient_lbl)
+	_orient_lbl.text = "Hướng: Đông [R] · Lật: Tắt [F]"
+	_orient_lbl.visible = false
+	_tab_hb.add_child(_orient_lbl)
 
-	# Right-side tool buttons
-	_btn_rotate = _make_tool_btn("Xoay [R]", "Xoay hướng đầu ra công trình [R]", UITheme.COL_BORDER)
+	# 1px vertical separator between tabs and tools
+	var div := ColorRect.new()
+	div.color = UITheme.COL_BORDER_TECH
+	div.custom_minimum_size = Vector2(1, 16)
+	div.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tab_hb.add_child(div)
+
+	# 4 flat 22px tool buttons
+	_btn_rotate = _make_tool_btn("Đông [R]", "Xoay hướng đầu ra công trình [R]", UITheme.COL_BORDER)
+	_btn_rotate.custom_minimum_size = Vector2(64, 22)
 	_btn_rotate.pressed.connect(func() -> void: rotate_requested.emit())
-	tab_hb.add_child(_btn_rotate)
+	_tab_hb.add_child(_btn_rotate)
 
-	_btn_flip = _make_tool_btn("Lật [F]", "Lật gương máy đa đầu ra / bẻ góc ống [F]", UITheme.COL_BORDER)
+	_btn_flip = _make_tool_btn("Lật: Tắt [F]", "Lật gương máy đa đầu ra / bẻ góc ống [F]", UITheme.COL_BORDER)
+	_btn_flip.custom_minimum_size = Vector2(76, 22)
 	_btn_flip.pressed.connect(func() -> void: flip_requested.emit())
-	tab_hb.add_child(_btn_flip)
+	_tab_hb.add_child(_btn_flip)
 
-	_btn_gravel = _make_tool_btn("Rải Sỏi (+25%)", "Rải đường Sỏi tăng +25% tốc độ Robot trên Lớp 1", UITheme.COL_BORDER)
+	_btn_gravel = _make_tool_btn("Rải Sỏi", "Rải đường Sỏi tăng +25% tốc độ Robot trên Lớp 1", UITheme.COL_BORDER)
+	_btn_gravel.custom_minimum_size = Vector2(54, 22)
 	_btn_gravel.pressed.connect(func() -> void:
 		deconstruct_active = false
 		selected_building_id = "" if selected_building_id == "gravel_road" else "gravel_road"
 		_refresh_selection_visuals()
 		building_selected.emit(selected_building_id)
 	)
-	tab_hb.add_child(_btn_gravel)
+	_tab_hb.add_child(_btn_gravel)
 
-	_btn_deconstruct = _make_tool_btn("Phá hủy [X]", "Chế độ phá hủy công trình (hoàn 70% chi phí) [X]", UITheme.COL_ERR)
+	_btn_deconstruct = _make_tool_btn("Phá [X]", "Chế độ phá hủy công trình (hoàn 70% chi phí) [X]", UITheme.COL_ERR)
+	_btn_deconstruct.custom_minimum_size = Vector2(54, 22)
 	_btn_deconstruct.pressed.connect(func() -> void:
 		deconstruct_active = not deconstruct_active
 		if deconstruct_active:
@@ -242,61 +263,69 @@ func _ensure_built() -> void:
 		_refresh_selection_visuals()
 		deconstruct_toggled.emit(deconstruct_active)
 	)
-	tab_hb.add_child(_btn_deconstruct)
+	_tab_hb.add_child(_btn_deconstruct)
 
-	_btn_core = _make_tool_btn("Về Core [C]", "Đưa camera về Nhà chính C1 Core [C]", UITheme.COL_BORDER)
-	_btn_core.pressed.connect(func() -> void: center_core_requested.emit())
-	tab_hb.add_child(_btn_core)
-
-	# Row 2: Building slots for selected group
+	# Row 2: Building slots for selected group (64x60 crisp cards inside locked <= 100px BuildBar)
 	_items_scroll = ScrollContainer.new()
 	_items_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_items_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_items_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_items_scroll.custom_minimum_size = Vector2(0.0, 88.0)
+	_items_scroll.custom_minimum_size = Vector2(0.0, 62.0)
+	var hsb: HScrollBar = _items_scroll.get_h_scroll_bar()
+	if hsb != null:
+		hsb.custom_minimum_size = Vector2(0.0, 4.0)
 	outer_vb.add_child(_items_scroll)
 
 	_items_box = HBoxContainer.new()
-	_items_box.add_theme_constant_override("separation", 5)
+	_items_box.add_theme_constant_override("separation", 4)
 	_items_scroll.add_child(_items_box)
 
-	# Height-aware Anti-Clipping Floating Tooltip
+	# Top-Level Anti-Overflow Floating Tooltip (never inflates BuildBar height!)
 	_tooltip_panel = PanelContainer.new()
 	_tooltip_panel.name = "BuildTooltip"
-	_tooltip_panel.top_level = false
-	_tooltip_panel.z_index = 20
+	_tooltip_panel.top_level = true
+	_tooltip_panel.z_index = 25
 	_tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tooltip_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_tooltip_panel.custom_minimum_size = Vector2(340.0, 0.0)
+	_tooltip_panel.size = Vector2(360.0, 120.0)
 	_tooltip_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 10, 8))
+	UITheme.attach_cyber_brackets(_tooltip_panel, UITheme.COL_FOCUS, 6.0, 1.0, 1.0)
 	_tooltip_panel.visible = false
 	_tooltip_panel.resized.connect(_clamp_tooltip_to_viewport)
 	add_child(_tooltip_panel)
 
 	var tt_vb := VBoxContainer.new()
 	tt_vb.add_theme_constant_override("separation", 3)
+	tt_vb.custom_minimum_size = Vector2(320.0, 0.0)
 	_tooltip_panel.add_child(tt_vb)
 
 	_tooltip_title = Label.new()
+	_tooltip_title.custom_minimum_size = Vector2(320.0, 0.0)
 	_tooltip_title.add_theme_font_size_override("font_size", 14)
 	_tooltip_title.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	tt_vb.add_child(_tooltip_title)
 
 	_tooltip_meta = Label.new()
+	_tooltip_meta.custom_minimum_size = Vector2(320.0, 0.0)
 	_tooltip_meta.add_theme_font_size_override("font_size", 11)
-	_tooltip_meta.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	_tooltip_meta.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	tt_vb.add_child(_tooltip_meta)
 
 	_tooltip_cost = RichTextLabel.new()
 	_tooltip_cost.bbcode_enabled = true
 	_tooltip_cost.fit_content = true
 	_tooltip_cost.scroll_active = false
+	_tooltip_cost.custom_minimum_size = Vector2(320.0, 0.0)
+	_tooltip_cost.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tooltip_cost.add_theme_font_size_override("normal_font_size", 12)
 	tt_vb.add_child(_tooltip_cost)
 
 	_tooltip_notes = Label.new()
 	_tooltip_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tooltip_notes.custom_minimum_size = Vector2(320.0, 0.0)
+	_tooltip_notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tooltip_notes.add_theme_font_size_override("font_size", 12)
 	_tooltip_notes.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
 	tt_vb.add_child(_tooltip_notes)
@@ -342,22 +371,22 @@ func _rebuild_items() -> void:
 		var slot_btn := Button.new()
 		slot_btn.focus_mode = Control.FOCUS_NONE
 		slot_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		slot_btn.custom_minimum_size = Vector2(78, 84)
+		slot_btn.custom_minimum_size = Vector2(64, 60)
 		slot_btn.set_meta("bid", bid)
 		slot_btn.set_meta("unlocked", unlocked)
 		slot_btn.set_meta("affordable", can_afford or not buildable)
 
-		var slot_style: StyleBoxFlat = _make_card_style(bid == selected_building_id, unlocked, can_afford or not buildable)
+		var slot_style: StyleBox = _make_card_style(bid == selected_building_id, unlocked, can_afford or not buildable)
 		slot_btn.add_theme_stylebox_override("normal", slot_style)
-		slot_btn.add_theme_stylebox_override("hover", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 4, 4))
-		slot_btn.add_theme_stylebox_override("pressed", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED.darkened(0.1), UITheme.COL_FOCUS, 2, 4, 4))
+		slot_btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 4, 3))
+		slot_btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 2, 4, 3))
 
 		var card_vb := VBoxContainer.new()
-		card_vb.add_theme_constant_override("separation", 1)
+		card_vb.add_theme_constant_override("separation", 0)
 		card_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		card_vb.offset_left = 3.0
-		card_vb.offset_right = -3.0
+		card_vb.offset_left = 2.0
+		card_vb.offset_right = -2.0
 		card_vb.offset_top = 2.0
 		card_vb.offset_bottom = -2.0
 		slot_btn.add_child(card_vb)
@@ -365,61 +394,79 @@ func _rebuild_items() -> void:
 		# Tier color strip at top edge of card
 		var tier_strip := ColorRect.new()
 		tier_strip.color = tier_col if unlocked else Color(tier_col, 0.30)
-		tier_strip.custom_minimum_size = Vector2(0, 3)
+		tier_strip.custom_minimum_size = Vector2(0, 2)
 		tier_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_vb.add_child(tier_strip)
 
-		# Top badge row: Hotkey [1..9] left + Lock/Afford status right
-		var badge_hb := HBoxContainer.new()
-		badge_hb.add_theme_constant_override("separation", 2)
-		badge_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_vb.add_child(badge_hb)
+		# 36x36 Crisp Pixel Building Icon (icons/ first, fallback to sprites/)
+		var icon_wrap := Control.new()
+		icon_wrap.custom_minimum_size = Vector2(0, 36)
+		icon_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		icon_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_vb.add_child(icon_wrap)
 
-		var hk_lbl := Label.new()
-		hk_lbl.text = str(slot_idx + 1) if slot_idx < 9 else ""
-		hk_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hk_lbl.add_theme_font_size_override("font_size", 11)
-		hk_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS if unlocked else UITheme.COL_TEXT_MUTED)
-		hk_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		UITheme.apply_mono_font(hk_lbl)
-		badge_hb.add_child(hk_lbl)
-
-		var st_lbl := Label.new()
-		st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		st_lbl.add_theme_font_size_override("font_size", 11)
-		st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if not unlocked:
-			st_lbl.text = "Khóa"
-			st_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
-		elif not buildable:
-			st_lbl.text = "Tâm"
-			st_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
-		elif can_afford:
-			st_lbl.text = "✓"
-			st_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
-		else:
-			st_lbl.text = "!"
-			st_lbl.add_theme_color_override("font_color", UITheme.COL_ERR)
-		badge_hb.add_child(st_lbl)
-
-		# 36x36 Nearest-Neighbor Building Sprite (shrink/ignore native size for 64..160px sprites)
 		var tex_rect := TextureRect.new()
 		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tex_rect.custom_minimum_size = Vector2(36, 36)
-		tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tex_rect.texture = UITheme.load_icon("res://assets/sprites/buildings/%s_idle.png" % bid)
+		tex_rect.set_anchors_preset(Control.PRESET_CENTER)
+		tex_rect.offset_left = -17.0
+		tex_rect.offset_right = 17.0
+		tex_rect.offset_top = -17.0
+		tex_rect.offset_bottom = 17.0
+		var b_icon: Texture2D = UITheme.load_icon("res://assets/icons/buildings/%s.png" % bid)
+		if b_icon == null:
+			b_icon = UITheme.load_icon("res://assets/sprites/buildings/%s_idle.png" % bid)
+		tex_rect.texture = b_icon
 		if not unlocked:
-			tex_rect.modulate = Color(0.42, 0.48, 0.56, 0.42)
+			tex_rect.modulate = Color(0.48, 0.46, 0.42, 0.45)
 		elif not can_afford and buildable:
-			tex_rect.modulate = Color(1.0, 0.72, 0.72, 0.88)
+			tex_rect.modulate = Color(0.86, 0.84, 0.82, 0.88)
 		else:
 			tex_rect.modulate = Color(1, 1, 1, 1)
-		card_vb.add_child(tex_rect)
+		icon_wrap.add_child(tex_rect)
 
-		# Code + Size footer
+		# Overlaid Corner Badges (>= 11px): Hotkey [1..9] top-left + status top-right
+		var hk_lbl := Label.new()
+		hk_lbl.text = str(slot_idx + 1) if slot_idx < 9 else ""
+		hk_lbl.position = Vector2(2, 0)
+		hk_lbl.add_theme_font_size_override("font_size", 11)
+		hk_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if unlocked else UITheme.COL_TEXT_MUTED)
+		hk_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.88))
+		hk_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		hk_lbl.add_theme_constant_override("shadow_offset_y", 1)
+		hk_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UITheme.apply_mono_font(hk_lbl)
+		icon_wrap.add_child(hk_lbl)
+
+		var st_lbl := Label.new()
+		st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		st_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		st_lbl.offset_left = -20.0
+		st_lbl.offset_right = -2.0
+		st_lbl.offset_top = 0.0
+		st_lbl.offset_bottom = 15.0
+		st_lbl.add_theme_font_size_override("font_size", 11)
+		st_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.88))
+		st_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		st_lbl.add_theme_constant_override("shadow_offset_y", 1)
+		st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not unlocked:
+			st_lbl.text = "⊘"
+			st_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
+		elif not buildable:
+			st_lbl.text = "★"
+			st_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
+		elif can_afford:
+			st_lbl.text = "✓"
+			st_lbl.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
+		else:
+			st_lbl.text = "!"
+			st_lbl.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
+		icon_wrap.add_child(st_lbl)
+
+		# Code + Size footer (>= 11px)
 		var code_lbl := Label.new()
 		var sz_v: int = int(def.get("size", 1))
 		code_lbl.text = "%s·%dx%d" % [bid, sz_v, sz_v]
@@ -429,7 +476,7 @@ func _rebuild_items() -> void:
 		if not unlocked:
 			code_col = UITheme.COL_TEXT_MUTED
 		elif not can_afford and buildable:
-			code_col = UITheme.COL_ERR
+			code_col = UITheme.COL_ERR_TEXT
 		code_lbl.add_theme_color_override("font_color", code_col)
 		code_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		UITheme.apply_mono_font(code_lbl)
@@ -447,6 +494,7 @@ func _rebuild_items() -> void:
 		slot_idx += 1
 
 	_refresh_selection_visuals()
+	update_layout_for_viewport(_last_vp_size)
 
 
 func _on_slot_pressed(bid: String, def: Dictionary) -> void:
@@ -469,17 +517,22 @@ func _refresh_selection_visuals() -> void:
 		var gid: String = str(gid_var)
 		var btn: Button = _tab_buttons[gid_var] as Button
 		var is_act: bool = (gid == active_group)
-		btn.add_theme_stylebox_override(
-			"normal",
-			UITheme.make_button_style(UITheme.COL_BG_ELEVATED if is_act else UITheme.COL_BG_SLOT, UITheme.COL_FOCUS if is_act else UITheme.COL_BORDER, 2 if is_act else 1, 8, 4)
-		)
+		btn.add_theme_stylebox_override("normal", UITheme.make_tab_style(is_act, 6, 2))
+		btn.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if is_act else UITheme.COL_TEXT_SECONDARY)
 
 	if _btn_gravel != null:
 		var g_act: bool = (selected_building_id == "gravel_road")
-		_btn_gravel.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS if g_act else UITheme.COL_BORDER, 2 if g_act else 1, 8, 4))
+		_btn_gravel.add_theme_stylebox_override(
+			"normal",
+			UITheme.make_flat_style(UITheme.COL_BG_ELEVATED if g_act else UITheme.COL_BG_SLOT, UITheme.COL_FOCUS if g_act else UITheme.COL_BORDER, 2 if g_act else 1, 5, 1)
+		)
 
 	if _btn_deconstruct != null:
-		_btn_deconstruct.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_ERR if deconstruct_active else UITheme.COL_BORDER, 2 if deconstruct_active else 1, 8, 4))
+		_btn_deconstruct.add_theme_stylebox_override(
+			"normal",
+			UITheme.make_danger_btn_style("pressed" if deconstruct_active else "normal", 5, 1) if deconstruct_active else UITheme.make_flat_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_ERR, 0.72), 1, 5, 1)
+		)
+		_btn_deconstruct.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY if deconstruct_active else UITheme.COL_ERR_TEXT)
 
 	if _items_box != null:
 		for c: Node in _items_box.get_children():
@@ -491,27 +544,27 @@ func _refresh_selection_visuals() -> void:
 				b.add_theme_stylebox_override("normal", _make_card_style(bid == selected_building_id, unl, aff))
 
 
-func _make_card_style(selected: bool, unlocked: bool, affordable: bool) -> StyleBoxFlat:
+func _make_card_style(selected: bool, unlocked: bool, affordable: bool) -> StyleBox:
 	if selected:
-		var sb_sel := UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS if affordable else UITheme.COL_ERR, 2, 4, 3)
-		return sb_sel
+		return UITheme.make_slot_style(true, affordable)
 	if not unlocked:
-		return UITheme.make_panel_style(UITheme.COL_BG_SLOT, Color("#1E293B"), 1, 4, 3)
-	if not affordable:
-		return UITheme.make_panel_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_ERR, 0.60), 1, 4, 3)
-	return UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 4, 3)
+		return UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 4, 3)
+	return UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER_TECH, 1, 4, 3)
 
 
 func _refresh_orientation_label() -> void:
-	if _orient_lbl == null:
-		return
 	var dir_names: Array[String] = ["Đông", "Nam", "Tây", "Bắc"]
 	var d_txt: String = dir_names[posmod(_placement_dir, 4)]
 	var f_txt: String = "Bật" if _placement_flipped else "Tắt"
-	if _compact_mode:
-		_orient_lbl.text = "%s [R] · Lật:%s [F]" % [d_txt, f_txt]
-	else:
+	if _orient_lbl != null:
 		_orient_lbl.text = "Hướng: %s [R] · Lật: %s [F]" % [d_txt, f_txt]
+	if _btn_rotate != null:
+		_btn_rotate.text = "%s [R]" % d_txt
+		_btn_rotate.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER_TECH, 1, 5, 1))
+	if _btn_flip != null:
+		_btn_flip.text = "Lật: %s [F]" % f_txt
+		var f_border: Color = UITheme.COL_FOCUS if _placement_flipped else UITheme.COL_BORDER
+		_btn_flip.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED if _placement_flipped else UITheme.COL_BG_SLOT, f_border, 2 if _placement_flipped else 1, 5, 1))
 
 
 func _show_tooltip(bid: String, def: Dictionary, slot_global_x: float) -> void:
@@ -533,13 +586,16 @@ func _show_tooltip(bid: String, def: Dictionary, slot_global_x: float) -> void:
 	_tooltip_title.text = "%s [%s]" % [name_vi, bid]
 	_tooltip_meta.text = "Tầng T%d · %dx%d · %s%s" % [tier, sz, sz, layer_txt, pwr_txt]
 
+	var err_hex: String = UITheme.COL_ERR_TEXT.to_html(false)
+	var ok_hex: String = UITheme.COL_OK_TEXT.to_html(false)
+	var focus_hex: String = UITheme.COL_FOCUS_LIGHT.to_html(false)
 	if not unlocked:
 		var t_id: String = str(def.get("tech_node_id", def.get("tech_node", "")))
 		var t_node: Dictionary = world.tech_nodes_by_id.get(t_id, {}) as Dictionary
 		var t_name: String = str(t_node.get("name_vi", t_id))
-		_tooltip_cost.text = "[color=#FF6B6B]Chưa mở khóa — Cần nhánh: %s[/color]" % t_name
+		_tooltip_cost.text = "[color=#%s]Chưa mở khóa — Cần nhánh: %s[/color]" % [err_hex, t_name]
 	elif not bool(def.get("buildable", true)):
-		_tooltip_cost.text = "[color=#56CCF2]Có sẵn đầu màn (Click để về Tâm)[/color]"
+		_tooltip_cost.text = "[color=#%s]Có sẵn đầu màn (Click để về Tâm)[/color]" % focus_hex
 	else:
 		var cost: Dictionary = def.get("cost", {}) as Dictionary
 		var parts: PackedStringArray = []
@@ -549,11 +605,15 @@ func _show_tooltip(bid: String, def: Dictionary, slot_global_x: float) -> void:
 			var need: int = int(cost[rid_var])
 			var have: int = int(inv.get(rid, 0))
 			var r_name: String = str((world.resources_by_id.get(rid, {}) as Dictionary).get("name_vi", rid))
-			var hex: String = "#2ED573" if have >= need else "#FF6B6B"
-			parts.append("[color=%s]%s: %d/%d[/color]" % [hex, r_name, have, need])
+			var hex: String = ok_hex if have >= need else err_hex
+			parts.append("[color=#%s]%s: %d/%d[/color]" % [hex, r_name, have, need])
 		_tooltip_cost.text = "Chi phí: " + (", ".join(parts) if not parts.is_empty() else "Miễn phí")
 
 	_tooltip_notes.text = str(def.get("notes", ""))
+	var vp_now: Vector2 = _get_vp_size()
+	var init_w: float = minf(360.0, maxf(240.0, vp_now.x - 16.0))
+	_tooltip_panel.custom_minimum_size = Vector2(init_w, 0.0)
+	_tooltip_panel.size = Vector2(init_w, 120.0)
 	_tooltip_panel.visible = true
 	_clamp_tooltip_to_viewport()
 	call_deferred("_clamp_tooltip_to_viewport")
@@ -563,14 +623,16 @@ func _clamp_tooltip_to_viewport() -> void:
 	if _clamping_tooltip or _tooltip_panel == null or not _tooltip_panel.visible:
 		return
 	_clamping_tooltip = true
-	var vp: Vector2 = _last_vp_size
+	var vp: Vector2 = _get_vp_size()
 	if vp.x <= 0.0 or vp.y <= 0.0:
-		vp = _get_vp_size()
+		vp = _last_vp_size
 
 	var max_w: float = maxf(240.0, vp.x - 16.0)
-	_tooltip_panel.custom_minimum_size = Vector2(minf(360.0, max_w), 0.0)
+	var tip_w: float = minf(360.0, max_w)
+	_tooltip_panel.custom_minimum_size = Vector2(tip_w, 0.0)
+	_tooltip_panel.size = Vector2(tip_w, maxf(96.0, _tooltip_panel.size.y))
 	var min_sz: Vector2 = _tooltip_panel.get_combined_minimum_size()
-	var tip_w: float = clampf(maxf(340.0, min_sz.x), 240.0, max_w)
+	tip_w = clampf(maxf(tip_w, min_sz.x), 240.0, max_w)
 	var tip_h: float = clampf(maxf(112.0, min_sz.y), 96.0, maxf(96.0, vp.y - 16.0))
 	var target_sz := Vector2(tip_w, tip_h)
 	if not _tooltip_panel.size.is_equal_approx(target_sz):
@@ -580,7 +642,8 @@ func _clamp_tooltip_to_viewport() -> void:
 	var desired_gy: float = global_position.y - tip_h - 8.0
 	var clamped_gx: float = clampf(desired_gx, 8.0, maxf(8.0, vp.x - tip_w - 8.0))
 	var clamped_gy: float = clampf(desired_gy, 8.0, maxf(8.0, vp.y - tip_h - 8.0))
-	_tooltip_panel.position = Vector2(clamped_gx, clamped_gy) - global_position
+	# top_level=true uses global viewport coordinates directly
+	_tooltip_panel.position = Vector2(clamped_gx, clamped_gy)
 	_clamping_tooltip = false
 
 
@@ -635,4 +698,7 @@ func _make_tool_btn(txt: String, tip: String, border: Color) -> Button:
 	b.text = txt
 	b.tooltip_text = tip
 	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, 11)
+	b.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, border, 1, 5, 1))
+	b.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 5, 1))
+	b.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FOCUS, 2, 5, 1))
 	return b

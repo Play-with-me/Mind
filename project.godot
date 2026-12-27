@@ -22,6 +22,7 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/dpi/allow_hidpi=true
 
 [input]
 
@@ -83,4 +84,5 @@ deconstruct={
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+textures/default_filters/texture_mipmap_bias=0.0
 viewport/hdr_2d=true

@@ -4299,19 +4299,21 @@
     "bgm": [
       {
         "id": "bgm_menu_theme",
-        "path": "assets/audio/bgm/bgm_menu_theme.wav",
+        "path": "assets/audio/bgm/bgm_menu_theme.ogg",
         "milestone": "M1",
         "bus": "Ambience",
         "loop": true,
-        "bpm": 88
+        "bpm": 88,
+        "format": "ogg_vorbis"
       },
       {
         "id": "bgm_industrial_calm",
-        "path": "assets/audio/bgm/bgm_industrial_calm.wav",
+        "path": "assets/audio/bgm/bgm_industrial_calm.ogg",
         "milestone": "M1",
         "bus": "Ambience",
         "loop": true,
-        "bpm": 96
+        "bpm": 96,
+        "format": "ogg_vorbis"
       },
       {
         "id": "bgm_expansion_frontier",

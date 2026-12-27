@@ -23,6 +23,12 @@ var _bgm_b: AudioStreamPlayer = null
 var _bgm_active_is_a: bool = true
 var _current_bgm_id: String = ""
 var _bgm_tween: Tween = null
+var _lpf_tween: Tween = null
+var _ambience_lpf: AudioEffectLowPassFilter = null
+
+const LPF_NORMAL_HZ: float = 20500.0
+const LPF_PAUSED_HZ: float = 6500.0
+const LPF_TWEEN_S: float = 0.18
 
 var _muted: bool = false
 var _paused_ducking: bool = false
@@ -53,6 +59,9 @@ func cleanup_audio() -> void:
 	if _bgm_tween != null and _bgm_tween.is_valid():
 		_bgm_tween.kill()
 	_bgm_tween = null
+	if _lpf_tween != null and _lpf_tween.is_valid():
+		_lpf_tween.kill()
+	_lpf_tween = null
 	for p: AudioStreamPlayer in _global_pool:
 		if is_instance_valid(p):
 			p.stop()
@@ -119,6 +128,36 @@ func set_bgm_volume(linear: float) -> void:
 func set_paused_ducking(paused: bool) -> void:
 	_paused_ducking = paused
 	_apply_bus_volumes()
+	_apply_ambience_lpf(paused)
+
+
+func _apply_ambience_lpf(paused: bool) -> void:
+	var lpf: AudioEffectLowPassFilter = _find_ambience_lpf()
+	if lpf == null:
+		return
+	var target_hz: float = LPF_PAUSED_HZ if paused else LPF_NORMAL_HZ
+	if _lpf_tween != null and _lpf_tween.is_valid():
+		_lpf_tween.kill()
+		_lpf_tween = null
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		lpf.cutoff_hz = target_hz
+		return
+	_lpf_tween = create_tween()
+	_lpf_tween.tween_property(lpf, "cutoff_hz", target_hz, LPF_TWEEN_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _find_ambience_lpf() -> AudioEffectLowPassFilter:
+	if _ambience_lpf != null and is_instance_valid(_ambience_lpf):
+		return _ambience_lpf
+	var amb_idx: int = AudioServer.get_bus_index("Ambience")
+	if amb_idx < 0:
+		return null
+	for i: int in range(AudioServer.get_bus_effect_count(amb_idx)):
+		var fx: AudioEffect = AudioServer.get_bus_effect(amb_idx, i)
+		if fx is AudioEffectLowPassFilter:
+			_ambience_lpf = fx as AudioEffectLowPassFilter
+			return _ambience_lpf
+	return null
 
 
 func _apply_bus_volumes() -> void:
@@ -190,7 +229,8 @@ func play_sfx(sfx_id: String, world_pos: Vector2 = Vector2.INF) -> void:
 		var ratio: float = clampf(1.0 - dist / atten_px, 0.0, 1.0)
 		vol_db = linear_to_db(maxf(0.05, ratio))
 
-	var stream: AudioStream = _get_stream(str(def.get("path", "")))
+	var should_loop: bool = bool(def.get("loop", false))
+	var stream: AudioStream = _get_stream(str(def.get("path", "")), should_loop)
 	if stream == null:
 		return
 
@@ -237,13 +277,16 @@ func play_bgm(bgm_id: String, crossfade_s: float = BGM_CROSSFADE_S) -> void:
 	if not bgm_defs.has(bgm_id):
 		return
 	var def: Dictionary = bgm_defs[bgm_id] as Dictionary
-	var stream: AudioStream = _get_stream(str(def.get("path", "")))
+	var should_loop: bool = bool(def.get("loop", false))
+	var stream: AudioStream = _get_stream(str(def.get("path", "")), should_loop)
 	if stream == null:
 		return
 
-	_current_bgm_id = bgm_id
 	var incoming: AudioStreamPlayer = _bgm_b if _bgm_active_is_a else _bgm_a
 	var outgoing: AudioStreamPlayer = _bgm_a if _bgm_active_is_a else _bgm_b
+	if not is_instance_valid(incoming) or not is_instance_valid(outgoing):
+		return
+	_current_bgm_id = bgm_id
 	_bgm_active_is_a = not _bgm_active_is_a
 
 	var bus_name: String = str(def.get("bus", "Ambience"))
@@ -273,9 +316,9 @@ func stop_bgm() -> void:
 	_current_bgm_id = ""
 	if _bgm_tween != null and _bgm_tween.is_valid():
 		_bgm_tween.kill()
-	if _bgm_a != null:
+	if is_instance_valid(_bgm_a):
 		_bgm_a.stop()
-	if _bgm_b != null:
+	if is_instance_valid(_bgm_b):
 		_bgm_b.stop()
 
 
@@ -292,6 +335,45 @@ func _setup_buses() -> void:
 			AudioServer.set_bus_name(idx, bname)
 			AudioServer.set_bus_send(idx, "Master")
 			AudioServer.set_bus_volume_db(idx, float(bus_info["db"]))
+
+	# Master: AudioEffectLimiter (AUDIO_SPEC.md:13-17)
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx >= 0 and not _bus_has_effect(master_idx, "AudioEffectLimiter"):
+		var limiter := AudioEffectLimiter.new()
+		limiter.ceiling_db = -1.0
+		limiter.threshold_db = -3.0
+		AudioServer.add_bus_effect(master_idx, limiter)
+
+	# SFX: AudioEffectCompressor (AUDIO_SPEC.md:13-17)
+	var sfx_idx: int = AudioServer.get_bus_index("SFX")
+	if sfx_idx >= 0 and not _bus_has_effect(sfx_idx, "AudioEffectCompressor"):
+		var comp := AudioEffectCompressor.new()
+		comp.ratio = 3.0
+		comp.threshold = -8.0
+		comp.attack_us = 10000.0
+		comp.release_ms = 120.0
+		AudioServer.add_bus_effect(sfx_idx, comp)
+
+	# Ambience: AudioEffectLowPassFilter (AUDIO_SPEC.md:13-17)
+	var amb_idx: int = AudioServer.get_bus_index("Ambience")
+	if amb_idx >= 0:
+		var existing_lpf: AudioEffectLowPassFilter = _find_ambience_lpf()
+		if existing_lpf == null:
+			var lpf := AudioEffectLowPassFilter.new()
+			lpf.cutoff_hz = LPF_PAUSED_HZ if _paused_ducking else LPF_NORMAL_HZ
+			AudioServer.add_bus_effect(amb_idx, lpf)
+			_ambience_lpf = lpf
+		else:
+			_ambience_lpf = existing_lpf
+			_ambience_lpf.cutoff_hz = LPF_PAUSED_HZ if _paused_ducking else LPF_NORMAL_HZ
+
+
+func _bus_has_effect(bus_idx: int, effect_class: String) -> bool:
+	for i: int in range(AudioServer.get_bus_effect_count(bus_idx)):
+		var fx: AudioEffect = AudioServer.get_bus_effect(bus_idx, i)
+		if fx != null and fx.get_class() == effect_class:
+			return true
+	return false
 
 
 func _load_manifest() -> void:
@@ -365,20 +447,52 @@ func _count_active_voices(sfx_id: String) -> int:
 	return count
 
 
-func _get_stream(rel_path: String) -> AudioStream:
+func _get_stream(rel_path: String, should_loop: bool = false) -> AudioStream:
 	if rel_path.is_empty():
 		return null
 	var full_path: String = rel_path if rel_path.begins_with("res://") else "res://" + rel_path
+	var stream: AudioStream = null
 	if _streams_cache.has(full_path):
-		return _streams_cache[full_path] as AudioStream
-	if not ResourceLoader.exists(full_path):
-		return null
-	var res: Resource = ResourceLoader.load(full_path)
-	if res is AudioStream:
-		var stream: AudioStream = res as AudioStream
-		_streams_cache[full_path] = stream
-		return stream
-	return null
+		stream = _streams_cache[full_path] as AudioStream
+	else:
+		var candidates: Array[String] = [full_path]
+		var ext: String = full_path.get_extension().to_lower()
+		var base: String = full_path.get_basename()
+		if ext == "wav":
+			candidates.append(base + ".ogg")
+		elif ext == "ogg":
+			candidates.append(base + ".wav")
+		for cand: String in candidates:
+			if ResourceLoader.exists(cand):
+				var res: Resource = ResourceLoader.load(cand)
+				if res is AudioStream:
+					stream = res as AudioStream
+					_streams_cache[full_path] = stream
+					break
+	if stream != null:
+		_apply_loop_setting(stream, should_loop)
+	return stream
+
+
+func _apply_loop_setting(stream: AudioStream, should_loop: bool) -> void:
+	if stream is AudioStreamOggVorbis:
+		var ogg: AudioStreamOggVorbis = stream as AudioStreamOggVorbis
+		if ogg.loop != should_loop:
+			ogg.loop = should_loop
+	elif stream is AudioStreamWAV:
+		var wav: AudioStreamWAV = stream as AudioStreamWAV
+		if should_loop:
+			if wav.loop_mode != AudioStreamWAV.LOOP_FORWARD:
+				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			if wav.loop_begin != 0:
+				wav.loop_begin = 0
+			if wav.loop_end <= 0:
+				var rate: int = maxi(1, wav.mix_rate)
+				var frames: int = int(round(wav.get_length() * float(rate)))
+				if frames > 0:
+					wav.loop_end = frames
+		elif wav.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+			wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
 
 
 func _on_tech_revealed(_node_id: String) -> void:

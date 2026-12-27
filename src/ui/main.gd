@@ -55,7 +55,20 @@ func _ready() -> void:
 		return
 	_scene_built = true
 	_build_scene_graph()
+	_apply_startup_window_mode()
 	_show_main_menu()
+
+
+func _apply_startup_window_mode() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var args: PackedStringArray = OS.get_cmdline_args()
+	if args.has("--headless") or args.has("--script"):
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(SettingsModal.CONFIG_PATH) == OK and cfg.has_section_key(SettingsModal.SECTION_DISPLAY, "fullscreen"):
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 
 
 func _exit_tree() -> void:
@@ -244,15 +257,15 @@ func _bind_world_to_subsystems() -> void:
 
 
 func _build_scene_graph() -> void:
-	# HDR Bloom WorldEnvironment (DESIGN.md v1.2 §9.3)
+	# Soft HDR Bloom WorldEnvironment (ENGINE_SPEC.md v5.0)
 	_world_env = WorldEnvironment.new()
 	_world_env.name = "WorldEnvironment"
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CANVAS
 	env.glow_enabled = true
-	env.glow_hdr_threshold = 1.15
-	env.glow_intensity = 0.45
-	env.glow_bloom = 0.15
+	env.glow_hdr_threshold = 1.32
+	env.glow_intensity = 0.22
+	env.glow_bloom = 0.03
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	_world_env.environment = env
 	add_child(_world_env)
@@ -628,6 +641,8 @@ func _on_settings_applied(cfg: Dictionary) -> void:
 		_world_env.environment.glow_enabled = glow_on
 	if vfx_manager != null and vfx_manager.has_method("set_vfx_enabled"):
 		vfx_manager.call("set_vfx_enabled", glow_on)
+	if renderer != null and renderer.has_method("set_dynamic_lights_enabled"):
+		renderer.call("set_dynamic_lights_enabled", glow_on)
 
 
 func _sync_modal_state() -> void:
@@ -656,18 +671,18 @@ func _relayout_ui() -> void:
 	if build_bar != null and build_bar.has_method("update_layout_for_viewport"):
 		build_bar.call("update_layout_for_viewport", vp_size)
 
-	var top_bar_bottom: float = 50.0
+	var top_bar_bottom: float = 44.0
 	if hud != null and hud.has_method("get_top_bar_bottom"):
-		top_bar_bottom = maxf(46.0, float(hud.call("get_top_bar_bottom")))
+		top_bar_bottom = maxf(40.0, float(hud.call("get_top_bar_bottom")))
 
 	if minimap != null:
 		minimap.set_top_inset(top_bar_bottom + 6.0)
 		minimap.update_layout_for_viewport(vp_size)
 
-	var build_bar_bottom_offset: float = 134.0
+	var build_bar_bottom_offset: float = 112.0
 	if build_bar != null:
-		var bar_h: float = -build_bar.offset_top if build_bar.offset_top < 0.0 else maxf(120.0, build_bar.size.y)
-		build_bar_bottom_offset = maxf(126.0, bar_h + 8.0)
+		var bar_h: float = maxf(100.0, build_bar.size.y)
+		build_bar_bottom_offset = maxf(108.0, bar_h + 12.0)
 
 	var inspector_top: float = top_bar_bottom + 8.0
 	if minimap != null and minimap.visible and not minimap.is_expanded():

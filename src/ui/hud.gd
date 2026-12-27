@@ -1,9 +1,9 @@
 class_name GameHUD
 extends Control
 
-# Responsive Pixel Art Tactical HUD (DESIGN.md v1.1 §2, §6, §7)
-# 3 non-overlapping anchored/flex clusters (2-row compact <= 1360px, 3-cluster top band >= 1440px)
-# Strict min_w_0 / min_h_0 anti-overflow across 1280x720, 1920x1080, 2560x1080.
+# Slim Single-Row Earthy Tactical HUD (UI v5.1)
+# 3 non-overlapping 1px stone-bordered clusters across 1280x720, 1920x1080, 2560x1080.
+# Zero emoji fallbacks, WCAG AA/AAA text colors, SystemPopover anchored clear of MinimapCard.
 
 signal tech_tree_toggled
 signal xray_toggled
@@ -46,7 +46,7 @@ var _rts_selection_count: int = 0
 var _ui_built: bool = false
 
 var _last_vp_size: Vector2 = Vector2(1920.0, 1080.0)
-var _top_bar_bottom: float = 64.0
+var _top_bar_bottom: float = 44.0
 
 var _pause_border: Panel = null
 var _pause_banner: PanelContainer = null
@@ -54,6 +54,7 @@ var _top_stage: Control = null
 
 var _cluster_left: PanelContainer = null
 var _res_grid: GridContainer = null
+var _res_slots: Array[Control] = []
 var _res_labels: Dictionary = {} # res_id -> Label
 var _cap_label: Label = null
 var _expand_btn: Button = null
@@ -64,10 +65,12 @@ var _power_label: Label = null
 var _brownout_pill: PanelContainer = null
 var _wave_label: Label = null
 var _wave_dir_label: Label = null
+var _center_dot_sep: Label = null
 var _call_wave_btn: Button = null
 var _unit_cap_label: Label = null
 var _rts_sel_label: Label = null
 var _btn_auto_combat: Button = null
+var _last_power_summary: Dictionary = {}
 
 var _cluster_right: PanelContainer = null
 var _right_grid: GridContainer = null
@@ -162,12 +165,9 @@ func set_paused_state(paused: bool) -> void:
 	_ensure_built()
 	_pause_border.visible = _paused
 	_pause_banner.visible = _paused
-	_btn_pause.text = "▶" if _paused else "⏸"
+	_btn_pause.text = "▶" if _paused else "||"
 	_btn_pause.tooltip_text = "Tiếp tục chiến thuật [Space]" if _paused else "Tạm dừng chiến thuật [Space]"
-	UITheme.style_button(_btn_pause, UITheme.COL_BG_ELEVATED, UITheme.COL_FLUID if _paused else UITheme.COL_BORDER, 12)
-	_apply_compact_toolbar_padding(_btn_pause)
-	if _paused:
-		_btn_pause.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FLUID, 2, 6, 4))
+	_apply_compact_toolbar_padding(_btn_pause, UITheme.COL_FLUID if _paused else UITheme.COL_BORDER, _paused)
 	_update_overlay_anchors(_last_vp_size)
 
 
@@ -175,7 +175,7 @@ func set_xray_state(active: bool) -> void:
 	_xray_active = active
 	_ensure_built()
 	_btn_xray.button_pressed = active
-	_style_toggle_button(_btn_xray, active, UITheme.COL_FLUID, 6, 4)
+	_style_toggle_button(_btn_xray, active, UITheme.COL_FLUID, 5, 2)
 
 
 func set_mute_state(muted: bool) -> void:
@@ -196,9 +196,10 @@ func set_freecam_state(is_free: bool) -> void:
 func set_auto_combat_state(enabled: bool) -> void:
 	_auto_combat_active = enabled
 	_ensure_built()
-	_btn_auto_combat.text = "[Q] Tự bắn: Bật" if _auto_combat_active else "[Q] Tự bắn: Tắt"
+	_btn_auto_combat.text = "[Q] Tự bắn"
 	_btn_auto_combat.button_pressed = _auto_combat_active
-	_style_toggle_button(_btn_auto_combat, _auto_combat_active, UITheme.COL_OK)
+	_btn_auto_combat.tooltip_text = "Tự bắn bằng Drone [Q]: " + ("Bật" if _auto_combat_active else "Tắt")
+	_style_toggle_button(_btn_auto_combat, _auto_combat_active, UITheme.COL_OK, 5, 2)
 	_relayout_clusters(_last_vp_size)
 
 
@@ -206,10 +207,11 @@ func set_rts_selection_count(count: int) -> void:
 	_rts_selection_count = maxi(0, count)
 	_ensure_built()
 	if _rts_selection_count > 0:
-		_rts_sel_label.text = "Đang chọn: %d" % _rts_selection_count
+		_rts_sel_label.text = "Chọn: %d" % _rts_selection_count
 		_rts_sel_label.visible = true
 	else:
 		_rts_sel_label.visible = false
+	_sync_center_dot_separator()
 	_relayout_clusters(_last_vp_size)
 
 
@@ -220,12 +222,14 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 		vp = Vector2(1920.0, 1080.0)
 	_last_vp_size = vp
 
-	var two_row: bool = vp.x <= 1360.0 or vp.x < 1440.0
-	var ultrawide: bool = vp.x >= 2200.0
-
-	_res_grid.columns = 8 if ultrawide else 4
-	_center_grid.columns = 2 if (two_row or ultrawide) else 1
+	var show_mats: int = 4 if vp.x <= 1360.0 else (6 if vp.x < 2200.0 else 8)
+	for i: int in range(_res_slots.size()):
+		_res_slots[i].visible = (i < show_mats)
+	_res_grid.columns = show_mats
+	_center_grid.columns = 2
 	_right_grid.columns = 5
+	if not _last_power_summary.is_empty():
+		_format_power_label(_last_power_summary)
 
 	_relayout_clusters(vp)
 
@@ -234,11 +238,11 @@ func get_top_bar_bottom() -> float:
 	return _top_bar_bottom
 
 
-func show_toast(msg: String, col: Color = UITheme.COL_FOCUS) -> void:
+func show_toast(msg: String, col: Color = UITheme.COL_FOCUS_LIGHT) -> void:
 	_ensure_built()
 	_toast_label.text = msg
 	_toast_label.add_theme_color_override("font_color", col)
-	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, col, 1, 12, 5))
+	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, col, 1, 12, 5))
 	_toast_panel.visible = true
 	_toast_ttl = 2.6
 	_update_overlay_anchors(_last_vp_size)
@@ -276,7 +280,7 @@ func refresh_dynamic_status() -> void:
 			var max_w: int = 15
 			if active_e > 0:
 				_wave_label.text = "Sóng %d/%d · Địch: %d" % [maxi(1, w_idx), max_w, active_e]
-				_wave_label.add_theme_color_override("font_color", UITheme.COL_ERR)
+				_wave_label.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
 			else:
 				var secs: int = maxi(0, int(ceil(cd)))
 				_wave_label.text = "Sóng %d/%d · %02d:%02d" % [w_idx + 1, max_w, secs / 60, secs % 60]
@@ -296,10 +300,23 @@ func refresh_dynamic_status() -> void:
 
 		if world.combat_system.has_method("get_unit_cap_summary"):
 			var u_sum: Dictionary = world.combat_system.call("get_unit_cap_summary") as Dictionary
-			_unit_cap_label.text = "Quân: %d/%d" % [int(u_sum.get("count", 0)), int(u_sum.get("cap", 4))]
+			var u_cnt: int = int(u_sum.get("count", 0))
+			var u_cap: int = int(u_sum.get("cap", 4))
+			var show_u: bool = u_cnt > 0
+			var u_txt: String = "Quân: %d/%d" % [u_cnt, u_cap]
+			if _unit_cap_label.visible != show_u or (show_u and _unit_cap_label.text != u_txt):
+				_unit_cap_label.visible = show_u
+				_unit_cap_label.text = u_txt
+				layout_dirty = true
 
 	if layout_dirty:
+		_sync_center_dot_separator()
 		_relayout_clusters(_last_vp_size)
+
+
+func _sync_center_dot_separator() -> void:
+	if _center_dot_sep != null:
+		_center_dot_sep.visible = _wave_dir_label.visible and (_unit_cap_label.visible or _rts_sel_label.visible)
 
 
 func _ensure_built() -> void:
@@ -307,7 +324,7 @@ func _ensure_built() -> void:
 		return
 	_ui_built = true
 
-	# 1. Tactical Pause 2px #38BDF8 Screen Border (alpha 60%)
+	# 1. Tactical Pause 2px Steel-Blue Screen Border (alpha 60%)
 	_pause_border = Panel.new()
 	_pause_border.name = "TacticalPauseBorder"
 	_pause_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -329,77 +346,82 @@ func _ensure_built() -> void:
 	_top_stage.custom_minimum_size = Vector2.ZERO
 	add_child(_top_stage)
 
-	# --- Cluster Left: Core Resources ---
+	# --- Cluster Left: Core Resources (1px Stone Border, Flat) ---
 	_cluster_left = PanelContainer.new()
 	_cluster_left.name = "ClusterLeftCore"
 	_cluster_left.custom_minimum_size = Vector2.ZERO
-	_cluster_left.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 5))
+	_cluster_left.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 7, 4))
 	_top_stage.add_child(_cluster_left)
 
 	var left_hb := HBoxContainer.new()
 	left_hb.add_theme_constant_override("separation", 6)
+	left_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	left_hb.custom_minimum_size = Vector2.ZERO
 	_cluster_left.add_child(left_hb)
 
 	_res_grid = GridContainer.new()
 	_res_grid.columns = 4
-	_res_grid.add_theme_constant_override("h_separation", 8)
-	_res_grid.add_theme_constant_override("v_separation", 2)
+	_res_grid.add_theme_constant_override("h_separation", 6)
+	_res_grid.add_theme_constant_override("v_separation", 0)
+	_res_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_res_grid.custom_minimum_size = Vector2.ZERO
 	left_hb.add_child(_res_grid)
 
+	_res_slots.clear()
 	for rid: String in KEY_RESOURCES:
 		var slot := HBoxContainer.new()
 		slot.add_theme_constant_override("separation", 3)
+		slot.alignment = BoxContainer.ALIGNMENT_CENTER
 		slot.custom_minimum_size = Vector2.ZERO
 		var icon_rect := TextureRect.new()
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.custom_minimum_size = Vector2(16, 16)
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon_rect.texture = UITheme.load_icon("res://assets/icons/resources/%s.png" % rid)
 		slot.add_child(icon_rect)
 
 		var lbl := Label.new()
 		lbl.text = "0"
-		lbl.custom_minimum_size = Vector2(28, 0)
-		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.custom_minimum_size = Vector2(22, 0)
+		lbl.add_theme_font_size_override("font_size", 11)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 		UITheme.apply_mono_font(lbl)
 		slot.add_child(lbl)
 		_res_labels[rid] = lbl
+		_res_slots.append(slot)
 		_res_grid.add_child(slot)
-
-	var left_meta := VBoxContainer.new()
-	left_meta.add_theme_constant_override("separation", 2)
-	left_meta.alignment = BoxContainer.ALIGNMENT_CENTER
-	left_hb.add_child(left_meta)
 
 	_cap_label = Label.new()
 	_cap_label.text = "/1000"
-	_cap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cap_label.visible = false
 	_cap_label.add_theme_font_size_override("font_size", 11)
 	_cap_label.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
 	UITheme.apply_mono_font(_cap_label)
-	left_meta.add_child(_cap_label)
+	left_hb.add_child(_cap_label)
 
 	_expand_btn = Button.new()
 	_expand_btn.text = "Kho [+]"
+	_expand_btn.custom_minimum_size = Vector2(0, 26)
 	_expand_btn.tooltip_text = "Mở kho tổng hợp toàn bộ 54 tài nguyên trong C1 Core"
 	UITheme.style_button(_expand_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
+	_apply_compact_toolbar_padding(_expand_btn)
 	_expand_btn.pressed.connect(_toggle_core_popup)
-	left_meta.add_child(_expand_btn)
+	left_hb.add_child(_expand_btn)
 
-	# --- Cluster Center: Power, Wave, RTS & Drone ---
+	# --- Cluster Center: Power, Wave, RTS & Drone (1px Stone Border, Flat) ---
 	_cluster_center = PanelContainer.new()
 	_cluster_center.name = "ClusterCenterTactical"
 	_cluster_center.custom_minimum_size = Vector2.ZERO
-	_cluster_center.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 5))
+	_cluster_center.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 7, 4))
 	_top_stage.add_child(_cluster_center)
 
 	_center_grid = GridContainer.new()
-	_center_grid.columns = 1
-	_center_grid.add_theme_constant_override("h_separation", 8)
-	_center_grid.add_theme_constant_override("v_separation", 3)
+	_center_grid.columns = 2
+	_center_grid.add_theme_constant_override("h_separation", 6)
+	_center_grid.add_theme_constant_override("v_separation", 0)
+	_center_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_center_grid.custom_minimum_size = Vector2.ZERO
 	_cluster_center.add_child(_center_grid)
 
@@ -409,14 +431,14 @@ func _ensure_built() -> void:
 	_center_grid.add_child(center_row1)
 
 	_power_label = Label.new()
-	_power_label.text = "⚡ 0/0 kW (100%)"
-	_power_label.add_theme_font_size_override("font_size", 12)
+	_power_label.text = "P: 0/0 kW"
+	_power_label.add_theme_font_size_override("font_size", 11)
 	_power_label.add_theme_color_override("font_color", UITheme.COL_POWER)
 	UITheme.apply_mono_font(_power_label)
 	center_row1.add_child(_power_label)
 
 	_brownout_pill = PanelContainer.new()
-	_brownout_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_WARN, 1, 5, 1))
+	_brownout_pill.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_WARN, 1, 5, 1))
 	_brownout_pill.visible = false
 	var br_lbl := Label.new()
 	br_lbl.text = "SỤT ÁP"
@@ -426,27 +448,29 @@ func _ensure_built() -> void:
 	center_row1.add_child(_brownout_pill)
 
 	var sep1 := ColorRect.new()
-	sep1.color = UITheme.COL_BORDER
-	sep1.custom_minimum_size = Vector2(1, 16)
+	sep1.color = UITheme.COL_BORDER_TECH
+	sep1.custom_minimum_size = Vector2(1, 14)
 	sep1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	center_row1.add_child(sep1)
 
 	_wave_label = Label.new()
 	_wave_label.text = "Sóng 1/15 · 01:00"
-	_wave_label.add_theme_font_size_override("font_size", 12)
+	_wave_label.add_theme_font_size_override("font_size", 11)
 	_wave_label.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	UITheme.apply_mono_font(_wave_label)
 	center_row1.add_child(_wave_label)
 
 	_call_wave_btn = Button.new()
 	_call_wave_btn.text = "Gọi Sóng"
+	_call_wave_btn.custom_minimum_size = Vector2(0, 26)
 	_call_wave_btn.tooltip_text = "Gọi sóng địch kế tiếp sớm hơn"
 	UITheme.style_button(_call_wave_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_WARN, 11)
+	_apply_compact_toolbar_padding(_call_wave_btn, UITheme.COL_WARN)
 	_call_wave_btn.pressed.connect(func() -> void: call_wave_requested.emit())
 	center_row1.add_child(_call_wave_btn)
 
 	var center_row2 := HBoxContainer.new()
-	center_row2.add_theme_constant_override("separation", 8)
+	center_row2.add_theme_constant_override("separation", 5)
 	center_row2.alignment = BoxContainer.ALIGNMENT_CENTER
 	_center_grid.add_child(center_row2)
 
@@ -457,27 +481,37 @@ func _ensure_built() -> void:
 	_wave_dir_label.visible = false
 	center_row2.add_child(_wave_dir_label)
 
+	_center_dot_sep = Label.new()
+	_center_dot_sep.text = "·"
+	_center_dot_sep.add_theme_font_size_override("font_size", 11)
+	_center_dot_sep.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
+	_center_dot_sep.visible = false
+	center_row2.add_child(_center_dot_sep)
+
 	_unit_cap_label = Label.new()
 	_unit_cap_label.text = "Quân: 0/4"
-	_unit_cap_label.add_theme_font_size_override("font_size", 12)
-	_unit_cap_label.add_theme_color_override("font_color", UITheme.COL_FLUID)
+	_unit_cap_label.visible = false
+	_unit_cap_label.add_theme_font_size_override("font_size", 11)
+	_unit_cap_label.add_theme_color_override("font_color", UITheme.COL_FLUID_TEXT)
 	UITheme.apply_mono_font(_unit_cap_label)
 	center_row2.add_child(_unit_cap_label)
 
 	_rts_sel_label = Label.new()
-	_rts_sel_label.text = "Đang chọn: 0"
+	_rts_sel_label.text = "Chọn: 0"
 	_rts_sel_label.add_theme_font_size_override("font_size", 11)
-	_rts_sel_label.add_theme_color_override("font_color", UITheme.COL_OK)
+	_rts_sel_label.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 	_rts_sel_label.visible = false
 	UITheme.apply_mono_font(_rts_sel_label)
 	center_row2.add_child(_rts_sel_label)
 
 	_btn_auto_combat = Button.new()
-	_btn_auto_combat.text = "[Q] Tự bắn: Bật"
+	_btn_auto_combat.text = "[Q] Tự bắn"
+	_btn_auto_combat.custom_minimum_size = Vector2(66, 26)
 	_btn_auto_combat.toggle_mode = true
 	_btn_auto_combat.button_pressed = true
-	_btn_auto_combat.tooltip_text = "Bật/tắt hỗ trợ chiến đấu tự động cho Drone người chơi [Q]"
+	_btn_auto_combat.tooltip_text = "Tự bắn bằng Drone [Q]"
 	UITheme.style_button(_btn_auto_combat, UITheme.COL_BG_ELEVATED, UITheme.COL_OK, 11)
+	_apply_compact_toolbar_padding(_btn_auto_combat, UITheme.COL_OK, true)
 	_btn_auto_combat.pressed.connect(func() -> void: auto_combat_toggled.emit())
 	center_row2.add_child(_btn_auto_combat)
 
@@ -485,45 +519,47 @@ func _ensure_built() -> void:
 	_cluster_right = PanelContainer.new()
 	_cluster_right.name = "ClusterRightToolbar"
 	_cluster_right.custom_minimum_size = Vector2.ZERO
-	_cluster_right.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 6, 5))
+	_cluster_right.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 5, 4))
 	_top_stage.add_child(_cluster_right)
 
 	_right_grid = GridContainer.new()
 	_right_grid.columns = 5
-	_right_grid.add_theme_constant_override("h_separation", 4)
-	_right_grid.add_theme_constant_override("v_separation", 3)
+	_right_grid.add_theme_constant_override("h_separation", 3)
+	_right_grid.add_theme_constant_override("v_separation", 0)
 	_right_grid.custom_minimum_size = Vector2.ZERO
 	_cluster_right.add_child(_right_grid)
 
-	_btn_tech = _make_compact_toolbar_btn("CN[T]", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER, Vector2(46, 30), 11)
+	_btn_tech = _make_compact_toolbar_btn("CN", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER, Vector2(36, 26), 11)
 	UITheme.apply_mono_font(_btn_tech)
 	_btn_tech.pressed.connect(func() -> void: tech_tree_toggled.emit())
 	_right_grid.add_child(_btn_tech)
 
-	_btn_xray = _make_compact_toolbar_btn("Ống", "Soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER, Vector2(36, 30), 11)
+	_btn_xray = _make_compact_toolbar_btn("Ống", "Soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER, Vector2(34, 26), 11)
 	_btn_xray.toggle_mode = true
 	_btn_xray.pressed.connect(func() -> void: xray_toggled.emit())
 	_right_grid.add_child(_btn_xray)
 
-	_btn_map = _make_compact_toolbar_btn("Map", "Bản đồ chiến thuật [M]", UITheme.COL_BORDER, Vector2(38, 30), 11)
+	_btn_map = _make_compact_toolbar_btn("Map", "Bản đồ chiến thuật [M]", UITheme.COL_BORDER, Vector2(36, 26), 11)
 	_btn_map.pressed.connect(func() -> void: minimap_toggled.emit())
 	_right_grid.add_child(_btn_map)
 
-	_btn_pause = _make_compact_toolbar_btn("⏸", "Tạm dừng chiến thuật [Space]", UITheme.COL_BORDER, Vector2(32, 30), 12)
+	_btn_pause = _make_compact_toolbar_btn("||", "Tạm dừng chiến thuật [Space]", UITheme.COL_BORDER, Vector2(28, 26), 11)
+	UITheme.apply_mono_font(_btn_pause)
 	_btn_pause.pressed.connect(func() -> void: pause_toggled.emit())
 	_right_grid.add_child(_btn_pause)
 
-	_btn_sys_menu = _make_compact_toolbar_btn("⚙", "Menu Hệ thống: Lưu, Cài đặt, Âm thanh, Cam, Menu", UITheme.COL_BORDER, Vector2(32, 30), 13)
+	_btn_sys_menu = _make_compact_toolbar_btn("Hệ", "Menu Hệ thống: Lưu, Cài đặt, Âm thanh, Cam, Menu", UITheme.COL_BORDER, Vector2(32, 26), 11)
 	_btn_sys_menu.pressed.connect(_toggle_system_popover)
 	_right_grid.add_child(_btn_sys_menu)
 
-	# System Menu Popover (anchored under right cluster)
+	# System Menu Popover (anchored cleanly to the LEFT of MinimapCard — 0% overlap!)
 	_system_popover = PanelContainer.new()
 	_system_popover.name = "SystemMenuPopover"
 	_system_popover.z_index = 25
 	_system_popover.mouse_filter = Control.MOUSE_FILTER_STOP
 	_system_popover.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_system_popover.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 8, 8))
+	UITheme.attach_cyber_brackets(_system_popover, UITheme.COL_FOCUS, 6.0, 1.0, 1.0)
 	_system_popover.visible = false
 	add_child(_system_popover)
 
@@ -564,35 +600,39 @@ func _ensure_built() -> void:
 	)
 	sys_vb.add_child(_btn_freecam)
 
-	_btn_menu = _make_toolbar_btn("Về Menu Chính [Esc]", "Mở Menu tạm dừng / hệ thống [Esc]", UITheme.COL_ERR)
+	_btn_menu = Button.new()
+	_btn_menu.text = "Về Menu Chính [Esc]"
+	_btn_menu.tooltip_text = "Mở Menu tạm dừng / hệ thống [Esc]"
 	_btn_menu.custom_minimum_size = Vector2(180, 28)
+	UITheme.style_danger_button(_btn_menu, 11)
 	_btn_menu.pressed.connect(func() -> void:
 		_close_system_popover()
 		menu_requested.emit()
 	)
 	sys_vb.add_child(_btn_menu)
 
-	# 3. Tactical Pause Banner
+	# 3. Tactical Pause Banner (WCAG AAA #8ED0EE on #15191E)
 	_pause_banner = PanelContainer.new()
 	_pause_banner.name = "TacticalPauseBanner"
 	_pause_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_pause_banner.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FLUID, 2, 14, 4))
+	_pause_banner.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FLUID, 2, 14, 4))
 	_pause_banner.visible = false
 	var p_lbl := Label.new()
 	p_lbl.text = "TẠM DỪNG CHIẾN THUẬT"
 	p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p_lbl.add_theme_font_size_override("font_size", 13)
-	p_lbl.add_theme_color_override("font_color", UITheme.COL_FLUID)
+	p_lbl.add_theme_color_override("font_color", UITheme.COL_FLUID_TEXT)
 	_pause_banner.add_child(p_lbl)
 	add_child(_pause_banner)
 
-	# 4. Expandable All-54 Core Inventory Drawer
+	# 4. Expandable All-54 Core Inventory Drawer (2-column tabular-nums, zero truncation)
 	_core_popup = PanelContainer.new()
 	_core_popup.name = "CoreInventoryPopup"
 	_core_popup.mouse_filter = Control.MOUSE_FILTER_STOP
 	_core_popup.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_core_popup.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 8))
+	UITheme.attach_cyber_brackets(_core_popup, UITheme.COL_FOCUS, 6.0, 1.0, 1.0)
 	_core_popup.visible = false
 	add_child(_core_popup)
 
@@ -626,10 +666,10 @@ func _ensure_built() -> void:
 	pop_vb.add_child(_core_popup_scroll)
 
 	_core_popup_grid = GridContainer.new()
-	_core_popup_grid.columns = 3
+	_core_popup_grid.columns = 2
 	_core_popup_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_core_popup_grid.add_theme_constant_override("h_separation", 8)
-	_core_popup_grid.add_theme_constant_override("v_separation", 3)
+	_core_popup_grid.add_theme_constant_override("h_separation", 14)
+	_core_popup_grid.add_theme_constant_override("v_separation", 4)
 	_core_popup_scroll.add_child(_core_popup_grid)
 
 	# 5. Toast feedback panel
@@ -637,7 +677,7 @@ func _ensure_built() -> void:
 	_toast_panel.name = "ToastPanel"
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 12, 5))
+	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 12, 5))
 	_toast_panel.visible = false
 	add_child(_toast_panel)
 
@@ -655,19 +695,16 @@ func _relayout_clusters(vp_size: Vector2) -> void:
 		return
 	var vp: Vector2 = vp_size if (vp_size.x > 0.0 and vp_size.y > 0.0) else Vector2(1920.0, 1080.0)
 	var margin_x: float = 8.0
-	var top_y: float = 6.0
-	var gap_x: float = 8.0
+	var top_y: float = 4.0
+	var gap_x: float = 6.0
 	var gap_y: float = 4.0
 
 	var l_min: Vector2 = _cluster_left.get_combined_minimum_size()
 	var c_min: Vector2 = _cluster_center.get_combined_minimum_size()
 	var r_min: Vector2 = _cluster_right.get_combined_minimum_size()
 
-	var two_row: bool = vp.x < 1440.0
 	var avail_w: float = maxf(320.0, vp.x - margin_x * 2.0)
-
-	if not two_row and (l_min.x + c_min.x + r_min.x + gap_x * 2.0 > avail_w):
-		two_row = true
+	var two_row: bool = (l_min.x + c_min.x + r_min.x + gap_x * 2.0 > avail_w)
 
 	if two_row:
 		var lw: float = minf(l_min.x, avail_w * 0.50)
@@ -685,20 +722,21 @@ func _relayout_clusters(vp_size: Vector2) -> void:
 
 		_top_bar_bottom = top_y + row1_h + gap_y + c_min.y
 	else:
+		var band_h: float = maxf(l_min.y, maxf(c_min.y, r_min.y))
 		_cluster_left.position = Vector2(margin_x, top_y)
-		_cluster_left.size = l_min
+		_cluster_left.size = Vector2(l_min.x, band_h)
 
 		_cluster_right.position = Vector2(vp.x - margin_x - r_min.x, top_y)
-		_cluster_right.size = r_min
+		_cluster_right.size = Vector2(r_min.x, band_h)
 
 		var mid_left: float = margin_x + l_min.x + gap_x
 		var mid_right: float = vp.x - margin_x - r_min.x - gap_x
 		var cw: float = minf(c_min.x, maxf(120.0, mid_right - mid_left))
 		var ideal_cx: float = clampf((vp.x - cw) * 0.5, mid_left, maxf(mid_left, mid_right - cw))
 		_cluster_center.position = Vector2(ideal_cx, top_y)
-		_cluster_center.size = Vector2(cw, c_min.y)
+		_cluster_center.size = Vector2(cw, band_h)
 
-		_top_bar_bottom = top_y + maxf(l_min.y, maxf(c_min.y, r_min.y))
+		_top_bar_bottom = top_y + band_h
 
 	_top_stage.custom_minimum_size = Vector2(0.0, _top_bar_bottom)
 	_top_stage.offset_bottom = _top_bar_bottom
@@ -722,7 +760,7 @@ func _update_overlay_anchors(vp_size: Vector2) -> void:
 
 	var pop_top: float = _top_bar_bottom + 6.0
 	var max_pop_h: float = clampf(vp_size.y - pop_top - 148.0, 140.0, 470.0)
-	var max_pop_w: float = minf(560.0, maxf(300.0, vp_size.x - 24.0))
+	var max_pop_w: float = minf(640.0, maxf(300.0, vp_size.x - 24.0))
 	_core_popup.offset_left = 8.0
 	_core_popup.offset_top = pop_top
 	_core_popup.offset_right = 8.0 + max_pop_w
@@ -733,8 +771,9 @@ func _update_overlay_anchors(vp_size: Vector2) -> void:
 
 	if _system_popover != null and _cluster_right != null:
 		var sys_w: float = 198.0
-		var right_edge: float = _cluster_right.position.x + _cluster_right.size.x
-		var sys_x: float = clampf(right_edge - sys_w, 8.0, maxf(8.0, vp_size.x - sys_w - 8.0))
+		# Place cleanly to the LEFT of MinimapCard ([vp_size.x - 162, ..., 150, 150]) so 0% overlap!
+		var minimap_left_edge: float = vp_size.x - 166.0
+		var sys_x: float = clampf(minimap_left_edge - sys_w - 6.0, 8.0, maxf(8.0, vp_size.x - sys_w - 8.0))
 		var sys_y: float = _top_bar_bottom + 6.0
 		_system_popover.custom_minimum_size = Vector2(sys_w, 0.0)
 		var sys_h: float = _system_popover.get_combined_minimum_size().y
@@ -770,14 +809,14 @@ func _toggle_system_popover() -> void:
 	_system_popover.visible = not _system_popover.visible
 	if _system_popover.visible:
 		_update_overlay_anchors(_last_vp_size)
-	_style_toggle_button(_btn_sys_menu, _system_popover.visible, UITheme.COL_FOCUS, 6, 4)
+	_style_toggle_button(_btn_sys_menu, _system_popover.visible, UITheme.COL_FOCUS, 5, 2)
 
 
 func _close_system_popover() -> void:
 	if _system_popover != null:
 		_system_popover.visible = false
 	if _btn_sys_menu != null:
-		_style_toggle_button(_btn_sys_menu, false, UITheme.COL_BORDER, 6, 4)
+		_style_toggle_button(_btn_sys_menu, false, UITheme.COL_BORDER, 5, 2)
 
 
 func _refresh_core_display() -> void:
@@ -826,25 +865,38 @@ func _refresh_core_popup() -> void:
 		var r_def: Dictionary = world.resources_by_id.get(rid, {}) as Dictionary
 		var name_vi: String = str(r_def.get("name_vi", rid))
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 4)
+		row.add_theme_constant_override("separation", 6)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.custom_minimum_size = Vector2.ZERO
+
 		var ic := TextureRect.new()
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.custom_minimum_size = Vector2(16, 16)
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.texture = UITheme.load_icon("res://assets/icons/resources/%s.png" % rid)
-		ic.modulate = Color(1, 1, 1, 1) if amt > 0 else Color(0.65, 0.7, 0.78, 0.55)
+		ic.modulate = Color(1, 1, 1, 1) if amt > 0 else Color(0.75, 0.74, 0.70, 0.65)
 		row.add_child(ic)
-		var lbl := Label.new()
-		lbl.text = "%s: %d" % [name_vi, amt] if amt <= 0 else "%s: %d/%d" % [name_vi, amt, cap]
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.clip_text = true
-		lbl.custom_minimum_size = Vector2.ZERO
-		lbl.add_theme_font_size_override("font_size", 11)
-		var col: Color = UITheme.COL_WARN if amt >= cap else (UITheme.COL_TEXT_PRIMARY if amt > 0 else UITheme.COL_TEXT_MUTED)
-		lbl.add_theme_color_override("font_color", col)
-		row.add_child(lbl)
+
+		var text_col: Color = UITheme.COL_WARN if amt >= cap else (UITheme.COL_TEXT_PRIMARY if amt > 0 else UITheme.COL_TEXT_MUTED)
+
+		var name_lbl := Label.new()
+		name_lbl.text = name_vi
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.clip_text = true
+		name_lbl.custom_minimum_size = Vector2.ZERO
+		name_lbl.add_theme_font_size_override("font_size", 11)
+		name_lbl.add_theme_color_override("font_color", text_col)
+		row.add_child(name_lbl)
+
+		var val_lbl := Label.new()
+		val_lbl.text = "%d/%d" % [amt, cap] if amt > 0 else "0"
+		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val_lbl.add_theme_font_size_override("font_size", 11)
+		val_lbl.add_theme_color_override("font_color", text_col)
+		UITheme.apply_mono_font(val_lbl)
+		row.add_child(val_lbl)
+
 		_core_popup_grid.add_child(row)
 
 
@@ -856,6 +908,16 @@ func _on_core_changed(_rid: String, _amt: int, _cap: int) -> void:
 func _on_power_changed(summary: Dictionary) -> void:
 	if not _ui_built:
 		return
+	_last_power_summary = summary
+	var prev_brownout: bool = _brownout_pill.visible
+	var prev_len: int = _power_label.text.length()
+	var brownout: bool = _format_power_label(summary)
+	_brownout_pill.visible = brownout
+	if prev_brownout != brownout or absi(_power_label.text.length() - prev_len) >= 3:
+		_relayout_clusters(_last_vp_size)
+
+
+func _format_power_label(summary: Dictionary) -> bool:
 	var sup: float = float(summary.get("supply_kw", 0.0))
 	var dem: float = float(summary.get("demand_kw", 0.0))
 	var eff: int = int(round(float(summary.get("efficiency", 1.0)) * 100.0))
@@ -863,16 +925,16 @@ func _on_power_changed(summary: Dictionary) -> void:
 	var max_kj: int = int(round(float(summary.get("max_kj", 0.0))))
 	var brownout: bool = bool(summary.get("is_brownout", false))
 
-	var p_txt: String = "⚡ %d/%d kW (%d%%)" % [int(round(sup)), int(round(dem)), eff]
-	if max_kj > 0:
-		p_txt += " · %d/%dkJ" % [stored, max_kj]
-	var prev_brownout: bool = _brownout_pill.visible
-	var prev_len: int = _power_label.text.length()
+	var p_txt: String
+	if _last_vp_size.x <= 1360.0:
+		p_txt = "P: %d/%dkW" % [int(round(sup)), int(round(dem))]
+	else:
+		p_txt = "Điện: %d/%d kW (%d%%)" % [int(round(sup)), int(round(dem)), eff]
+		if max_kj > 0:
+			p_txt += " · %d/%dkJ" % [stored, max_kj]
 	_power_label.text = p_txt
-	_power_label.add_theme_color_override("font_color", UITheme.COL_ERR if eff < 50 else (UITheme.COL_WARN if brownout else UITheme.COL_POWER))
-	_brownout_pill.visible = brownout
-	if prev_brownout != brownout or absi(p_txt.length() - prev_len) >= 3:
-		_relayout_clusters(_last_vp_size)
+	_power_label.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT if eff < 50 else (UITheme.COL_WARN if brownout else UITheme.COL_POWER))
+	return brownout
 
 
 func _on_wave_changed(_idx: int, _cd: float, _dir: Vector2i) -> void:
@@ -911,8 +973,8 @@ func _refresh_tech_badge() -> void:
 
 	var prev_count: int = _ready_tech_count
 	_ready_tech_count = ready_count
-	_btn_tech.text = "CN[T](%d)" % ready_count if ready_count > 0 else "CN[T]"
-	_style_toggle_button(_btn_tech, ready_count > 0, UITheme.COL_FOCUS, 6, 4)
+	_btn_tech.text = "CN(%d)" % ready_count if ready_count > 0 else "CN"
+	_style_toggle_button(_btn_tech, ready_count > 0, UITheme.COL_FOCUS, 5, 2)
 	if prev_count != ready_count:
 		_relayout_clusters(_last_vp_size)
 
@@ -937,21 +999,32 @@ func _make_compact_toolbar_btn(txt: String, tip: String, border: Color, min_sz: 
 	b.tooltip_text = tip
 	b.custom_minimum_size = min_sz
 	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, font_sz)
-	_apply_compact_toolbar_padding(b)
+	_apply_compact_toolbar_padding(b, border)
 	return b
 
 
-func _apply_compact_toolbar_padding(b: Button, border: Color = UITheme.COL_BORDER) -> void:
+func _apply_compact_toolbar_padding(b: Button, border: Color = UITheme.COL_BORDER, active: bool = false) -> void:
 	if b == null:
 		return
-	b.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, border, 1, 6, 4))
-	b.add_theme_stylebox_override("hover", UITheme.make_button_style(UITheme.COL_BG_ELEVATED.lightened(0.10), UITheme.COL_FOCUS, 1, 6, 4))
-	b.add_theme_stylebox_override("pressed", UITheme.make_button_style(UITheme.COL_BG_ELEVATED.darkened(0.15), UITheme.COL_FOCUS, 2, 6, 4))
+	var bg_norm: Color = UITheme.COL_BG_ELEVATED if not active else UITheme.COL_BG_HOVER
+	b.add_theme_stylebox_override("normal", UITheme.make_flat_style(bg_norm, border, 2 if active else 1, 5, 2))
+	b.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 5, 2))
+	b.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FOCUS, 2, 5, 2))
+	b.add_theme_color_override("font_pressed_color", UITheme.COL_TEXT_PRIMARY)
 
 
 func _style_toggle_button(b: Button, active: bool, accent: Color, pad_h: int = 10, pad_v: int = 5) -> void:
 	if b == null:
 		return
-	var sb: StyleBoxFlat = UITheme.make_button_style(UITheme.COL_BG_ELEVATED, accent if active else UITheme.COL_BORDER, 2 if active else 1, pad_h, pad_v)
-	b.add_theme_stylebox_override("normal", sb)
-	b.add_theme_stylebox_override("pressed", UITheme.make_button_style(UITheme.COL_BG_ELEVATED.darkened(0.1), accent, 2, pad_h, pad_v))
+	var is_compact: bool = (pad_v <= 3)
+	var border_col: Color = accent if active else UITheme.COL_BORDER
+	var bw: int = 2 if active else 1
+	if is_compact:
+		b.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED if active else UITheme.COL_BG_SLOT, border_col, bw, pad_h, pad_v))
+		b.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, pad_h, pad_v))
+		b.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, accent, 2, pad_h, pad_v))
+	else:
+		b.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, border_col, bw, pad_h, pad_v))
+		b.add_theme_stylebox_override("hover", UITheme.make_button_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, pad_h, pad_v))
+		b.add_theme_stylebox_override("pressed", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, accent, 2, pad_h, pad_v))
+	b.add_theme_color_override("font_pressed_color", UITheme.COL_TEXT_PRIMARY)

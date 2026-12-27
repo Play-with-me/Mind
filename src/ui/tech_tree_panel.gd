@@ -1,9 +1,9 @@
 class_name TechTreePanel
 extends PanelContainer
 
-# 26-Node Tech Tree Graph (Discovery Reveal + Core Spend Unlock) & Core Database Encyclopedia
-# Implements DESIGN.md v1.1 §7.5B (HIDDEN / REVEALED / UNLOCKED states + dependency connector lines).
-# Supports standalone Database-only mode even when world == null (opened from MainMenu).
+# 26-Node Tech Tree Graph (Discovery Reveal + Core Spend Unlock) & Core Database Encyclopedia (UI v5.1)
+# Fullscreen dim backdrop, flat S0 #15191E graph canvas, 4 distinct node card states,
+# clean lane-separated connectors, WCAG AA/AAA text colors, standalone DB mode when world==null.
 
 signal node_unlocked_sfx
 signal closed
@@ -27,10 +27,10 @@ var _static_loaded: bool = false
 var _static_core_loaded: bool = false
 var _db_row_buttons: Dictionary = {} # eid -> Button
 var _db_entries_by_id: Dictionary = {} # eid -> Dictionary
-var _db_style_normal: StyleBoxFlat = null
-var _db_style_selected: StyleBoxFlat = null
-var _db_style_hover: StyleBoxFlat = null
-var _db_style_pressed: StyleBoxFlat = null
+var _db_style_normal: StyleBox = null
+var _db_style_selected: StyleBox = null
+var _db_style_hover: StyleBox = null
+var _db_style_pressed: StyleBox = null
 
 # Standalone fallback / full encyclopedia datasets
 var _db_resources: Dictionary = {}
@@ -43,6 +43,7 @@ var _db_defenses: Dictionary = {}
 var _db_units_list: Array[Dictionary] = []
 var _db_enemies_list: Array[Dictionary] = []
 
+var _backdrop: ColorRect = null
 var _tab_btn_tech: Button = null
 var _tab_btn_db: Button = null
 var _tech_root: Control = null
@@ -63,9 +64,16 @@ var _db_count_lbl: Label = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	z_index = 30
 	UITheme.apply_theme(self)
 	_ensure_built()
 	update_layout_for_viewport(_get_vp_size())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		if _backdrop != null:
+			_backdrop.visible = visible and is_visible_in_tree()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -102,6 +110,8 @@ func open_panel() -> void:
 	update_layout_for_viewport(_get_vp_size())
 	refresh()
 	visible = true
+	if _backdrop != null:
+		_backdrop.visible = true
 	call_deferred("_sync_graph_connectors")
 
 
@@ -112,12 +122,16 @@ func open_database() -> void:
 	update_layout_for_viewport(_get_vp_size())
 	refresh()
 	visible = true
+	if _backdrop != null:
+		_backdrop.visible = true
 
 
 func close_panel() -> void:
 	if _db_search_edit != null and _db_search_edit.has_focus():
 		_db_search_edit.release_focus()
 	visible = false
+	if _backdrop != null:
+		_backdrop.visible = false
 	closed.emit()
 
 
@@ -126,8 +140,12 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	var vp: Vector2 = vp_size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		vp = Vector2(1920.0, 1080.0)
-	var w: float = minf(1080.0, maxf(320.0, vp.x - 32.0))
-	var h: float = minf(680.0, maxf(320.0, vp.y - 32.0))
+	var w: float = minf(1040.0, maxf(320.0, vp.x - 40.0))
+	var h: float = minf(640.0, maxf(320.0, vp.y - 44.0))
+
+	if _backdrop != null:
+		_backdrop.position = Vector2.ZERO
+		_backdrop.size = vp
 
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -w * 0.5
@@ -155,7 +173,23 @@ func _ensure_built() -> void:
 	_ui_built = true
 	visible = false
 
+	_backdrop = ColorRect.new()
+	_backdrop.name = "TechTreeBackdrop"
+	_backdrop.top_level = true
+	_backdrop.z_index = 29
+	_backdrop.color = UITheme.COL_BG_BACKDROP_DIM
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_backdrop.visible = false
+	_backdrop.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				close_panel()
+	)
+	add_child(_backdrop)
+
 	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 12, 10))
+	UITheme.attach_cyber_brackets(self, UITheme.COL_FOCUS, 10.0, 1.0, 2.0)
 
 	var root_vb := VBoxContainer.new()
 	root_vb.add_theme_constant_override("separation", 8)
@@ -164,7 +198,7 @@ func _ensure_built() -> void:
 	root_vb.custom_minimum_size = Vector2.ZERO
 	add_child(root_vb)
 
-	# Header + Tab Bar
+	# Header + Flat Underline Tab Bar
 	var hdr := HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", 8)
 	hdr.custom_minimum_size = Vector2.ZERO
@@ -222,7 +256,7 @@ func _ensure_built() -> void:
 	_add_legend_pill(leg_hb, UITheme.COL_BORDER, "Ẩn (Chưa thấy tài nguyên)")
 	_add_legend_pill(leg_hb, UITheme.COL_WARN, "Đã hé lộ (Chờ tài nguyên / Nhánh trước)")
 	_add_legend_pill(leg_hb, UITheme.COL_FOCUS, "Đủ điều kiện mở khóa")
-	_add_legend_pill(leg_hb, UITheme.COL_OK, "Đã mở khóa ✓")
+	_add_legend_pill(leg_hb, UITheme.COL_OK_TEXT, "Đã mở khóa ✓")
 
 	_tech_scroll = ScrollContainer.new()
 	_tech_scroll.custom_minimum_size = Vector2.ZERO
@@ -231,8 +265,9 @@ func _ensure_built() -> void:
 	_tech_scroll.resized.connect(func() -> void: call_deferred("_sync_graph_connectors"))
 	_tech_root.add_child(_tech_scroll)
 
+	# Clean flat S0 #15191E container (no stretched 9-slice Bayer stripes)
 	_graph_container = PanelContainer.new()
-	_graph_container.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 14, 12))
+	_graph_container.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 14, 12))
 	_graph_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_graph_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tech_scroll.add_child(_graph_container)
@@ -307,7 +342,7 @@ func _ensure_built() -> void:
 		cats_hb.add_child(cb)
 		_db_cat_buttons[cid] = cb
 
-	# Split List + Detail Pane
+	# Split List + Detail Pane (clean flat S0 containers)
 	var db_split := HBoxContainer.new()
 	db_split.add_theme_constant_override("separation", 10)
 	db_split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -316,7 +351,7 @@ func _ensure_built() -> void:
 	_db_root.add_child(db_split)
 
 	var list_panel := PanelContainer.new()
-	list_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 6, 6))
+	list_panel.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 6, 6))
 	list_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list_panel.size_flags_stretch_ratio = 1.0
@@ -337,7 +372,7 @@ func _ensure_built() -> void:
 	list_scroll.add_child(_db_list_vb)
 
 	var detail_panel := PanelContainer.new()
-	detail_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 10, 8))
+	detail_panel.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 10, 8))
 	detail_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	detail_panel.size_flags_stretch_ratio = 1.35
@@ -365,8 +400,16 @@ func _switch_tab(tab_id: String) -> void:
 	var is_tech: bool = (tab_id == TAB_TECH)
 	_tech_root.visible = is_tech
 	_db_root.visible = not is_tech
-	_tab_btn_tech.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED if is_tech else UITheme.COL_BG_SLOT, UITheme.COL_FOCUS if is_tech else UITheme.COL_BORDER, 2 if is_tech else 1, 12, 6))
-	_tab_btn_db.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED if not is_tech else UITheme.COL_BG_SLOT, UITheme.COL_FOCUS if not is_tech else UITheme.COL_BORDER, 2 if not is_tech else 1, 12, 6))
+	_tab_btn_tech.add_theme_stylebox_override("normal", UITheme.make_tab_style(is_tech, 12, 6))
+	_tab_btn_tech.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, Color(0, 0, 0, 0), 0, 12, 6))
+	_tab_btn_tech.add_theme_stylebox_override("pressed", UITheme.make_tab_style(true, 12, 6))
+	_tab_btn_tech.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if is_tech else UITheme.COL_TEXT_SECONDARY)
+
+	_tab_btn_db.add_theme_stylebox_override("normal", UITheme.make_tab_style(not is_tech, 12, 6))
+	_tab_btn_db.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, Color(0, 0, 0, 0), 0, 12, 6))
+	_tab_btn_db.add_theme_stylebox_override("pressed", UITheme.make_tab_style(true, 12, 6))
+	_tab_btn_db.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if not is_tech else UITheme.COL_TEXT_SECONDARY)
+
 	if not is_tech and _db_search_edit != null and _db_search_edit.has_focus():
 		_db_search_edit.release_focus()
 	_update_db_cat_styles()
@@ -414,12 +457,12 @@ func _refresh_tech_tree() -> void:
 
 		var col_vb := VBoxContainer.new()
 		col_vb.add_theme_constant_override("separation", 10)
-		col_vb.custom_minimum_size = Vector2(236, 0)
+		col_vb.custom_minimum_size = Vector2(226, 0)
 		col_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_tier_columns_hb.add_child(col_vb)
 
 		var tier_badge := PanelContainer.new()
-		tier_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.get_tier_color(tier), 1, 8, 5))
+		tier_badge.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.get_tier_color(tier), 1, 8, 5))
 		col_vb.add_child(tier_badge)
 
 		var tier_lbl := Label.new()
@@ -459,14 +502,14 @@ func _sync_graph_connectors() -> void:
 			if not _node_cards.has(pid):
 				continue
 			var parent_unlocked: bool = world == null or world.unlocked_techs.has(pid)
-			var col: Color = UITheme.COL_BORDER
+			var col: Color = UITheme.COL_BORDER_TECH
 			var width: float = 1.5
 			if child_unlocked and parent_unlocked:
 				col = UITheme.COL_OK
-				width = 2.5
+				width = 2.0
 			elif child_revealed:
 				col = UITheme.COL_FOCUS
-				width = 2.0
+				width = 1.8
 			edges.append({
 				"from": _node_cards[pid],
 				"to": _node_cards[tid],
@@ -504,21 +547,22 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 				break
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(236, 102)
+	card.custom_minimum_size = Vector2(226, 102)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var tier: int = clampi(int(node.get("tier", 0)), 0, 3)
 	var tier_col: Color = UITheme.get_tier_color(tier)
 
+	# 4 distinct semantic node states using crisp StyleBoxFlat
 	if is_readonly:
-		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 8, 6))
 	elif is_unlocked:
-		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#132620"), UITheme.COL_OK, 2, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 2, 8, 6))
 	elif is_revealed:
 		var ready: bool = (reqs_met and affordable)
-		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS if ready else UITheme.COL_WARN, 2 if ready else 1, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS if ready else UITheme.COL_BORDER_TECH, 2 if ready else 1, 8, 6))
 	else:
-		card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_BACKDROP, Color("#1E293B"), 1, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 8, 6))
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 4)
@@ -544,7 +588,7 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 	icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon_rect.texture = _get_building_icon(icon_bid)
-	icon_rect.modulate = Color(1, 1, 1, 1) if is_revealed else Color(0.3, 0.35, 0.45, 0.25)
+	icon_rect.modulate = Color(1, 1, 1, 1) if is_revealed else Color(0.45, 0.45, 0.45, 0.28)
 	top_hb.add_child(icon_rect)
 
 	var title_lbl := Label.new()
@@ -557,7 +601,7 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 		title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	elif is_unlocked:
 		title_lbl.text = "%s  ✓" % str(node.get("name_vi", tid))
-		title_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+		title_lbl.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 	elif is_revealed:
 		title_lbl.text = str(node.get("name_vi", tid))
 		title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
@@ -598,34 +642,40 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 	cost_rtl.scroll_active = false
 	cost_rtl.add_theme_font_size_override("normal_font_size", 11)
 	UITheme.apply_mono_font(cost_rtl)
+	var sec_hex: String = UITheme.COL_TEXT_SECONDARY.to_html(false)
+	var ok_hex: String = UITheme.COL_OK_TEXT.to_html(false)
+	var err_hex: String = UITheme.COL_ERR_TEXT.to_html(false)
 	var parts: PackedStringArray = []
 	for rid_var: Variant in cost.keys():
 		var rid: String = str(rid_var)
 		var need: int = int(cost[rid_var])
 		var r_name: String = str((res_dict.get(rid, {}) as Dictionary).get("name_vi", rid))
 		if is_readonly:
-			parts.append("[color=#A8B6C8]%s %d[/color]" % [r_name, need])
+			parts.append("[color=#%s]%s %d[/color]" % [sec_hex, r_name, need])
 		else:
 			var have: int = int(inv.get(rid, 0))
-			var hex: String = "#2ED573" if have >= need else "#FF6B6B"
-			parts.append("[color=%s]%s %d/%d[/color]" % [hex, r_name, have, need])
-	cost_rtl.text = ", ".join(parts) if not parts.is_empty() else "[color=#2ED573]Miễn phí[/color]"
+			var hex: String = ok_hex if have >= need else err_hex
+			parts.append("[color=#%s]%s %d/%d[/color]" % [hex, r_name, have, need])
+	cost_rtl.text = ", ".join(parts) if not parts.is_empty() else "[color=#%s]Miễn phí[/color]" % ok_hex
 	vb.add_child(cost_rtl)
 
 	if is_readonly:
 		return card
 
 	var btn := Button.new()
-	UITheme.style_button(btn, UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 11)
 	if not reqs_met:
 		btn.text = "Cần mở nhánh trước"
+		UITheme.style_button(btn, UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 11)
+		btn.add_theme_stylebox_override("disabled", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 8, 4))
 		btn.disabled = true
 	elif not affordable:
 		btn.text = "Chưa đủ tài nguyên Core"
+		UITheme.style_button(btn, UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 11)
+		btn.add_theme_stylebox_override("disabled", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 8, 4))
 		btn.disabled = true
 	else:
 		btn.text = "Mở khóa ngay"
-		UITheme.style_button(btn, Color("#1A332A"), UITheme.COL_OK, 11)
+		UITheme.style_primary_cta(btn, 11)
 		btn.pressed.connect(func() -> void:
 			if world.unlock_tech_node(tid):
 				node_unlocked_sfx.emit()
@@ -644,7 +694,8 @@ func _update_db_cat_styles() -> void:
 		var cid: String = str(cid_var)
 		var b: Button = _db_cat_buttons[cid_var] as Button
 		var active: bool = (cid == _db_category)
-		b.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED if active else UITheme.COL_BG_SLOT, UITheme.COL_FOCUS if active else UITheme.COL_BORDER, 2 if active else 1, 8, 5))
+		b.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED if active else UITheme.COL_BG_SLOT, UITheme.COL_FOCUS if active else UITheme.COL_BORDER, 2 if active else 1, 8, 4))
+		b.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if active else UITheme.COL_TEXT_SECONDARY)
 		if cid == DB_CAT_UNITS:
 			var total_u: int = _db_units_list.size() + _db_enemies_list.size()
 			b.text = "Robot & Địch (%d)" % total_u
@@ -659,10 +710,10 @@ func _refresh_db_list() -> void:
 	_db_entries_by_id.clear()
 
 	if _db_style_normal == null:
-		_db_style_normal = UITheme.make_button_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 4)
-		_db_style_selected = UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 2, 8, 4)
-		_db_style_hover = UITheme.make_button_style(UITheme.COL_BG_ELEVATED.lightened(0.10), UITheme.COL_FOCUS, 1, 8, 4)
-		_db_style_pressed = UITheme.make_button_style(UITheme.COL_BG_ELEVATED.darkened(0.15), UITheme.COL_FOCUS, 2, 8, 4)
+		_db_style_normal = UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 4)
+		_db_style_selected = UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 2, 8, 4)
+		_db_style_hover = UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 8, 4)
+		_db_style_pressed = UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 2, 8, 4)
 
 	var q: String = _db_search_edit.text.strip_edges().to_lower() if _db_search_edit != null else ""
 	var entries: Array[Dictionary] = _collect_db_entries(_db_category, q)
@@ -886,7 +937,7 @@ func _render_db_detail(entry: Dictionary) -> void:
 
 	var ic_box := PanelContainer.new()
 	ic_box.custom_minimum_size = Vector2(56, 56)
-	ic_box.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 6, 6))
+	ic_box.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER_TECH, 1, 6, 6))
 	hdr.add_child(ic_box)
 
 	var ic := TextureRect.new()
@@ -914,7 +965,7 @@ func _render_db_detail(entry: Dictionary) -> void:
 	var sub_lbl := Label.new()
 	sub_lbl.text = str(entry.get("tag", ""))
 	sub_lbl.add_theme_font_size_override("font_size", 12)
-	sub_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	sub_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	UITheme.apply_mono_font(sub_lbl)
 	title_vb.add_child(sub_lbl)
 
@@ -968,7 +1019,6 @@ func _render_building_detail(def: Dictionary, r_dict: Dictionary, rec_dict: Dict
 	if not cost.is_empty():
 		_add_resource_chip_row("Chi Phí Xây Dựng", cost, r_dict)
 
-	# Linked recipes
 	var linked: Array[Dictionary] = []
 	for rec_var: Variant in rec_dict.values():
 		var rec: Dictionary = rec_var as Dictionary
@@ -1123,7 +1173,7 @@ func _render_enemy_detail(e: Dictionary) -> void:
 
 func _add_detail_text_block(header_txt: String, body_txt: String) -> void:
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
+	box.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
 	_db_detail_vb.add_child(box)
 
 	var vb := VBoxContainer.new()
@@ -1133,7 +1183,7 @@ func _add_detail_text_block(header_txt: String, body_txt: String) -> void:
 	var h_lbl := Label.new()
 	h_lbl.text = header_txt
 	h_lbl.add_theme_font_size_override("font_size", 12)
-	h_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	h_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	vb.add_child(h_lbl)
 
 	var b_lbl := Label.new()
@@ -1146,7 +1196,7 @@ func _add_detail_text_block(header_txt: String, body_txt: String) -> void:
 
 func _add_resource_chip_row(header_txt: String, items: Dictionary, r_dict: Dictionary) -> void:
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
+	box.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 8, 6))
 	_db_detail_vb.add_child(box)
 
 	var vb := VBoxContainer.new()
@@ -1156,7 +1206,7 @@ func _add_resource_chip_row(header_txt: String, items: Dictionary, r_dict: Dicti
 	var h_lbl := Label.new()
 	h_lbl.text = header_txt
 	h_lbl.add_theme_font_size_override("font_size", 12)
-	h_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	h_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	vb.add_child(h_lbl)
 
 	var flow := HFlowContainer.new()
@@ -1170,7 +1220,7 @@ func _add_resource_chip_row(header_txt: String, items: Dictionary, r_dict: Dicti
 		var r_name: String = str((r_dict.get(rid, {}) as Dictionary).get("name_vi", rid))
 
 		var chip := PanelContainer.new()
-		chip.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 6, 3))
+		chip.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 6, 3))
 		flow.add_child(chip)
 
 		var ch_hb := HBoxContainer.new()
@@ -1366,6 +1416,9 @@ func _add_legend_pill(parent: HBoxContainer, col: Color, txt: String) -> void:
 
 
 func _get_building_icon(bid: String) -> Texture2D:
+	var tex: Texture2D = UITheme.load_icon("res://assets/icons/buildings/%s.png" % bid)
+	if tex != null:
+		return tex
 	return UITheme.load_icon("res://assets/sprites/buildings/%s_idle.png" % bid)
 
 
@@ -1399,6 +1452,7 @@ class _TechConnectorsLayer extends Control:
 	func _draw() -> void:
 		if edges.is_empty():
 			return
+		var lane_counts: Dictionary = {}
 		for idx: int in range(edges.size()):
 			var edge: Dictionary = edges[idx]
 			var from_c: Variant = edge.get("from", null)
@@ -1416,9 +1470,14 @@ class _TechConnectorsLayer extends Control:
 			var t_pos: Vector2 = _local_pos_of(tc)
 			var start_pt := Vector2(f_pos.x + fc.size.x, f_pos.y + fc.size.y * 0.5)
 			var end_pt := Vector2(t_pos.x, t_pos.y + tc.size.y * 0.5)
-			var mid_x: float = lerpf(start_pt.x, end_pt.x, 0.5) + float((idx % 3) - 1) * 4.0
 
-			var col: Color = edge.get("color", UITheme.COL_BORDER) as Color
+			var gap_key: int = int(round((start_pt.x + end_pt.x) * 0.05))
+			var lane_idx: int = int(lane_counts.get(gap_key, 0))
+			lane_counts[gap_key] = lane_idx + 1
+			var lane_shift: float = clampf(float((lane_idx % 5) - 2) * 5.0, -12.0, 12.0)
+			var mid_x: float = lerpf(start_pt.x, end_pt.x, 0.5) + lane_shift
+
+			var col: Color = edge.get("color", UITheme.COL_BORDER_TECH) as Color
 			var w: float = float(edge.get("width", 1.5))
 			var pts := PackedVector2Array([
 				start_pt,

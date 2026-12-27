@@ -2,6 +2,11 @@
 """Visual Asset & Pixel Art Quality Validator for MInd (Dept 6 · QA & Verification).
 
 Usage:
+    python tests/validate_visuals.py --scope art_lock_earthy
+    python tests/validate_visuals.py --scope gate0_jx128
+    python tests/validate_visuals.py --scope gate0_sharp
+    python tests/validate_visuals.py --scope gate0_cyber
+    python tests/validate_visuals.py --scope gate0
     python tests/validate_visuals.py --scope wave1
     python tests/validate_visuals.py --scope buildings
     python tests/validate_visuals.py --scope all
@@ -15,6 +20,7 @@ import json
 from pathlib import Path
 import sys
 from typing import Any
+import wave
 
 from PIL import Image
 
@@ -22,6 +28,7 @@ from PIL import Image
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT_DIR / "assets"
 MANIFEST_PATH = ASSETS_DIR / "MANIFEST.json"
+MAX_ASSETS_TOTAL_MB = 45.0
 
 REQUIRED_FONTS = [
     "BeVietnamPro-Regular.ttf",
@@ -35,6 +42,301 @@ TTF_MAGICS = (
     b"true",
     b"typ1",
 )
+
+GATE0_HD_BUILDINGS: dict[str, tuple[int, int]] = {
+    "C1": (320, 320),
+    "K1": (128, 128),
+    "V1": (64, 64),
+    "M1": (128, 128),
+    "T1b": (64, 64),
+    "W1": (64, 64),
+}
+GATE0_HD_OVERLAYS: list[tuple[str, tuple[int, int], bool]] = [
+    ("assets/sprites/buildings/C1_top.png", (320, 320), True),
+    ("assets/sprites/buildings/K1_top.png", (128, 128), True),
+    ("assets/sprites/buildings/W1_turret.png", (40, 40), True),
+    ("assets/sprites/buildings/M1_active.png", (128, 128), True),
+    ("assets/sprites/buildings/C1_emissive.png", (320, 320), False),
+    ("assets/sprites/buildings/K1_emissive.png", (128, 128), False),
+    ("assets/sprites/buildings/M1_emissive.png", (128, 128), False),
+    ("assets/sprites/buildings/W1_emissive.png", (64, 64), False),
+]
+GATE0_HD_UNITS: list[tuple[str, tuple[int, int], bool]] = [
+    ("assets/sprites/units/player_drone.png", (44, 44), True),
+    ("assets/sprites/units/player_drone_emissive.png", (44, 44), False),
+]
+GATE0_HD_TILES: list[tuple[str, tuple[int, int], bool]] = [
+    ("assets/tiles/biome_plains_forest_a.png", (64, 64), True),
+    ("assets/tiles/biome_plains_forest_b.png", (64, 64), True),
+    ("assets/tiles/biome_plains_forest_c.png", (64, 64), True),
+    ("assets/tiles/biome_plains_forest_d.png", (64, 64), True),
+    ("assets/tiles/water_deep.png", (64, 64), True),
+    ("assets/tiles/water_shore_n.png", (64, 64), True),
+    ("assets/tiles/water_shore_e.png", (64, 64), True),
+    ("assets/tiles/water_shore_s.png", (64, 64), True),
+    ("assets/tiles/water_shore_w.png", (64, 64), True),
+    ("assets/tiles/deposit_stone.png", (64, 64), True),
+    ("assets/tiles/deposit_iron_ore.png", (64, 64), True),
+    ("assets/tiles/deposit_copper_ore.png", (64, 64), True),
+    ("assets/tiles/deposit_coal.png", (64, 64), True),
+    ("assets/tiles/deposit_wood.png", (64, 64), True),
+]
+GATE0_HD_BUILDING_ICONS = ("C1", "K1", "V1", "M1", "T1b", "W1")
+GATE0_HD_RESOURCES = ("stone", "iron_ore", "copper_ore", "coal", "wood", "iron_ingot")
+GATE0_HD_BGM_OGG = "assets/audio/bgm/bgm_industrial_calm.ogg"
+GATE0_HD_SFX_WAVS = (
+    "assets/audio/sfx/ui_click.wav",
+    "assets/audio/sfx/build_place.wav",
+    "assets/audio/sfx/drill_hum_loop.wav",
+    "assets/audio/sfx/turret_w1_fire.wav",
+    "assets/audio/sfx/enemy_death_small.wav",
+)
+
+GATE0_CYBER_MAX_EMISSIVE_PCT = 5.5
+GATE0_SHARP_MAX_EMISSIVE_PCT = 5.0
+GATE0_JX128_MAX_EMISSIVE_PCT = 5.0
+GATE0_JX128_DIFFUSE_ASSETS: list[tuple[str, tuple[int, int], bool, bool, int]] = [
+    # Core, Drill, Smelter, Turret, Drone (4x POT)
+    ("assets/sprites/buildings/C1_idle.png", (640, 640), True, False, 24),
+    ("assets/sprites/buildings/C1_top.png", (640, 640), True, False, 24),
+    ("assets/sprites/buildings/K1_idle.png", (256, 256), True, False, 24),
+    ("assets/sprites/buildings/K1_top.png", (256, 256), True, False, 24),
+    ("assets/sprites/buildings/M1_idle.png", (256, 256), True, False, 24),
+    ("assets/sprites/buildings/M1_active.png", (256, 256), True, False, 24),
+    ("assets/sprites/buildings/W1_idle.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/W1_turret.png", (80, 80), True, False, 24),
+    ("assets/sprites/units/player_drone.png", (88, 88), True, False, 24),
+    # V1 6 shapes + dock + 6x 8-frame strips (1024x128)
+    ("assets/sprites/buildings/V1_idle.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V1_bend_l.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V1_bend_r.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V1_t_l.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V1_t_r.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V1_cross.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V1_dock.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V1_tread_straight.png", (1024, 128), True, False, 16),
+    ("assets/sprites/buildings/V1_tread_bend_l.png", (1024, 128), True, False, 16),
+    ("assets/sprites/buildings/V1_tread_bend_r.png", (1024, 128), True, False, 16),
+    ("assets/sprites/buildings/V1_tread_t_l.png", (1024, 128), True, False, 16),
+    ("assets/sprites/buildings/V1_tread_t_r.png", (1024, 128), True, False, 16),
+    ("assets/sprites/buildings/V1_tread_cross.png", (1024, 128), True, False, 16),
+    # V4..V7, V8b 6 shapes, V9
+    ("assets/sprites/buildings/V4_idle.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V5_idle.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V6_idle.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V7_idle.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V8b_idle.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V8b_bend_l.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V8b_bend_r.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V8b_t_l.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V8b_t_r.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V8b_cross.png", (128, 128), True, False, 24),
+    ("assets/sprites/buildings/V9_idle.png", (128, 128), True, False, 24),
+    # 4x4 Connected Atlases (512x512)
+    ("assets/sprites/buildings/T1b_atlas.png", (512, 512), True, False, 24),
+    ("assets/tiles/gravel_road_atlas.png", (512, 512), True, False, 24),
+    # Biomes, Water, Deposits & Props (128x128)
+    ("assets/tiles/biome_plains_forest_a.png", (128, 128), True, False, 24),
+    ("assets/tiles/biome_plains_forest_b.png", (128, 128), True, False, 24),
+    ("assets/tiles/biome_plains_forest_c.png", (128, 128), True, False, 24),
+    ("assets/tiles/biome_plains_forest_d.png", (128, 128), True, False, 24),
+    ("assets/tiles/biome_rocky_hills_a.png", (128, 128), True, False, 24),
+    ("assets/tiles/biome_rocky_hills_b.png", (128, 128), True, False, 24),
+    ("assets/tiles/biome_rocky_hills_c.png", (128, 128), True, False, 24),
+    ("assets/tiles/biome_rocky_hills_d.png", (128, 128), True, False, 24),
+    ("assets/tiles/water_deep.png", (128, 128), True, False, 24),
+    ("assets/tiles/water_shore_n.png", (128, 128), True, False, 24),
+    ("assets/tiles/water_shore_e.png", (128, 128), True, False, 24),
+    ("assets/tiles/water_shore_s.png", (128, 128), True, False, 24),
+    ("assets/tiles/water_shore_w.png", (128, 128), True, False, 24),
+    ("assets/tiles/deposit_stone.png", (128, 128), True, False, 24),
+    ("assets/tiles/deposit_iron_ore.png", (128, 128), True, False, 24),
+    ("assets/tiles/deposit_copper_ore.png", (128, 128), True, False, 24),
+    ("assets/tiles/deposit_coal.png", (128, 128), True, False, 24),
+    ("assets/tiles/deposit_wood.png", (128, 128), True, True, 24),
+    ("assets/tiles/prop_tree_a.png", (128, 128), True, False, 24),
+    ("assets/tiles/prop_tree_b.png", (128, 128), True, False, 24),
+    ("assets/tiles/prop_rock_a.png", (128, 128), True, False, 24),
+]
+GATE0_JX128_EMISSIVES: list[tuple[str, tuple[int, int]]] = [
+    ("assets/sprites/buildings/C1_emissive.png", (640, 640)),
+    ("assets/sprites/buildings/K1_emissive.png", (256, 256)),
+    ("assets/sprites/buildings/M1_emissive.png", (256, 256)),
+    ("assets/sprites/buildings/W1_emissive.png", (128, 128)),
+    ("assets/sprites/units/player_drone_emissive.png", (88, 88)),
+    ("assets/sprites/buildings/V1_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V1_bend_l_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V1_bend_r_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V1_t_l_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V1_t_r_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V1_cross_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V1_dock_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V4_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V5_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V6_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V7_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/V9_emissive.png", (128, 128)),
+]
+GATE0_SHARP_EXTRA_ASSETS: list[tuple[str, tuple[int, int], bool, bool]] = [
+    ("assets/sprites/buildings/V1_tread.png", (64, 64), True, False),
+    ("assets/tiles/biome_rocky_hills_a.png", (64, 64), True, False),
+    ("assets/tiles/biome_rocky_hills_b.png", (64, 64), True, False),
+    ("assets/tiles/biome_rocky_hills_c.png", (64, 64), True, False),
+    ("assets/tiles/biome_rocky_hills_d.png", (64, 64), True, False),
+    ("assets/tiles/prop_tree_a.png", (64, 64), True, False),
+    ("assets/tiles/prop_tree_b.png", (64, 64), True, False),
+    ("assets/tiles/prop_rock_a.png", (64, 64), True, False),
+]
+GATE0_SHARP_OPAQUE_VEINS: tuple[str, ...] = (
+    "assets/tiles/deposit_stone.png",
+    "assets/tiles/deposit_iron_ore.png",
+    "assets/tiles/deposit_copper_ore.png",
+    "assets/tiles/deposit_coal.png",
+)
+GATE0_SHARP_ALPHA_DEPOSITS: tuple[str, ...] = (
+    "assets/tiles/deposit_wood.png",
+)
+GATE0_CYBER_OVERLAYS: list[tuple[str, tuple[int, int], bool]] = [
+    ("assets/sprites/buildings/C1_top.png", (320, 320), True),
+    ("assets/sprites/buildings/K1_top.png", (128, 128), True),
+    ("assets/sprites/buildings/W1_turret.png", (40, 40), True),
+    ("assets/sprites/buildings/M1_active.png", (128, 128), True),
+    ("assets/sprites/buildings/C1_emissive.png", (320, 320), False),
+    ("assets/sprites/buildings/K1_emissive.png", (128, 128), False),
+    ("assets/sprites/buildings/V1_emissive.png", (64, 64), False),
+    ("assets/sprites/buildings/M1_emissive.png", (128, 128), False),
+    ("assets/sprites/buildings/T1b_emissive.png", (64, 64), False),
+    ("assets/sprites/buildings/W1_emissive.png", (64, 64), False),
+]
+GATE0_CYBER_EMISSIVES: tuple[str, ...] = (
+    "assets/sprites/buildings/C1_emissive.png",
+    "assets/sprites/buildings/K1_emissive.png",
+    "assets/sprites/buildings/V1_emissive.png",
+    "assets/sprites/buildings/M1_emissive.png",
+    "assets/sprites/buildings/T1b_emissive.png",
+    "assets/sprites/buildings/W1_emissive.png",
+    "assets/sprites/units/player_drone_emissive.png",
+)
+GATE0_CYBER_UI_TEXTURES: tuple[str, ...] = (
+    "assets/ui/btn_cyber_normal.png",
+    "assets/ui/btn_cyber_hover.png",
+    "assets/ui/btn_cyber_active.png",
+    "assets/ui/card_cyber.png",
+    "assets/ui/card_cyber_selected.png",
+    "assets/ui/panel_cyber.png",
+    "assets/ui/panel_cyber_elevated.png",
+)
+GATE0_CYBER_BGM_OGGS: tuple[str, ...] = (
+    "assets/audio/bgm/bgm_menu_theme.ogg",
+    "assets/audio/bgm/bgm_industrial_calm.ogg",
+)
+GATE0_CYBER_SFX_WAVS: tuple[str, ...] = (
+    "assets/audio/sfx/ui_hover.wav",
+    "assets/audio/sfx/ui_click.wav",
+    "assets/audio/sfx/build_place.wav",
+    "assets/audio/sfx/drill_hum_loop.wav",
+    "assets/audio/sfx/turret_w1_fire.wav",
+    "assets/audio/sfx/enemy_death_small.wav",
+)
+CACHE_DIRS_NO_IMPORT: tuple[str, ...] = (
+    "tools/blender_forge/_cache",
+    "tools/blender_forge/_cache_cyber",
+    "tools/blender_forge/_cache_earthy",
+    "tools/audio_forge/_cache",
+)
+
+ART_LOCK_EARTHY_MAX_EMISSIVE_PCT = 5.0
+ART_LOCK_EARTHY_DEPOSITS: tuple[str, ...] = (
+    "algae", "clay", "coal", "copper_ore", "crude_oil",
+    "ice", "iron_ore", "lead_ore", "limestone", "natural_gas",
+    "plant_fiber", "resin", "salt", "sand", "seeds",
+    "stone", "sulfur", "tin_ore", "wood",
+)
+ART_LOCK_EARTHY_RESOURCES: tuple[str, ...] = ART_LOCK_EARTHY_DEPOSITS + ("iron_ingot",)
+ART_LOCK_EARTHY_BUILDING_ICONS: tuple[str, ...] = (
+    "C1", "K1", "M1", "T1b", "V1", "V4", "V5", "V6", "V7", "V8b", "V9", "W1",
+)
+ART_LOCK_EARTHY_DIFFUSE: list[tuple[str, tuple[int, int], int]] = [
+    # Core, Drill, Smelter, Turret, Drone (2x Crisp Pixel-Diorama)
+    ("assets/sprites/buildings/C1_idle.png", (320, 320), 6),
+    ("assets/sprites/buildings/C1_top.png", (320, 320), 6),
+    ("assets/sprites/buildings/K1_idle.png", (128, 128), 6),
+    ("assets/sprites/buildings/K1_top.png", (128, 128), 6),
+    ("assets/sprites/buildings/M1_idle.png", (128, 128), 6),
+    ("assets/sprites/buildings/M1_active.png", (128, 128), 6),
+    ("assets/sprites/buildings/W1_idle.png", (64, 64), 6),
+    ("assets/sprites/buildings/W1_turret.png", (40, 40), 6),
+    ("assets/sprites/units/player_drone.png", (44, 44), 6),
+    # V1 6 shapes + dock + tread + 6x 8-frame strips (512x64)
+    ("assets/sprites/buildings/V1_idle.png", (64, 64), 6),
+    ("assets/sprites/buildings/V1_bend_l.png", (64, 64), 6),
+    ("assets/sprites/buildings/V1_bend_r.png", (64, 64), 6),
+    ("assets/sprites/buildings/V1_t_l.png", (64, 64), 6),
+    ("assets/sprites/buildings/V1_t_r.png", (64, 64), 6),
+    ("assets/sprites/buildings/V1_cross.png", (64, 64), 6),
+    ("assets/sprites/buildings/V1_dock.png", (64, 64), 6),
+    ("assets/sprites/buildings/V1_tread.png", (64, 64), 6),
+    ("assets/sprites/buildings/V1_tread_straight.png", (512, 64), 4),
+    ("assets/sprites/buildings/V1_tread_bend_l.png", (512, 64), 4),
+    ("assets/sprites/buildings/V1_tread_bend_r.png", (512, 64), 4),
+    ("assets/sprites/buildings/V1_tread_t_l.png", (512, 64), 4),
+    ("assets/sprites/buildings/V1_tread_t_r.png", (512, 64), 4),
+    ("assets/sprites/buildings/V1_tread_cross.png", (512, 64), 4),
+    # V4..V7, V8b 6 shapes, V9, T1b
+    ("assets/sprites/buildings/V4_idle.png", (64, 64), 6),
+    ("assets/sprites/buildings/V5_idle.png", (64, 64), 6),
+    ("assets/sprites/buildings/V6_idle.png", (64, 64), 6),
+    ("assets/sprites/buildings/V7_idle.png", (64, 64), 6),
+    ("assets/sprites/buildings/V8b_idle.png", (64, 64), 6),
+    ("assets/sprites/buildings/V8b_bend_l.png", (64, 64), 6),
+    ("assets/sprites/buildings/V8b_bend_r.png", (64, 64), 6),
+    ("assets/sprites/buildings/V8b_t_l.png", (64, 64), 6),
+    ("assets/sprites/buildings/V8b_t_r.png", (64, 64), 6),
+    ("assets/sprites/buildings/V8b_cross.png", (64, 64), 6),
+    ("assets/sprites/buildings/V9_idle.png", (64, 64), 6),
+    ("assets/sprites/buildings/T1b_idle.png", (64, 64), 6),
+    # 4x4 Connected Atlases (256x256)
+    ("assets/sprites/buildings/T1b_atlas.png", (256, 256), 6),
+    ("assets/tiles/gravel_road_atlas.png", (256, 256), 6),
+    # Biomes, Water & Props (64x64)
+    ("assets/tiles/biome_plains_forest_a.png", (64, 64), 6),
+    ("assets/tiles/biome_plains_forest_b.png", (64, 64), 6),
+    ("assets/tiles/biome_plains_forest_c.png", (64, 64), 6),
+    ("assets/tiles/biome_plains_forest_d.png", (64, 64), 6),
+    ("assets/tiles/biome_rocky_hills_a.png", (64, 64), 6),
+    ("assets/tiles/biome_rocky_hills_b.png", (64, 64), 6),
+    ("assets/tiles/biome_rocky_hills_c.png", (64, 64), 6),
+    ("assets/tiles/biome_rocky_hills_d.png", (64, 64), 6),
+    ("assets/tiles/water_deep.png", (64, 64), 4),
+    ("assets/tiles/water_shore_n.png", (64, 64), 6),
+    ("assets/tiles/water_shore_e.png", (64, 64), 6),
+    ("assets/tiles/water_shore_s.png", (64, 64), 6),
+    ("assets/tiles/water_shore_w.png", (64, 64), 6),
+    ("assets/tiles/prop_tree_a.png", (64, 64), 6),
+    ("assets/tiles/prop_tree_b.png", (64, 64), 6),
+    ("assets/tiles/prop_rock_a.png", (64, 64), 6),
+]
+ART_LOCK_EARTHY_EMISSIVES: list[tuple[str, tuple[int, int]]] = [
+    ("assets/sprites/buildings/C1_emissive.png", (320, 320)),
+    ("assets/sprites/buildings/K1_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/M1_emissive.png", (128, 128)),
+    ("assets/sprites/buildings/W1_emissive.png", (64, 64)),
+    ("assets/sprites/units/player_drone_emissive.png", (44, 44)),
+    ("assets/sprites/buildings/V1_idle_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V1_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V1_bend_l_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V1_bend_r_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V1_t_l_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V1_t_r_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V1_cross_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V1_dock_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V4_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V5_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V6_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V7_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/V9_emissive.png", (64, 64)),
+    ("assets/sprites/buildings/T1b_emissive.png", (64, 64)),
+]
 
 WAVE1_BUILDINGS = ("C1", "K1", "V1", "M1", "W1", "T1b")
 WAVE1_OVERLAYS: list[tuple[str, tuple[int, int]]] = [
@@ -178,7 +480,10 @@ def _analyze_pixel_art(
     return errs
 
 
-def _check_belt_no_static_chevron(img_path: Path) -> list[str]:
+def _check_belt_no_static_chevron(
+    img_path: Path,
+    allow_parallel_maglev_rails: bool = False,
+) -> list[str]:
     errs: list[str] = []
     rel = str(img_path.relative_to(ROOT_DIR))
     if not img_path.is_file():
@@ -189,10 +494,12 @@ def _check_belt_no_static_chevron(img_path: Path) -> list[str]:
             return [f"MODE: {rel} expected RGBA, got {im.mode}"]
         w, h = im.size
         px = im.load()
-        y_start = min(10, h)
-        y_end = min(22, h)
+        y_start = int(h * 10 / 32)
+        y_end = int(h * 22 / 32)
+        is_hd_pbr = w >= 64
         bad_pixels = 0
         max_lum = 0.0
+        row_hits: dict[int, list[int]] = {}
         for y in range(y_start, y_end):
             for x in range(w):
                 r, g, b, a = px[x, y]
@@ -204,26 +511,301 @@ def _check_belt_no_static_chevron(img_path: Path) -> list[str]:
                 sat = (max_c - min_c) / float(max_c) if max_c > 0 else 0.0
                 if lum > max_lum:
                     max_lum = lum
-                # Flag bright or bright-saturated static chevron marks in the belt trough
-                if lum > 115.0 or (lum > 85.0 and sat > 0.35):
-                    bad_pixels += 1
+                if is_hd_pbr:
+                    if lum > 90.0 and sat > 0.35:
+                        bad_pixels += 1
+                        row_hits.setdefault(y, []).append(x)
+                else:
+                    if lum > 115.0 or (lum > 85.0 and sat > 0.35):
+                        bad_pixels += 1
+
+        if allow_parallel_maglev_rails and is_hd_pbr:
+            # Exclude straight horizontal mag-lev rail bands (continuous spans >= 50% width)
+            # and sparse vertical rib highlights; flag only chevron-like diagonal/cluster shapes
+            non_rail_rows = {
+                y: xs for y, xs in row_hits.items()
+                if not (len(xs) >= int(w * 0.45) and (max(xs) - min(xs)) >= int(w * 0.60))
+            }
+            # Look for diagonal V-shape/chevron progression in interior trough (y_start+4..y_end-5)
+            interior_pts = {
+                (x, y)
+                for y, xs in non_rail_rows.items()
+                if (y_start + 3) <= y <= (y_end - 4)
+                for x in xs
+            }
+            diag_count = 0
+            for x, y in interior_pts:
+                if (
+                    ((x - 1, y - 1) in interior_pts and (x + 1, y + 1) in interior_pts)
+                    or ((x - 1, y + 1) in interior_pts and (x + 1, y - 1) in interior_pts)
+                ):
+                    diag_count += 1
+            if diag_count >= 4:
+                errs.append(
+                    f"BELT_CHEVRON: {rel} center trough contains diagonal static chevron pattern "
+                    f"({diag_count} diagonal pixels, max_lum={max_lum:.1f})"
+                )
+            return errs
+
         if bad_pixels > 0:
             errs.append(
-                f"BELT_CHEVRON: {rel} center trough (y=10..21) contains {bad_pixels} bright/saturated "
+                f"BELT_CHEVRON: {rel} center trough (y={y_start}..{y_end - 1}) contains {bad_pixels} bright/saturated "
                 f"static chevron pixels (max_lum={max_lum:.1f})"
             )
     return errs
 
 
+def _check_licenses_and_budget(errors: list[str]) -> int:
+    checked = 0
+    lic = ASSETS_DIR / "LICENSES.md"
+    if not lic.is_file() or lic.stat().st_size < 200:
+        errors.append(f"LICENSES: Missing or too small {lic.relative_to(ROOT_DIR)}")
+    else:
+        checked += 1
+
+    total_bytes = sum(p.stat().st_size for p in ASSETS_DIR.rglob("*") if p.is_file())
+    total_mb = total_bytes / (1024.0 * 1024.0)
+    if total_mb > MAX_ASSETS_TOTAL_MB:
+        errors.append(f"SIZE_BUDGET: assets/ total {total_mb:.2f} MB exceeds {MAX_ASSETS_TOTAL_MB:.1f} MB limit")
+    else:
+        checked += 1
+    return checked
+
+
+def _check_import_mipmaps(img_path: Path) -> list[str]:
+    rel = str(img_path.relative_to(ROOT_DIR))
+    imp_path = img_path.with_name(img_path.name + ".import")
+    if not imp_path.is_file():
+        return [f"IMPORT_MISSING: {rel}.import"]
+    txt = imp_path.read_text(encoding="utf-8", errors="replace")
+    if "mipmaps/generate=true" not in txt:
+        return [f"MIPMAP_DISABLED: {rel}.import does not have mipmaps/generate=true"]
+    return []
+
+
+def _analyze_hd_png(
+    img_path: Path,
+    expected_size: tuple[int, int],
+    is_diffuse: bool,
+    warnings: list[str],
+    check_mipmap: bool = True,
+    min_colors: int = 24,
+    strict_alpha_fringe: bool = False,
+    require_alpha_transparent: bool = False,
+    allow_full_bleed_opaque: bool = True,
+) -> list[str]:
+    errs: list[str] = []
+    rel = str(img_path.relative_to(ROOT_DIR))
+    if not img_path.is_file():
+        return [f"MISSING: {rel}"]
+
+    try:
+        with Image.open(img_path) as im:
+            if im.mode != "RGBA":
+                errs.append(f"MODE: {rel} expected RGBA (RGBA8), got {im.mode}")
+                return errs
+            if im.size != expected_size:
+                errs.append(
+                    f"SIZE: {rel} expected {expected_size[0]}x{expected_size[1]}, "
+                    f"got {im.size[0]}x{im.size[1]}"
+                )
+            w, h = im.size
+            px = im.load()
+
+            opaque_colors: set[tuple[int, int, int]] = set()
+            opaque_count = 0
+            transparent_count = 0
+            white_fringe = 0
+            semi_count = 0
+
+            for y in range(h):
+                for x in range(w):
+                    r, g, b, a = px[x, y]
+                    if a > 10:
+                        opaque_count += 1
+                        opaque_colors.add((r, g, b))
+                    else:
+                        transparent_count += 1
+                    if 0 < a <= 24:
+                        semi_count += 1
+                        if r >= 245 and g >= 245 and b >= 245:
+                            white_fringe += 1
+
+            if opaque_count == 0:
+                errs.append(f"EMPTY: {rel} has 0 opaque pixels (alpha > 10)")
+                return errs
+
+            if require_alpha_transparent and transparent_count == 0:
+                errs.append(
+                    f"NO_ALPHA: {rel} expected alpha-transparent background pixels, got 0 transparent pixels"
+                )
+            elif not allow_full_bleed_opaque and transparent_count == 0:
+                errs.append(f"NO_ALPHA: {rel} full-bleed opaque is not allowed for this asset")
+
+            if is_diffuse and len(opaque_colors) < min_colors:
+                errs.append(
+                    f"DYNAMIC_RANGE: {rel} has {len(opaque_colors)} unique opaque colors (< {min_colors} for HD PBR)"
+                )
+
+            if white_fringe > 0:
+                ratio = (white_fringe / float(opaque_count)) * 100.0
+                msg = (
+                    f"ALPHA_FRINGE: {rel} has {white_fringe} near-white low-alpha pixels "
+                    f"(0<a<=24, RGB>=245; {ratio:.2f}% of opaque, {semi_count} semi total)"
+                )
+                if strict_alpha_fringe:
+                    errs.append(msg)
+                else:
+                    warnings.append(msg)
+    except Exception as exc:  # noqa: BLE001
+        errs.append(f"READ_ERROR: {rel}: {exc}")
+
+    if check_mipmap:
+        errs.extend(_check_import_mipmaps(img_path))
+    return errs
+
+
+def _check_emissive_budget(img_path: Path, max_pct: float = GATE0_CYBER_MAX_EMISSIVE_PCT) -> list[str]:
+    rel = str(img_path.relative_to(ROOT_DIR))
+    if not img_path.is_file():
+        return [f"MISSING_EMISSIVE: {rel}"]
+    with Image.open(img_path) as im:
+        if im.mode != "RGBA":
+            return [f"MODE: {rel} expected RGBA, got {im.mode}"]
+        w, h = im.size
+        px = im.load()
+        total = w * h
+        em_px = 0
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a > 40 and max(r, g, b) >= 120:
+                    em_px += 1
+        pct = (em_px / float(total)) * 100.0 if total > 0 else 0.0
+        if pct > max_pct:
+            return [
+                f"EMISSIVE_BUDGET: {rel} has {em_px}/{total} bright pixels ({pct:.2f}% > {max_pct:.1f}% limit)"
+            ]
+    return []
+
+
+def _load_earthy_palette() -> set[tuple[int, int, int]] | None:
+    forge_dir = str(ROOT_DIR / "tools" / "blender_forge")
+    if forge_dir not in sys.path:
+        sys.path.insert(0, forge_dir)
+    try:
+        import earthy_palette  # type: ignore[import-not-found]
+        return set(earthy_palette.PALETTE_RGB_SET)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _check_palette_adherence(img_path: Path, palette_set: set[tuple[int, int, int]]) -> list[str]:
+    rel = str(img_path.relative_to(ROOT_DIR))
+    if not img_path.is_file():
+        return []
+    with Image.open(img_path) as im:
+        if im.mode != "RGBA":
+            return []
+        non_pal: set[tuple[int, int, int]] = set()
+        for r, g, b, a in im.get_flattened_data():
+            if a > 10 and (r, g, b) not in palette_set:
+                non_pal.add((r, g, b))
+        if non_pal:
+            sample = ", ".join(f"#{r:02X}{g:02X}{b:02X}" for r, g, b in sorted(non_pal)[:4])
+            return [f"PALETTE_DRIFT: {rel} has {len(non_pal)} off-palette color(s) (e.g. {sample})"]
+    return []
+
+
+def _check_no_cache_imports(errors: list[str]) -> int:
+    checked = 0
+    for rel_dir in CACHE_DIRS_NO_IMPORT:
+        cache_dir = ROOT_DIR / rel_dir
+        checked += 1
+        if not cache_dir.is_dir():
+            continue
+        stray = sorted(str(p.relative_to(ROOT_DIR)) for p in cache_dir.rglob("*.import"))
+        if stray:
+            sample = ", ".join(stray[:5])
+            errors.append(
+                f"CACHE_IMPORT: Found {len(stray)} stray .import file(s) inside {rel_dir} (e.g. {sample})"
+            )
+    return checked
+
+
+def _check_audio_files(
+    errors: list[str],
+    bgm_oggs: tuple[str, ...],
+    sfx_wavs: tuple[str, ...],
+) -> int:
+    checked = 0
+    for ogg_rel in bgm_oggs:
+        ogg_path = ROOT_DIR / ogg_rel
+        if not ogg_path.is_file():
+            errors.append(f"AUDIO: Missing {ogg_rel}")
+        elif ogg_path.stat().st_size < 10 * 1024:
+            errors.append(f"AUDIO: {ogg_rel} unexpectedly small ({ogg_path.stat().st_size} B)")
+        else:
+            with ogg_path.open("rb") as fh:
+                magic = fh.read(4)
+            if magic != b"OggS":
+                errors.append(f"AUDIO: {ogg_rel} invalid OGG header {magic!r} (expected b'OggS')")
+            else:
+                checked += 1
+            imp = ogg_path.with_name(ogg_path.name + ".import")
+            if not imp.is_file():
+                errors.append(f"AUDIO_IMPORT: Missing {ogg_rel}.import")
+            else:
+                checked += 1
+
+    for sfx_rel in sfx_wavs:
+        wp = ROOT_DIR / sfx_rel
+        if not wp.is_file():
+            errors.append(f"AUDIO: Missing {sfx_rel}")
+            continue
+        if wp.stat().st_size < 1024:
+            errors.append(f"AUDIO: {sfx_rel} unexpectedly small ({wp.stat().st_size} B)")
+            continue
+        try:
+            with wave.open(str(wp), "rb") as wf:
+                ch = wf.getnchannels()
+                sw = wf.getsampwidth()
+                sr = wf.getframerate()
+                nf = wf.getnframes()
+                if ch != 1 or sw != 2 or sr != 44100 or nf <= 0:
+                    errors.append(
+                        f"AUDIO_WAV: {sfx_rel} expected PCM 16-bit mono 44100 Hz, "
+                        f"got ch={ch} sw={sw} sr={sr} frames={nf}"
+                    )
+                else:
+                    checked += 1
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"AUDIO_WAV: {sfx_rel} invalid WAV header: {exc}")
+    return checked
+
+
+def _check_audio_gate0(errors: list[str]) -> int:
+    return _check_audio_files(errors, (GATE0_HD_BGM_OGG,), GATE0_HD_SFX_WAVS)
+
+
+def _expected_hd_size_for_building(b: dict[str, Any]) -> tuple[int, int]:
+    size_px_raw = b.get("size_px", [32, 32])
+    return (int(size_px_raw[0]) * 2, int(size_px_raw[1]) * 2)
+
+
 def _validate_building_entry(
     b: dict[str, Any],
     errors: list[str],
+    warnings: list[str],
     require_multilayer_if_present: bool = True,
+    allow_hd_2x: bool = True,
 ) -> int:
     checked = 0
     bid = str(b.get("building_id", ""))
     size_px_raw = b.get("size_px", [32, 32])
-    size_px = (int(size_px_raw[0]), int(size_px_raw[1]))
+    legacy_sz = (int(size_px_raw[0]), int(size_px_raw[1]))
+    hd_sz = (legacy_sz[0] * 2, legacy_sz[1] * 2)
+    uhd_sz = (legacy_sz[0] * 4, legacy_sz[1] * 4)
     layers = b.get("layers", {})
 
     for layer_key in ("idle", "active", "arrow"):
@@ -233,37 +815,70 @@ def _validate_building_entry(
             continue
         p = ROOT_DIR / str(rel)
         is_quality = layer_key in ("idle", "active")
-        errors.extend(_analyze_pixel_art(p, size_px, check_quality=is_quality))
+        if allow_hd_2x and p.is_file():
+            with Image.open(p) as im:
+                if im.size in (hd_sz, uhd_sz):
+                    errors.extend(
+                        _analyze_hd_png(p, im.size, is_diffuse=is_quality, warnings=warnings, check_mipmap=True)
+                    )
+                    checked += 1
+                    continue
+        errors.extend(_analyze_pixel_art(p, legacy_sz, check_quality=is_quality))
         checked += 1
 
     if "turret" in layers:
         turret_rel = str(layers["turret"])
         t_raw = b.get("turret_size_px", size_px_raw)
-        t_size = (int(t_raw[0]), int(t_raw[1]))
-        errors.extend(_analyze_pixel_art(ROOT_DIR / turret_rel, t_size, check_quality=True))
-        checked += 1
+        t_legacy = (int(t_raw[0]), int(t_raw[1]))
+        t_hd = (t_legacy[0] * 2, t_legacy[1] * 2)
+        t_uhd = (t_legacy[0] * 4, t_legacy[1] * 4)
+        tp = ROOT_DIR / turret_rel
+        if allow_hd_2x and tp.is_file():
+            with Image.open(tp) as im:
+                if im.size in (t_hd, t_uhd) or (bid == "W1" and im.size in ((40, 40), (80, 80))):
+                    errors.extend(_analyze_hd_png(tp, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
+                    checked += 1
+                else:
+                    errors.extend(_analyze_pixel_art(tp, t_legacy, check_quality=True))
+                    checked += 1
+        else:
+            errors.extend(_analyze_pixel_art(tp, t_legacy, check_quality=True))
+            checked += 1
 
     if require_multilayer_if_present:
         for suffix in ("_top.png", "_emissive.png"):
             extra = ASSETS_DIR / "sprites" / "buildings" / f"{bid}{suffix}"
             if extra.is_file():
-                errors.extend(_analyze_pixel_art(extra, size_px, check_quality=False))
+                with Image.open(extra) as im:
+                    if allow_hd_2x and im.size in (hd_sz, uhd_sz):
+                        errors.extend(
+                            _analyze_hd_png(
+                                extra,
+                                im.size,
+                                is_diffuse=(suffix == "_top.png"),
+                                warnings=warnings,
+                                check_mipmap=True,
+                            )
+                        )
+                    else:
+                        errors.extend(_analyze_pixel_art(extra, legacy_sz, check_quality=False))
                 checked += 1
 
     return checked
 
 
-def validate_scope(scope: str) -> tuple[int, list[str]]:
+def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
     errors: list[str] = []
+    warnings: list[str] = []
     checked = 0
 
     if not MANIFEST_PATH.is_file():
-        return 0, [f"MANIFEST: Missing {MANIFEST_PATH.relative_to(ROOT_DIR)}"]
+        return 0, [f"MANIFEST: Missing {MANIFEST_PATH.relative_to(ROOT_DIR)}"], warnings
 
     try:
         manifest: dict[str, Any] = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     except Exception as exc:  # noqa: BLE001
-        return 0, [f"MANIFEST: Invalid JSON: {exc}"]
+        return 0, [f"MANIFEST: Invalid JSON: {exc}"], warnings
 
     checked += _check_fonts(errors, manifest)
 
@@ -274,12 +889,418 @@ def validate_scope(scope: str) -> tuple[int, list[str]]:
         str(u.get("unit_id", "")): u for u in manifest.get("units", [])
     }
 
+    if scope == "art_lock_earthy":
+        checked += _check_licenses_and_budget(errors)
+        checked += _check_no_cache_imports(errors)
+        checked += _check_audio_files(errors, GATE0_CYBER_BGM_OGGS, GATE0_CYBER_SFX_WAVS)
+
+        palette_set = _load_earthy_palette()
+        if palette_set is None:
+            errors.append("PALETTE_LOAD: Could not import tools/blender_forge/earthy_palette.py")
+
+        # 1. Verify ALL 19/19 deposit_*.png exist on disk and are exact 64x64 (0 legacy 32x32)
+        disk_deposits = sorted((ASSETS_DIR / "tiles").glob("deposit_*.png"))
+        if len(disk_deposits) != 19:
+            errors.append(f"DEPOSITS_COUNT: Expected 19 deposit_*.png files, found {len(disk_deposits)}")
+        for dp in disk_deposits:
+            errors.extend(
+                _analyze_hd_png(
+                    dp,
+                    (64, 64),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=False,
+                    min_colors=4,
+                    strict_alpha_fringe=True,
+                )
+            )
+            if palette_set is not None:
+                errors.extend(_check_palette_adherence(dp, palette_set))
+            checked += 1
+        for dep_id in ART_LOCK_EARTHY_DEPOSITS:
+            dp = ASSETS_DIR / "tiles" / f"deposit_{dep_id}.png"
+            if not dp.is_file():
+                errors.append(f"MISSING: assets/tiles/deposit_{dep_id}.png")
+                checked += 1
+
+        # 2. Verify diffuse sprites, connected atlases, biomes, water, props
+        for rel, exp_sz, min_c in ART_LOCK_EARTHY_DIFFUSE:
+            p = ROOT_DIR / rel
+            errors.extend(
+                _analyze_hd_png(
+                    p,
+                    exp_sz,
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=False,
+                    min_colors=min_c,
+                    strict_alpha_fringe=True,
+                )
+            )
+            if palette_set is not None:
+                errors.extend(_check_palette_adherence(p, palette_set))
+            checked += 1
+
+        # 3. Verify emissive masks (64x64+ scale, <= 5.0%, 0 fringe, palette adherence)
+        for em_rel, exp_sz in ART_LOCK_EARTHY_EMISSIVES:
+            em_p = ROOT_DIR / em_rel
+            errors.extend(
+                _analyze_hd_png(
+                    em_p,
+                    exp_sz,
+                    is_diffuse=False,
+                    warnings=warnings,
+                    check_mipmap=False,
+                    strict_alpha_fringe=True,
+                )
+            )
+            errors.extend(_check_emissive_budget(em_p, ART_LOCK_EARTHY_MAX_EMISSIVE_PCT))
+            if palette_set is not None:
+                errors.extend(_check_palette_adherence(em_p, palette_set))
+            checked += 2
+
+        # 4. Verify 20 resource icons (64x64 + 28x28 _belt)
+        for rid in ART_LOCK_EARTHY_RESOURCES:
+            icon_p = ASSETS_DIR / "icons" / "resources" / f"{rid}.png"
+            belt_p = ASSETS_DIR / "icons" / "resources" / f"{rid}_belt.png"
+            errors.extend(
+                _analyze_hd_png(
+                    icon_p, (64, 64), is_diffuse=True, warnings=warnings,
+                    check_mipmap=False, min_colors=4, strict_alpha_fringe=True,
+                )
+            )
+            errors.extend(
+                _analyze_hd_png(
+                    belt_p, (28, 28), is_diffuse=True, warnings=warnings,
+                    check_mipmap=False, min_colors=4, strict_alpha_fringe=True,
+                )
+            )
+            if palette_set is not None:
+                errors.extend(_check_palette_adherence(icon_p, palette_set))
+                errors.extend(_check_palette_adherence(belt_p, palette_set))
+            checked += 2
+
+        # 5. Verify 12 building icons (64x64)
+        for bid in ART_LOCK_EARTHY_BUILDING_ICONS:
+            p = ASSETS_DIR / "icons" / "buildings" / f"{bid}.png"
+            errors.extend(
+                _analyze_hd_png(
+                    p, (64, 64), is_diffuse=True, warnings=warnings,
+                    check_mipmap=False, min_colors=4, strict_alpha_fringe=True,
+                )
+            )
+            if palette_set is not None:
+                errors.extend(_check_palette_adherence(p, palette_set))
+            checked += 1
+
+        # 6. Verify 7 UI 9-slice textures (64x64)
+        for ui_rel in GATE0_CYBER_UI_TEXTURES:
+            up = ROOT_DIR / ui_rel
+            errors.extend(
+                _analyze_hd_png(
+                    up, (64, 64), is_diffuse=True, warnings=warnings,
+                    check_mipmap=False, min_colors=4, strict_alpha_fringe=True,
+                )
+            )
+            if palette_set is not None:
+                errors.extend(_check_palette_adherence(up, palette_set))
+            checked += 1
+
+        return checked, errors, warnings
+
+    if scope == "gate0_jx128":
+        checked += _check_licenses_and_budget(errors)
+        checked += _check_no_cache_imports(errors)
+        checked += _check_audio_files(errors, GATE0_CYBER_BGM_OGGS, GATE0_CYBER_SFX_WAVS)
+
+        for rel, exp_sz, is_diff, req_alpha, min_c in GATE0_JX128_DIFFUSE_ASSETS:
+            errors.extend(
+                _analyze_hd_png(
+                    ROOT_DIR / rel,
+                    exp_sz,
+                    is_diffuse=is_diff,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    min_colors=min_c,
+                    strict_alpha_fringe=True,
+                    require_alpha_transparent=req_alpha,
+                    allow_full_bleed_opaque=not req_alpha,
+                )
+            )
+            checked += 1
+
+        for em_rel, exp_sz in GATE0_JX128_EMISSIVES:
+            em_p = ROOT_DIR / em_rel
+            errors.extend(
+                _analyze_hd_png(
+                    em_p,
+                    exp_sz,
+                    is_diffuse=False,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            errors.extend(_check_emissive_budget(em_p, GATE0_JX128_MAX_EMISSIVE_PCT))
+            checked += 2
+
+        for bid in GATE0_HD_BUILDING_ICONS:
+            p = ASSETS_DIR / "icons" / "buildings" / f"{bid}.png"
+            errors.extend(
+                _analyze_hd_png(
+                    p,
+                    (64, 64),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 1
+
+        for rid in GATE0_HD_RESOURCES:
+            icon_p = ASSETS_DIR / "icons" / "resources" / f"{rid}.png"
+            belt_p = ASSETS_DIR / "icons" / "resources" / f"{rid}_belt.png"
+            errors.extend(
+                _analyze_hd_png(
+                    icon_p,
+                    (64, 64),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            errors.extend(
+                _analyze_hd_png(
+                    belt_p,
+                    (48, 48),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 2
+
+        for ui_rel in GATE0_CYBER_UI_TEXTURES:
+            errors.extend(
+                _analyze_hd_png(
+                    ROOT_DIR / ui_rel,
+                    (64, 64),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    min_colors=6,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 1
+
+        errors.extend(
+            _check_belt_no_static_chevron(
+                ASSETS_DIR / "sprites" / "buildings" / "V1_idle.png",
+                allow_parallel_maglev_rails=True,
+            )
+        )
+        checked += 1
+        return checked, errors, warnings
+
+    if scope in ("gate0_cyber", "gate0_sharp"):
+        is_sharp = scope == "gate0_sharp"
+        emissive_limit = GATE0_SHARP_MAX_EMISSIVE_PCT if is_sharp else GATE0_CYBER_MAX_EMISSIVE_PCT
+        checked += _check_licenses_and_budget(errors)
+        checked += _check_no_cache_imports(errors)
+        checked += _check_audio_files(errors, GATE0_CYBER_BGM_OGGS, GATE0_CYBER_SFX_WAVS)
+
+        for bid, exp_sz in GATE0_HD_BUILDINGS.items():
+            p = ASSETS_DIR / "sprites" / "buildings" / f"{bid}_idle.png"
+            errors.extend(
+                _analyze_hd_png(
+                    p,
+                    exp_sz,
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 1
+
+        for rel, exp_sz, is_diff in GATE0_CYBER_OVERLAYS:
+            errors.extend(
+                _analyze_hd_png(
+                    ROOT_DIR / rel,
+                    exp_sz,
+                    is_diffuse=is_diff,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 1
+
+        for rel, exp_sz, is_diff in GATE0_HD_UNITS:
+            errors.extend(
+                _analyze_hd_png(
+                    ROOT_DIR / rel,
+                    exp_sz,
+                    is_diffuse=is_diff,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 1
+
+        for rel, exp_sz, is_diff in GATE0_HD_TILES:
+            req_alpha = is_sharp and (rel in GATE0_SHARP_ALPHA_DEPOSITS)
+            allow_opaque = (not is_sharp) or (rel in GATE0_SHARP_OPAQUE_VEINS) or (not req_alpha)
+            errors.extend(
+                _analyze_hd_png(
+                    ROOT_DIR / rel,
+                    exp_sz,
+                    is_diffuse=is_diff,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                    require_alpha_transparent=req_alpha,
+                    allow_full_bleed_opaque=allow_opaque,
+                )
+            )
+            checked += 1
+
+        if is_sharp:
+            for rel, exp_sz, is_diff, req_alpha in GATE0_SHARP_EXTRA_ASSETS:
+                errors.extend(
+                    _analyze_hd_png(
+                        ROOT_DIR / rel,
+                        exp_sz,
+                        is_diffuse=is_diff,
+                        warnings=warnings,
+                        check_mipmap=True,
+                        strict_alpha_fringe=True,
+                        require_alpha_transparent=req_alpha,
+                        allow_full_bleed_opaque=not req_alpha,
+                    )
+                )
+                checked += 1
+
+        for bid in GATE0_HD_BUILDING_ICONS:
+            p = ASSETS_DIR / "icons" / "buildings" / f"{bid}.png"
+            errors.extend(
+                _analyze_hd_png(
+                    p,
+                    (64, 64),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 1
+
+        for rid in GATE0_HD_RESOURCES:
+            icon_p = ASSETS_DIR / "icons" / "resources" / f"{rid}.png"
+            belt_p = ASSETS_DIR / "icons" / "resources" / f"{rid}_belt.png"
+            errors.extend(
+                _analyze_hd_png(
+                    icon_p,
+                    (64, 64),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            errors.extend(
+                _analyze_hd_png(
+                    belt_p,
+                    (28, 28),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 2
+
+        for ui_rel in GATE0_CYBER_UI_TEXTURES:
+            errors.extend(
+                _analyze_hd_png(
+                    ROOT_DIR / ui_rel,
+                    (64, 64),
+                    is_diffuse=True,
+                    warnings=warnings,
+                    check_mipmap=True,
+                    min_colors=6,
+                    strict_alpha_fringe=True,
+                )
+            )
+            checked += 1
+
+        for em_rel in GATE0_CYBER_EMISSIVES:
+            errors.extend(_check_emissive_budget(ROOT_DIR / em_rel, emissive_limit))
+            checked += 1
+
+        errors.extend(
+            _check_belt_no_static_chevron(
+                ASSETS_DIR / "sprites" / "buildings" / "V1_idle.png",
+                allow_parallel_maglev_rails=True,
+            )
+        )
+        checked += 1
+        return checked, errors, warnings
+
+    if scope == "gate0":
+        checked += _check_licenses_and_budget(errors)
+        checked += _check_audio_gate0(errors)
+
+        for bid, exp_sz in GATE0_HD_BUILDINGS.items():
+            p = ASSETS_DIR / "sprites" / "buildings" / f"{bid}_idle.png"
+            errors.extend(_analyze_hd_png(p, exp_sz, is_diffuse=True, warnings=warnings, check_mipmap=True))
+            checked += 1
+
+        for rel, exp_sz, is_diff in GATE0_HD_OVERLAYS:
+            errors.extend(
+                _analyze_hd_png(ROOT_DIR / rel, exp_sz, is_diffuse=is_diff, warnings=warnings, check_mipmap=True)
+            )
+            checked += 1
+
+        for rel, exp_sz, is_diff in GATE0_HD_UNITS:
+            errors.extend(
+                _analyze_hd_png(ROOT_DIR / rel, exp_sz, is_diffuse=is_diff, warnings=warnings, check_mipmap=True)
+            )
+            checked += 1
+
+        for rel, exp_sz, is_diff in GATE0_HD_TILES:
+            errors.extend(
+                _analyze_hd_png(ROOT_DIR / rel, exp_sz, is_diffuse=is_diff, warnings=warnings, check_mipmap=True)
+            )
+            checked += 1
+
+        for bid in GATE0_HD_BUILDING_ICONS:
+            p = ASSETS_DIR / "icons" / "buildings" / f"{bid}.png"
+            errors.extend(_analyze_hd_png(p, (64, 64), is_diffuse=True, warnings=warnings, check_mipmap=True))
+            checked += 1
+
+        for rid in GATE0_HD_RESOURCES:
+            icon_p = ASSETS_DIR / "icons" / "resources" / f"{rid}.png"
+            belt_p = ASSETS_DIR / "icons" / "resources" / f"{rid}_belt.png"
+            errors.extend(_analyze_hd_png(icon_p, (64, 64), is_diffuse=True, warnings=warnings, check_mipmap=True))
+            errors.extend(_analyze_hd_png(belt_p, (28, 28), is_diffuse=True, warnings=warnings, check_mipmap=True))
+            checked += 2
+
+        errors.extend(_check_belt_no_static_chevron(ASSETS_DIR / "sprites" / "buildings" / "V1_idle.png"))
+        checked += 1
+        return checked, errors, warnings
+
     if scope == "wave1":
         for bid in WAVE1_BUILDINGS:
             if bid not in buildings_by_id:
                 errors.append(f"MANIFEST: Wave 1 building '{bid}' missing from MANIFEST.json")
                 continue
-            checked += _validate_building_entry(buildings_by_id[bid], errors)
+            checked += _validate_building_entry(buildings_by_id[bid], errors, warnings)
 
         for rel, exp_sz in WAVE1_OVERLAYS:
             errors.extend(_analyze_pixel_art(ROOT_DIR / rel, exp_sz, check_quality=False))
@@ -306,35 +1327,50 @@ def validate_scope(scope: str) -> tuple[int, list[str]]:
 
         errors.extend(_check_belt_no_static_chevron(ASSETS_DIR / "sprites" / "buildings" / "V1_idle.png"))
         checked += 1
-        return checked, errors
+        return checked, errors, warnings
 
     # scope == "buildings" or scope == "all"
     if len(buildings_by_id) != 81:
         errors.append(f"MANIFEST: Expected 81 buildings, found {len(buildings_by_id)}")
 
     for bid in sorted(buildings_by_id.keys()):
-        checked += _validate_building_entry(buildings_by_id[bid], errors)
+        checked += _validate_building_entry(buildings_by_id[bid], errors, warnings, allow_hd_2x=True)
 
     for belt_id in ("V1", "V3", "V12"):
-        errors.extend(_check_belt_no_static_chevron(ASSETS_DIR / "sprites" / "buildings" / f"{belt_id}_idle.png"))
+        errors.extend(
+            _check_belt_no_static_chevron(
+                ASSETS_DIR / "sprites" / "buildings" / f"{belt_id}_idle.png",
+                allow_parallel_maglev_rails=(belt_id == "V1"),
+            )
+        )
         checked += 1
 
     if scope == "buildings":
-        return checked, errors
+        return checked, errors, warnings
 
-    # scope == "all"
+    # scope == "all" (accepts both 2x HD PBR assets and legacy 1x assets during Wave 2 rollout)
+    checked += _check_licenses_and_budget(errors)
     biomes = manifest.get("biomes", [])
     if len(biomes) != 6:
         errors.append(f"MANIFEST: Expected 6 biomes, found {len(biomes)}")
     for bm in biomes:
-        bm_sz = (int(bm["size_px"][0]), int(bm["size_px"][1]))
+        bm_legacy = (int(bm["size_px"][0]), int(bm["size_px"][1]))
+        bm_hd = (bm_legacy[0] * 2, bm_legacy[1] * 2)
+        bm_uhd = (bm_legacy[0] * 4, bm_legacy[1] * 4)
         tiles_map = bm.get("tiles", {})
         for tkey in ("ground_a", "ground_b", "gravel_road"):
             rel = str(tiles_map.get(tkey, ""))
             if not rel:
                 errors.append(f"MANIFEST: Biome {bm.get('id')} missing tiles.{tkey}")
                 continue
-            errors.extend(_analyze_pixel_art(ROOT_DIR / rel, bm_sz, check_quality=False))
+            tp = ROOT_DIR / rel
+            if tp.is_file():
+                with Image.open(tp) as im:
+                    if im.size in (bm_hd, bm_uhd):
+                        errors.extend(_analyze_hd_png(tp, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
+                        checked += 1
+                        continue
+            errors.extend(_analyze_pixel_art(tp, bm_legacy, check_quality=False))
             checked += 1
 
     resources = manifest.get("resources", [])
@@ -342,31 +1378,35 @@ def validate_scope(scope: str) -> tuple[int, list[str]]:
         errors.append(f"MANIFEST: Expected 54 resources, found {len(resources)}")
     for res in resources:
         rid = str(res.get("id", ""))
-        b_sz = (int(res["belt_size_px"][0]), int(res["belt_size_px"][1]))
-        i_sz = (int(res["icon_size_px"][0]), int(res["icon_size_px"][1]))
-        errors.extend(
-            _analyze_pixel_art(
-                ROOT_DIR / str(res["belt_sprite_path"]),
-                b_sz,
-                check_quality=True,
-                min_colors=4,
-                max_flat_ratio=0.40,
-            )
-        )
-        errors.extend(
-            _analyze_pixel_art(
-                ROOT_DIR / str(res["ui_icon_path"]),
-                i_sz,
-                check_quality=True,
-                min_colors=6,
-                max_flat_ratio=0.35,
-            )
-        )
+        b_legacy = (int(res["belt_size_px"][0]), int(res["belt_size_px"][1]))
+        i_legacy = (int(res["icon_size_px"][0]), int(res["icon_size_px"][1]))
+        bp = ROOT_DIR / str(res["belt_sprite_path"])
+        ip = ROOT_DIR / str(res["ui_icon_path"])
+        if bp.is_file():
+            with Image.open(bp) as im:
+                if im.size[0] >= 24:
+                    errors.extend(_analyze_hd_png(bp, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
+                else:
+                    errors.extend(_analyze_pixel_art(bp, b_legacy, check_quality=True, min_colors=4, max_flat_ratio=0.40))
+        else:
+            errors.append(f"MISSING: {res['belt_sprite_path']}")
+        if ip.is_file():
+            with Image.open(ip) as im:
+                if im.size == (64, 64):
+                    errors.extend(_analyze_hd_png(ip, (64, 64), is_diffuse=True, warnings=warnings, check_mipmap=True))
+                else:
+                    errors.extend(_analyze_pixel_art(ip, i_legacy, check_quality=True, min_colors=6, max_flat_ratio=0.35))
+        else:
+            errors.append(f"MISSING: {res['ui_icon_path']}")
         checked += 2
         if int(res.get("tier", 1)) == 0 and rid not in ("water", "lava"):
             dep_path = ASSETS_DIR / "tiles" / f"deposit_{rid}.png"
             if dep_path.is_file():
-                errors.extend(_analyze_pixel_art(dep_path, (32, 32), check_quality=True))
+                with Image.open(dep_path) as im:
+                    if im.size in ((64, 64), (128, 128)):
+                        errors.extend(_analyze_hd_png(dep_path, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
+                    else:
+                        errors.extend(_analyze_pixel_art(dep_path, (32, 32), check_quality=True))
                 checked += 1
 
     units = manifest.get("units", [])
@@ -374,12 +1414,26 @@ def validate_scope(scope: str) -> tuple[int, list[str]]:
         errors.append(f"MANIFEST: Expected 17 units, found {len(units)}")
     for u in units:
         uid = str(u.get("unit_id", ""))
-        u_sz = (int(u["size_px"][0]), int(u["size_px"][1]))
-        errors.extend(_analyze_pixel_art(ROOT_DIR / str(u["sprite_path"]), u_sz, check_quality=True))
+        u_legacy = (int(u["size_px"][0]), int(u["size_px"][1]))
+        u_hd = (u_legacy[0] * 2, u_legacy[1] * 2)
+        u_uhd = (u_legacy[0] * 4, u_legacy[1] * 4)
+        up = ROOT_DIR / str(u["sprite_path"])
+        if up.is_file():
+            with Image.open(up) as im:
+                if im.size in (u_hd, u_uhd) or (uid == "player_drone" and im.size in ((44, 44), (88, 88))):
+                    errors.extend(_analyze_hd_png(up, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
+                else:
+                    errors.extend(_analyze_pixel_art(up, u_legacy, check_quality=True))
+        else:
+            errors.append(f"MISSING: {u['sprite_path']}")
         checked += 1
         em_path = ASSETS_DIR / "sprites" / "units" / f"{uid}_emissive.png"
         if em_path.is_file():
-            errors.extend(_analyze_pixel_art(em_path, u_sz, check_quality=False))
+            with Image.open(em_path) as im:
+                if im.size in (u_hd, u_uhd) or (uid == "player_drone" and im.size in ((44, 44), (88, 88))):
+                    errors.extend(_analyze_hd_png(em_path, im.size, is_diffuse=False, warnings=warnings, check_mipmap=True))
+                else:
+                    errors.extend(_analyze_pixel_art(em_path, u_legacy, check_quality=False))
             checked += 1
 
     for tile_rel in (
@@ -392,30 +1446,42 @@ def validate_scope(scope: str) -> tuple[int, list[str]]:
         "assets/tiles/prop_tree_b.png",
         "assets/tiles/prop_rock_a.png",
     ):
-        errors.extend(_analyze_pixel_art(ROOT_DIR / tile_rel, (32, 32), check_quality=False))
+        tp = ROOT_DIR / tile_rel
+        if tp.is_file():
+            with Image.open(tp) as im:
+                if im.size in ((64, 64), (128, 128)):
+                    errors.extend(_analyze_hd_png(tp, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
+                else:
+                    errors.extend(_analyze_pixel_art(tp, (32, 32), check_quality=False))
+        else:
+            errors.append(f"MISSING: {tile_rel}")
         checked += 1
 
-    return checked, errors
+    return checked, errors, warnings
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate MInd visual assets and Pixel Art quality.")
+    parser = argparse.ArgumentParser(description="Validate MInd visual assets and Factorio HD / Pixel Art quality.")
     parser.add_argument(
         "--scope",
-        choices=("wave1", "buildings", "all"),
+        choices=("art_lock_earthy", "gate0_jx128", "gate0_sharp", "gate0_cyber", "gate0", "wave1", "buildings", "all"),
         default="all",
         help="Validation scope (default: all)",
     )
     args = parser.parse_args()
 
-    checked, errors = validate_scope(args.scope)
+    checked, errors, warnings = validate_scope(args.scope)
+    if warnings:
+        print(f"[WARN] validate_visuals.py --scope {args.scope}: {len(warnings)} warning(s)")
+        for w in warnings:
+            print(f"  ! {w}")
     if errors:
         print(f"[FAIL] validate_visuals.py --scope {args.scope}: {len(errors)} error(s) across {checked} checks")
         for err in errors:
             print(f"  - {err}")
         return 1
 
-    print(f"[PASS] validate_visuals.py --scope {args.scope}: {checked} checks passed, 0 errors.")
+    print(f"[PASS] validate_visuals.py --scope {args.scope}: {checked} checks passed, 0 errors ({len(warnings)} warnings).")
     return 0
 
 

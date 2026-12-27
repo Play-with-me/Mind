@@ -1,0 +1,121 @@
+{
+	"height": 720,
+	"initial_png": "step_00.png",
+	"overall_frame_ms_p95": 4.539,
+	"steps": [
+		{
+			"cmd_id": 1,
+			"frame_count": 223,
+			"frame_ms_p95": 8.437,
+			"png": "step_01.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 2,
+			"frame_count": 630,
+			"frame_ms_p95": 4.527,
+			"png": "step_02.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 3,
+			"frame_count": 440,
+			"frame_ms_p95": 4.662,
+			"png": "step_03.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 4,
+			"frame_count": 30,
+			"frame_ms_p95": 40.054,
+			"png": "step_04.png",
+			"quitting": false,
+			"screenshots": [
+				"step_04_map_big.png"
+			]
+		},
+		{
+			"cmd_id": 5,
+			"frame_count": 11,
+			"frame_ms_p95": 6.321,
+			"png": "step_05.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 6,
+			"frame_count": 192,
+			"frame_ms_p95": 4.813,
+			"png": "step_06.png",
+			"quitting": false,
+			"screenshots": [
+				"step_06_settings_off.png"
+			]
+		},
+		{
+			"cmd_id": 7,
+			"frame_count": 214,
+			"frame_ms_p95": 4.556,
+			"png": "step_07.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 8,
+			"frame_count": 377,
+			"frame_ms_p95": 4.52,
+			"png": "step_08.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 9,
+			"frame_count": 1236,
+			"frame_ms_p95": 4.519,
+			"png": "step_09.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 10,
+			"frame_count": 1356,
+			"frame_ms_p95": 4.52,
+			"png": "step_10.png",
+			"quitting": false,
+			"screenshots": [
+				"step_10_click_376.png"
+			]
+		},
+		{
+			"cmd_id": 11,
+			"frame_count": 1474,
+			"frame_ms_p95": 4.465,
+			"png": "step_11.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 12,
+			"frame_count": 744,
+			"frame_ms_p95": 4.511,
+			"png": "step_12.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 13,
+			"frame_count": 1085,
+			"frame_ms_p95": 4.509,
+			"png": "step_13.png",
+			"quitting": false,
+			"screenshots": [
+				"step_13_box_selected.png"
+			]
+		}
+	],
+	"trace": "C:\\MInd\\qa-reports\\playtest\\traces\\trace_persona_b.json",
+	"width": 1280
+}

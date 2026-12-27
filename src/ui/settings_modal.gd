@@ -161,6 +161,7 @@ func _ensure_built() -> void:
 	_card.name = "SettingsCard"
 	_card.custom_minimum_size = Vector2(500, 0)
 	_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 18, 16))
+	UITheme.attach_cyber_brackets(_card, UITheme.COL_FOCUS, 10.0, 1.0, 2.0)
 	center.add_child(_card)
 
 	var root_vb := VBoxContainer.new()
@@ -176,13 +177,14 @@ func _ensure_built() -> void:
 	title.text = "CÀI ĐẶT HỆ THỐNG"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	title.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	hdr_hb.add_child(title)
 
 	var btn_x := Button.new()
 	btn_x.text = "✕"
-	btn_x.custom_minimum_size = Vector2(30, 28)
+	btn_x.custom_minimum_size = Vector2(28, 26)
 	UITheme.style_button(btn_x, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 12)
+	btn_x.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 0, 0))
 	btn_x.pressed.connect(close_modal)
 	hdr_hb.add_child(btn_x)
 
@@ -263,14 +265,14 @@ func _ensure_built() -> void:
 	var btn_apply := Button.new()
 	btn_apply.text = "Lưu & Đóng"
 	btn_apply.custom_minimum_size = Vector2(130, 34)
-	UITheme.style_button(btn_apply, UITheme.COL_BG_ELEVATED, UITheme.COL_OK, 13)
+	UITheme.style_primary_cta(btn_apply, 13)
 	btn_apply.pressed.connect(close_modal)
 	foot_hb.add_child(btn_apply)
 
 
 func _make_section_box(title_txt: String) -> PanelContainer:
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 10, 8))
+	box.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 0, 10, 8))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
 	box.add_child(vb)
@@ -278,7 +280,7 @@ func _make_section_box(title_txt: String) -> PanelContainer:
 	var lbl := Label.new()
 	lbl.text = title_txt
 	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+	lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	vb.add_child(lbl)
 
 	box.set_meta("content_vb", vb)
@@ -311,7 +313,7 @@ func _make_slider_row(label_txt: String, min_v: float, max_v: float, init_v: flo
 	val_lbl.custom_minimum_size = Vector2(44, 0)
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val_lbl.add_theme_font_size_override("font_size", 12)
-	val_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	val_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	UITheme.apply_mono_font(val_lbl)
 	hb.add_child(val_lbl)
 

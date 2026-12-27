@@ -2,7 +2,7 @@
 
 - **Phạm vi sở hữu:** Toàn bộ tệp trong `tests/` và `qa-reports/`. **Không sửa mã nguồn sản phẩm (`src/`, `data/`, `assets/`)** — khi phát hiện lỗi phải lập phiếu lỗi rõ tái hiện để PM giao đúng phòng sửa.
 - **Nguồn sự thật cần đọc:** `AGENTS.md`, `GDD.md` (đặc biệt Mục 5 Pre-Mortem Guardrails), `contracts/*`.
-- **Trạng thái:** `🟢 WAVE 3 PLAYTEST PASS (PT-07) — 0 Blocker, 0 Major, 0 STDERR, Replay A/B PASS, 207/207 PASS, 514/514 Visual PASS, QA-P01 = 6.060 ms/tick`
+- **Trạng thái:** `🟢 CỔNG NGHIỆM THU CHẶNG 2 (UI v5.1) PASS / GO — 221/221 run_tests PASS (5.045 ms/tick), 190/190 validate_visuals PASS, 43/43 syntax PASS, 12/12 ui_audit_v5_after PASS (0 overlap, 0 clip, 100% WCAG AA, STDERR = 0)`
 
 ---
 
@@ -73,6 +73,119 @@
 ---
 
 ## Yêu cầu lên PM / Nhật ký bàn giao
+
+### Bàn giao `UI Audit v5.1 · Chặng 2 · Cổng Nghiệm Thu Toàn Diện (Gate 1)` (`🟢 PASS / GO — 0 🔴 Blocker / 0 🟡 Major / 0 STDERR`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `UI v5.1 — Chặng 2 Gate` (`feat/earthy-diorama`)
+- **Files đã tạo/sửa (đúng phạm vi `tests/*`, `qa-reports/*`, `tasks/dept-06-qa-verify.md`):**
+  - `c:\MInd\tests\capture_visual_slice.gd` (bổ sung `linear_to_srgb()` khi `hdr_2d == true` + `-- --slice ui_audit_v5_after`).
+  - `c:\MInd\qa-reports\screenshots\ui_audit_v5_after\01..09*.png` (`12` ảnh PNG sRGB chuẩn) + `ui_metrics.json`.
+  - `c:\MInd\qa-reports\ui-audit-v5-1-after-report.md` (báo cáo đối chiếu Trước/Sau `Rect2`, `%` che màn hình, WCAG 2.1 pixel thật).
+  - `C:\Users\kyuu4\.gemini\antigravity\scratch\teamwork\8d791859-1b1a-48a8-a97c-80cff179f0b9\.agents\teamwork\orchestrator_r1\GATE_RESULT.md` (Gate 1 chính thức).
+- **Kết quả toàn bộ cổng kiểm tra:**
+  - `godot --headless --path c:\MInd --import` → **Exit `0`**
+  - `python c:\MInd\tests\validate_visuals.py --scope art_lock_earthy` → **Exit `0` (`190/190 PASS, 0 errors, 0 warnings`)**
+  - `powershell -File c:\MInd\tests\validate_data.ps1 -RunMutationCheck` → **Exit `0` (`54/21/6/81/40/26`, `5/5` RED-proof)**
+  - `godot --headless --path c:\MInd --script res://src/sim/self_check.gd` → **Exit `0` (`29/29 PASS`)**
+  - `godot --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit `0` (`221 passed, 0 failed`, `QA-P01 = 5.045 ms/tick`)**
+  - `--check-only` (`43` file `.gd` trong `src/` + `tests/`) → **`SYNTAX_CHECKED=43 SYNTAX_FAIL=0`**
+  - `--slice ui_audit_v5_after` → **Exit `0`**, `12/12` PNG + `ui_metrics.json`, **`STDERR = 0 bytes`**.
+- **Xác nhận soi 12/12 ảnh (`MediaResolution="high"`) & WCAG 2.1:**
+  - `0` tràn đáy `BuildBar` (`96.0 px`, `y+h=1074 <= 1080` & `714 <= 720`), `0%` chồng `SystemPopover ↔ Minimap` (`10px` khe), `TechTree` có `Backdrop` & `0` đụng Top HUD ở `720p`, `Kho` `640px` 2 cột `0` cắt chữ, `MainMenu` B-Hybrid `38/62` (`42/58` @ `720p`), `Settings` `HSlider`/`CheckBox` sạch, `Inspector` có thanh tiến độ + công thức chọn rõ, **`0` mẫu fail WCAG AA (`4.85–14.05:1`)**.
+
+### Bàn giao `UI Audit v5 · Chặng 1 · Kiểm Định Bố Cục, Pixel/WCAG 2.1 & Đối Chiếu Chuẩn Ngành` (`🟢 HOÀN TẤT CHẶNG 1 — Chờ Sếp/PM chốt Chặng 2`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `UI Audit v5 — Chặng 1` (`feat/earthy-diorama`)
+- **Files đã tạo/sửa (đúng phạm vi `tests/*`, `qa-reports/*`, `tasks/dept-06-qa-verify.md`):**
+  - `c:\MInd\tests\capture_visual_slice.gd` (bổ sung `-- --slice ui_audit_v5` chụp tuần tự 12 ảnh Vulkan thật + xuất `ui_metrics.json`, giữ nguyên 100% các slice cũ).
+  - `c:\MInd\qa-reports\screenshots\ui_audit_v5\01..09*.png` (`12` ảnh PNG thật `1920×1080` & `1280×720`) + `ui_metrics.json`.
+  - `c:\MInd\qa-reports\screenshots\ui_audit_v5\mockup_v5_1_proposal.png` (bảng so sánh trực quan `1920×1080` đề xuất `MainMenu B-Hybrid` + `Gameplay 1280×720 v5.1` dùng sprite thật & bảng màu WCAG AA/AAA).
+  - `c:\MInd\qa-reports\ui-audit-vs-references.md` (báo cáo chốt Chặng 1 tổng hợp số liệu từ `dept-6`, `dept-4b`, `dept-5-art` + kế hoạch Chặng 2 & ma trận bảo toàn `tests/run_tests.gd`).
+  - `C:\Users\kyuu4\.gemini\antigravity\scratch\teamwork\8d791859-1b1a-48a8-a97c-80cff179f0b9\.agents\teamwork\orchestrator_r1\messages\dept6_measurements.md` (số đo chi tiết `Rect2`, `%` che màn hình, WCAG 2.1 raw & sRGB).
+- **Tóm tắt kiểm chứng:**
+  - Lệnh Vulkan `--slice ui_audit_v5`: `ExitCode = 0`, `STDOUT = 1476 bytes`, **`STDERR = 0 bytes`**.
+  - Kiểm chứng toán học `viewport/hdr_2d = true` (`#363B42 → #090B0E`, `#C69B53 → #905416`); ngay cả trong sRGB thật vẫn rớt WCAG AA trên `panel_cyber`/`btn_cyber_active` (`3.11–4.41:1`).
+  - Chốt **Phương án B-Hybrid** (tránh tạo `SimWorld` lúc boot để giữ 100% bất biến `world == null` của test `P2/G2`, tách `103` icon cũ sang ticket `ED-07`) + `7` lỗi `🔴 High` sẵn sàng triển khai Chặng 2.
+
+### Bàn giao `Task JX-05 · CỔNG GATE 0++ Ultra-HD 128×128 px/ô + Junctions Showcase QA` (`🟢 GO — 0 lỗi cứng / 0 warn / 0 STDERR`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `JX-05` (`feat/cyber-overhaul`)
+- **Files đã tạo/sửa (đúng phạm vi độc quyền):**
+  - `c:\MInd\tests\validate_visuals.py` (thêm `--scope gate0_jx128` strict `4× POT`, `ALPHA_FRINGE == 0`, emissive `<= 5.0%`, `mipmaps=true`, `0` cache `.import`, `assets/ <= 45.0 MB`; cập nhật `--scope all` tương thích `{1×, 2×, 4×}`).
+  - `c:\MInd\tests\capture_visual_slice.gd` (thêm & đặt mặc định `-- --slice gate0_jx128`, dựng showcase `V1` 6 dáng + `V1_dock`, `V4`, `V5` filter, `V6` bridge 3 ô, `V7` unloader, `V8b` cong + `V9` + xung đột `water`/`crude_oil` `#F43F5E`, `T1b` `4×4`, `gravel_road_atlas`, `D4`; sửa `_target_zoom = 2.25` chụp đúng zoom `2.25×` thật).
+  - `c:\MInd\tests\run_tests.gd` (bổ sung `_run_jx128_topology_tests()` với `14` assertions kiểm chứng `TopologyResolver` & `PA-P01` xoay tại chỗ đồng bộ `belts.slots`/`fluids.pipes`).
+  - `c:\MInd\qa-reports\screenshots\gate0_jx128\jx128_{zoom_100,zoom_150,zoom_225,xray_150,720p}.png`
+  - `c:\MInd\qa-reports\playtest\jx_replay_a\*` & `jx_replay_b\*`
+  - `c:\MInd\qa-reports\gate0-jx128-report.md`
+  - `c:\MInd\tasks\dept-06-qa-verify.md`
+- **Kết quả kiểm thử:**
+  - `python c:\MInd\tests\validate_visuals.py --scope gate0_jx128` → **Exit 0 (`136 checks passed, 0 errors, 0 warnings`)**.
+  - `python c:\MInd\tests\validate_visuals.py --scope all` → **Exit 0 (`524 checks passed, 0 errors, 0 warnings`)**.
+  - `godot --path c:\MInd --script res://tests/capture_visual_slice.gd` → **Exit 0 (`STDERR = 0`, 5/5 PNG live Vulkan)**.
+  - `godot --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit 0 (`221 passed, 0 failed`, `QA-P01 = 4.116 ms/tick`)**.
+  - `bot_runner.py replay` (tuần tự) → **A:** `p95 = 5.557 ms`, `dead_clicks = 1` (bước 11 lịch sử), `STDERR = 0` · **B:** `p95 = 4.539 ms`, `dead_clicks = 0`, `STDERR = 0`.
+- **Góp ý nhỏ trước Wave 2:**
+  1. `🟡 JX-QA-01` (`dept-5`): Gọt gọn 2 nét viền sáng góc vuông mờ ngoài đường cong của `V1_bend_r`/`V1_bend_l` (thấy rõ ở `jx128_zoom_225.png`).
+  2. `🟡 JX-QA-02` (`dept-4b`): Tồn đọng `QA-SD-03` — `BuildBar` (`K2..K9`) vẫn dùng sprite `*_idle.png` tối thay vì icon UI `assets/icons/buildings/*.png`.
+  3. `🟢 JX-QA-03` (`dept-4a`/`dept-5`): Huy hiệu lọc `V5` hơi nhỏ ở `1.0×` (đọc tốt từ `1.5×` trở lên).
+
+### Bàn giao `Task SD-04 · CỔNG GATE 0+ Sharp Studio Neo-Cyber Verification` (`🟡 CONDITIONAL — 1 lỗi emissive V1 + góp ý Voronoi mỏ/UI`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `SD-04` (`feat/cyber-overhaul`)
+- **Files đã tạo/sửa (đúng phạm vi độc quyền):**
+  - `c:\MInd\tests\validate_visuals.py` (thêm `--scope gate0_sharp`: emissive `<= 5.0%`, `ALPHA_FRINGE == 0`, kiểm tra `V1_tread.png`, `biome_rocky_hills_{a..d}.png`, `prop_tree_{a,b}.png`, `prop_rock_a.png`, cho phép 4 vỉa quặng full-bleed opaque `0.0%` alpha, bắt buộc `deposit_wood.png` có nền alpha).
+  - `c:\MInd\tests\capture_visual_slice.gd` (thêm & đặt mặc định `-- --slice gate0_sharp`, tái sử dụng helper để chụp 7 ảnh live Vulkan vào `qa-reports/screenshots/gate0_sharp/`).
+  - `c:\MInd\qa-reports\screenshots\gate0_sharp\sharp_gate0_{menu_1080p,zoom_075,zoom_100,zoom_150,xray_100,combat_100,720p}.png`
+  - `c:\MInd\qa-reports\playtest\sharp_replay_a\*` & `sharp_replay_b\*`
+  - `c:\MInd\qa-reports\gate0-sharp-report.md`
+  - `c:\MInd\tasks\dept-06-qa-verify.md`
+- **Kết quả kiểm thử:**
+  - `python c:\MInd\tests\validate_visuals.py --scope gate0_sharp` → **Exit 1** (`93` checks: **1 lỗi `EMISSIVE_BUDGET`** `V1_emissive.png` `316/4096 = 7.71% > 5.0%`; **`0 ALPHA_FRINGE`**, `player_drone_emissive` `3.62%` PASS, `assets/ = 13.14 MB / 45.0 MB`, `0` cache `.import`).
+  - `godot --path c:\MInd --script res://tests/capture_visual_slice.gd` → **Exit 0**, **`STDERR = 0`**, xuất đủ 7 PNG live Vulkan.
+  - `godot --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit 0 (`207 passed, 0 failed`, `QA-P01 = 6.654 ms/tick`)**.
+  - `bot_runner.py replay` (tuần tự) → **A:** `p95 = 10.765 ms`, `dead_clicks = 1` (bước 11 lịch sử), `STDERR = 0` · **B:** `p95 = 11.267 ms`, `dead_clicks = 0`, `STDERR = 0`.
+- **Yêu cầu lên PM:**
+  1. `🔴 QA-SD-01` (`dept-5`): Giảm `V1_emissive.png` từ `7.71%` xuống `<= 4.5–5.0%`.
+  2. `🟡 QA-SD-02` (`dept-5`): Làm dịu vân nứt Voronoi gắt trên `deposit_stone` (mạng trắng chói), `deposit_coal` (tổ ong đen), `deposit_iron_ore` (hơi rối gần `K1`), và làm mềm rìa ô giáp cỏ.
+  3. `🟡 QA-SD-03` (`dept-4b`): Tồn đọng `QA-CY-04` — `BuildBar` (`K2..K9`) vẫn dùng sprite `*_idle.png` tối thay vì icon UI `assets/icons/buildings/*.png`.
+  4. `🟢 QA-SD-04` (`dept-5` / `dept-4a`): `plains_forest` `L* = 20.4–21.1%` hơi dưới cận dưới `26%` spec; theo dõi thêm chi phí render `p95 ~11 ms` (so với `4.4–5.6 ms` Wave 3) khi mở rộng Wave 2.
+
+### Bàn giao `Task CY-06 · GATE 0 Modern Cyber QA, Live Vulkan Captures & Playtest Trace Check` (`🟡 CONDITIONAL — 9 lỗi gate0_cyber + 4 góp ý UI/nền`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `CY-06` (`feat/cyber-overhaul`)
+- **Files đã tạo/sửa (đúng phạm vi độc quyền):**
+  - `c:\MInd\tests\validate_visuals.py` (thêm `--scope gate0_cyber` strict: `ALPHA_FRINGE == 0` lỗi cứng, `emissive_pct <= 5.5%` cho 7 `*_emissive.png`, 7 file 9-slice `assets/ui/*.png`, `bgm_menu_theme.ogg` + `bgm_industrial_calm.ogg`, 6 Cyber SFX WAVs, kiểm tra `0` `.import` trong `tools/*/_cache*`, sửa false positive `V1_idle.png` thanh ray song song cho cả `gate0_cyber` và `buildings`/`all`).
+  - `c:\MInd\tests\capture_visual_slice.gd` (thêm và đặt mặc định `-- --slice gate0_cyber`, chụp 7 góc Vulkan thật vào `qa-reports/screenshots/gate0_cyber/`).
+  - `c:\MInd\tests\run_tests.gd` (cập nhật assertion `V10` `VfxManager.MAX_PARTICLES <= 420` đúng `ENGINE_SPEC.md` v3.0).
+  - `c:\MInd\qa-reports\screenshots\gate0_cyber\cyber_gate0_{menu_1080p,zoom_075,zoom_100,zoom_150,xray_100,combat_100,720p}.png`
+  - `c:\MInd\qa-reports\playtest\cyber_gate0_replay_a\*` & `cyber_gate0_replay_b\*`
+  - `c:\MInd\qa-reports\gate0-cyber-report.md`
+  - `c:\MInd\tasks\dept-06-qa-verify.md`
+- **Kết quả kiểm thử:**
+  - `python c:\MInd\tests\validate_visuals.py --scope gate0_cyber` → **Exit 1** (`85` checks: **9 lỗi cứng** — 7 `ALPHA_FRINGE` ở `assets/ui/*.png`, `V1_emissive` `6.05%`, `player_drone_emissive` `6.66%`).
+  - `python c:\MInd\tests\validate_visuals.py --scope all` → **Exit 0 (`519 checks passed, 0 errors, 0 warnings`)**.
+  - `godot --path c:\MInd --script res://tests/capture_visual_slice.gd` → **Exit 0**, **`STDERR = 0`**, xuất đủ 7 PNG.
+  - `bot_runner.py replay` (`trace_persona_a` / `trace_persona_b`) → **Exit 0**, **`STDERR = 0`**, `dead_clicks = 1` (A: cú click lịch sử `step 11`) / `0` (B), `frame_ms_p95 = 10.347 / 10.793 ms` (chạy song song 2 GPU process), **`0 px` UI shift**.
+  - `godot --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit 0 (`207 passed, 0 failed`, `QA-P01 = 5.472 ms/tick`)**.
+- **Yêu cầu lên PM trước khi chốt Wave 2:**
+  1. `🔴 QA-CY-01` (`dept-5`): Xóa `4–20 px` `ALPHA_FRINGE` trên 7 texture `assets/ui/*.png`.
+  2. `🔴 QA-CY-02` (`dept-5`): Hạ `V1_emissive.png` (`6.05%`) và `player_drone_emissive.png` (`6.66%`) xuống `<= 5.0–5.5%`.
+  3. `🟡 QA-CY-03` (`dept-5`): Hạ sáng nền `biome_plains_forest_{a..d}.png` (đo được `L* = 50.7–51.1%` vs spec `26–42%`).
+  4. `🟡 QA-CY-04` (`dept-4b`): `BuildBar` đang nạp `*_idle.png` tối thay vì `assets/icons/buildings/*.png`; giảm sáng viền 9-slice trên thẻ khóa `TechTree`/`CoreDB` và tăng tương phản chữ phụ.
+
+### Bàn giao `Task HD-06 · GATE 0 Factorio HD Verification & Multi-Zoom Live Capture` (`🟡 CONDITIONAL — 9 MIPMAP_DISABLED + 32 ALPHA_FRINGE warnings`)
+- **Phòng ban & Task:** Phòng 6 (`dept-6`) · `HD-06` (`feat/factorio-hd-assets`)
+- **Files đã tạo/sửa (đúng phạm vi độc quyền):**
+  - `c:\MInd\tests\validate_visuals.py` (thêm `--scope gate0`, kiểm tra HD PBR `>= 24` màu không áp `max_flat_ratio=0.35`, kiểm tra `ALPHA_FRINGE`, `LICENSES.md`, `assets/ <= 45 MB`, `.import` `mipmaps/generate=true`, OGG Vorbis `OggS` + 5 SFX WAV PCM 16-bit mono 44.1 kHz, chuẩn bị sẵn ngưỡng kép cho `--scope all` Wave 2, sửa false positive con lăn thép trên `V1_idle.png`).
+  - `c:\MInd\tests\capture_visual_slice.gd` (chuyển mặc định sang chuỗi `gate0_hd` chụp 6 góc Vulkan thật vào `qa-reports/screenshots/gate0_hd/` gồm `0.75×`, `1.0×`, `1.5×`, `X-Ray`, `Combat`, `720p`; giữ nguyên `-- --slice final`).
+  - `c:\MInd\qa-reports\screenshots\gate0_hd\hd_gate0_{zoom_075,zoom_100,zoom_150,xray_100,combat_100,720p}.png`
+  - `c:\MInd\qa-reports\gate0-hd-report.md`
+  - `c:\MInd\tasks\dept-06-qa-verify.md`
+- **Kết quả kiểm thử:**
+  - `python c:\MInd\tests\validate_visuals.py --scope gate0` → **Exit 1** (`63` checks: **9 lỗi `MIPMAP_DISABLED`**, **32 cảnh báo `ALPHA_FRINGE`**).
+  - `python c:\MInd\tests\validate_visuals.py --scope all` → **Exit 1** (`517` checks: **1 lỗi `MIPMAP_DISABLED`** tại `K1_emissive.png.import`).
+  - `godot --headless --check-only --script res://tests/capture_visual_slice.gd` → **Exit 0**.
+  - `godot --path c:\MInd --script res://tests/capture_visual_slice.gd` → **Exit 0**, **`STDERR = 0`**, xuất đủ 6 PNG live Vulkan.
+  - `godot --headless --path c:\MInd --script res://tests/run_tests.gd` → **Exit 0 (`207 passed, 0 failed`, `QA-P01 = 6.690 ms/tick`)**.
+- **Yêu cầu lên PM trước khi chốt Wave 2:**
+  1. `🔴 QA-HD-01` (`dept-5` / PM): Bật `mipmaps/generate=true` cho 9 `.import` mới (`K1_emissive.png.import`, `biome_plains_forest_{c,d}.png.import`, `assets/icons/buildings/{C1,K1,V1,M1,T1b,W1}.png.import`) và re-import để `validate_visuals.py --scope gate0` đạt Exit `0`.
+  2. `🟡 QA-HD-02` (`dept-5`): Khắc phục viền trắng mờ `(255,255,255, 1..24)` trên 32 PNG Gate 0 (premultiply-aware downsample / alpha-bleed trong `tools/blender_forge/`).
+  3. `🟡 QA-HD-03` (`dept-5`) & `🟢 QA-HD-04` (`dept-4a`): Ghi nhận cỏ `plains_forest` hơi đều / mỏ lặp lưới và emissive `M1` vẫn sáng gắt khi bật X-Ray `Tab`.
 
 ### Bàn giao `Task PT-07 · Wave 3 Replay Verification & Full Regression` (`🟢 GO — 0 Blocker / 0 Major / 0 STDERR`)
 - **Phòng ban & Task:** Phòng 6 (`dept-6`) · `PT-07` (`feat/visual-overhaul`)

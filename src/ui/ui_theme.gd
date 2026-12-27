@@ -1,30 +1,45 @@
 class_name UITheme
 extends RefCounted
 
-# Shared Pixel Art UI Theme & Palette Constants (DESIGN.md v1.1 §2.1, §2.2)
-# Crisp 0px corners, Nearest-Neighbor textures, WCAG AA/AAA contrast, zero overflow.
+# Shared Earthy Tactical Pixel-Diorama UI Theme & Palette Constants (UI v5.1 / sRGB WCAG AA/AAA)
+# Hybrid StyleBoxFlat (micro-widgets, semantic fills, tabs) + StyleBoxTexture (major frames, NINE_SLICE_MARGIN=6).
 
-const COL_BG_BACKDROP := Color("#0B0F14")
-const COL_BG_BACKDROP_DIM := Color(0.043, 0.059, 0.078, 0.88)
-const COL_BG_PANEL := Color(0.071, 0.094, 0.129, 0.94) # #121821
-const COL_BG_ELEVATED := Color("#1A2330")
-const COL_BG_SLOT := Color("#0E141C")
-const COL_BORDER := Color("#2A3647")
-const COL_FOCUS := Color("#56CCF2")
-const COL_TEXT_PRIMARY := Color("#F1F5F9")
-const COL_TEXT_SECONDARY := Color("#A8B6C8")
-const COL_TEXT_MUTED := Color("#8294AA")
-const COL_OK := Color("#2ED573")
-const COL_WARN := Color("#F5B73B")
-const COL_ERR := Color("#FF6B6B")
-const COL_ERR_ICON := Color("#FF5252")
-const COL_POWER := Color("#FFE047")
-const COL_FLUID := Color("#38BDF8")
+const COL_BG_BACKDROP := Color("#121519")
+const COL_BG_BACKDROP_DIM := Color(0.071, 0.082, 0.098, 0.88)
+const COL_BG_SLOT := Color("#15191E")
+const COL_BG_PANEL := Color(0.106, 0.118, 0.137, 0.95) # #1B1E23 >= 0.95 opacity
+const COL_BG_ELEVATED := Color("#252A31")
+const COL_BG_HOVER := Color("#313740")
+const COL_BORDER := Color("#3A414A") # Weathered stone 1px default
+const COL_BORDER_TECH := Color("#4D5560") # Hairline dividers
+const COL_FOCUS := Color("#C69B53") # Burnished brass (selection/modal/active accent only)
+const COL_FOCUS_LIGHT := Color("#DEB86E") # Highlight brass text (WCAG AAA on S2)
+const COL_TEXT_PRIMARY := Color("#EAE5DA") # Parchment
+const COL_TEXT_SECONDARY := Color("#C2BCB0") # Warm stone
+const COL_TEXT_MUTED := Color("#9A9486") # Muted linen (>= 4.5:1 AA on S2)
+const COL_OK := Color("#6B9E68")
+const COL_OK_TEXT := Color("#84B880") # WCAG AA+ green text on S2
+const COL_WARN := Color("#D69F4C")
+const COL_ERR := Color("#C95B4E")
+const COL_ERR_ICON := Color("#D46A5D")
+const COL_ERR_TEXT := Color("#E58577") # WCAG AA coral text on S2
+const COL_FLUID := Color("#4B93B5")
+const COL_FLUID_TEXT := Color("#8ED0EE") # WCAG AAA cyan-slate text on S0/S1
+const COL_POWER := Color("#E6C468")
 
-const COL_TIER_0 := Color("#A8B6C8")
-const COL_TIER_1 := Color("#E5A93C")
-const COL_TIER_2 := Color("#38BDF8")
-const COL_TIER_3 := Color("#C084FC")
+const UI_TEX_PANEL := "res://assets/ui/panel_cyber.png"
+const UI_TEX_PANEL_ELEVATED := "res://assets/ui/panel_cyber_elevated.png"
+const UI_TEX_CARD := "res://assets/ui/card_cyber.png"
+const UI_TEX_CARD_SELECTED := "res://assets/ui/card_cyber_selected.png"
+const UI_TEX_BTN_NORMAL := "res://assets/ui/btn_cyber_normal.png"
+const UI_TEX_BTN_HOVER := "res://assets/ui/btn_cyber_hover.png"
+const UI_TEX_BTN_ACTIVE := "res://assets/ui/btn_cyber_active.png"
+const NINE_SLICE_MARGIN: float = 6.0
+
+const COL_TIER_0 := Color("#C2BCB0")
+const COL_TIER_1 := Color("#C69B53")
+const COL_TIER_2 := Color("#84B880")
+const COL_TIER_3 := Color("#D69F4C")
 
 const FONT_REGULAR_PATH := "res://assets/fonts/BeVietnamPro-Regular.ttf"
 const FONT_SEMIBOLD_PATH := "res://assets/fonts/BeVietnamPro-SemiBold.ttf"
@@ -38,6 +53,11 @@ static var _symbol_fallback: Font = null
 static var _shared_theme: Theme = null
 static var _cb_unchecked_icon: Texture2D = null
 static var _cb_checked_icon: Texture2D = null
+static var _slider_grabber_icon: Texture2D = null
+static var _slider_grabber_hl_icon: Texture2D = null
+static var _spin_up_icon: Texture2D = null
+static var _spin_down_icon: Texture2D = null
+static var _spin_updown_icon: Texture2D = null
 
 
 static func _get_symbol_fallback() -> Font:
@@ -123,12 +143,80 @@ static func apply_mono_font(ctrl: Control) -> void:
 		ctrl.add_theme_font_override("mono_font", mono)
 
 
-static func make_panel_style(
+static func _is_neutral_surface(bg: Color) -> bool:
+	# Neutral dark slate/stone surfaces can use 9-slice textures; semantic colors (moss green,
+	# danger red, active highlights, amber/fluid fills) must stay crisp StyleBoxFlat.
+	if (
+		bg.is_equal_approx(COL_BG_PANEL)
+		or bg.is_equal_approx(COL_BG_ELEVATED)
+		or bg.is_equal_approx(COL_BG_SLOT)
+		or bg.is_equal_approx(COL_BG_HOVER)
+		or bg.is_equal_approx(COL_BG_BACKDROP)
+	):
+		return true
+	var max_c: float = maxf(bg.r, maxf(bg.g, bg.b))
+	var min_c: float = minf(bg.r, minf(bg.g, bg.b))
+	var spread: float = max_c - min_c
+	return spread <= 0.055 and bg.b >= bg.r - 0.01 and bg.g >= bg.r - 0.01
+
+
+static func _border_tint(border: Color) -> Color:
+	if border.a < 0.15:
+		return Color.WHITE
+	if border.is_equal_approx(COL_BORDER) or border.is_equal_approx(COL_BORDER_TECH):
+		return Color(0.84, 0.87, 0.92, 1.0)
+	if border.is_equal_approx(COL_FOCUS) or border.is_equal_approx(COL_FOCUS_LIGHT):
+		return Color(1.0, 0.94, 0.78, 1.0)
+	if border.is_equal_approx(COL_OK) or border.is_equal_approx(COL_OK_TEXT):
+		return Color(0.84, 1.0, 0.86, 1.0)
+	if border.is_equal_approx(COL_ERR) or border.is_equal_approx(COL_ERR_TEXT):
+		return Color(1.0, 0.82, 0.80, 1.0)
+	if border.is_equal_approx(COL_WARN):
+		return Color(1.0, 0.90, 0.72, 1.0)
+	if border.is_equal_approx(COL_FLUID) or border.is_equal_approx(COL_FLUID_TEXT):
+		return Color(0.78, 0.94, 1.0, 1.0)
+	var b_rgb := Color(border.r, border.g, border.b, 1.0)
+	return Color.WHITE.lerp(b_rgb, 0.35)
+
+
+static func _make_nine_slice_style(
+	tex_path: String,
+	mod_col: Color,
+	pad_h: int,
+	pad_v: int,
+	margin_px: float = NINE_SLICE_MARGIN
+) -> StyleBoxTexture:
+	var tex: Texture2D = load_icon(tex_path)
+	if tex == null:
+		return null
+	var sbt := StyleBoxTexture.new()
+	sbt.texture = tex
+	sbt.texture_margin_left = margin_px
+	sbt.texture_margin_right = margin_px
+	sbt.texture_margin_top = margin_px
+	sbt.texture_margin_bottom = margin_px
+	sbt.content_margin_left = pad_h
+	sbt.content_margin_right = pad_h
+	sbt.content_margin_top = pad_v
+	sbt.content_margin_bottom = pad_v
+	sbt.modulate_color = mod_col
+	return sbt
+
+
+static func _pick_panel_texture(bg: Color) -> String:
+	if bg.is_equal_approx(COL_BG_SLOT):
+		return UI_TEX_CARD
+	if bg.is_equal_approx(COL_BG_ELEVATED) or bg.is_equal_approx(COL_BG_HOVER) or bg.get_luminance() > COL_BG_PANEL.get_luminance() + 0.015:
+		return UI_TEX_PANEL_ELEVATED
+	return UI_TEX_PANEL
+
+
+static func make_flat_style(
 	bg: Color = COL_BG_PANEL,
 	border: Color = COL_BORDER,
 	bw: int = 1,
-	pad_h: int = 10,
-	pad_v: int = 8
+	pad_h: int = 8,
+	pad_v: int = 6
 ) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -137,14 +225,30 @@ static func make_panel_style(
 	sb.set_border_width_all(bw)
 	sb.set_corner_radius_all(0)
 	sb.anti_aliasing = false
-	if bw > 0 and bg.a > 0.10 and bg != COL_BG_SLOT:
-		sb.shadow_color = Color(0.02, 0.03, 0.05, 0.45)
-		sb.shadow_size = 2
-		sb.shadow_offset = Vector2(0, 2)
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
 	sb.content_margin_bottom = pad_v
+	return sb
+
+
+static func make_panel_style(
+	bg: Color = COL_BG_PANEL,
+	border: Color = COL_BORDER,
+	bw: int = 1,
+	pad_h: int = 10,
+	pad_v: int = 8
+) -> StyleBox:
+	if bw > 0 and bg.a > 0.10 and _is_neutral_surface(bg):
+		var nine_path: String = _pick_panel_texture(bg)
+		var sbt: StyleBoxTexture = _make_nine_slice_style(nine_path, _border_tint(border), pad_h, pad_v)
+		if sbt != null:
+			return sbt
+	var sb: StyleBoxFlat = make_flat_style(bg, border, bw, pad_h, pad_v)
+	if bw > 0 and bg.a > 0.10 and not bg.is_equal_approx(COL_BG_SLOT):
+		sb.shadow_color = Color(0.02, 0.03, 0.05, 0.40)
+		sb.shadow_size = 2
+		sb.shadow_offset = Vector2(0, 2)
 	return sb
 
 
@@ -153,19 +257,51 @@ static func make_button_style(
 	border: Color = COL_BORDER,
 	bw: int = 1,
 	pad_h: int = 10,
-	pad_v: int = 5
-) -> StyleBoxFlat:
+	pad_v: int = 5,
+	tex_override: String = ""
+) -> StyleBox:
+	if bw > 0 and bg.a > 0.10 and pad_v > 3 and _is_neutral_surface(bg):
+		var tex_path: String = tex_override if not tex_override.is_empty() else UI_TEX_BTN_NORMAL
+		var sbt: StyleBoxTexture = _make_nine_slice_style(tex_path, _border_tint(border), pad_h, pad_v)
+		if sbt != null:
+			return sbt
+	return make_flat_style(bg, border, bw, pad_h, pad_v)
+
+
+static func make_primary_cta_style(state: String = "normal", pad_h: int = 12, pad_v: int = 6) -> StyleBoxFlat:
+	match state:
+		"hover":
+			return make_flat_style(Color("#415D3D"), COL_OK_TEXT, 1, pad_h, pad_v)
+		"pressed":
+			return make_flat_style(Color("#2A3D28"), COL_OK_TEXT, 2, pad_h, pad_v)
+		"disabled":
+			return make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.6), 1, pad_h, pad_v)
+		_:
+			return make_flat_style(Color("#354C32"), COL_OK, 1, pad_h, pad_v)
+
+
+static func make_danger_btn_style(state: String = "normal", pad_h: int = 10, pad_v: int = 5) -> StyleBoxFlat:
+	match state:
+		"hover":
+			return make_flat_style(Color("#3A201E"), COL_ERR_TEXT, 1, pad_h, pad_v)
+		"pressed":
+			return make_flat_style(Color("#221211"), COL_ERR_TEXT, 2, pad_h, pad_v)
+		"disabled":
+			return make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.6), 1, pad_h, pad_v)
+		_:
+			return make_flat_style(Color("#2A1918"), Color(COL_ERR, 0.72), 1, pad_h, pad_v)
+
+
+static func make_tab_style(active: bool, pad_h: int = 8, pad_v: int = 2) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
+	sb.bg_color = COL_BG_ELEVATED if active else Color(0, 0, 0, 0)
 	sb.border_blend = false
-	sb.set_border_width_all(bw)
 	sb.set_corner_radius_all(0)
 	sb.anti_aliasing = false
-	if bw > 0 and bg.a > 0.10:
-		sb.shadow_color = Color(0.02, 0.03, 0.05, 0.55)
-		sb.shadow_size = 1
-		sb.shadow_offset = Vector2(0, 1)
+	sb.set_border_width_all(0)
+	if active:
+		sb.border_width_bottom = 2
+		sb.border_color = COL_FOCUS
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
@@ -173,12 +309,15 @@ static func make_button_style(
 	return sb
 
 
-static func make_slot_style(selected: bool, affordable: bool = true) -> StyleBoxFlat:
+static func make_slot_style(selected: bool, affordable: bool = true) -> StyleBox:
 	if selected:
 		var sel_border: Color = COL_FOCUS if affordable else COL_ERR
-		return make_panel_style(COL_BG_ELEVATED, sel_border, 2, 6, 6)
+		var sbt: StyleBoxTexture = _make_nine_slice_style(UI_TEX_CARD_SELECTED, _border_tint(sel_border), 6, 6)
+		if sbt != null:
+			return sbt
+		return make_flat_style(COL_BG_ELEVATED, sel_border, 2, 6, 6)
 	var border_col: Color = COL_BORDER if affordable else Color(COL_ERR, 0.55)
-	return make_panel_style(COL_BG_SLOT, border_col, 1, 6, 6)
+	return make_flat_style(COL_BG_SLOT, border_col, 1, 6, 6)
 
 
 static func style_button(
@@ -193,14 +332,88 @@ static func style_button(
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_size_override("font_size", maxi(11, font_size))
 	btn.add_theme_color_override("font_color", COL_TEXT_PRIMARY)
-	btn.add_theme_color_override("font_hover_color", Color("#FFFFFF"))
-	btn.add_theme_color_override("font_pressed_color", COL_FOCUS)
+	btn.add_theme_color_override("font_hover_color", COL_TEXT_PRIMARY)
+	btn.add_theme_color_override("font_pressed_color", COL_TEXT_PRIMARY)
 	btn.add_theme_color_override("font_disabled_color", COL_TEXT_MUTED)
-	btn.add_theme_stylebox_override("normal", make_button_style(bg, border, 1))
-	btn.add_theme_stylebox_override("hover", make_button_style(bg.lightened(0.10), COL_FOCUS, 1))
-	btn.add_theme_stylebox_override("pressed", make_button_style(bg.darkened(0.15), COL_FOCUS, 2))
-	btn.add_theme_stylebox_override("disabled", make_button_style(COL_BG_SLOT, Color(COL_BORDER, 0.5), 1))
-	btn.add_theme_stylebox_override("focus", make_button_style(bg, COL_FOCUS, 2))
+	btn.add_theme_stylebox_override("normal", make_button_style(bg, border, 1, 10, 5, UI_TEX_BTN_NORMAL))
+	btn.add_theme_stylebox_override("hover", make_button_style(COL_BG_HOVER if _is_neutral_surface(bg) else bg.lightened(0.08), COL_FOCUS, 1, 10, 5, UI_TEX_BTN_HOVER))
+	btn.add_theme_stylebox_override("pressed", make_button_style(bg.darkened(0.06), COL_FOCUS, 2, 10, 5, UI_TEX_BTN_ACTIVE))
+	var dis_sb: StyleBox = make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.55), 1, 10, 5)
+	btn.add_theme_stylebox_override("disabled", dis_sb)
+	btn.add_theme_stylebox_override("focus", make_button_style(bg, COL_FOCUS, 2, 10, 5, UI_TEX_BTN_HOVER))
+
+
+static func style_primary_cta(btn: Button, font_size: int = 14) -> void:
+	if btn == null:
+		return
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", maxi(11, font_size))
+	btn.add_theme_font_override("font", get_font_semibold())
+	btn.add_theme_color_override("font_color", COL_TEXT_PRIMARY)
+	btn.add_theme_color_override("font_hover_color", COL_TEXT_PRIMARY)
+	btn.add_theme_color_override("font_pressed_color", COL_TEXT_PRIMARY)
+	btn.add_theme_color_override("font_disabled_color", COL_TEXT_MUTED)
+	btn.add_theme_stylebox_override("normal", make_primary_cta_style("normal"))
+	btn.add_theme_stylebox_override("hover", make_primary_cta_style("hover"))
+	btn.add_theme_stylebox_override("pressed", make_primary_cta_style("pressed"))
+	btn.add_theme_stylebox_override("disabled", make_primary_cta_style("disabled"))
+	btn.add_theme_stylebox_override("focus", make_primary_cta_style("hover"))
+
+
+static func style_danger_button(btn: Button, font_size: int = 12) -> void:
+	if btn == null:
+		return
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", maxi(11, font_size))
+	btn.add_theme_color_override("font_color", COL_ERR_TEXT)
+	btn.add_theme_color_override("font_hover_color", COL_TEXT_PRIMARY)
+	btn.add_theme_color_override("font_pressed_color", COL_TEXT_PRIMARY)
+	btn.add_theme_color_override("font_disabled_color", COL_TEXT_MUTED)
+	btn.add_theme_stylebox_override("normal", make_danger_btn_style("normal"))
+	btn.add_theme_stylebox_override("hover", make_danger_btn_style("hover"))
+	btn.add_theme_stylebox_override("pressed", make_danger_btn_style("pressed"))
+	btn.add_theme_stylebox_override("disabled", make_danger_btn_style("disabled"))
+	btn.add_theme_stylebox_override("focus", make_danger_btn_style("hover"))
+
+
+static func attach_cyber_brackets(
+	ctrl: Control,
+	accent: Color = COL_BORDER_TECH,
+	arm_len: float = 0.0,
+	_line_w: float = 1.0,
+	inset: float = 1.0
+) -> void:
+	# Disabled by default on HUD/BuildBar/Minimap; only draws ultra-thin 1px brass ticks when enabled for Modals.
+	if ctrl == null:
+		return
+	var is_focus: bool = accent.is_equal_approx(COL_FOCUS) and arm_len > 0.0
+	ctrl.set_meta("_cyber_bracket_enabled", is_focus)
+	ctrl.set_meta("_cyber_bracket_color", Color(COL_FOCUS, 0.24))
+	ctrl.set_meta("_cyber_bracket_len", minf(arm_len, 6.0))
+	ctrl.set_meta("_cyber_bracket_inset", inset)
+	if not bool(ctrl.get_meta("_cyber_brackets_bound", false)):
+		ctrl.set_meta("_cyber_brackets_bound", true)
+		ctrl.draw.connect(func() -> void:
+			if not is_instance_valid(ctrl) or not bool(ctrl.get_meta("_cyber_bracket_enabled", false)):
+				return
+			var sz: Vector2 = ctrl.size
+			if sz.x < 16.0 or sz.y < 16.0:
+				return
+			var col: Color = ctrl.get_meta("_cyber_bracket_color", Color(COL_FOCUS, 0.24)) as Color
+			var l: float = minf(float(ctrl.get_meta("_cyber_bracket_len", 6.0)), minf(sz.x, sz.y) * 0.20)
+			var pad: float = float(ctrl.get_meta("_cyber_bracket_inset", 1.0))
+			ctrl.draw_line(Vector2(pad, pad), Vector2(pad + l, pad), col, 1.0)
+			ctrl.draw_line(Vector2(pad, pad), Vector2(pad, pad + l), col, 1.0)
+			ctrl.draw_line(Vector2(sz.x - pad, pad), Vector2(sz.x - pad - l, pad), col, 1.0)
+			ctrl.draw_line(Vector2(sz.x - pad, pad), Vector2(sz.x - pad, pad + l), col, 1.0)
+			ctrl.draw_line(Vector2(pad, sz.y - pad), Vector2(pad + l, sz.y - pad), col, 1.0)
+			ctrl.draw_line(Vector2(pad, sz.y - pad), Vector2(pad, sz.y - pad - l), col, 1.0)
+			ctrl.draw_line(Vector2(sz.x - pad, sz.y - pad), Vector2(sz.x - pad - l, sz.y - pad), col, 1.0)
+			ctrl.draw_line(Vector2(sz.x - pad, sz.y - pad), Vector2(sz.x - pad, sz.y - pad - l), col, 1.0)
+		)
+	ctrl.queue_redraw()
 
 
 static func apply_theme(root: Control) -> void:
@@ -240,6 +453,12 @@ static func load_icon(path: String) -> Texture2D:
 		return _icon_cache[full_path] as Texture2D
 	if _missing_icons.has(full_path):
 		return null
+	if ResourceLoader.exists(full_path):
+		var res: Resource = ResourceLoader.load(full_path)
+		if res is Texture2D:
+			var tex: Texture2D = res as Texture2D
+			_icon_cache[full_path] = tex
+			return tex
 	var abs_path: String = ProjectSettings.globalize_path(full_path)
 	if FileAccess.file_exists(abs_path):
 		var img := Image.load_from_file(abs_path)
@@ -247,12 +466,6 @@ static func load_icon(path: String) -> Texture2D:
 			var img_tex: Texture2D = ImageTexture.create_from_image(img)
 			_icon_cache[full_path] = img_tex
 			return img_tex
-	if ResourceLoader.exists(full_path):
-		var res: Resource = ResourceLoader.load(full_path)
-		if res is Texture2D:
-			var tex: Texture2D = res as Texture2D
-			_icon_cache[full_path] = tex
-			return tex
 	_missing_icons[full_path] = true
 	return null
 
@@ -263,21 +476,21 @@ static func _build_pixel_theme() -> Theme:
 	t.default_font_size = 13
 
 	# Panel & PanelContainer
-	var panel_sb: StyleBoxFlat = make_panel_style(COL_BG_PANEL, COL_BORDER, 1, 10, 8)
+	var panel_sb: StyleBox = make_panel_style(COL_BG_PANEL, COL_BORDER, 1, 10, 8)
 	t.set_stylebox("panel", "PanelContainer", panel_sb)
-	t.set_stylebox("panel", "Panel", make_panel_style(COL_BG_PANEL, COL_BORDER, 1, 0, 0))
+	t.set_stylebox("panel", "Panel", make_flat_style(COL_BG_PANEL, COL_BORDER, 1, 0, 0))
 
 	# Button
 	t.set_font_size("font_size", "Button", 12)
 	t.set_color("font_color", "Button", COL_TEXT_PRIMARY)
-	t.set_color("font_hover_color", "Button", Color("#FFFFFF"))
-	t.set_color("font_pressed_color", "Button", COL_FOCUS)
+	t.set_color("font_hover_color", "Button", COL_TEXT_PRIMARY)
+	t.set_color("font_pressed_color", "Button", COL_TEXT_PRIMARY)
 	t.set_color("font_disabled_color", "Button", COL_TEXT_MUTED)
-	t.set_stylebox("normal", "Button", make_button_style(COL_BG_ELEVATED, COL_BORDER, 1))
-	t.set_stylebox("hover", "Button", make_button_style(COL_BG_ELEVATED.lightened(0.10), COL_FOCUS, 1))
-	t.set_stylebox("pressed", "Button", make_button_style(COL_BG_ELEVATED.darkened(0.15), COL_FOCUS, 2))
-	t.set_stylebox("disabled", "Button", make_button_style(COL_BG_SLOT, Color(COL_BORDER, 0.5), 1))
-	t.set_stylebox("focus", "Button", make_button_style(COL_BG_ELEVATED, COL_FOCUS, 2))
+	t.set_stylebox("normal", "Button", make_button_style(COL_BG_ELEVATED, COL_BORDER, 1, 10, 5, UI_TEX_BTN_NORMAL))
+	t.set_stylebox("hover", "Button", make_button_style(COL_BG_HOVER, COL_FOCUS, 1, 10, 5, UI_TEX_BTN_HOVER))
+	t.set_stylebox("pressed", "Button", make_button_style(COL_BG_ELEVATED.darkened(0.08), COL_FOCUS, 2, 10, 5, UI_TEX_BTN_ACTIVE))
+	t.set_stylebox("disabled", "Button", make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.55), 1, 10, 5))
+	t.set_stylebox("focus", "Button", make_button_style(COL_BG_ELEVATED, COL_FOCUS, 2, 10, 5, UI_TEX_BTN_HOVER))
 
 	# Label & RichTextLabel
 	t.set_color("font_color", "Label", COL_TEXT_PRIMARY)
@@ -285,27 +498,58 @@ static func _build_pixel_theme() -> Theme:
 	t.set_color("default_color", "RichTextLabel", COL_TEXT_PRIMARY)
 	t.set_font_size("normal_font_size", "RichTextLabel", 13)
 
-	# LineEdit
+	# LineEdit (crisp StyleBoxFlat, no 9-slice margin distortion)
 	t.set_color("font_color", "LineEdit", COL_TEXT_PRIMARY)
 	t.set_color("font_placeholder_color", "LineEdit", COL_TEXT_MUTED)
-	t.set_color("caret_color", "LineEdit", COL_FOCUS)
+	t.set_color("caret_color", "LineEdit", COL_FOCUS_LIGHT)
 	t.set_color("selection_color", "LineEdit", Color(COL_FOCUS, 0.30))
 	t.set_font_size("font_size", "LineEdit", 13)
-	t.set_stylebox("normal", "LineEdit", make_panel_style(COL_BG_SLOT, COL_BORDER, 1, 8, 5))
-	t.set_stylebox("focus", "LineEdit", make_panel_style(COL_BG_SLOT, COL_FOCUS, 2, 8, 5))
-	t.set_stylebox("read_only", "LineEdit", make_panel_style(COL_BG_SLOT, Color(COL_BORDER, 0.5), 1, 8, 5))
+	t.set_stylebox("normal", "LineEdit", make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 8, 5))
+	t.set_stylebox("focus", "LineEdit", make_flat_style(COL_BG_SLOT, COL_FOCUS, 2, 8, 5))
+	t.set_stylebox("read_only", "LineEdit", make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.55), 1, 8, 5))
 
-	# CheckBox / CheckButton
+	# SpinBox (crisp dark buttons & pixel arrows — eliminates white default arrows)
+	var spin_up: Texture2D = _get_spin_arrow_icon(true, COL_TEXT_PRIMARY)
+	var spin_up_hl: Texture2D = _get_spin_arrow_icon(true, COL_FOCUS_LIGHT)
+	var spin_dn: Texture2D = _get_spin_arrow_icon(false, COL_TEXT_PRIMARY)
+	var spin_dn_hl: Texture2D = _get_spin_arrow_icon(false, COL_FOCUS_LIGHT)
+	t.set_icon("updown", "SpinBox", _get_spin_updown_icon())
+	t.set_icon("up", "SpinBox", spin_up)
+	t.set_icon("up_hover", "SpinBox", spin_up_hl)
+	t.set_icon("up_pressed", "SpinBox", spin_up_hl)
+	t.set_icon("up_disabled", "SpinBox", _get_spin_arrow_icon(true, COL_TEXT_MUTED))
+	t.set_icon("down", "SpinBox", spin_dn)
+	t.set_icon("down_hover", "SpinBox", spin_dn_hl)
+	t.set_icon("down_pressed", "SpinBox", spin_dn_hl)
+	t.set_icon("down_disabled", "SpinBox", _get_spin_arrow_icon(false, COL_TEXT_MUTED))
+	t.set_stylebox("up_background", "SpinBox", make_flat_style(COL_BG_ELEVATED, COL_BORDER, 1, 4, 2))
+	t.set_stylebox("up_background_hovered", "SpinBox", make_flat_style(COL_BG_HOVER, COL_FOCUS, 1, 4, 2))
+	t.set_stylebox("up_background_pressed", "SpinBox", make_flat_style(COL_BG_SLOT, COL_FOCUS, 1, 4, 2))
+	t.set_stylebox("up_background_disabled", "SpinBox", make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 4, 2))
+	t.set_stylebox("down_background", "SpinBox", make_flat_style(COL_BG_ELEVATED, COL_BORDER, 1, 4, 2))
+	t.set_stylebox("down_background_hovered", "SpinBox", make_flat_style(COL_BG_HOVER, COL_FOCUS, 1, 4, 2))
+	t.set_stylebox("down_background_pressed", "SpinBox", make_flat_style(COL_BG_SLOT, COL_FOCUS, 1, 4, 2))
+	t.set_stylebox("down_background_disabled", "SpinBox", make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 4, 2))
+	t.set_stylebox("field_and_buttons_separator", "SpinBox", make_flat_style(COL_BORDER, COL_BORDER, 0, 1, 0))
+	t.set_stylebox("up_down_buttons_separator", "SpinBox", make_flat_style(COL_BORDER, COL_BORDER, 0, 0, 1))
+	t.set_color("up_icon_modulate", "SpinBox", Color.WHITE)
+	t.set_color("up_hover_icon_modulate", "SpinBox", Color.WHITE)
+	t.set_color("up_pressed_icon_modulate", "SpinBox", Color.WHITE)
+	t.set_color("down_icon_modulate", "SpinBox", Color.WHITE)
+	t.set_color("down_hover_icon_modulate", "SpinBox", Color.WHITE)
+	t.set_color("down_pressed_icon_modulate", "SpinBox", Color.WHITE)
+
+	# CheckBox / CheckButton (transparent/subtle flat hover — NEVER brass 9-slice frame around row)
 	t.set_color("font_color", "CheckBox", COL_TEXT_PRIMARY)
-	t.set_color("font_hover_color", "CheckBox", Color("#FFFFFF"))
-	t.set_color("font_pressed_color", "CheckBox", COL_FOCUS)
-	t.set_color("font_hover_pressed_color", "CheckBox", COL_FOCUS)
+	t.set_color("font_hover_color", "CheckBox", COL_TEXT_PRIMARY)
+	t.set_color("font_pressed_color", "CheckBox", COL_TEXT_PRIMARY)
+	t.set_color("font_hover_pressed_color", "CheckBox", COL_FOCUS_LIGHT)
 	t.set_font_size("font_size", "CheckBox", 13)
 	t.set_constant("h_separation", "CheckBox", 8)
-	t.set_stylebox("normal", "CheckBox", make_button_style(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, 2))
-	t.set_stylebox("hover", "CheckBox", make_button_style(Color(COL_BG_ELEVATED, 0.5), COL_BORDER, 1, 4, 2))
-	t.set_stylebox("pressed", "CheckBox", make_button_style(Color(COL_BG_ELEVATED, 0.7), COL_FOCUS, 1, 4, 2))
-	t.set_stylebox("hover_pressed", "CheckBox", make_button_style(Color(COL_BG_ELEVATED, 0.7), COL_FOCUS, 1, 4, 2))
+	t.set_stylebox("normal", "CheckBox", make_flat_style(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, 2))
+	t.set_stylebox("hover", "CheckBox", make_flat_style(Color(COL_BG_HOVER, 0.45), Color(0, 0, 0, 0), 0, 4, 2))
+	t.set_stylebox("pressed", "CheckBox", make_flat_style(Color(COL_BG_ELEVATED, 0.35), Color(0, 0, 0, 0), 0, 4, 2))
+	t.set_stylebox("hover_pressed", "CheckBox", make_flat_style(Color(COL_BG_HOVER, 0.45), Color(0, 0, 0, 0), 0, 4, 2))
 	var cb_unchecked: Texture2D = _get_checkbox_icon(false)
 	var cb_checked: Texture2D = _get_checkbox_icon(true)
 	t.set_icon("unchecked", "CheckBox", cb_unchecked)
@@ -313,22 +557,27 @@ static func _build_pixel_theme() -> Theme:
 	t.set_icon("unchecked_disabled", "CheckBox", cb_unchecked)
 	t.set_icon("checked_disabled", "CheckBox", cb_checked)
 
-	# HSlider
-	var slider_bg := make_panel_style(COL_BG_SLOT, COL_BORDER, 1, 0, 0)
-	slider_bg.content_margin_top = 4
-	slider_bg.content_margin_bottom = 4
-	var slider_fill := make_panel_style(COL_FOCUS, COL_FOCUS, 0, 0, 0)
-	slider_fill.content_margin_top = 4
-	slider_fill.content_margin_bottom = 4
+	# HSlider (4px crisp StyleBoxFlat track + pixel brass grabber)
+	var slider_bg: StyleBoxFlat = make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 0, 0)
+	slider_bg.content_margin_top = 3
+	slider_bg.content_margin_bottom = 3
+	var slider_fill: StyleBoxFlat = make_flat_style(COL_FOCUS, COL_FOCUS, 0, 0, 0)
+	slider_fill.content_margin_top = 3
+	slider_fill.content_margin_bottom = 3
+	var slider_fill_hl: StyleBoxFlat = make_flat_style(COL_FOCUS_LIGHT, COL_FOCUS_LIGHT, 0, 0, 0)
+	slider_fill_hl.content_margin_top = 3
+	slider_fill_hl.content_margin_bottom = 3
 	t.set_stylebox("slider", "HSlider", slider_bg)
 	t.set_stylebox("grabber_area", "HSlider", slider_fill)
-	t.set_stylebox("grabber_area_highlight", "HSlider", make_panel_style(COL_FLUID, COL_FLUID, 0, 0, 0))
+	t.set_stylebox("grabber_area_highlight", "HSlider", slider_fill_hl)
+	t.set_icon("grabber", "HSlider", _get_slider_grabber_icon(false))
+	t.set_icon("grabber_highlight", "HSlider", _get_slider_grabber_icon(true))
 
-	# Scrollbars (VScrollBar / HScrollBar)
-	var scroll_track := make_panel_style(COL_BG_SLOT, COL_BORDER, 1, 4, 4)
-	var grabber_norm := make_panel_style(Color("#38495E"), COL_TEXT_MUTED, 1, 4, 4)
-	var grabber_hov := make_panel_style(COL_TEXT_MUTED, COL_FOCUS, 1, 4, 4)
-	var grabber_prs := make_panel_style(COL_FOCUS, COL_FOCUS, 1, 4, 4)
+	# Scrollbars (sleek compact crisp StyleBoxFlat)
+	var scroll_track: StyleBoxFlat = make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 2, 2)
+	var grabber_norm: StyleBoxFlat = make_flat_style(Color("#4A525C"), COL_BORDER_TECH, 1, 2, 2)
+	var grabber_hov: StyleBoxFlat = make_flat_style(COL_TEXT_MUTED, COL_FOCUS, 1, 2, 2)
+	var grabber_prs: StyleBoxFlat = make_flat_style(COL_FOCUS, COL_FOCUS_LIGHT, 1, 2, 2)
 	for sb_type: String in ["VScrollBar", "HScrollBar"]:
 		t.set_stylebox("scroll", sb_type, scroll_track)
 		t.set_stylebox("scroll_focus", sb_type, scroll_track)
@@ -342,19 +591,19 @@ static func _build_pixel_theme() -> Theme:
 	t.set_font_size("font_size", "TooltipLabel", 12)
 
 	# TabBar & TabContainer
-	t.set_stylebox("panel", "TabContainer", make_panel_style(COL_BG_PANEL, COL_BORDER, 1, 8, 8))
+	t.set_stylebox("panel", "TabContainer", make_flat_style(COL_BG_PANEL, COL_BORDER, 1, 8, 8))
 	for tab_type: String in ["TabBar", "TabContainer"]:
 		t.set_color("font_selected_color", tab_type, COL_TEXT_PRIMARY)
 		t.set_color("font_unselected_color", tab_type, COL_TEXT_SECONDARY)
-		t.set_color("font_hovered_color", tab_type, Color("#FFFFFF"))
+		t.set_color("font_hovered_color", tab_type, COL_TEXT_PRIMARY)
 		t.set_font_size("font_size", tab_type, 13)
-		t.set_stylebox("tab_selected", tab_type, make_button_style(COL_BG_ELEVATED, COL_FOCUS, 2, 12, 6))
-		t.set_stylebox("tab_unselected", tab_type, make_button_style(COL_BG_SLOT, COL_BORDER, 1, 12, 6))
-		t.set_stylebox("tab_hovered", tab_type, make_button_style(COL_BG_ELEVATED.lightened(0.06), COL_BORDER, 1, 12, 6))
+		t.set_stylebox("tab_selected", tab_type, make_tab_style(true, 12, 6))
+		t.set_stylebox("tab_unselected", tab_type, make_tab_style(false, 12, 6))
+		t.set_stylebox("tab_hovered", tab_type, make_flat_style(COL_BG_HOVER, Color(0, 0, 0, 0), 0, 12, 6))
 
-	# ProgressBar
-	t.set_stylebox("background", "ProgressBar", make_panel_style(COL_BG_SLOT, COL_BORDER, 1, 0, 0))
-	t.set_stylebox("fill", "ProgressBar", make_panel_style(COL_OK, COL_OK, 0, 0, 0))
+	# ProgressBar (crisp StyleBoxFlat)
+	t.set_stylebox("background", "ProgressBar", make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 0, 0))
+	t.set_stylebox("fill", "ProgressBar", make_flat_style(COL_OK, COL_OK, 0, 0, 0))
 	t.set_color("font_color", "ProgressBar", COL_TEXT_PRIMARY)
 	t.set_font_size("font_size", "ProgressBar", 11)
 
@@ -370,9 +619,9 @@ static func _get_checkbox_icon(checked: bool) -> Texture2D:
 	var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
-	var border_col: Color = COL_FOCUS if checked else Color("#6C829E")
-	var inner_col: Color = Color("#163244") if checked else Color("#101720")
-	var rim_col: Color = Color("#2C5773") if checked else Color("#2A3647")
+	var border_col: Color = COL_OK if checked else COL_BORDER_TECH
+	var inner_col: Color = Color("#1D2B1D") if checked else COL_BG_SLOT
+	var rim_col: Color = Color("#466B44") if checked else COL_BORDER
 
 	for y: int in range(1, 15):
 		for x: int in range(1, 15):
@@ -381,12 +630,12 @@ static func _get_checkbox_icon(checked: bool) -> Texture2D:
 			if is_outer:
 				img.set_pixel(x, y, border_col)
 			elif is_rim:
-				img.set_pixel(x, y, border_col if checked else rim_col)
+				img.set_pixel(x, y, rim_col)
 			else:
 				img.set_pixel(x, y, inner_col)
 
 	if checked:
-		var check_col := Color("#2ED573")
+		var check_col := COL_OK_TEXT
 		var pts: Array[Vector2i] = [
 			Vector2i(4, 8), Vector2i(5, 9), Vector2i(6, 10),
 			Vector2i(7, 9), Vector2i(8, 8), Vector2i(9, 7),
@@ -404,3 +653,71 @@ static func _get_checkbox_icon(checked: bool) -> Texture2D:
 	else:
 		_cb_unchecked_icon = tex
 	return tex
+
+
+static func _get_slider_grabber_icon(highlight: bool) -> Texture2D:
+	if highlight and _slider_grabber_hl_icon != null:
+		return _slider_grabber_hl_icon
+	if not highlight and _slider_grabber_icon != null:
+		return _slider_grabber_icon
+
+	var img := Image.create_empty(10, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var b_col: Color = COL_FOCUS_LIGHT if highlight else COL_FOCUS
+	var f_col: Color = COL_BG_HOVER if highlight else COL_BG_ELEVATED
+	for y: int in range(1, 15):
+		for x: int in range(1, 9):
+			if x == 1 or x == 8 or y == 1 or y == 14:
+				img.set_pixel(x, y, b_col)
+			else:
+				img.set_pixel(x, y, f_col)
+	# Center brass notch
+	for y2: int in range(5, 11):
+		img.set_pixel(4, y2, b_col)
+		img.set_pixel(5, y2, b_col)
+
+	var tex := ImageTexture.create_from_image(img)
+	if highlight:
+		_slider_grabber_hl_icon = tex
+	else:
+		_slider_grabber_icon = tex
+	return tex
+
+
+static func _get_spin_arrow_icon(is_up: bool, col: Color) -> Texture2D:
+	var img := Image.create_empty(10, 7, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for row: int in range(4):
+		var y: int = (4 - row) if is_up else (2 + row)
+		var x_start: int = 4 - row
+		var x_end: int = 5 + row
+		for x: int in range(x_start, x_end + 1):
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+
+static func _get_spin_updown_icon() -> Texture2D:
+	if _spin_updown_icon != null:
+		return _spin_updown_icon
+	var img := Image.create_empty(14, 24, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y: int in range(24):
+		for x: int in range(14):
+			if x == 0:
+				img.set_pixel(x, y, COL_BORDER)
+			elif y == 12:
+				img.set_pixel(x, y, COL_BORDER)
+			else:
+				img.set_pixel(x, y, COL_BG_ELEVATED)
+	# Up triangle
+	for row: int in range(3):
+		var y: int = 6 - row
+		for x: int in range(7 - row, 8 + row):
+			img.set_pixel(x, y, COL_TEXT_PRIMARY)
+	# Down triangle
+	for row: int in range(3):
+		var y: int = 16 + row
+		for x: int in range(7 - row, 8 + row):
+			img.set_pixel(x, y, COL_FOCUS_LIGHT)
+	_spin_updown_icon = ImageTexture.create_from_image(img)
+	return _spin_updown_icon

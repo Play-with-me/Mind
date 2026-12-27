@@ -1,7 +1,11 @@
 # AUDIO_SPEC.md — Quy Chuẩn Âm Thanh, Pooling & Tổng Hợp Độc Bản (M1 → M3)
 
-> **Phiên bản:** **v1.0** · **Sở hữu:** Phòng 5 (Art & Audio) · **Khớp 1:1:** `assets/MANIFEST.json` (`audio.sfx`, `audio.bgm`) & `contracts/SIM_API.md`  
-> **Định dạng xuất chuẩn (Task 5.3):** PCM WAV `44,100 Hz · 16-bit` (`mono` cho SFX 2D/spatial, `stereo` cho UI stinger & BGM), Peak tối đa `-3.0 dBFS` (0 clipping), Loop cắt tại zero-crossing. **100% âm thanh tổng hợp nguyên bản (Procedural / DSP Synthesis)** — không dùng sample có bản quyền.
+> **Phiên bản:** **v2.1 (Gate 0 Electro-Mechanical Cyber Audio — Task CY-05)** · **Sở hữu:** Phòng 5 (Art & Audio) · **Khớp 1:1:** `assets/MANIFEST.json` (`audio.sfx`, `audio.bgm`) & `contracts/SIM_API.md`  
+> **Định hướng sáng tạo (v2.1):** **Electro-Mechanical Cyber** — kết hợp trọng lượng công nghiệp xúc giác (hydraulic thump, titanium latch, deep sub-bass punch, crisp transient clicks) với tổng hợp Cyber hiện đại tinh gọn (warm analog detuned synth pads, glassy holographic chimes, tight filtered arpeggiated pulses, FM metallic resonance kiểm soát). Tuyệt đối tránh laser sawtooth thô rẻ tiền.  
+> **Định dạng xuất chuẩn v2.1 (Hybrid OGG/WAV):**  
+> - **BGM (`assets/audio/bgm/*.ogg`):** **OGG Vorbis** stereo `44,100 Hz`, ~`112–128 kbps` (VBR `-q:a 5`), thời lượng `>= 60s`, seamless equal-power crossfaded loop (`loop_boundary_delta <= 0.015`), **Peak giải mã `<= -3.0 dBFS`** (`0` clipping).  
+> - **SFX (`assets/audio/sfx/*.wav`):** **PCM WAV `pcm_s16le` `44,100 Hz · 16-bit · mono`**, Peak `<= -3.5 dBFS` (`ui_click <= -4.0`, `ui_hover <= -8.0`, `drill_hum_loop <= -5.5`, `0` clipping), loop máy móc cắt tại equal-power fold (`loop_boundary_delta <= 0.01`).  
+> - **Bản quyền (Public Repo Rule):** **100% CC0 1.0 hoặc tự tổng hợp nguyên bản (Original / Self-Authored Procedural + ffmpeg DSP)** — tuyệt đối **không** dùng Sonniss GDC hay pack có bản quyền. Mọi asset đều ghi rõ nguồn/phương pháp/giấy phép tại `assets/LICENSES.md`.
 
 ---
 
@@ -146,4 +150,66 @@ Tất cả BGM chạy trên bus **`Ambience`**, chuyển mượt bằng crossfad
 
 ## 5. Ghi chú Triển khai cho Phòng 4 (`AudioManager`) & Task 5.3
 - Phòng 4 đọc trực tiếp `assets/MANIFEST.json` (`audio.buses`, `audio.pooling_defaults`, `audio.sfx`, `audio.bgm`) để nạp pool tự động, **không hard-code** đường dẫn hay cooldown trong GDScript.
-- Toàn bộ file `.wav` sẽ được Phòng 5 tổng hợp bằng script DSP chuẩn trong **Task 5.3** (gói M1 trước, sau đó hoàn thiện M2–M3) và kiểm chứng 0 clipping qua peak meter (`<= -3.0 dBFS`).
+- `AudioManager._get_stream()` ưu tiên đường dẫn trong `MANIFEST.json` và tự động fallback giữa `.wav` ↔ `.ogg`, đồng thời đặt cờ loop tương ứng (`AudioStreamOggVorbis.loop` hoặc `AudioStreamWAV.LOOP_FORWARD`).
+
+---
+
+## 6. Chuẩn Âm Thanh v2.0 — Hybrid OGG/WAV, Factorio-Style Industrial DSP & Quy Tắc CC0 (`HD-05`)
+
+> **Áp dụng từ nhánh `feat/factorio-hd-assets` (Wave 1 Gate 0 → Wave 2+).** Toàn bộ quy trình sinh/master nằm tại `tools/audio_forge/build_audio.py`, tái tạo 100% deterministic (fixed RNG seeds, $0 chi phí, không cần `numpy`).
+
+### 6.1. Thông số Kỹ thuật Chuẩn v2.0
+
+| Loại | Thư mục & Đuôi | Codec / Bit-depth | Kênh | Sample Rate | Bitrate / Dung lượng | Peak Ceiling | Loop Verification |
+|---|---|---|---|---:|---|---|---|
+| **BGM** | `assets/audio/bgm/*.ogg` | **OGG Vorbis** (`libvorbis`) | Stereo (`2ch`) | `44,100 Hz` | `~128 kbps` (~0.95 MB / 60s) | `<= -3.0 dBFS` *(đo sau khi decode ngược từ Vorbis!)* | Render dư đuôi → equal-power crossfade `2.5s` → kiểm `loop_boundary_delta <= 0.04` |
+| **SFX (Oneshot)** | `assets/audio/sfx/*.wav` | **PCM WAV** (`pcm_s16le`) | Mono (`1ch`) | `44,100 Hz` | Uncompressed (`16-bit`) | `<= -3.0 dBFS` (`0` clips) | Fade-out cuối mượt `7–25ms` về 0 |
+| **SFX (Loop máy)** | `assets/audio/sfx/*_loop.wav` | **PCM WAV** (`pcm_s16le`) | Mono (`1ch`) | `44,100 Hz` | Uncompressed (`16-bit`) | `<= -3.0 dBFS` (`0` clips) | Tần số bội số nguyên của `1/T`, circular noise/filter, trích chu kỳ 2 sau settle → `loop_boundary_delta <= 0.04` |
+
+### 6.2. Lộ trình Gate 0 (`HD-05`, 6 Asset Nâng Cấp Mẫu)
+
+| `id` | File mục tiêu | Thiết kế đa lớp (Factorio-Style Industrial DSP) | Trạng thái tích hợp |
+|---|---|---|---|
+| `bgm_industrial_calm` | `assets/audio/bgm/bgm_industrial_calm.ogg` | `60.0s` / `96 BPM` (`24 bars`, **D Dorian**): sub-drone ấm + pad 5 nốt detuned sweeping LP + gió nhà máy cộng hưởng + nhịp thủy lực nhẹ + arpeggio chuông thép FM + forge swells | Tệp `.ogg` mới (giữ tạm `.wav` cũ đến khi PM gộp `MANIFEST.json` ở `HD-06`) |
+| `ui_click` | `assets/audio/sfx/ui_click.wav` | `~62ms` công tắc cơ khí microswitch (transient lọc cao + thân gỗ/phenolic + vỏ thép nhẹ + contact bounce `+14ms`) | Ghi đè in-place |
+| `build_place` | `assets/audio/sfx/build_place.wav` | `~240ms` đóng khung thủy lực nặng (sub punch `148→46 Hz` + khung thép + chốt khóa `+52ms` + xì khí nén + đá sỏi lắng) | Ghi đè in-place |
+| `drill_hum_loop` | `assets/audio/sfx/drill_hum_loop.wav` | `3.000s` seamless loop khoan đá (động cơ `40/60/120/180.33 Hz` + nhịp chug `4 Hz` + va đập răng khoan + nghiền đá circular-filtered) | Ghi đè in-place |
+| `turret_w1_fire` | `assets/audio/sfx/turret_w1_fire.wav` | `~195ms` pháo tự động cơ khí (crack đầu nòng + recoil sub-thump + tiếng thuốc súng 2 dải + ngân nòng thép + tiếng khóa nòng lùi `+95ms`) | Ghi đè in-place |
+| `enemy_death_small` | `assets/audio/sfx/enemy_death_small.wav` | `~360ms` vỡ giáp cơ-sinh học + nổ lửa nhỏ (cụm crack vỏ + boom trầm `135→35 Hz` + cầu lửa quét dải + 8 mảnh văng kim loại + đuôi xèo hơi) | Ghi đè in-place |
+
+### 6.3. Chính sách Giấy phép Kho Công Khai (`Play-with-me/Mind`)
+- **ĐƯỢC PHÉP:** `CC0-1.0` (Public Domain, có URL & checksum xác minh) hoặc **`Original/Self-Authored`** (tự tổng hợp bằng Python/ffmpeg DSP).
+- **CẤM TUYỆT ĐỐI:** Tải hoặc commit file âm thanh từ **Sonniss GDC**, gói thương mại/copyrighted, hoặc sample không rõ giấy phép vào repo công khai.
+- **Sổ cái bản quyền:** `assets/LICENSES.md` ghi rõ nguồn gốc, phương pháp, công cụ và giấy phép cho từng asset.
+- **Bàn giao PM (HD-05):** `tools/audio_forge/gate0_audio_manifest.json` chứa metadata & kết quả đo tự động (`ffprobe` + decoded PCM) để PM hợp nhất sạch vào `assets/MANIFEST.json` ở `HD-06`.
+
+---
+
+## 7. Chuẩn Âm Thanh v2.1 — Electro-Mechanical Cyber Gate 0 (`CY-05`)
+
+> **Áp dụng trên nhánh `feat/cyber-overhaul` (Wave 1 Gate 0 → Wave 2+).** Kịch bản sinh & kiểm chứng: `python tools/audio_forge/build_audio.py --scope gate0_cyber` (100% deterministic Python 3.12 stdlib + `ffmpeg 9.1`, $0 chi phí, không phụ thuộc bên ngoài).
+
+### 7.1. Ngân sách & Ngưỡng Kỹ thuật Gate 0 Cyber (`CY-05`)
+
+| Loại | Đường dẫn | Codec / Bit-depth | Kênh / SR | Bitrate / Ngân sách | Peak Ceiling | Loop Δ Ceiling |
+|---|---|---|---|---|---|---|
+| **BGM** | `assets/audio/bgm/*.ogg` | **OGG Vorbis** (`libvorbis`, `-q:a 5`) | Stereo / `44.1 kHz` | `~112–128 kbps` VBR (~0.85–1.0 MB / 60s) | `<= -3.0 dBFS` *(sau decode)* | `<= 0.015` |
+| **SFX UI Hover** | `assets/audio/sfx/ui_hover.wav` | **PCM WAV** `pcm_s16le` | Mono / `44.1 kHz` | `~35ms` (~3 KB) | `<= -8.0 dBFS` | — |
+| **SFX UI Click** | `assets/audio/sfx/ui_click.wav` | **PCM WAV** `pcm_s16le` | Mono / `44.1 kHz` | `~55ms` (~5 KB) | `<= -4.0 dBFS` | — |
+| **SFX Action / Combat** | `assets/audio/sfx/*.wav` | **PCM WAV** `pcm_s16le` | Mono / `44.1 kHz` | `190–380ms` (~17–34 KB) | `<= -3.5 dBFS` | — |
+| **SFX Loop Máy** | `assets/audio/sfx/*_loop.wav` | **PCM WAV** `pcm_s16le` | Mono / `44.1 kHz` | `3.000s` (~265 KB) | `<= -5.5 dBFS` | `<= 0.01` |
+
+### 7.2. 8 Asset Mẫu Gate 0 Cyber (`CY-05`)
+
+| `id` | File mục tiêu | Thiết kế Electro-Mechanical Cyber | Peak / RMS / Loop Δ | Trạng thái tích hợp |
+|---|---|---|---|---|
+| `bgm_menu_theme` | `assets/audio/bgm/bgm_menu_theme.ogg` | `60.0s` / `88 BPM` (`22 bars`, **D minor/Dorian**): deep warm sub drone, shimmering crystalline detuned pads, orbital hull air, sparse glassy FM ping-pong pulse echoes | `-3.68` / `-12.83 dBFS` / `Δ=0.005737` | Tệp `.ogg` mới (giữ tạm `.wav` cũ đến khi PM gộp `MANIFEST.json`) |
+| `bgm_industrial_calm` | `assets/audio/bgm/bgm_industrial_calm.ogg` | `60.0s` / `96 BPM` (`24 bars`, **D Dorian**): warm analog bassline, restrained tight percussive ticks + rim detent, lush filtered industrial synth bed, arpeggiated cyber pulse | `-3.74` / `-14.49 dBFS` / `Δ=0.001923` | Tệp `.ogg` mới (giữ tạm `.wav` cũ đến khi PM gộp `MANIFEST.json`) |
+| `ui_hover` | `assets/audio/sfx/ui_hover.wav` | `35ms` ultra-subtle crisp glassy micro-tick | `-8.50` / `-21.87 dBFS` | Ghi đè in-place |
+| `ui_click` | `assets/audio/sfx/ui_click.wav` | `55ms` holographic tactile detent + muted titanium snap | `-4.20` / `-17.22 dBFS` | Ghi đè in-place |
+| `build_place` | `assets/audio/sfx/build_place.wav` | `260ms` magnetic lock engagement (sub thump + titanium latch + ascending servo-charge sweep + D6 lock chime) | `-3.60` / `-12.53 dBFS` | Ghi đè in-place |
+| `drill_hum_loop` | `assets/audio/sfx/drill_hum_loop.wav` | `3.000s` seamless electro-mechanical rotary core hum + filtered rock-laser cavitation texture | `-5.60` / `-16.08 dBFS` / `Δ=0.0` | Ghi đè in-place |
+| `turret_w1_fire` | `assets/audio/sfx/turret_w1_fire.wav` | `190ms` cyber pulse-autocannon (magnetic rail snap + filtered plasma crack + chest thump + bolt reset) | `-3.60` / `-14.45 dBFS` | Ghi đè in-place |
+| `enemy_death_small` | `assets/audio/sfx/enemy_death_small.wav` | `380ms` obsidian armor shatter + short glitchy static burst + deep controlled implosion tail | `-3.60` / `-13.73 dBFS` | Ghi đè in-place |
+
+- **Bàn giao PM:** `tools/audio_forge/gate0_cyber_audio_manifest.json` (`schema_version = 2.1.0-gate0-cyber`) để PM gộp sạch vào `assets/MANIFEST.json`.

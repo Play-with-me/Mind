@@ -1,10 +1,9 @@
 class_name BuildingInspector
 extends PanelContainer
 
-# Contextual Right-Side Building Inspector (DESIGN.md v1.1 §2, §7.2, §7.3)
-# Displays live Input / Output / Storage icon slots, 1-click Core <-> Building transfers,
-# Recipe Lock, V5/V7/D4 modes, R1/R3/R4 unit selection, M8/D6/K2 output gauges,
-# R2 Set Rally Point, warning pills, and 70% refund Deconstruct button.
+# Contextual Right-Side Building Inspector (UI v5.1)
+# Flat S0 inner sections (no 4-layer border soup), highlighted active recipe/mode (✓ + moss #1E2C1E),
+# cycle craft ProgressBar, crisp tag warnings, danger deconstruct CTA, WCAG AA text colors.
 
 signal closed
 signal set_rally_requested(r2_entity_id: int)
@@ -12,12 +11,12 @@ signal mode_or_recipe_changed
 signal transfer_feedback(message: String, color: Color)
 
 const WARNING_LABELS: Dictionary = {
-	"NO_POWER": "⚡ Thiếu điện (Kiểm tra cột điện D2 / công suất)",
-	"NO_WATER": "💧 Thiếu Nước / Làm mát",
-	"NO_FUEL": "🔥 Thiếu nhiên liệu đốt (Gỗ/Than/Xăng)",
-	"OUTPUT_FULL": "📦 Đầu ra đầy — tắc băng chuyền / ống",
-	"OVERHEAT": "🌡 QUÁ NHIỆT KHẨN CẤP (Sắp phát nổ!)",
-	"ACID_DAMAGE": "☣ Axit ăn mòn ống V8a — nâng lên V8b/V13",
+	"NO_POWER": "[ĐIỆN] Thiếu điện (Kiểm tra cột điện D2 / công suất)",
+	"NO_WATER": "[NƯỚC] Thiếu Nước / Làm mát",
+	"NO_FUEL": "[NHIỆT] Thiếu nhiên liệu đốt (Gỗ/Than/Xăng)",
+	"OUTPUT_FULL": "[ĐẦY] Đầu ra đầy — tắc băng chuyền / ống",
+	"OVERHEAT": "[QUÁ NHIỆT] KHẨN CẤP (Sắp phát nổ!)",
+	"ACID_DAMAGE": "[AXIT] Ăn mòn ống V8a — nâng lên V8b/V13",
 }
 
 const FACTORY_UNITS: Dictionary = {
@@ -41,6 +40,7 @@ var _hp_lbl: Label = null
 var _scroll: ScrollContainer = null
 var _warnings_box: VBoxContainer = null
 var _live_stats_lbl: Label = null
+var _craft_bar: ProgressBar = null
 var _buffers_box: VBoxContainer = null
 var _gauges_box: VBoxContainer = null
 var _transfer_box: VBoxContainer = null
@@ -142,6 +142,7 @@ func _ensure_built() -> void:
 	visible = false
 
 	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 8))
+	UITheme.attach_cyber_brackets(self, UITheme.COL_FOCUS, 8.0, 1.0, 1.0)
 
 	var root_vb := VBoxContainer.new()
 	root_vb.add_theme_constant_override("separation", 6)
@@ -166,6 +167,7 @@ func _ensure_built() -> void:
 
 	var btn_x := _make_btn("✕", UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER)
 	btn_x.custom_minimum_size = Vector2(26, 24)
+	btn_x.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 0, 0))
 	btn_x.pressed.connect(close_inspector)
 	hdr.add_child(btn_x)
 
@@ -184,8 +186,8 @@ func _ensure_built() -> void:
 	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hp_bar.custom_minimum_size = Vector2(0, 14)
 	_hp_bar.show_percentage = false
-	_hp_bar.add_theme_stylebox_override("background", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
-	_hp_bar.add_theme_stylebox_override("fill", UITheme.make_panel_style(UITheme.COL_OK, UITheme.COL_OK, 0, 0, 0))
+	_hp_bar.add_theme_stylebox_override("background", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
+	_hp_bar.add_theme_stylebox_override("fill", UITheme.make_flat_style(UITheme.COL_OK, UITheme.COL_OK, 0, 0, 0))
 	hp_hb.add_child(_hp_bar)
 	_hp_lbl = Label.new()
 	_hp_lbl.add_theme_font_size_override("font_size", 11)
@@ -220,6 +222,17 @@ func _ensure_built() -> void:
 	_live_stats_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
 	UITheme.apply_mono_font(_live_stats_lbl)
 	body_vb.add_child(_live_stats_lbl)
+
+	# Cycle progress bar for crafting/mining buildings
+	_craft_bar = ProgressBar.new()
+	_craft_bar.custom_minimum_size = Vector2(0, 7)
+	_craft_bar.max_value = 100.0
+	_craft_bar.value = 0.0
+	_craft_bar.show_percentage = false
+	_craft_bar.visible = false
+	_craft_bar.add_theme_stylebox_override("background", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
+	_craft_bar.add_theme_stylebox_override("fill", UITheme.make_flat_style(UITheme.COL_FOCUS, UITheme.COL_FOCUS, 0, 0, 0))
+	body_vb.add_child(_craft_bar)
 
 	_buffers_box = VBoxContainer.new()
 	_buffers_box.custom_minimum_size = Vector2.ZERO
@@ -258,9 +271,11 @@ func _ensure_built() -> void:
 	_controls_box.add_theme_constant_override("separation", 6)
 	body_vb.add_child(_controls_box)
 
-	# Pinned Bottom Action Bar (Anti-Overflow)
-	_btn_deconstruct = _make_btn("Phá công trình (Hoàn 70%)", Color("#2B171B"), UITheme.COL_ERR)
+	# Pinned Bottom Danger Action Bar
+	_btn_deconstruct = Button.new()
+	_btn_deconstruct.text = "Phá công trình (Hoàn 70%)"
 	_btn_deconstruct.custom_minimum_size = Vector2(0, 30)
+	UITheme.style_danger_button(_btn_deconstruct, 11)
 	_btn_deconstruct.pressed.connect(func() -> void:
 		if world != null and inspected_eid != -1 and world.entities.has(inspected_eid):
 			var ent: Dictionary = world.get_entity(inspected_eid)
@@ -270,6 +285,19 @@ func _ensure_built() -> void:
 				close_inspector()
 	)
 	root_vb.add_child(_btn_deconstruct)
+
+
+func _style_selectable_btn(btn: Button, selected: bool, pad_h: int = 8, pad_v: int = 5) -> void:
+	if selected:
+		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 2, pad_h, pad_v))
+		btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(Color("#273B27"), UITheme.COL_OK_TEXT, 2, pad_h, pad_v))
+		btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(Color("#1A261A"), UITheme.COL_OK_TEXT, 2, pad_h, pad_v))
+		btn.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
+	else:
+		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, pad_h, pad_v))
+		btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, pad_h, pad_v))
+		btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FOCUS, 2, pad_h, pad_v))
+		btn.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 
 
 func _rebuild_static_controls() -> void:
@@ -299,15 +327,16 @@ func _rebuild_static_controls() -> void:
 		var r_hdr := Label.new()
 		r_hdr.text = "Chọn & Khóa Công thức:"
 		r_hdr.add_theme_font_size_override("font_size", 12)
-		r_hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+		r_hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 		_controls_box.add_child(r_hdr)
 
 		var cur_rec: String = str(ent.get("recipe_id", ""))
 		for rec: Dictionary in recipes:
 			var rid: String = str(rec.get("recipe_id", rec.get("id", "")))
 			var is_sel: bool = (rid == cur_rec)
-			var btn := _make_btn(_format_recipe_text(rec), UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_sel else UITheme.COL_BORDER)
-			btn.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_sel else UITheme.COL_BORDER, 2 if is_sel else 1, 8, 5))
+			var label_txt: String = ("✓ " + _format_recipe_text(rec)) if is_sel else _format_recipe_text(rec)
+			var btn := _make_btn(label_txt, UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_sel else UITheme.COL_BORDER)
+			_style_selectable_btn(btn, is_sel, 8, 5)
 			btn.pressed.connect(func() -> void:
 				if world.set_building_recipe(inspected_eid, rid):
 					mode_or_recipe_changed.emit()
@@ -320,7 +349,7 @@ func _rebuild_static_controls() -> void:
 		var v5_hdr := Label.new()
 		v5_hdr.text = "Chế độ Bộ Chia / Lọc (V5):"
 		v5_hdr.add_theme_font_size_override("font_size", 12)
-		v5_hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+		v5_hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 		_controls_box.add_child(v5_hdr)
 
 		var cur_mode: String = str(ent.get("mode", "split"))
@@ -337,9 +366,10 @@ func _rebuild_static_controls() -> void:
 		]:
 			var mid: String = str(m_info["id"])
 			var is_m: bool = (cur_mode == mid)
-			var mb := _make_btn(str(m_info["label"]), UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_m else UITheme.COL_BORDER)
+			var m_txt: String = ("✓ " + str(m_info["label"])) if is_m else str(m_info["label"])
+			var mb := _make_btn(m_txt, UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_m else UITheme.COL_BORDER)
 			mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			mb.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_m else UITheme.COL_BORDER, 2 if is_m else 1, 6, 4))
+			_style_selectable_btn(mb, is_m, 6, 4)
 			mb.pressed.connect(func() -> void:
 				world.set_building_mode(inspected_eid, mid, str(ent.get("filter_resource_id", "")))
 				mode_or_recipe_changed.emit()
@@ -366,7 +396,7 @@ func _rebuild_static_controls() -> void:
 		var d_hdr := Label.new()
 		d_hdr.text = "Chế độ Cầu dao / Diode (D4):"
 		d_hdr.add_theme_font_size_override("font_size", 12)
-		d_hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+		d_hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 		_controls_box.add_child(d_hdr)
 		var cur_d: String = str(ent.get("mode", "diode"))
 		for d_info: Dictionary in [
@@ -376,8 +406,9 @@ func _rebuild_static_controls() -> void:
 		]:
 			var did: String = str(d_info["id"])
 			var is_d: bool = (cur_d == did)
-			var db := _make_btn(str(d_info["label"]), UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_d else UITheme.COL_BORDER)
-			db.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_d else UITheme.COL_BORDER, 2 if is_d else 1, 8, 5))
+			var d_txt: String = ("✓ " + str(d_info["label"])) if is_d else str(d_info["label"])
+			var db := _make_btn(d_txt, UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_d else UITheme.COL_BORDER)
+			_style_selectable_btn(db, is_d, 8, 5)
 			db.pressed.connect(func() -> void:
 				world.set_building_mode(inspected_eid, did)
 				mode_or_recipe_changed.emit()
@@ -390,7 +421,7 @@ func _rebuild_static_controls() -> void:
 		var f_hdr := Label.new()
 		f_hdr.text = "Chọn Loại Robot Sản xuất:"
 		f_hdr.add_theme_font_size_override("font_size", 12)
-		f_hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+		f_hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 		_controls_box.add_child(f_hdr)
 		var cur_u: String = str(ent.get("recipe_id", ""))
 		var allowed: Array = FACTORY_UNITS[bid] as Array
@@ -402,8 +433,8 @@ func _rebuild_static_controls() -> void:
 				if rdefs is Dictionary and (rdefs as Dictionary).has(uid):
 					u_label = str(((rdefs as Dictionary)[uid] as Dictionary).get("name_vi", uid))
 			var is_u: bool = (cur_u == uid)
-			var ub := _make_btn(u_label, UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_u else UITheme.COL_BORDER)
-			ub.add_theme_stylebox_override("normal", UITheme.make_button_style(UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_u else UITheme.COL_BORDER, 2 if is_u else 1, 8, 5))
+			var ub := _make_btn(("✓ " + u_label) if is_u else u_label, UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_u else UITheme.COL_BORDER)
+			_style_selectable_btn(ub, is_u, 8, 5)
 			ub.pressed.connect(func() -> void:
 				ent["recipe_id"] = uid
 				mode_or_recipe_changed.emit()
@@ -414,6 +445,7 @@ func _rebuild_static_controls() -> void:
 	# 6. R2 Set Rally Point
 	if bid == "R2":
 		var r2_btn := _make_btn("Đặt Điểm Tập kết (Click trên bản đồ)", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
+		UITheme.style_primary_cta(r2_btn, 11)
 		r2_btn.pressed.connect(func() -> void: set_rally_requested.emit(inspected_eid))
 		_controls_box.add_child(r2_btn)
 
@@ -438,7 +470,7 @@ func _rebuild_transfer_controls() -> void:
 		return
 
 	var sec := PanelContainer.new()
-	sec.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 8, 6))
+	sec.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 0, 8, 6))
 	_transfer_box.add_child(sec)
 
 	var vb := VBoxContainer.new()
@@ -448,7 +480,7 @@ func _rebuild_transfer_controls() -> void:
 	var hdr := Label.new()
 	hdr.text = "Chuyển Tài Nguyên (Drone ≤ 10 ô):"
 	hdr.add_theme_font_size_override("font_size", 11)
-	hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS)
+	hdr.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	vb.add_child(hdr)
 
 	if is_storage:
@@ -475,8 +507,9 @@ func _rebuild_transfer_controls() -> void:
 			var st_hb := HBoxContainer.new()
 			st_hb.add_theme_constant_override("separation", 4)
 			vb.add_child(st_hb)
-			var btn_s1 := _make_btn("Nạp +1", UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS)
+			var btn_s1 := _make_btn("Nạp +1", UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER)
 			btn_s1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn_s1.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 6, 4))
 			btn_s1.pressed.connect(func() -> void:
 				if _storage_picker != null and _storage_picker.selected >= 0:
 					_do_transfer_to_entity(str(_storage_picker.get_item_metadata(_storage_picker.selected)), 1)
@@ -485,6 +518,8 @@ func _rebuild_transfer_controls() -> void:
 
 			var btn_s5 := _make_btn("Nạp +5", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
 			btn_s5.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn_s5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 1, 6, 4))
+			btn_s5.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 			btn_s5.pressed.connect(func() -> void:
 				if _storage_picker != null and _storage_picker.selected >= 0:
 					_do_transfer_to_entity(str(_storage_picker.get_item_metadata(_storage_picker.selected)), 5)
@@ -522,14 +557,17 @@ func _rebuild_transfer_controls() -> void:
 		row.add_child(lbl)
 		_core_count_labels[rid] = lbl
 
-		var b1 := _make_btn("+1", UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS)
+		var b1 := _make_btn("+1", UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER)
 		b1.custom_minimum_size = Vector2(32, 22)
+		b1.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 4, 1))
 		b1.tooltip_text = "Nạp 1 %s từ C1 Core vào máy" % r_name
 		b1.pressed.connect(func() -> void: _do_transfer_to_entity(rid, 1))
 		row.add_child(b1)
 
 		var b5 := _make_btn("+5", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
 		b5.custom_minimum_size = Vector2(32, 22)
+		b5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 1, 4, 1))
+		b5.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 		b5.tooltip_text = "Nạp 5 %s từ C1 Core vào máy" % r_name
 		b5.pressed.connect(func() -> void: _do_transfer_to_entity(rid, 5))
 		row.add_child(b5)
@@ -542,14 +580,12 @@ func _get_transfer_input_candidates(ent: Dictionary) -> Array[String]:
 	var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
 	var ent_dir: int = posmod(int(ent.get("dir", 0)), 4)
 
-	# 1. Fuels
 	for f_var: Variant in (def.get("fuel_types", []) as Array):
 		var fid: String = str(f_var)
 		if not fid.is_empty() and not seen.has(fid) and not SimPorts.is_resource_fluid(world, fid):
 			seen[fid] = true
 			out.append(fid)
 
-	# 2. Recipe solid inputs
 	var rec_id: String = str(ent.get("recipe_id", ""))
 	if not rec_id.is_empty() and world.recipes_by_id.has(rec_id):
 		var rec: Dictionary = world.recipes_by_id[rec_id] as Dictionary
@@ -559,7 +595,6 @@ func _get_transfer_input_candidates(ent: Dictionary) -> Array[String]:
 				seen[rid] = true
 				out.append(rid)
 
-	# 3. Turret solid ammo (W1..W9)
 	if bid.begins_with("W"):
 		for aid: String in CANDIDATE_AMMO_IDS:
 			if not seen.has(aid) and SimPorts.can_accept_item(world, inspected_eid, aid, ent_dir, false):
@@ -574,7 +609,7 @@ func _do_transfer_to_entity(rid: String, amount: int) -> void:
 		return
 	var r_name: String = str((world.resources_by_id.get(rid, {}) as Dictionary).get("name_vi", rid))
 	if not world.drone.alive:
-		_show_transfer_msg("Drone đang hồi sinh — không thể nạp hàng!", UITheme.COL_ERR)
+		_show_transfer_msg("Drone đang hồi sinh — không thể nạp hàng!", UITheme.COL_ERR_TEXT)
 		return
 	var ent: Dictionary = world.get_entity(inspected_eid)
 	var center_px: Vector2 = (Vector2(ent.get("origin", Vector2i.ZERO) as Vector2i) + Vector2(ent.get("size", Vector2i.ONE) as Vector2i) * 0.5) * SimWorld.TILE_SIZE
@@ -584,12 +619,12 @@ func _do_transfer_to_entity(rid: String, amount: int) -> void:
 
 	var core_have: int = int(world.core_inventory.get(rid, 0))
 	if core_have <= 0:
-		_show_transfer_msg("Kho Core hết %s!" % r_name, UITheme.COL_ERR)
+		_show_transfer_msg("Kho Core hết %s!" % r_name, UITheme.COL_ERR_TEXT)
 		return
 
 	var moved: int = world.transfer_core_to_entity(inspected_eid, rid, amount)
 	if moved > 0:
-		_show_transfer_msg("Đã nạp +%d %s vào máy." % [moved, r_name], UITheme.COL_OK)
+		_show_transfer_msg("Đã nạp +%d %s vào máy." % [moved, r_name], UITheme.COL_OK_TEXT)
 		mode_or_recipe_changed.emit()
 		_refresh_live_stats()
 	else:
@@ -601,7 +636,7 @@ func _do_transfer_to_core(rid: String, amount: int) -> void:
 		return
 	var r_name: String = str((world.resources_by_id.get(rid, {}) as Dictionary).get("name_vi", rid))
 	if not world.drone.alive:
-		_show_transfer_msg("Drone đang hồi sinh — không thể thu hàng!", UITheme.COL_ERR)
+		_show_transfer_msg("Drone đang hồi sinh — không thể thu hàng!", UITheme.COL_ERR_TEXT)
 		return
 	var ent: Dictionary = world.get_entity(inspected_eid)
 	var center_px: Vector2 = (Vector2(ent.get("origin", Vector2i.ZERO) as Vector2i) + Vector2(ent.get("size", Vector2i.ONE) as Vector2i) * 0.5) * SimWorld.TILE_SIZE
@@ -611,7 +646,7 @@ func _do_transfer_to_core(rid: String, amount: int) -> void:
 
 	var moved: int = world.transfer_entity_to_core(inspected_eid, rid, amount)
 	if moved > 0:
-		_show_transfer_msg("Đã thu +%d %s về C1 Core." % [moved, r_name], UITheme.COL_OK)
+		_show_transfer_msg("Đã thu +%d %s về C1 Core." % [moved, r_name], UITheme.COL_OK_TEXT)
 		mode_or_recipe_changed.emit()
 		_refresh_live_stats()
 	else:
@@ -670,7 +705,6 @@ func _refresh_live_stats() -> void:
 	_hp_bar.value = hp
 	_hp_lbl.text = "%d / %d HP" % [int(round(hp)), int(round(max_hp))]
 
-	# Update Core item counts in Transfer labels without destroying buttons
 	var core_inv: Dictionary = world.get_core_inventory()
 	for rid_var: Variant in _core_count_labels.keys():
 		var rid: String = str(rid_var)
@@ -688,17 +722,19 @@ func _refresh_live_stats() -> void:
 			c.queue_free()
 		for w_code: String in warnings:
 			var pill := PanelContainer.new()
-			var p_col: Color = UITheme.COL_WARN if w_code == "OUTPUT_FULL" else UITheme.COL_ERR
-			pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, p_col, 1, 8, 4))
+			var is_warn: bool = (w_code == "OUTPUT_FULL")
+			var border_col: Color = UITheme.COL_WARN if is_warn else UITheme.COL_ERR
+			var text_col: Color = UITheme.COL_WARN if is_warn else UITheme.COL_ERR_TEXT
+			pill.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, border_col, 1, 8, 4))
 			var w_lbl := Label.new()
 			w_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			w_lbl.text = str(WARNING_LABELS.get(w_code, w_code))
 			w_lbl.add_theme_font_size_override("font_size", 11)
-			w_lbl.add_theme_color_override("font_color", p_col)
+			w_lbl.add_theme_color_override("font_color", text_col)
 			pill.add_child(w_lbl)
 			_warnings_box.add_child(pill)
 
-	# Live summary text
+	# Live summary text + Craft progress bar
 	var lines: PackedStringArray = []
 	var snap: Dictionary = world.get_entity_status_snapshot(inspected_eid) if world.has_method("get_entity_status_snapshot") else {}
 	var p_eff: float = float(snap.get("power_efficiency", ent.get("power_efficiency", 0.0)))
@@ -706,9 +742,15 @@ func _refresh_live_stats() -> void:
 	if bool(def.get("requires_power", false)) or float(def.get("power_kw", 0.0)) != 0.0:
 		lines.append("Hiệu suất điện: %d%%" % int(round(p_eff * 100.0)))
 
-	var prog: float = float(snap.get("progress", 0.0))
+	var prog: float = float(snap.get("progress", ent.get("craft_progress", 0.0)))
 	if prog > 0.0:
 		lines.append("Tiến độ chu kỳ: %d%%" % int(round(prog * 100.0)))
+		if _craft_bar != null:
+			_craft_bar.visible = true
+			_craft_bar.value = clampf(prog * 100.0, 0.0, 100.0)
+	else:
+		if _craft_bar != null:
+			_craft_bar.visible = false
 
 	var fuel_e: float = float(ent.get("fuel_energy", 0.0))
 	if fuel_e > 0.01:
@@ -725,8 +767,8 @@ func _refresh_live_stats() -> void:
 		_last_buf_sig = buf_sig
 		for c: Node in _buffers_box.get_children():
 			c.queue_free()
-		_add_buffer_slot_section("Kho vào (Input):", in_buf, UITheme.COL_FOCUS)
-		_add_buffer_slot_section("Kho ra (Output):", out_buf, UITheme.COL_OK)
+		_add_buffer_slot_section("Kho vào (Input):", in_buf, UITheme.COL_FOCUS_LIGHT)
+		_add_buffer_slot_section("Kho ra (Output):", out_buf, UITheme.COL_OK_TEXT)
 		_add_buffer_slot_section("Lưu trữ (Storage):", stor, UITheme.COL_WARN)
 
 	# Outbound Transfer buttons (Thu về Core)
@@ -762,8 +804,8 @@ func _refresh_live_stats() -> void:
 			pb.custom_minimum_size = Vector2(0, 12)
 			pb.show_percentage = false
 			var bar_col: Color = _get_gauge_color(bid, i, r_val)
-			pb.add_theme_stylebox_override("background", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
-			pb.add_theme_stylebox_override("fill", UITheme.make_panel_style(bar_col, bar_col, 0, 0, 0))
+			pb.add_theme_stylebox_override("background", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
+			pb.add_theme_stylebox_override("fill", UITheme.make_flat_style(bar_col, bar_col, 0, 0, 0))
 			g_row.add_child(pb)
 			_gauges_box.add_child(g_row)
 
@@ -792,7 +834,7 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 		return
 
 	var sec := PanelContainer.new()
-	sec.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 8, 6))
+	sec.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 0, 8, 6))
 	_transfer_out_box.add_child(sec)
 
 	var vb := VBoxContainer.new()
@@ -802,7 +844,7 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 	var hdr := Label.new()
 	hdr.text = "Thu Hàng Về C1 Core:"
 	hdr.add_theme_font_size_override("font_size", 11)
-	hdr.add_theme_color_override("font_color", UITheme.COL_OK)
+	hdr.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 	vb.add_child(hdr)
 
 	var keys: Array = pullable.keys()
@@ -838,6 +880,8 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 
 		var btn := _make_btn("Thu về Core", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
 		btn.custom_minimum_size = Vector2(82, 22)
+		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 1, 6, 1))
+		btn.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 		btn.pressed.connect(func() -> void: _do_transfer_to_core(rid, amt))
 		row.add_child(btn)
 
@@ -875,7 +919,7 @@ func _add_buffer_slot_section(title_txt: String, buf: Dictionary, accent_col: Co
 		var is_fluid: bool = SimPorts.is_resource_fluid(world, rid)
 
 		var chip := PanelContainer.new()
-		chip.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 5, 3))
+		chip.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 5, 3))
 		chip.tooltip_text = "%s: %s" % [r_name, ("%.1f" % val) if is_fluid else str(int(round(val)))]
 		flow.add_child(chip)
 
@@ -932,9 +976,9 @@ func _get_gauge_color(bid: String, idx: int, ratio: float) -> Color:
 		return UITheme.COL_WARN
 	if bid == "M8":
 		match idx:
-			0: return Color("#FF6B2B")
-			1: return Color("#B5C43B")
-			2: return Color("#E2E8F0")
+			0: return UITheme.COL_WARN
+			1: return UITheme.COL_POWER
+			2: return UITheme.COL_TEXT_PRIMARY
 	return UITheme.COL_OK
 
 

@@ -8,23 +8,25 @@ extends Node2D
 # - RTS Box-Select, Unit Selection Ellipses & Command Flags/Lines
 # - T5 Radar 360° Scan Wedge (Z=70) & Wave Direction Edge Arrows + D8 Countdown (Z=80)
 
+const TopologyResolver := preload("res://src/render/topology_resolver.gd")
+
 const TILE_SIZE: float = 32.0
 const RADAR_SWEEP_PERIOD_S: float = 3.0
 const CMD_VISUAL_DURATION_S: float = 1.2
 
-const COL_VALID_FILL := Color(0.180, 0.835, 0.451, 0.25)   # #2ED573 25%
-const COL_VALID_BORDER := Color(0.180, 0.835, 0.451, 0.90) # #2ED573 90%
-const COL_INVALID_FILL := Color(1.000, 0.322, 0.322, 0.30) # #FF5252 30%
-const COL_INVALID_BORDER := Color(1.000, 0.322, 0.322, 0.90)
-const COL_BOX_FILL := Color(0.337, 0.800, 0.949, 0.14)     # #56CCF2 14%
-const COL_BOX_BORDER := Color(0.337, 0.800, 0.949, 0.90)   # #56CCF2 90%
+const COL_VALID_FILL := Color(0.420, 0.620, 0.408, 0.25)   # #6B9E68 25%
+const COL_VALID_BORDER := Color(0.420, 0.620, 0.408, 0.92) # #6B9E68 92%
+const COL_INVALID_FILL := Color(0.788, 0.357, 0.306, 0.30) # #C95B4E 30%
+const COL_INVALID_BORDER := Color(0.788, 0.357, 0.306, 0.92) # #C95B4E 92%
+const COL_BOX_FILL := Color(0.776, 0.608, 0.325, 0.14)     # #C69B53 brass 14%
+const COL_BOX_BORDER := Color(0.776, 0.608, 0.325, 0.92)   # #C69B53 brass 92%
 
-const COL_POWER := Color("#FFE047")
-const COL_TURRET := Color("#E64B4B")
-const COL_RADAR := Color("#2ED573")
-const COL_SUPPORT := Color("#38BDF8")
-const COL_SOLID_ARROW := Color("#F5B73B")
-const COL_HOLD := Color("#E2E8F0")
+const COL_POWER := Color("#E6C468")
+const COL_TURRET := Color("#C95B4E")
+const COL_RADAR := Color("#6B9E68")
+const COL_SUPPORT := Color("#4B93B5")
+const COL_SOLID_ARROW := Color("#D69F4C")
+const COL_HOLD := Color("#EAE5DA")
 
 var world: SimWorld = null
 var camera: GameCamera = null
@@ -265,6 +267,7 @@ func _draw_drag_build_path() -> void:
 	var valid_count: int = 0
 	var computed_costs: Dictionary = {}
 	var end_rect := Rect2()
+	var queue_lookup: Dictionary = TopologyResolver.build_queue_lookup(world, drag_build_plans)
 
 	for plan: Dictionary in drag_build_plans:
 		var tile: Vector2i = plan.get("tile", plan.get("origin", Vector2i(-1, -1))) as Vector2i
@@ -308,12 +311,24 @@ func _draw_drag_build_path() -> void:
 		if is_junction:
 			var badge_col: Color = (COL_SUPPORT if is_fluid else COL_SOLID_ARROW) if is_valid else COL_INVALID_BORDER
 			var badge_rect := Rect2(center - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
-			draw_rect(badge_rect, Color(0.055, 0.078, 0.110, 0.90))
+			draw_rect(badge_rect, Color(0.071, 0.082, 0.098, 0.92))
 			draw_rect(badge_rect, badge_col, false, 1.5)
 			draw_line(center - Vector2(5.0, 0.0), center + Vector2(5.0, 0.0), badge_col, 2.5)
 			draw_line(center - Vector2(0.0, 5.0), center + Vector2(0.0, 5.0), badge_col, 2.5)
+			# Subtle V4 overpass tag
+			var tag_font: Font = _ui_font if _ui_font != null else ThemeDB.fallback_font
+			if tag_font != null:
+				draw_string(tag_font, tile_rect.position + Vector2(2.0, 9.0), "V4", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, badge_col)
 		else:
 			var arrow_col: Color = (COL_SUPPORT if is_fluid else COL_SOLID_ARROW) if is_valid else COL_INVALID_BORDER
+			if is_valid and bid in ["V1", "V3", "V12"]:
+				var b_topo: Dictionary = TopologyResolver.resolve_belt_shape(world, tile, bid, dir, true, queue_lookup)
+				_draw_preview_topology_rails(center, dir, b_topo, arrow_col)
+			elif is_valid and bid in ["V8a", "V8b", "V13"]:
+				var p_topo: Dictionary = TopologyResolver.resolve_pipe_shape(world, tile, bid, dir, str(plan.get("fluid_id", "")), true, queue_lookup)
+				_draw_preview_topology_rails(center, dir, p_topo, arrow_col)
+			if is_valid and bid == "V6":
+				_draw_preview_v6_span(tile, dir, SimWorld.Layer.LAYER_FLUID if is_fluid else SimWorld.Layer.LAYER_GROUND, queue_lookup, arrow_col)
 			_draw_filled_arrow(center, _dir_to_vec(dir), 6.5, arrow_col)
 
 	if end_rect.size == Vector2.ZERO:
@@ -359,7 +374,7 @@ func _draw_drag_build_path() -> void:
 	var pill_text: String = count_str if cost_parts.is_empty() else "%s · %s" % [count_str, ", ".join(cost_parts)]
 	var pill_col: Color = COL_RADAR
 	if not affordable or eff_valid == 0:
-		pill_col = Color("#FF6B6B")
+		pill_col = Color("#C95B4E")
 	elif eff_valid < total_count:
 		pill_col = COL_SOLID_ARROW
 
@@ -370,9 +385,61 @@ func _draw_drag_build_path() -> void:
 		var pad := Vector2(8.0, 4.0)
 		var pill_pos: Vector2 = end_rect.position + Vector2(end_rect.size.x + 8.0, -2.0)
 		var pill_rect := Rect2(pill_pos, text_sz + pad * 2.0)
-		draw_rect(pill_rect, Color(0.055, 0.078, 0.110, 0.92))
+		draw_rect(pill_rect, Color(0.071, 0.082, 0.098, 0.94))
 		draw_rect(pill_rect, pill_col, false, 1.5)
 		draw_string(font, pill_pos + Vector2(pad.x, pad.y + text_sz.y - 2.0), pill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, pill_col)
+
+
+func _draw_preview_topology_rails(center: Vector2, dir: int, topo: Dictionary, col: Color) -> void:
+	var rail_col := Color(col.r, col.g, col.b, 0.72)
+	var half: float = TILE_SIZE * 0.5
+	var has_back: bool = bool(topo.get("has_back", false))
+	var has_left: bool = bool(topo.get("has_left", false))
+	var has_right: bool = bool(topo.get("has_right", false))
+	var fwd_pt: Vector2 = center + _dir_to_vec(dir) * half
+	draw_line(center, fwd_pt, rail_col, 2.5)
+	if has_back:
+		draw_line(center, center + _dir_to_vec(SimPorts.opposite_dir(dir)) * half, rail_col, 2.5)
+	if has_left:
+		draw_line(center, center + _dir_to_vec(SimPorts.left_dir(dir)) * half, rail_col, 2.5)
+	if has_right:
+		draw_line(center, center + _dir_to_vec(SimPorts.right_dir(dir)) * half, rail_col, 2.5)
+
+
+func _draw_preview_v6_span(origin: Vector2i, dir: int, layer: int, queue_lookup: Dictionary, col: Color) -> void:
+	var d_vec: Vector2i = SimPorts.dir_to_vec(dir)
+	var target_tile := Vector2i(-1, -1)
+	for step_d: int in range(1, TopologyResolver.MAX_BRIDGE_SPAN + 1):
+		var check_tile: Vector2i = origin + d_vec * step_d
+		if not world.grid.in_bounds(check_tile):
+			break
+		var eid: int = world.grid.get_entity_at(check_tile, layer)
+		if eid != -1 and world.entities.has(eid):
+			var c_ent: Dictionary = world.entities[eid] as Dictionary
+			if str(c_ent.get("building_id", "")) == "V6" and posmod(int(c_ent.get("dir", 0)), 4) == dir:
+				target_tile = check_tile
+				break
+		var key3 := Vector3i(check_tile.x, check_tile.y, layer)
+		if queue_lookup.has(key3):
+			var q: Dictionary = queue_lookup[key3] as Dictionary
+			if str(q.get("building_id", "")) == "V6" and posmod(int(q.get("dir", 0)), 4) == dir:
+				target_tile = check_tile
+				break
+	if target_tile.x < 0:
+		return
+	var p0: Vector2 = (Vector2(origin) + Vector2(0.5, 0.5)) * TILE_SIZE
+	var p1: Vector2 = (Vector2(target_tile) + Vector2(0.5, 0.5)) * TILE_SIZE
+	var span_v: Vector2 = p1 - p0
+	var span_len: float = span_v.length()
+	if span_len <= 1.0:
+		return
+	var dir_n: Vector2 = span_v / span_len
+	var dist: float = 0.0
+	var beam_col := Color(col.r, col.g, col.b, 0.85)
+	while dist < span_len:
+		var seg_end: float = minf(dist + 6.0, span_len)
+		draw_line(p0 + dir_n * dist, p0 + dir_n * seg_end, beam_col, 2.0)
+		dist += 10.0
 
 
 func _draw_omni_in_slot_hints(preview_def: Dictionary, origin: Vector2i, size: Vector2i) -> void:
@@ -461,12 +528,12 @@ func _draw_drone_ranges() -> void:
 
 
 func _draw_rts_selection_and_commands() -> void:
-	# 1. Drag Box-Select rectangle (#56CCF2 1.5px border, 14% fill)
+	# 1. Drag Box-Select rectangle (brass #C69B53 1.5px border, 14% fill)
 	if selection_box_active:
 		draw_rect(selection_box_rect, COL_BOX_FILL)
 		draw_rect(selection_box_rect, COL_BOX_BORDER, false, 1.5)
 
-	# 2. Unit selection ellipses (#2ED573) & thin HP bars
+	# 2. Unit selection ellipses (moss #6B9E68) & thin HP bars
 	if world.combat_system != null and not selected_unit_ids.is_empty():
 		var unit_lookup: Dictionary = _get_friendly_units_by_id()
 		for uid: int in selected_unit_ids:

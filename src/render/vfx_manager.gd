@@ -1,12 +1,19 @@
 class_name VfxManager
 extends Node2D
 
-# Lightweight Pooled Pixel-Art VFX Manager (MAX_PARTICLES = 180, 0 Node allocations/frame)
+# Pooled Tactical Neo-Cyber VFX Manager (CY-02, MAX_PARTICLES = 420, MAX_SMOKE_PARTICLES = 140)
 # Sits at Z=62 (above Layer 2 Air at Z=60, under Fog of War at Z=65).
+# Smoke quota guard ensures ambient factory smoke NEVER overwrites combat streaks/rings/sparks.
 
 const TILE_SIZE: float = 32.0
-const MAX_PARTICLES: int = 180
+const MAX_PARTICLES: int = 420
+const MAX_SMOKE_PARTICLES: int = 140
 const SMOKE_POWER_BUILDINGS: Array[String] = ["D1", "D5", "D6", "D8"]
+
+const SHAPE_SQUARE: int = 0
+const SHAPE_STREAK: int = 1
+const SHAPE_RING: int = 2
+const SHAPE_HOLO: int = 3
 
 var world: SimWorld = null
 var camera: GameCamera = null
@@ -15,6 +22,7 @@ var vfx_enabled: bool = true
 var _pool: Array[Dictionary] = []
 var _cursor: int = 0
 var _active_count: int = 0
+var _smoke_count: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _smoke_timer: float = 0.0
@@ -42,6 +50,8 @@ func _init() -> void:
 			"life": 0.0,
 			"max_life": 1.0,
 			"gravity_y": 0.0,
+			"shape": SHAPE_SQUARE,
+			"is_smoke": false,
 		}
 
 
@@ -77,9 +87,13 @@ func spawn_particle(
 	col: Color,
 	size_px: float,
 	life_s: float,
-	gravity_y: float = 0.0
+	gravity_y: float = 0.0,
+	shape: int = SHAPE_SQUARE,
+	is_smoke: bool = false
 ) -> void:
 	if not vfx_enabled or life_s <= 0.0:
+		return
+	if is_smoke and _smoke_count >= MAX_SMOKE_PARTICLES:
 		return
 
 	var slot_idx: int = -1
@@ -91,7 +105,21 @@ func spawn_particle(
 			break
 
 	if slot_idx == -1:
-		slot_idx = _cursor
+		# Pool full: prefer overwriting a smoke particle so smoke never kills combat VFX.
+		if not is_smoke:
+			for attempt: int in range(MAX_PARTICLES):
+				var idx: int = (_cursor + attempt) % MAX_PARTICLES
+				var item: Dictionary = _pool[idx]
+				if bool(item["is_smoke"]):
+					slot_idx = idx
+					break
+		if slot_idx == -1:
+			if is_smoke:
+				return
+			slot_idx = _cursor
+		var old_p: Dictionary = _pool[slot_idx]
+		if bool(old_p["is_smoke"]):
+			_smoke_count = maxi(0, _smoke_count - 1)
 	else:
 		_active_count += 1
 
@@ -105,23 +133,29 @@ func spawn_particle(
 	p["life"] = life_s
 	p["max_life"] = life_s
 	p["gravity_y"] = gravity_y
+	p["shape"] = clampi(shape, SHAPE_SQUARE, SHAPE_HOLO)
+	p["is_smoke"] = is_smoke
+	if is_smoke:
+		_smoke_count += 1
 
 
 func spawn_smoke(pos: Vector2) -> void:
-	if not vfx_enabled:
+	if not vfx_enabled or _smoke_count >= MAX_SMOKE_PARTICLES:
 		return
 	var vx: float = _rng.randf_range(-8.0, 8.0)
 	var vy: float = _rng.randf_range(-24.0, -14.0)
 	var sz: float = _rng.randf_range(3.0, 5.0)
 	var shade: float = _rng.randf_range(0.32, 0.52)
-	var col := Color(shade, shade + 0.02, shade + 0.05, 0.65)
+	var col := Color(shade, shade + 0.02, shade + 0.05, 0.58)
 	spawn_particle(
 		pos + Vector2(_rng.randf_range(-3.0, 3.0), _rng.randf_range(-2.0, 2.0)),
 		Vector2(vx, vy),
 		col,
 		sz,
 		_rng.randf_range(0.65, 1.05),
-		-6.0
+		-6.0,
+		SHAPE_SQUARE,
+		true
 	)
 
 
@@ -131,36 +165,56 @@ func spawn_spark(pos: Vector2, base_col: Color, count: int = 3) -> void:
 	var n: int = clampi(count, 1, 12)
 	for i: int in range(n):
 		var ang: float = _rng.randf_range(0.0, TAU)
-		var spd: float = _rng.randf_range(42.0, 115.0)
+		var spd: float = _rng.randf_range(48.0, 130.0)
 		var vel := Vector2(cos(ang), sin(ang)) * spd
-		var col: Color = base_col.lightened(_rng.randf_range(0.0, 0.30))
-		spawn_particle(pos, vel, col, _rng.randf_range(2.0, 3.0), _rng.randf_range(0.16, 0.34), 120.0)
+		var col: Color = base_col.lightened(_rng.randf_range(0.0, 0.28))
+		var shp: int = SHAPE_STREAK if (i % 2 == 0) else SHAPE_SQUARE
+		spawn_particle(pos, vel, col, _rng.randf_range(2.0, 3.0), _rng.randf_range(0.14, 0.30), 110.0, shp, false)
 
 
 func spawn_muzzle_flash(pos: Vector2, angle: float, col: Color) -> void:
 	if not vfx_enabled:
 		return
 	var fwd := Vector2(cos(angle), sin(angle))
-	spawn_particle(pos + fwd * 4.0, fwd * 28.0, Color(1.4, 1.4, 1.4, 0.95), 4.5, 0.08, 0.0)
+	spawn_particle(pos + fwd * 3.0, fwd * 22.0, Color(col.r, col.g, col.b, 0.85), 5.0, 0.09, 0.0, SHAPE_RING, false)
+	spawn_particle(pos + fwd * 4.0, fwd * 145.0, Color(1.12, 1.08, 0.98, 0.90), 2.2, 0.075, 0.0, SHAPE_STREAK, false)
 	for i: int in range(2):
-		var spread: float = angle + _rng.randf_range(-0.45, 0.45)
-		var v := Vector2(cos(spread), sin(spread)) * _rng.randf_range(55.0, 95.0)
-		spawn_particle(pos + fwd * 3.0, v, col, 2.5, 0.12, 0.0)
+		var spread: float = angle + _rng.randf_range(-0.42, 0.42)
+		var v := Vector2(cos(spread), sin(spread)) * _rng.randf_range(75.0, 135.0)
+		spawn_particle(pos + fwd * 3.0, v, col, 2.0, 0.11, 0.0, SHAPE_STREAK, false)
 
 
 func spawn_explosion(pos: Vector2, radius: float, col: Color) -> void:
 	if not vfx_enabled:
 		return
-	var count: int = clampi(int(roundf(radius * 0.45)), 6, 18)
-	var base_spd: float = clampf(radius * 3.2, 50.0, 180.0)
+	# Expanding shockwave energy ring
+	spawn_particle(pos, Vector2.ZERO, col.lightened(0.25), clampf(radius * 0.45, 7.0, 18.0), 0.30, 0.0, SHAPE_RING, false)
+	var count: int = clampi(int(roundf(radius * 0.50)), 8, 22)
+	var base_spd: float = clampf(radius * 3.6, 58.0, 210.0)
 	for i: int in range(count):
 		var ang: float = _rng.randf_range(0.0, TAU)
 		var spd: float = _rng.randf_range(base_spd * 0.35, base_spd)
 		var vel := Vector2(cos(ang), sin(ang)) * spd
-		var p_col: Color = Color("#FFD23F") if (i % 3 == 0) else (col.lightened(0.2) if (i % 2 == 0) else col)
-		spawn_particle(pos, vel, p_col, _rng.randf_range(2.5, 5.0), _rng.randf_range(0.25, 0.55), 80.0)
+		var p_col: Color = Color("#E69B3A") if (i % 3 == 0) else (col.lightened(0.18) if (i % 2 == 0) else col)
+		var shp: int = SHAPE_STREAK if (i % 2 == 0) else SHAPE_SQUARE
+		spawn_particle(pos, vel, p_col, _rng.randf_range(2.2, 4.2), _rng.randf_range(0.20, 0.48), 75.0, shp, false)
 	spawn_smoke(pos)
 	spawn_smoke(pos + Vector2(_rng.randf_range(-4.0, 4.0), _rng.randf_range(-4.0, 4.0)))
+
+
+func spawn_holo_pulse(pos: Vector2, col: Color, size_px: float = 10.0) -> void:
+	if not vfx_enabled:
+		return
+	spawn_particle(
+		pos + Vector2(_rng.randf_range(-4.0, 4.0), _rng.randf_range(-4.0, 4.0)),
+		Vector2(_rng.randf_range(-6.0, 6.0), _rng.randf_range(-10.0, 2.0)),
+		col,
+		size_px,
+		_rng.randf_range(0.20, 0.34),
+		0.0,
+		SHAPE_HOLO,
+		false
+	)
 
 
 func _process(delta: float) -> void:
@@ -174,6 +228,9 @@ func _process(delta: float) -> void:
 			if life <= 0.0:
 				p["active"] = false
 				_active_count = maxi(0, _active_count - 1)
+				if bool(p["is_smoke"]):
+					_smoke_count = maxi(0, _smoke_count - 1)
+					p["is_smoke"] = false
 				continue
 			var vel: Vector2 = p["vel"] as Vector2
 			vel.y += float(p["gravity_y"]) * delta
@@ -203,19 +260,75 @@ func _draw() -> void:
 		var ratio: float = clampf(float(p["life"]) / max_life, 0.0, 1.0)
 		var base_col: Color = p["col"] as Color
 		var draw_col := Color(base_col.r, base_col.g, base_col.b, base_col.a * ratio)
-		var sz: float = float(p["size_px"]) * (0.55 + 0.45 * ratio)
-		var half: float = sz * 0.5
+		var base_sz: float = float(p["size_px"])
 		var pos: Vector2 = p["pos"] as Vector2
-		draw_rect(Rect2(pos.x - half, pos.y - half, sz, sz), draw_col)
+		var shp: int = int(p["shape"])
+
+		match shp:
+			SHAPE_STREAK:
+				var vel: Vector2 = p["vel"] as Vector2
+				var spd: float = vel.length()
+				var fwd: Vector2 = (vel / spd) if spd > 0.001 else Vector2.RIGHT
+				var tail_len: float = clampf(spd * 0.065 + base_sz * 1.4, 5.0, 18.0) * (0.45 + 0.55 * ratio)
+				var tail_pos: Vector2 = pos - fwd * tail_len
+				var outer_w: float = maxf(1.2, base_sz * 0.85 * (0.55 + 0.45 * ratio))
+				draw_line(tail_pos, pos, Color(base_col.r, base_col.g, base_col.b, base_col.a * ratio * 0.65), outer_w)
+				var core_col := Color(
+					minf(1.12, base_col.r * 0.45 + 0.60),
+					minf(1.12, base_col.g * 0.45 + 0.58),
+					minf(1.12, base_col.b * 0.45 + 0.52),
+					base_col.a * ratio * 0.90
+				)
+				draw_line(pos - fwd * (tail_len * 0.55), pos, core_col, maxf(0.8, outer_w * 0.45))
+			SHAPE_RING:
+				var progress: float = 1.0 - ratio
+				var ring_r: float = base_sz * (0.45 + progress * 2.15)
+				var ring_w: float = maxf(1.0, (1.8 * ratio) + 0.4)
+				draw_arc(pos, ring_r, 0.0, TAU, 20, Color(base_col.r, base_col.g, base_col.b, base_col.a * ratio * 0.85), ring_w)
+				if ratio > 0.35:
+					var inner_r: float = maxf(1.0, ring_r - 1.5)
+					draw_arc(pos, inner_r, 0.0, TAU, 16, Color(1.0, 1.0, 1.0, ratio * 0.35), 0.9)
+			SHAPE_HOLO:
+				var progress: float = 1.0 - ratio
+				var hr: float = base_sz * (0.60 + progress * 0.55)
+				var pts := PackedVector2Array([
+					pos + Vector2(0.0, -hr),
+					pos + Vector2(hr, 0.0),
+					pos + Vector2(0.0, hr),
+					pos + Vector2(-hr, 0.0),
+					pos + Vector2(0.0, -hr),
+				])
+				draw_polyline(pts, Color(base_col.r, base_col.g, base_col.b, base_col.a * ratio * 0.85), 1.3)
+				var ir: float = hr * 0.42
+				var ipts := PackedVector2Array([
+					pos + Vector2(-ir, -ir),
+					pos + Vector2(ir, -ir),
+					pos + Vector2(ir, ir),
+					pos + Vector2(-ir, ir),
+					pos + Vector2(-ir, -ir),
+				])
+				draw_polyline(ipts, Color(base_col.r, base_col.g, base_col.b, base_col.a * ratio * 0.42), 0.9)
+			_:
+				var sz: float = base_sz * (0.55 + 0.45 * ratio)
+				var half: float = sz * 0.5
+				draw_rect(Rect2(pos.x - half, pos.y - half, sz, sz), draw_col)
+				if not bool(p["is_smoke"]) and ratio > 0.55 and sz >= 2.2:
+					var core_sz: float = sz * 0.42
+					var chalf: float = core_sz * 0.5
+					draw_rect(Rect2(pos.x - chalf, pos.y - chalf, core_sz, core_sz), Color(1.10, 1.08, 1.02, base_col.a * ratio * 0.60))
 
 
 func _step_ambient_building_smoke(delta: float, cull: Rect2) -> void:
+	if _smoke_count >= MAX_SMOKE_PARTICLES:
+		return
 	_smoke_timer += delta
 	if _smoke_timer < 0.22:
 		return
 	_smoke_timer = 0.0
 
 	for ent_var: Variant in world.entities.values():
+		if _smoke_count >= MAX_SMOKE_PARTICLES:
+			break
 		var ent: Dictionary = ent_var as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
 		if not (bid.begins_with("M") or (bid in SMOKE_POWER_BUILDINGS)):
@@ -248,7 +361,7 @@ func _step_drone_action_sparks(delta: float, cull: Rect2) -> void:
 		if world.can_drone_mine_resource(dep_id):
 			var target_px := Vector2((float(world.drone.mine_tile.x) + 0.5) * TILE_SIZE, (float(world.drone.mine_tile.y) + 0.5) * TILE_SIZE)
 			if cull.has_point(target_px):
-				spawn_spark(target_px, Color("#FFE047"), 2)
+				spawn_spark(target_px, Color("#E6C468"), 2)
 
 	var active_pid: int = world.drone.active_build_plan_id
 	if active_pid > 0:
@@ -262,7 +375,9 @@ func _step_drone_action_sparks(delta: float, cull: Rect2) -> void:
 				if dpos.distance_to(target_px) <= PlayerDrone.BUILD_RANGE_TILES * TILE_SIZE or world.drone.is_in_build_range(p_origin):
 					if cull.has_point(target_px):
 						var is_decon: bool = str(plan.get("action", "")) == "deconstruct"
-						spawn_spark(target_px, Color("#FF6B6B") if is_decon else Color("#38BDF8"), 2)
+						var p_col: Color = Color("#C95B4E") if is_decon else Color("#8AB6C2")
+						spawn_holo_pulse(target_px, p_col, clampf(float(maxi(p_size.x, p_size.y)) * 6.0, 6.0, 14.0))
+						spawn_spark(target_px, p_col, 1)
 			break
 
 
@@ -355,9 +470,9 @@ func _step_combat_vfx(cull: Rect2) -> void:
 				if cull.has_point(tcenter) and _is_world_pos_visible(tcenter):
 					var tsz: float = float(tinfo["size_px"])
 					var muzzle_pos: Vector2 = tcenter + Vector2.from_angle(ang) * (tsz * 0.42)
-					spawn_muzzle_flash(muzzle_pos, ang, Color("#FFE047"))
+					spawn_muzzle_flash(muzzle_pos, ang, Color("#E6C468"))
 					var eject_vel: Vector2 = Vector2.from_angle(ang + PI * 0.5) * _rng.randf_range(35.0, 58.0) - Vector2.from_angle(ang) * 14.0
-					spawn_particle(tcenter, eject_vel, Color("#E5A93C"), 2.0, 0.28, 90.0)
+					spawn_particle(tcenter, eject_vel, Color("#C69B53"), 2.0, 0.28, 90.0, SHAPE_SQUARE, false)
 
 	# Newly fired projectiles -> muzzle flash
 	for uid_var: Variant in cur_projs.keys():
@@ -365,16 +480,17 @@ func _step_combat_vfx(cull: Rect2) -> void:
 			var info: Dictionary = cur_projs[uid_var] as Dictionary
 			var pos: Vector2 = info["pos"] as Vector2
 			if cull.has_point(pos) and _is_world_pos_visible(pos):
-				var flash_col: Color = Color("#FF5252") if bool(info["is_enemy"]) else (Color("#56CCF2") if bool(info["is_drone"]) else Color("#FFE047"))
+				var flash_col: Color = Color("#C95B4E") if bool(info["is_enemy"]) else (Color("#8AB6C2") if bool(info["is_drone"]) else Color("#E6C468"))
 				spawn_muzzle_flash(pos, float(info["angle"]), flash_col)
 
-	# Impacted projectiles -> sparks
+	# Impacted projectiles -> sparks + micro shockwave ring
 	for uid_var: Variant in _prev_proj_uids.keys():
 		if not cur_projs.has(uid_var):
 			var info: Dictionary = _prev_proj_uids[uid_var] as Dictionary
 			var pos: Vector2 = info["pos"] as Vector2
 			if cull.has_point(pos) and _is_world_pos_visible(pos):
-				var spark_col: Color = Color("#FF5252") if bool(info["is_enemy"]) else (Color("#56CCF2") if bool(info["is_drone"]) else Color("#FFE047"))
+				var spark_col: Color = Color("#C95B4E") if bool(info["is_enemy"]) else (Color("#8AB6C2") if bool(info["is_drone"]) else Color("#E6C468"))
+				spawn_particle(pos, Vector2.ZERO, spark_col, 4.5, 0.14, 0.0, SHAPE_RING, false)
 				spawn_spark(pos, spark_col, 3)
 
 	# Destroyed enemies -> explosion (+ camera trauma on large enemies)
@@ -386,11 +502,11 @@ func _step_combat_vfx(cull: Rect2) -> void:
 			if cull.has_point(pos) and _is_world_pos_visible(pos):
 				var sz: float = float(einfo["size_px"])
 				var mhp: float = float(einfo["max_hp"])
-				spawn_explosion(pos, maxf(18.0, sz), Color("#FF6B2B"))
+				spawn_explosion(pos, maxf(18.0, sz), Color("#B84A27"))
 				if sz >= 30.0 or mhp >= 180.0:
 					big_blast = true
 
-	# Destroyed buildings -> explosion + trauma if damaged/combat; small puff if clean deconstruct
+	# Destroyed buildings -> explosion + trauma if damaged/combat; holo puff if clean deconstruct
 	var enemies_active: bool = not cur_enemies.is_empty() or not _prev_enemies.is_empty()
 	for eid_var: Variant in _prev_entities.keys():
 		if not cur_entities.has(eid_var):
@@ -400,11 +516,12 @@ func _step_combat_vfx(cull: Rect2) -> void:
 				var sz: float = float(binfo["size_px"])
 				var was_damaged: bool = float(binfo["hp"]) < float(binfo["max_hp"]) * 0.95
 				if was_damaged or enemies_active:
-					spawn_explosion(pos, clampf(sz * 0.65, 20.0, 48.0), Color("#FF6B2B"))
+					spawn_explosion(pos, clampf(sz * 0.65, 20.0, 48.0), Color("#B84A27"))
 					if sz >= 64.0:
 						big_blast = true
 				else:
-					spawn_spark(pos, Color("#94A3B8"), 3)
+					spawn_holo_pulse(pos, Color("#9C9488"), clampf(sz * 0.35, 8.0, 16.0))
+					spawn_spark(pos, Color("#9C9488"), 3)
 
 	if big_blast and camera != null:
 		camera.add_trauma(0.18)
@@ -416,8 +533,11 @@ func _step_combat_vfx(cull: Rect2) -> void:
 
 func _clear_all_particles() -> void:
 	for i: int in range(MAX_PARTICLES):
-		(_pool[i] as Dictionary)["active"] = false
+		var p: Dictionary = _pool[i] as Dictionary
+		p["active"] = false
+		p["is_smoke"] = false
 	_active_count = 0
+	_smoke_count = 0
 	queue_redraw()
 
 
