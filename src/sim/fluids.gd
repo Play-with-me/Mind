@@ -240,6 +240,8 @@ func _step_fluid_bridge(world: SimWorld, eid: int, ent: Dictionary, dt: float) -
 		var check_tile: Vector2i = origin + dir_vec * step_d
 		if not world.grid.in_bounds(check_tile):
 			break
+		if world.grid.is_rock_wall_tile(check_tile):
+			break
 		var cand: int = world.grid.get_entity_at(check_tile, SimWorld.Layer.LAYER_FLUID)
 		if cand != -1 and world.entities.has(cand):
 			var c_ent: Dictionary = world.entities[cand] as Dictionary

@@ -66,7 +66,7 @@ func get_unit_cap(world: SimWorld) -> int:
 
 
 func set_rally_point(world: SimWorld, r2_eid: int, world_pos: Vector2) -> bool:
-	if world == null or not world.entities.has(r2_eid):
+	if world == null or world.grid == null or not world.entities.has(r2_eid):
 		return false
 	var ent: Dictionary = world.entities[r2_eid] as Dictionary
 	if str(ent.get("building_id", "")) != "R2":
@@ -74,20 +74,43 @@ func set_rally_point(world: SimWorld, r2_eid: int, world_pos: Vector2) -> bool:
 	var max_w: float = float(world.grid.width) * SimWorld.TILE_SIZE
 	var max_h: float = float(world.grid.height) * SimWorld.TILE_SIZE
 	var clamped := Vector2(clampf(world_pos.x, 8.0, max_w - 8.0), clampf(world_pos.y, 8.0, max_h - 8.0))
+	var tile := Vector2i(
+		clampi(int(floor(clamped.x / SimWorld.TILE_SIZE)), 0, world.grid.width - 1),
+		clampi(int(floor(clamped.y / SimWorld.TILE_SIZE)), 0, world.grid.height - 1)
+	)
+	if not _is_safe_ground_tile(world, tile):
+		var safe_tile: Vector2i = _find_safe_ground_tile(world, tile, 5)
+		if _is_safe_ground_tile(world, safe_tile):
+			clamped = (Vector2(safe_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
 	rally_points[r2_eid] = clamped
 	ent["rally_pos"] = clamped
 	return true
 
 
 func get_rally_point_for_r2(world: SimWorld, r2_eid: int) -> Vector2:
+	var rp: Vector2 = Vector2.ZERO
+	var found: bool = false
 	if rally_points.has(r2_eid):
-		return rally_points[r2_eid] as Vector2
-	if world != null and world.entities.has(r2_eid):
+		rp = rally_points[r2_eid] as Vector2
+		found = true
+	elif world != null and world.entities.has(r2_eid):
 		var ent: Dictionary = world.entities[r2_eid] as Dictionary
 		if ent.has("rally_pos"):
-			return ent["rally_pos"] as Vector2
-		return _entity_center_px(ent) + Vector2(0.0, 2.0 * SimWorld.TILE_SIZE)
-	return Vector2.ZERO
+			rp = ent["rally_pos"] as Vector2
+		else:
+			rp = _entity_center_px(ent) + Vector2(0.0, 2.0 * SimWorld.TILE_SIZE)
+		found = true
+
+	if found and world != null and world.grid != null:
+		var rp_tile := Vector2i(
+			clampi(int(floor(rp.x / SimWorld.TILE_SIZE)), 0, world.grid.width - 1),
+			clampi(int(floor(rp.y / SimWorld.TILE_SIZE)), 0, world.grid.height - 1)
+		)
+		if not _is_safe_ground_tile(world, rp_tile):
+			var safe_tile: Vector2i = _find_safe_ground_tile(world, rp_tile, 5)
+			if _is_safe_ground_tile(world, safe_tile):
+				rp = (Vector2(safe_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	return rp
 
 
 func get_nearest_rally_point(world: SimWorld, from_pos: Vector2) -> Vector2:
@@ -241,6 +264,16 @@ func _step_factory(
 		ent["work_progress"] = 0.0
 
 		var spawn_pos: Vector2 = _entity_center_px(ent) + Vector2(0.0, SimWorld.TILE_SIZE)
+		var unit_layer: int = int(locked_def.get("layer", 1))
+		if unit_layer == 1 and world.grid != null:
+			var raw_tile := Vector2i(
+				clampi(int(floor(spawn_pos.x / SimWorld.TILE_SIZE)), 0, world.grid.width - 1),
+				clampi(int(floor(spawn_pos.y / SimWorld.TILE_SIZE)), 0, world.grid.height - 1)
+			)
+			if not _is_safe_ground_tile(world, raw_tile):
+				var safe_tile: Vector2i = _find_safe_ground_tile(world, raw_tile, 5)
+				if _is_safe_ground_tile(world, safe_tile):
+					spawn_pos = (Vector2(safe_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
 		if robot_mgr.has_method("spawn_unit"):
 			robot_mgr.call("spawn_unit", world, locked_unit_id, spawn_pos, self)
 	else:
@@ -455,6 +488,52 @@ func _consume_unit_cost(world: SimWorld, ent: Dictionary, cost_list: Array) -> v
 		if from_core > 0:
 			world.core_consume_item(rid, from_core)
 	ent["input_buffer"] = in_buf
+
+
+func _is_safe_ground_tile(world: SimWorld, t: Vector2i) -> bool:
+	if world == null or world.grid == null or not world.grid.in_bounds(t):
+		return false
+	if world.grid.is_rock_wall_tile(t):
+		return false
+	var eid: int = world.grid.get_entity_at(t, SimWorld.Layer.LAYER_GROUND)
+	if eid != -1 and world.entities.has(eid):
+		var bid: String = str((world.entities[eid] as Dictionary).get("building_id", ""))
+		if world.combat_system != null:
+			var db: Variant = world.combat_system.get("defense_blocks")
+			if db is DefenseBlocks and not (db as DefenseBlocks).is_passable_by_friendly_ground(bid):
+				return false
+		elif not (bid in ["T3", "T4a", "T4b"]):
+			return false
+	return true
+
+
+func _find_safe_ground_tile(world: SimWorld, center_tile: Vector2i, max_radius: int = 5) -> Vector2i:
+	if world == null or world.grid == null:
+		return center_tile
+	var start := Vector2i(
+		clampi(center_tile.x, 0, world.grid.width - 1),
+		clampi(center_tile.y, 0, world.grid.height - 1)
+	)
+	if _is_safe_ground_tile(world, start):
+		return start
+
+	for r: int in range(1, max_radius + 1):
+		var best_tile := Vector2i(-1, -1)
+		var best_dist_sq: int = 1 << 30
+		for dy: int in range(-r, r + 1):
+			for dx: int in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var t := Vector2i(start.x + dx, start.y + dy)
+				if not _is_safe_ground_tile(world, t):
+					continue
+				var d_sq: int = dx * dx + dy * dy
+				if d_sq < best_dist_sq:
+					best_dist_sq = d_sq
+					best_tile = t
+		if best_tile.x >= 0:
+			return best_tile
+	return start
 
 
 func _entity_center_px(ent: Dictionary) -> Vector2:

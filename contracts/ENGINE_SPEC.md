@@ -27,25 +27,29 @@ c:\MInd\
 └── qa-reports/            # Phòng 6 — Báo cáo nghiệm thu
 ```
 
-## 3. Quy chuẩn Đồ họa `Crisp Earthy Pixel-Diorama` (`v5.1 — ART LOCK + UI v5.1`, `$0` Stack)
+## 3. Quy chuẩn Đồ họa `Nordic Slate & Copper Clockwork` (`v6.0` + Hẻm Núi Đá `3B`)
 - **Đơn vị ô lưới logic (BẤT BIẾN):** `1 ô logic = 32.0 world units` (`TILE_SIZE = 32.0`) — bảo toàn 100% hitbox, sim coordinate và Fog of War.
-- **Chất liệu & Độ phân giải (`2×` Crisp Pixel Art — 0% Blur):**
-  - Xuất chuẩn thế giới **`64×64 px/ô` (`TEX_DENSITY_SCALE = 2.0`)**, lọc **`Nearest-Neighbor` (`default_texture_filter = 0`, `texture_mipmap_bias = 0.0`)** — tuyệt đối không mờ nhòe kiểu tranh vẽ số.
-  - Dựng khối 3D bằng **Blender 4.5.18 Cycles OptiX** → hậu kỳ **`postprocess_pixel.py`** lượng tử hóa về **bảng màu 57 màu Earthy Tactical duy nhất (`earthy_palette.py`)** + **Bayer `4×4` subtle dithering** + **viền pixel tối đậm theo màu gốc (Anuken style, `0 ALPHA_FRINGE`, cấm `#000000` tinh)**.
-  - **Bảng màu Đất/Rêu/Đồng thau dịu mắt:** rêu ô-liu (`#4A583E–#5D6B4E`), đá xám (`#464E56–#686E74`), đất nung phong hóa (`#8A4E38–#AD6B4B`), gỗ nâu ấm (`#5E4532–#9C7B5A`), xanh đá sâu (`#223C4D–#4B758A`), đồng thau đánh bóng (`#C69B53`), giấy da sáng (`#EAE5DA`).
-  - Công trình (`_idle`, `_active` chỉ khi máy có trạng thái cơ khí/lửa thật — xóa sạch `*_active.png` legacy `32px`, `_top`/`_turret`, `_emissive <= 5.0%`): `1×1 = 64` · `2×2 = 128` · `3×3 = 192` · `4×4 = 256` · `5×5 = 320` (`C1`). Đơn vị/nòng pháo `2×` world (`PlayerDrone 44×44`, `W1_turret 40×40`; draw rect bám `size_px` trong `data/`). **Tất cả `19/19` mỏ:** `64×64` crisp pixel-clustered. Icon UI: `64×64`; vật phẩm băng chuyền: `28×28`.
+- **Chất liệu & Độ phân giải (`2×` Hi-Bit Pixel Art — `0% Bayer`, `0% Blur`):**
+  - Xuất chuẩn thế giới **`64×64 px/ô` (`TEX_DENSITY_SCALE = 2.0`)**, lọc **`Nearest-Neighbor` (`default_texture_filter = 0`, `texture_mipmap_bias = 0.0`)**.
+  - Pipeline **`tools/blender_forge/pixel_shaper_v6.py`** (Blender Zero-AA Multi-Pass `ID + Height + Normal` → **`nordic_palette.py`**): **4 bậc sáng thân máy (`>= 36 L`, `Sat < 18%`: `#27303A`, `#4E5B69`, `#82919E`, `#C8D4DC`)**, **`1px` viền màu sâu `#1A2129`** (cấm `#000000` tinh), **`1px` rim vát NW `#E2ECF2`**, **0% Bayer dithering** (cả sprite, shader lẫn Fog of War), **0 ALPHA_FRINGE**, và **6 phom kiến trúc đồng hồ cơ khí độc bản** (`C1` bát giác 4 cổng nhô, `K` 4 chân hở, `M` cánh chữ L / `K6/M8` bồn trụ đai đồng, `D` thắt eo chữ H, `T` lũy đá mô-đun, `W` pháo 2 nòng đồng).
+  - **Bảng màu Nordic Slate & Copper + Patina:** Đá phiến Bắc Âu (`#27303A → #C8D4DC`), Đồng Đỏ Chải (`#C87654 / #E8A080`), Xanh Patina Đồng Cổ (`#4E8E87 / #83C2BA`), Hổ Phách Lò (`#EB9C49 / #FAD987`), Xanh Biển Bắc (`#4A8CAD / #86C3DE`), Tím Khoáng Bắc Cực (`#7E87BA / #B0B8E3`), cùng 6 Biomes phẳng êm sáng thoáng (`#60766D/#7A9188`, `#6D7882/#828E99`, `#B9B8AC/#CDCBC0`, `#4B6769/#5E7D7F`, `#524B4D/#665E60`, `#A4B4BE/#BAC9D2`).
+  - Công trình (`_idle`, `_active` chỉ khi máy có trạng thái cơ khí/lửa thật, `_top`/`_turret`, `_emissive <= 5.0%`): `1×1 = 64` · `2×2 = 128` · `3×3 = 192` · `4×4 = 256` · `5×5 = 320` (`C1`). Đơn vị/nòng pháo `2×` world (`PlayerDrone 44×44`, `W1_turret 40×40`). **Tất cả `19/19` mỏ:** `64×64`; `18` props (`3`/Biome); Icon UI: `64×64`; vật phẩm băng chuyền: `28×28`.
   - `_get_logical_draw_size()` độc lập mật độ (`base_world_size`).
-- **Hệ thống Giao lộ & Kết nối Trung thực (`src/render/topology_resolver.gd`):**
-  - **Băng chuyền (`V1/V3/V12`):** 6 dáng (`_idle` thẳng + `_{bend_l,bend_r,t_l,t_r,cross}`) + dải **8 khung con lăn (`512×64 px`)** cho cả 6 dáng + `_tread.png` + `_dock.png`.
-  - **Ống ngầm Lớp 0 (`V8a/V8b/V13`):** 6 dáng mặt bích nối khít; **`V9`** van 1 chiều; vòng khóa đỏ `#C95B4E` khi xung đột `fluid_id` / axit.
-  - **Tường & Đường sỏi:** Atlas `4×4` (`256×256`, `16` ô `64×64` bitmask `0..15`) cho đủ `7` tường `WALL_ATLAS_BUILDINGS` (`T1a, T1b, T2, T3, T6a, T7a, T10a`) và `gravel_road_atlas.png`.
-  - **Diorama Cliffs & `hdr_2d` sRGB Safety (`terrain_splat.gdshader` + `FOG_SHADER_CODE`):** Bắt buộc gắn `: source_color` cho `biome_atlas`, `deposit_atlas` (CẤM gắn lên `terrain_data_tex`!) và mọi `uniform vec3/vec4` màu sắc (`COL_WATER_*`, `COL_LAVA_*`, `rock_tint`, FoW `#121519` / `#1B2026`) để tránh lỗi double-gamma làm bạc màu nền & FoW trên `hdr_2d = true`.
-- **Ánh sáng & Giao diện `UI v5.1` (Phương án B-Hybrid — 60-30-10):**
+- **Hệ thống Giao lộ, Địa hình Hẻm Núi `3B` & `terrain_data_tex.a` (`src/render/topology_resolver.gd`, `terrain_splat.gdshader`):**
+  - **Kênh `terrain_data_tex.a` (`0..255`):** `bit 0` = `gravel_road`, **`bit 1` = `is_rock_wall`**, **`bits 2..3` = `wall_darkness` (`0..3`)**.
+  - **Hẻm núi đá thật (`3B`, Low Canyon Ridges):** Rìa (`d=1`) `#5D6E7C/#99A9B5/#C8D4DC` + NW bevel `#E2ECF2` → bậc (`d=2`) `#2C3A47` → lõi (`d=3`) `#1E2A34` (sọc vỉa `#263440`, tách rõ FoW `#0C1015`) + bóng đổ mềm `#151D24` SE. Đã **xóa 100% `bayer2()`** và **vách giả `biome_elevation()`**; bỏ `_terrain_props` trên `is_rock_wall`.
+  - **Băng chuyền (`V1/V3/V12`):** 6 dáng (`_idle` thẳng + `_{bend_l,bend_r,t_l,t_r,cross}`) + dải **8 khung con lăn (`512×64 px`)** + `_tread.png` + `_dock.png`.
+  - **Ống ngầm Lớp 0 (`V8a/V8b/V13`):** Chế độ `DEFAULT` vẽ mờ **`~34%`** kèm **cửa sổ kính tròn viền đồng `100%`** lộ màu chất lỏng; sáng **`100%`** khi bấm `Tab` (X-Ray); **`V9`** van 1 chiều; cầu `V6` bị chặn khi gặp `is_rock_wall`.
+  - **Cáp điện Lớp 2 (`D2a/D2b/D4`):** Chế độ `DEFAULT` chỉ vẽ cáp đồng chùng (catenary curve, `alpha ~0.36`, `<= 6%` diện tích) nối **Trụ ↔ Trụ**; hiện nhánh vào máy ở `POWER_GRID` hoặc khi chọn trụ điện.
+  - **Tường & Đường sỏi:** Atlas `4×4` (`256×256`) cho đủ `7` tường `WALL_ATLAS_BUILDINGS` (`T1a, T1b, T2, T3, T6a, T7a, T10a`) và `gravel_road_atlas.png`.
+  - **`hdr_2d` sRGB Safety:** Gắn `: source_color` cho `biome_atlas`, `deposit_atlas` (CẤM gắn lên `terrain_data_tex`!) và mọi `uniform vec3/vec4` màu sắc; **`PointLight2D.range_layer_max = 0`** chặn lọt sáng lên UI Layer 10; `FOG_SHADER_CODE` `col_unexplored = #0C1015` (0% Bayer).
+- **5 KPI Đồ họa (`§3.E`) & 3 Test Chống Clone (`validate_visuals.py --check-kpi-v6`):**
+  - `GroundEdge <= 22.0` · `Mach/Ground Edge Ratio >= 2.5×` · `L_mean = 115–138` (`Bright>=175 >= 8%`) · `Neutral(Sat<20%) >= 35%` & `HighSat(Sat>50%) <= 5%` · `Power Wire Coverage <= 6%`, cùng 7-block Silhouette Check, Zero Serpulo Palette Overlap, và Blur `8px` (`L_blur8_mach - L_blur8_ground >= 20.0`).
+- **Ánh sáng & Giao diện `UI v6.0` (Nordic Slate & Copper — WCAG 2.1 AA/AAA):**
   - `hdr_2d = true`, `glow_hdr_threshold = 1.32`, `glow_intensity = 0.22`, `glow_bloom = 0.03`, emissive tint `1.12`, X-Ray dim `0.15`.
-  - **Hệ viền 60-30-10:** `60%` nền than ấm (`#15191E` / `#1B1E23`, độ đục `>= 0.92`) · `30%` viền đá xám mặc định (`#3A414A`) · `10%` đồng thau `#C69B53` **chỉ cho mục đang chọn / focus / khung modal**.
-  - **Hybrid StyleBox:** `StyleBoxFlat` cho widget `<28px`, `HSlider`, `CheckBox`, `ScrollBar`, `ProgressBar`; `StyleBoxTexture` (`NINE_SLICE_MARGIN = 6.0`, `assets/ui/*.png` không Bayer giữa vùng kéo giãn) cho khung lớn.
-  - **Layout siêu gọn & WCAG 2.1 AA (`>= 4.5:1` mọi trạng thái trên sRGB):** Top HUD 1 hàng (`~34–42px`), `BuildBar <= 100px` (`96px`, Tooltip `top_level = true`), `Minimap 144×144`, Popover tách trái Minimap `10px`, `MainMenu` bất đối xứng `38/62` (`42/58` @ `720p`) kèm sa bàn ghép sprite nhẹ (`world == null`).
-  - Preview lưu tại `qa-reports/previews/`; `assets/ <= 45.0 MB`.
+  - **Tách riêng viền vs chữ:** `COL_FOCUS = #C87654` (chỉ viền/selected/active) vs `COL_FOCUS_LIGHT = #E8A88A` (`7.11:1` AAA), `COL_TEXT_PRIMARY = #E8EEF2` (`12.26:1`), `COL_TEXT_MUTED = #8EA0AD` (`5.32:1`), `COL_FLUID_TEXT = #7FB8D6` (`6.65:1`).
+  - **7 texture 9-slice `assets/ui/*.png` (`64×64`, `NINE_SLICE_MARGIN = 6.0`)** + **`5` icon HUD `20×20` (`assets/ui/icon_hud_{tech,xray,map,pause,menu}.png`)**, giữ nguyên hình học & tọa độ `_card`, `_right_grid == 5`, `_btn_sys_menu` (`x≈1251` @ `720p`), `BuildBar` (`96px`), `Minimap` (`is_rock_wall` `#3A4B5C`), `MainMenu` full-bleed pixel diorama (`world == null`).
+  - Preview lưu tại `qa-reports/previews/`; `assets/ <= 45.0 MB`; `SAVE_VERSION = 2`.
 - **Âm thanh (Earthy Electro-Mechanical, Public-Repo Safe — 58 tracks khớp `MANIFEST.json`):**
   - `5` BGM (`60–90s`) & `10` SFX loops (`drone_mine/weld_loop`, `belt_hum_loop`, `pipe_flow_loop`, `drill_hum_loop`, `crafter_*`, `generator_*`, `reactor_core_loop`): **OGG Vorbis** (`44.1 kHz`, ~`112–128 kbps`, `loop = true` ép từ `MANIFEST.json`, `loop_boundary_delta <= 0.015`; xóa `.wav` trùng sau khi cập nhật `MANIFEST.json` & `validate_visuals.py`).
   - `43` SFX ngắn (oneshots): **WAV 16-bit mono 44.1 kHz** (peak `<= -3.0 dBFS`, `0` clip).

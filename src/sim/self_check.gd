@@ -177,7 +177,144 @@ func _run_all() -> void:
 	w3.init_world(42, Vector2i(96, 96))
 	var det_ok: bool = true
 	for i: int in range(w2.grid.biome_indices.size()):
-		if w2.grid.biome_indices[i] != w3.grid.biome_indices[i] or w2.grid.deposits[i] != w3.grid.deposits[i]:
+		if w2.grid.biome_indices[i] != w3.grid.biome_indices[i] or w2.grid.deposits[i] != w3.grid.deposits[i] or w2.grid.is_rock_wall[i] != w3.grid.is_rock_wall[i]:
 			det_ok = false
 			break
-	_assert(det_ok, "same seed generates bit-identical map")
+	_assert(det_ok, "same seed generates bit-identical map (including rock walls)")
+
+	# 10. 3B Canyon Rock Walls & Save Version 2
+	_run_3b_canyon_rock_checks()
+
+
+func _run_3b_canyon_rock_checks() -> void:
+	var w: SimWorld = SimWorld.new()
+	w.load_data("res://data")
+	w.set_sandbox_mode(true)
+	w.init_world(42, Vector2i(128, 128))
+
+	var total: int = w.grid.width * w.grid.height
+	var rock_cnt: int = 0
+	var dark_seen: Dictionary = {}
+	for y: int in range(w.grid.height):
+		for x: int in range(w.grid.width):
+			var t: Vector2i = Vector2i(x, y)
+			if w.grid.is_rock_wall_tile(t):
+				rock_cnt += 1
+			dark_seen[w.grid.get_wall_darkness(t)] = true
+	var ratio: float = float(rock_cnt) / float(total)
+	_assert(ratio >= 0.12 and ratio <= 0.18, "3B rock coverage in [12%%, 18%%] (got %.2f%%)" % (ratio * 100.0))
+	_assert(ratio <= 0.16, "3B rock coverage targets [12%%, 16%%] (got %.2f%%)" % (ratio * 100.0))
+	_assert(dark_seen.has(0) and dark_seen.has(1) and dark_seen.has(2) and dark_seen.has(3), "3B wall_darkness produces all 4 depth tiers (0, 1, 2, 3)")
+
+	# rock_clear_r around core_center has 0 rock walls
+	var rock_clear_r: int = mini(18, mini(w.grid.width, w.grid.height) / 4)
+	var center: Vector2 = Vector2(float(w.core_origin.x) + float(w.core_size.x) * 0.5, float(w.core_origin.y) + float(w.core_size.y) * 0.5)
+	var clear_ok: bool = true
+	for y: int in range(w.grid.height):
+		for x: int in range(w.grid.width):
+			var d: float = Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(center)
+			if d < float(rock_clear_r) and w.grid.is_rock_wall_tile(Vector2i(x, y)):
+				clear_ok = false
+				break
+		if not clear_ok:
+			break
+	_assert(clear_ok, "3B rock_clear_r (%d) around C1 Core is 100%% rock-free" % rock_clear_r)
+
+	# Single-component BFS from core_center
+	var center_tile: Vector2i = Vector2i(int(floor(center.x)), int(floor(center.y)))
+	var visited: PackedByteArray = MapGen._bfs_open_component(w.grid, center_tile)
+	var unreach: int = 0
+	for i: int in range(total):
+		if w.grid.is_rock_wall[i] == 0 and visited[i] == 0:
+			unreach += 1
+	_assert(unreach == 0, "3B single connected open component from Core (unreachable=%d)" % unreach)
+
+	# All 21 base deposits present and not on rock
+	var dep_counts: Dictionary = {}
+	var dep_on_rock: int = 0
+	for y: int in range(w.grid.height):
+		for x: int in range(w.grid.width):
+			var t: Vector2i = Vector2i(x, y)
+			var dep: String = w.grid.get_deposit(t)
+			if not dep.is_empty():
+				dep_counts[dep] = int(dep_counts.get(dep, 0)) + 1
+				if w.grid.is_rock_wall_tile(t):
+					dep_on_rock += 1
+	var missing_21: Array[String] = []
+	for rid: String in MapGen.BASE_21_DEPOSITS:
+		if int(dep_counts.get(rid, 0)) <= 0:
+			missing_21.append(rid)
+	_assert(missing_21.is_empty() and dep_on_rock == 0, "3B all 21 base deposits spawned (>0) and 0 on rock (missing=%s)" % str(missing_21))
+
+	# Test set_rock_wall obstacle version + placement rejection on L0/L1/L2 + gravel + snapshot
+	var test_tile: Vector2i = w.core_origin + Vector2i(8, 2)
+	var ver_before: int = w.grid.grid_obstacle_version
+	w.grid.set_rock_wall(test_tile, true)
+	w.grid.recompute_wall_darkness()
+	_assert(w.grid.grid_obstacle_version == ver_before + 1, "3B set_rock_wall increments grid_obstacle_version")
+	var snap: Dictionary = w.get_tile_snapshot(test_tile)
+	_assert(bool(snap.get("is_rock_wall", false)) and int(snap.get("wall_darkness", 0)) >= 1, "3B get_tile_snapshot exposes is_rock_wall & wall_darkness")
+
+	var chk_l0: Dictionary = w.can_place_building("V8a", test_tile, SimWorld.Direction.EAST)
+	var chk_l1: Dictionary = w.can_place_building("V1", test_tile, SimWorld.Direction.EAST)
+	var chk_l2: Dictionary = w.can_place_building("D2a", test_tile, SimWorld.Direction.EAST)
+	_assert(not bool(chk_l0["ok"]) and str(chk_l0["reason"]) == "INVALID_TERRAIN_ROCK", "3B L0 building rejected on rock with INVALID_TERRAIN_ROCK")
+	_assert(not bool(chk_l1["ok"]) and str(chk_l1["reason"]) == "INVALID_TERRAIN_ROCK", "3B L1 building rejected on rock with INVALID_TERRAIN_ROCK")
+	_assert(not bool(chk_l2["ok"]) and str(chk_l2["reason"]) == "INVALID_TERRAIN_ROCK", "3B L2 building rejected on rock with INVALID_TERRAIN_ROCK")
+	_assert(not w.place_gravel_road(test_tile), "3B place_gravel_road returns false on rock")
+
+	# V6 item bridge & fluid bridge blocked by rock wall
+	var br_y: int = w.core_origin.y + 4
+	var br_x: int = w.core_origin.x - 10
+	for dx: int in range(5):
+		var bt: Vector2i = Vector2i(br_x + dx, br_y)
+		w.grid.set_rock_wall(bt, false)
+		w.grid.set_deposit(bt, "")
+	w.grid.set_rock_wall(Vector2i(br_x + 1, br_y), true)
+	var b_src: int = w.execute_build_plan("V6", Vector2i(br_x, br_y), SimWorld.Direction.EAST)
+	var b_dst: int = w.execute_build_plan("V6", Vector2i(br_x + 2, br_y), SimWorld.Direction.EAST)
+	var b_out: int = w.execute_build_plan("V1", Vector2i(br_x + 3, br_y), SimWorld.Direction.EAST)
+	_assert(b_src > 0 and b_dst > 0 and b_out > 0, "3B placed V6 item bridge across rock test")
+	w.belts.try_insert_solid(w, b_src, "stone", SimWorld.Direction.EAST)
+	for _i: int in range(30):
+		w.step_tick()
+	_assert(not w.belts.slots.has(b_dst) and not w.belts.slots.has(b_out), "3B V6 item bridge blocked across rock wall")
+
+	var fl_y: int = br_y + 2
+	for dx: int in range(5):
+		var ft: Vector2i = Vector2i(br_x + dx, fl_y)
+		w.grid.set_rock_wall(ft, false)
+		w.grid.set_deposit(ft, "")
+	w.grid.set_rock_wall(Vector2i(br_x + 1, fl_y), true)
+	var f_src: int = w.execute_build_plan("V6", Vector2i(br_x, fl_y), SimWorld.Direction.EAST, SimWorld.Layer.LAYER_FLUID)
+	var f_dst: int = w.execute_build_plan("V6", Vector2i(br_x + 2, fl_y), SimWorld.Direction.EAST, SimWorld.Layer.LAYER_FLUID)
+	_assert(f_src > 0 and f_dst > 0, "3B placed V6 fluid bridge across rock test")
+	w.fluids.try_insert_fluid(w, f_src, "water", 15.0, SimWorld.Direction.EAST)
+	for _i: int in range(30):
+		w.step_tick()
+	_assert(float(w.fluids.get_fluid_state(f_dst).get("amount", 0.0)) <= 0.001, "3B V6 fluid bridge blocked across rock wall")
+
+	# Save/Load v2 roundtrip & v1 compat
+	_assert(SimSaveLoad.SAVE_VERSION == 2, "3B SimSaveLoad.SAVE_VERSION == 2")
+	var mut_tile: Vector2i = w.core_origin + Vector2i(0, 7)
+	w.grid.set_rock_wall(mut_tile, true)
+	w.grid.recompute_wall_darkness()
+	var saved_v2: Dictionary = w.export_state()
+	_assert(int(saved_v2.get("save_version", 0)) == 2 and saved_v2.has("is_rock_wall_b64"), "3B export_state writes save_version=2 & is_rock_wall_b64")
+
+	var w_rt: SimWorld = SimWorld.new()
+	w_rt.load_data("res://data")
+	var err_rt: Error = w_rt.import_state(saved_v2)
+	_assert(err_rt == OK and w_rt.grid.is_rock_wall_tile(mut_tile) and w_rt.grid.get_wall_darkness(mut_tile) >= 1, "3B v2 import_state restores runtime rock mutations & wall_darkness")
+
+	var v1_state: Dictionary = saved_v2.duplicate(true)
+	v1_state["save_version"] = 1
+	v1_state.erase("is_rock_wall_b64")
+	var w_v1: SimWorld = SimWorld.new()
+	w_v1.load_data("res://data")
+	var err_v1: Error = w_v1.import_state(v1_state)
+	var v1_rocks: int = 0
+	for i: int in range(w_v1.grid.is_rock_wall.size()):
+		if w_v1.grid.is_rock_wall[i] != 0:
+			v1_rocks += 1
+	_assert(err_v1 == OK and v1_rocks == 0 and w_v1.grid.get_wall_darkness(mut_tile) == 0, "3B v1 import_state clears all is_rock_wall & wall_darkness for backward compat")

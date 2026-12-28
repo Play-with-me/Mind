@@ -345,6 +345,8 @@ func _push_bridge(
 		var check_tile: Vector2i = origin + dir_vec * step_d
 		if not world.grid.in_bounds(check_tile):
 			break
+		if world.grid.is_rock_wall_tile(check_tile):
+			break
 		var target_eid: int = world.grid.get_entity_at(check_tile, SimWorld.Layer.LAYER_GROUND)
 		if target_eid == -1 or not world.entities.has(target_eid):
 			continue
@@ -363,6 +365,8 @@ func _has_incoming_bridge(world: SimWorld, origin: Vector2i, ent_dir: int, max_s
 	for step_d: int in range(1, max_span + 1):
 		var check_tile: Vector2i = origin + back_vec * step_d
 		if not world.grid.in_bounds(check_tile):
+			break
+		if world.grid.is_rock_wall_tile(check_tile):
 			break
 		var src_eid: int = world.grid.get_entity_at(check_tile, SimWorld.Layer.LAYER_GROUND)
 		if src_eid == -1 or not world.entities.has(src_eid):

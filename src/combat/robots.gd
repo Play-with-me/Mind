@@ -12,6 +12,12 @@ var unit_defs: Dictionary = {}
 var units: Dictionary = {} # unit_id (int) -> Dictionary
 var _next_unit_id: int = 1
 
+var _astar: AStarGrid2D = AStarGrid2D.new()
+var _astar_obstacle_version: int = -1
+var _astar_width: int = 0
+var _astar_height: int = 0
+var _unit_path_cache: Dictionary = {} # unit_id (int) -> { path, idx, target_tile, ver }
+
 
 func load_from_robots_json(robots_json: Dictionary) -> void:
 	unit_defs.clear()
@@ -30,6 +36,10 @@ func load_from_robots_json(robots_json: Dictionary) -> void:
 func reset() -> void:
 	units.clear()
 	_next_unit_id = 1
+	_astar_obstacle_version = -1
+	_astar_width = 0
+	_astar_height = 0
+	_unit_path_cache.clear()
 
 
 func get_unit_count() -> int:
@@ -148,6 +158,7 @@ func issue_rts_command(unit_ids: Array[int], cmd_type: String, target_pos: Vecto
 		u["target_pos"] = target_pos
 		u["target_entity_id"] = target_entity_id
 		u["returning_to_charge"] = false
+		_unit_path_cache.erase(uid)
 
 
 func get_snapshot() -> Array[Dictionary]:
@@ -232,6 +243,7 @@ func step_tick(
 
 	for uid: int in dead_uids:
 		units.erase(uid)
+		_unit_path_cache.erase(uid)
 
 
 func _step_support_miner(world: SimWorld, stations: RobotStations, u: Dictionary, dt: float) -> void:
@@ -524,6 +536,49 @@ func _fire_unit_weapon(u: Dictionary, enemy: Dictionary, projectile_mgr: Project
 		})
 
 
+func _sync_astar(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
+	var g: SimGridMap = world.grid
+	var w: int = g.width
+	var h: int = g.height
+	if _astar_obstacle_version == g.grid_obstacle_version and _astar_width == w and _astar_height == h:
+		return
+
+	_astar_obstacle_version = g.grid_obstacle_version
+	_astar_width = w
+	_astar_height = h
+	_astar.region = Rect2i(0, 0, w, h)
+	_astar.cell_size = Vector2(SimWorld.TILE_SIZE, SimWorld.TILE_SIZE)
+	_astar.offset = Vector2(SimWorld.TILE_SIZE * 0.5, SimWorld.TILE_SIZE * 0.5)
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_astar.update()
+
+	var entity_solid_cache: Dictionary = {}
+	for y: int in range(h):
+		for x: int in range(w):
+			var t := Vector2i(x, y)
+			if g.is_rock_wall_tile(t):
+				_astar.set_point_solid(t, true)
+				continue
+			var eid: int = g.get_entity_at(t, SimWorld.Layer.LAYER_GROUND)
+			if eid != -1:
+				var is_solid: bool = false
+				if entity_solid_cache.has(eid):
+					is_solid = bool(entity_solid_cache[eid])
+				else:
+					if world.entities.has(eid):
+						var ent: Dictionary = world.entities[eid] as Dictionary
+						var bid: String = str(ent.get("building_id", ""))
+						if defense_blocks != null:
+							is_solid = not defense_blocks.is_passable_by_friendly_ground(bid)
+						else:
+							is_solid = not (bid in ["T3", "T4a", "T4b"])
+					entity_solid_cache[eid] = is_solid
+				if is_solid:
+					_astar.set_point_solid(t, true)
+
+
 func _move_unit_toward(
 	world: SimWorld,
 	u: Dictionary,
@@ -548,24 +603,96 @@ func _move_unit_toward(
 		clampi(int(floor(pos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
 	)
 
+	# Layer 2 air units fly freely over all ground obstacles and rock walls
+	if int(u.get("layer", 1)) == 2:
+		var step_dist_air: float = minf(dist, speed * dt)
+		var next_pos_air: Vector2 = pos + (delta / dist) * step_dist_air
+		next_pos_air.x = clampf(next_pos_air.x, 4.0, float(gw) * SimWorld.TILE_SIZE - 4.0)
+		next_pos_air.y = clampf(next_pos_air.y, 4.0, float(gh) * SimWorld.TILE_SIZE - 4.0)
+		u["position"] = next_pos_air
+		return
+
 	# Gravel road bonus (+25% speed for ground units affected_by_gravel)
-	if int(u.get("layer", 1)) == 1 and bool(u.get("affected_by_gravel", false)):
+	if bool(u.get("affected_by_gravel", false)):
 		if _is_tile_gravel(world, cur_tile):
 			speed *= float(u.get("gravel_speed_mult", 1.25))
 
-	var step_dist: float = minf(dist, speed * dt)
-	var dir_v: Vector2 = delta / dist
+	# Layer 1 ground units route via AStarGrid2D avoiding rock walls & impassable buildings
+	var dst_tile := Vector2i(
+		clampi(int(floor(target_px.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+		clampi(int(floor(target_px.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+	)
+	var steer_target: Vector2 = target_px
+
+	if cur_tile != dst_tile:
+		_sync_astar(world, defense_blocks)
+		var uid: int = int(u.get("unit_id", -1))
+		var cache_entry: Dictionary = _unit_path_cache.get(uid, {}) as Dictionary
+		var cached_ver: int = int(cache_entry.get("ver", -2))
+		var cached_dst: Vector2i = cache_entry.get("target_tile", Vector2i(-1, -1)) as Vector2i
+		var path: PackedVector2Array = cache_entry.get("path", PackedVector2Array()) as PackedVector2Array
+		var path_idx: int = int(cache_entry.get("idx", 0))
+
+		if (
+			cached_ver != _astar_obstacle_version
+			or cached_dst != dst_tile
+			or path.is_empty()
+			or path_idx >= path.size()
+		):
+			var cur_was_solid: bool = _astar.is_point_solid(cur_tile)
+			if cur_was_solid:
+				_astar.set_point_solid(cur_tile, false)
+			path = _astar.get_point_path(cur_tile, dst_tile, true)
+			if cur_was_solid:
+				_astar.set_point_solid(cur_tile, true)
+			path_idx = 1 if path.size() > 1 else 0
+			if uid != -1:
+				_unit_path_cache[uid] = {
+					"path": path,
+					"idx": path_idx,
+					"target_tile": dst_tile,
+					"ver": _astar_obstacle_version,
+				}
+
+		if not path.is_empty():
+			var reach_thresh: float = maxf(6.0, speed * dt * 1.25)
+			while path_idx < path.size() - 1 and pos.distance_to(path[path_idx]) <= reach_thresh:
+				path_idx += 1
+			if uid != -1 and _unit_path_cache.has(uid):
+				(_unit_path_cache[uid] as Dictionary)["idx"] = path_idx
+			if path_idx < path.size():
+				var wp: Vector2 = path[path_idx]
+				if path_idx == path.size() - 1 and not _astar.is_point_solid(dst_tile) and wp.distance_to(target_px) <= SimWorld.TILE_SIZE:
+					steer_target = target_px
+				else:
+					steer_target = wp
+
+	var steer_delta: Vector2 = steer_target - pos
+	var steer_dist: float = steer_delta.length()
+	if steer_dist <= 0.5:
+		return
+
+	var step_dist: float = minf(steer_dist, speed * dt)
+	var dir_v: Vector2 = steer_delta / steer_dist
 	var next_pos: Vector2 = pos + dir_v * step_dist
 	next_pos.x = clampf(next_pos.x, 4.0, float(gw) * SimWorld.TILE_SIZE - 4.0)
 	next_pos.y = clampf(next_pos.y, 4.0, float(gh) * SimWorld.TILE_SIZE - 4.0)
 
-	# Layer 2 air units fly freely over all ground obstacles
-	if int(u.get("layer", 1)) == 2:
-		u["position"] = next_pos
-		return
+	var next_tile := Vector2i(
+		clampi(int(floor(next_pos.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+		clampi(int(floor(next_pos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+	)
+	var diag_blocked: bool = (
+		next_tile.x != cur_tile.x
+		and next_tile.y != cur_tile.y
+		and (
+			world.grid.is_rock_wall_tile(Vector2i(next_tile.x, cur_tile.y))
+			or world.grid.is_rock_wall_tile(Vector2i(cur_tile.x, next_tile.y))
+		)
+	)
 
-	# Layer 1 ground units pass through T3 mechanical gates & traps, slide past solid walls
-	if _can_ground_unit_stand_at(world, next_pos, defense_blocks):
+	# Layer 1 ground units pass through T3 mechanical gates & traps, slide past solid walls/rock
+	if not diag_blocked and _can_ground_unit_stand_at(world, next_pos, defense_blocks):
 		u["position"] = next_pos
 		return
 
@@ -583,6 +710,8 @@ func _can_ground_unit_stand_at(world: SimWorld, pos_px: Vector2, defense_blocks:
 		clampi(int(floor(pos_px.x / SimWorld.TILE_SIZE)), 0, world.grid.width - 1),
 		clampi(int(floor(pos_px.y / SimWorld.TILE_SIZE)), 0, world.grid.height - 1)
 	)
+	if world.grid.is_rock_wall_tile(t):
+		return false
 	var eid: int = world.grid.get_entity_at(t, SimWorld.Layer.LAYER_GROUND)
 	if eid == -1 or not world.entities.has(eid):
 		return true

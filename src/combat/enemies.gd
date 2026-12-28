@@ -159,9 +159,7 @@ func step(
 			)
 			var flow_dir: Vector2 = flow_field.get_flow_vec(cur_tile)
 			if flow_dir.length_squared() < 0.001:
-				var to_core: Vector2 = core_center_px - pos
-				if to_core.length_squared() > 1.0:
-					flow_dir = to_core.normalized()
+				flow_dir = _recover_zero_flow_dir(world, flow_field, cur_tile, pos, core_center_px, gw, gh)
 
 			# 1. Check Core in attack range
 			if _dist_point_to_rect(pos, core_rect_px) <= range_px + 4.0:
@@ -184,32 +182,65 @@ func step(
 					e["attack_cd"] = float(e["attack_interval_s"])
 			elif _try_attack_friendly_unit(e, pos, range_px, layer, atk_cd, combat_sys):
 				pass
-			else:
-				# Move along FlowField
+			elif flow_dir.length_squared() >= 0.001:
+				# Move along FlowField with rock-wall blocking & axis-sliding
 				var slow_mult: float = 1.0 - clampf(float(e["slow_factor"]), 0.0, 0.85)
 				var step_dist: float = float(e["speed_px_s"]) * slow_mult * dt
 				var next_pos: Vector2 = pos + flow_dir * step_dist
 				next_pos.x = clampf(next_pos.x, 2.0, max_x_px)
 				next_pos.y = clampf(next_pos.y, 2.0, max_y_px)
 
-				# Prevent stepping inside a solid Layer 1 obstacle; stop and engage it instead
 				var next_tile := Vector2i(
 					clampi(int(floor(next_pos.x / SimWorld.TILE_SIZE)), 0, gw - 1),
 					clampi(int(floor(next_pos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
 				)
-				var block_eid: int = world.grid.get_entity_at(next_tile, SimWorld.Layer.LAYER_GROUND)
-				if block_eid != -1 and world.entities.has(block_eid):
-					var bent: Dictionary = world.entities[block_eid] as Dictionary
-					var bbid: String = str(bent.get("building_id", ""))
-					if not defense_blocks.is_passable_by_enemy(bbid):
-						e["target_eid"] = block_eid
-						if atk_cd <= 0.0:
-							_perform_attack_on_entity(world, e, block_eid, projectile_mgr, combat_sys)
-							e["attack_cd"] = float(e["attack_interval_s"])
-					else:
-						e["position"] = next_pos
+				var diag_rock_blocked: bool = (
+					next_tile.x != cur_tile.x
+					and next_tile.y != cur_tile.y
+					and (
+						world.grid.is_rock_wall_tile(Vector2i(next_tile.x, cur_tile.y))
+						or world.grid.is_rock_wall_tile(Vector2i(cur_tile.x, next_tile.y))
+					)
+				)
+
+				if world.grid.is_rock_wall_tile(next_tile) or diag_rock_blocked:
+					var try_x := Vector2(next_pos.x, pos.y)
+					var try_y := Vector2(pos.x, next_pos.y)
+					var tx_tile := Vector2i(
+						clampi(int(floor(try_x.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+						cur_tile.y
+					)
+					var ty_tile := Vector2i(
+						cur_tile.x,
+						clampi(int(floor(try_y.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+					)
+					var can_x: bool = absf(try_x.x - pos.x) > 0.001 and not world.grid.is_rock_wall_tile(tx_tile)
+					var can_y: bool = absf(try_y.y - pos.y) > 0.001 and not world.grid.is_rock_wall_tile(ty_tile)
+
+					var chosen_pos: Vector2 = pos
+					var chosen_tile: Vector2i = cur_tile
+					var has_slide: bool = false
+					if can_x and can_y:
+						if absf(flow_dir.x) >= absf(flow_dir.y):
+							chosen_pos = try_x
+							chosen_tile = tx_tile
+						else:
+							chosen_pos = try_y
+							chosen_tile = ty_tile
+						has_slide = true
+					elif can_x:
+						chosen_pos = try_x
+						chosen_tile = tx_tile
+						has_slide = true
+					elif can_y:
+						chosen_pos = try_y
+						chosen_tile = ty_tile
+						has_slide = true
+
+					if has_slide:
+						_try_step_or_attack_l1(world, e, chosen_pos, chosen_tile, defense_blocks, projectile_mgr, combat_sys, atk_cd)
 				else:
-					e["position"] = next_pos
+					_try_step_or_attack_l1(world, e, next_pos, next_tile, defense_blocks, projectile_mgr, combat_sys, atk_cd)
 		else:
 			# --- LAYER 2 AIR UNIT (ignores Layer 1 walls) ---
 			if _dist_point_to_rect(pos, core_rect_px) <= range_px + 4.0:
@@ -305,7 +336,7 @@ func _find_blocking_entity_on_flow(
 		elif fv.y < -0.35:
 			step_y = -1
 		var nxt := Vector2i(cur.x + step_x, cur.y + step_y)
-		if not world.grid.in_bounds(nxt):
+		if not world.grid.in_bounds(nxt) or world.grid.is_rock_wall_tile(nxt):
 			break
 		var eid: int = world.grid.get_entity_at(nxt, SimWorld.Layer.LAYER_GROUND)
 		if eid != -1 and world.entities.has(eid):
@@ -318,6 +349,84 @@ func _find_blocking_entity_on_flow(
 				return -1
 		cur = nxt
 	return -1
+
+
+func _recover_zero_flow_dir(
+	world: SimWorld,
+	flow_field: FlowField,
+	cur_tile: Vector2i,
+	pos: Vector2,
+	core_center_px: Vector2,
+	gw: int,
+	gh: int
+) -> Vector2:
+	var best_nb := Vector2i(-1, -1)
+	var best_d: float = FlowField.INF_DIST * 0.5
+	for d_vec: Vector2i in FlowField.ALL_DIRS:
+		var nb := cur_tile + d_vec
+		if not world.grid.in_bounds(nb) or world.grid.is_rock_wall_tile(nb):
+			continue
+		if d_vec.x != 0 and d_vec.y != 0:
+			if (
+				world.grid.is_rock_wall_tile(Vector2i(nb.x, cur_tile.y))
+				or world.grid.is_rock_wall_tile(Vector2i(cur_tile.x, nb.y))
+			):
+				continue
+		var d: float = flow_field.get_distance(nb)
+		if d < best_d:
+			best_d = d
+			best_nb = nb
+
+	if best_nb.x >= 0:
+		var nb_center := (Vector2(best_nb) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+		var to_nb: Vector2 = nb_center - pos
+		if to_nb.length_squared() > 0.001:
+			return to_nb.normalized()
+		return Vector2(float(best_nb.x - cur_tile.x), float(best_nb.y - cur_tile.y)).normalized()
+
+	var to_core: Vector2 = core_center_px - pos
+	if to_core.length_squared() <= 1.0:
+		return Vector2.ZERO
+	var dir: Vector2 = to_core.normalized()
+	var probe_pos: Vector2 = pos + dir * minf(SimWorld.TILE_SIZE * 0.6, to_core.length())
+	var probe_tile := Vector2i(
+		clampi(int(floor(probe_pos.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+		clampi(int(floor(probe_pos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+	)
+	if world.grid.is_rock_wall_tile(probe_tile):
+		return Vector2.ZERO
+	var step_tile := Vector2i(
+		clampi(cur_tile.x + int(signf(dir.x)) if absf(dir.x) > 0.25 else cur_tile.x, 0, gw - 1),
+		clampi(cur_tile.y + int(signf(dir.y)) if absf(dir.y) > 0.25 else cur_tile.y, 0, gh - 1)
+	)
+	if world.grid.is_rock_wall_tile(step_tile):
+		return Vector2.ZERO
+	return dir
+
+
+func _try_step_or_attack_l1(
+	world: SimWorld,
+	e: Dictionary,
+	candidate_pos: Vector2,
+	candidate_tile: Vector2i,
+	defense_blocks: DefenseBlocks,
+	projectile_mgr: ProjectileManager,
+	combat_sys: RefCounted,
+	atk_cd: float
+) -> void:
+	if world.grid.is_rock_wall_tile(candidate_tile):
+		return
+	var block_eid: int = world.grid.get_entity_at(candidate_tile, SimWorld.Layer.LAYER_GROUND)
+	if block_eid != -1 and world.entities.has(block_eid):
+		var bent: Dictionary = world.entities[block_eid] as Dictionary
+		var bbid: String = str(bent.get("building_id", ""))
+		if not defense_blocks.is_passable_by_enemy(bbid):
+			e["target_eid"] = block_eid
+			if atk_cd <= 0.0:
+				_perform_attack_on_entity(world, e, block_eid, projectile_mgr, combat_sys)
+				e["attack_cd"] = float(e["attack_interval_s"])
+			return
+	e["position"] = candidate_pos
 
 
 func _find_nearest_non_wall_in_range(pos_px: Vector2, range_px: float) -> int:

@@ -288,6 +288,15 @@ func _can_place_geometry_and_rules(building_id: String, origin: Vector2i, layer_
 	if not blocked.is_empty():
 		return { "ok": false, "reason": "TILE_OCCUPIED", "blocked_tiles": blocked }
 
+	var blocked_rock: Array[Vector2i] = []
+	for dy: int in range(size.y):
+		for dx: int in range(size.x):
+			var t_rock: Vector2i = Vector2i(origin.x + dx, origin.y + dy)
+			if grid.is_rock_wall_tile(t_rock):
+				blocked_rock.append(t_rock)
+	if not blocked_rock.is_empty():
+		return { "ok": false, "reason": "INVALID_TERRAIN_ROCK", "blocked_tiles": blocked_rock }
+
 	# Terrain & placement rules from buildings.json (or legacy flags)
 	var placement: Dictionary = def.get("placement", {}) as Dictionary
 	var terrain: Array = placement.get("terrain", []) as Array
@@ -531,6 +540,8 @@ func execute_build_plan(building_id: String, origin: Vector2i, dir: int, layer_o
 
 func place_gravel_road(tile: Vector2i) -> bool:
 	if not grid.in_bounds(tile):
+		return false
+	if grid.is_rock_wall_tile(tile):
 		return false
 	if grid.is_water_tile(tile) or grid.is_lava_tile(tile):
 		return false
@@ -927,6 +938,8 @@ func get_tile_snapshot(tile: Vector2i) -> Dictionary:
 		"deposit": grid.get_deposit(tile),
 		"fog_state": fog.get_state(tile),
 		"gravel_road": grid.is_gravel_road(tile),
+		"is_rock_wall": grid.is_rock_wall_tile(tile),
+		"wall_darkness": grid.get_wall_darkness(tile),
 		"layer_fluid": grid.get_entity_at(tile, Layer.LAYER_FLUID),
 		"layer_ground": grid.get_entity_at(tile, Layer.LAYER_GROUND),
 		"layer_air": grid.get_entity_at(tile, Layer.LAYER_AIR),

@@ -13,6 +13,8 @@ var deposits: PackedStringArray = PackedStringArray()
 var is_water: PackedByteArray = PackedByteArray()
 var is_lava: PackedByteArray = PackedByteArray()
 var gravel_roads: PackedByteArray = PackedByteArray()
+var is_rock_wall: PackedByteArray = PackedByteArray()
+var wall_darkness: PackedByteArray = PackedByteArray()
 
 var layer_fluid: PackedInt32Array = PackedInt32Array()
 var layer_ground: PackedInt32Array = PackedInt32Array()
@@ -41,6 +43,12 @@ func setup(map_size: Vector2i, p_biome_ids: Array[String]) -> void:
 
 	gravel_roads.resize(total)
 	gravel_roads.fill(0)
+
+	is_rock_wall.resize(total)
+	is_rock_wall.fill(0)
+
+	wall_darkness.resize(total)
+	wall_darkness.fill(0)
 
 	layer_fluid.resize(total)
 	layer_fluid.fill(-1)
@@ -114,6 +122,95 @@ func set_gravel_road(tile: Vector2i, enabled: bool) -> void:
 	if not in_bounds(tile):
 		return
 	gravel_roads[idx(tile)] = 1 if enabled else 0
+
+
+func is_rock_wall_tile(tile: Vector2i) -> bool:
+	if not in_bounds(tile):
+		return false
+	return is_rock_wall[idx(tile)] != 0
+
+
+func set_rock_wall(tile: Vector2i, v: bool) -> void:
+	if not in_bounds(tile):
+		return
+	var i: int = idx(tile)
+	var val: int = 1 if v else 0
+	if is_rock_wall[i] != val:
+		is_rock_wall[i] = val
+		grid_obstacle_version += 1
+
+
+func get_wall_darkness(tile: Vector2i) -> int:
+	if not in_bounds(tile):
+		return 0
+	var i: int = idx(tile)
+	if is_rock_wall[i] == 0:
+		return 0
+	return int(wall_darkness[i])
+
+
+func recompute_wall_darkness() -> void:
+	var total: int = width * height
+	if total <= 0:
+		return
+	if wall_darkness.size() != total:
+		wall_darkness.resize(total)
+	wall_darkness.fill(0)
+
+	var dist: PackedInt32Array = PackedInt32Array()
+	dist.resize(total)
+	dist.fill(-1)
+
+	var queue: PackedInt32Array = PackedInt32Array()
+	queue.resize(total)
+	var q_head: int = 0
+	var q_tail: int = 0
+
+	for i: int in range(total):
+		if is_rock_wall[i] == 0:
+			dist[i] = 0
+			queue[q_tail] = i
+			q_tail += 1
+
+	if q_tail == 0:
+		wall_darkness.fill(3)
+		return
+
+	while q_head < q_tail:
+		var cur: int = queue[q_head]
+		q_head += 1
+		var next_d: int = dist[cur] + 1
+		var cx: int = cur % width
+		var cy: int = cur / width
+
+		if cx > 0:
+			var n_left: int = cur - 1
+			if dist[n_left] == -1:
+				dist[n_left] = next_d
+				wall_darkness[n_left] = mini(3, next_d)
+				queue[q_tail] = n_left
+				q_tail += 1
+		if cx + 1 < width:
+			var n_right: int = cur + 1
+			if dist[n_right] == -1:
+				dist[n_right] = next_d
+				wall_darkness[n_right] = mini(3, next_d)
+				queue[q_tail] = n_right
+				q_tail += 1
+		if cy > 0:
+			var n_up: int = cur - width
+			if dist[n_up] == -1:
+				dist[n_up] = next_d
+				wall_darkness[n_up] = mini(3, next_d)
+				queue[q_tail] = n_up
+				q_tail += 1
+		if cy + 1 < height:
+			var n_down: int = cur + width
+			if dist[n_down] == -1:
+				dist[n_down] = next_d
+				wall_darkness[n_down] = mini(3, next_d)
+				queue[q_tail] = n_down
+				q_tail += 1
 
 
 func _get_layer_array(layer: int) -> PackedInt32Array:

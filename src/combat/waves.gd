@@ -221,19 +221,125 @@ func _pick_spawn_position(world: SimWorld, edge_dir: Vector2i, wave_idx: int) ->
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world.seed_val + wave_idx * 1009 + _spawn_serial * 37
 
-	var tx: int = 0
-	var ty: int = 0
-	if edge_dir.x > 0:
-		tx = w - 1
-		ty = rng.randi_range(maxi(0, int(h * 0.25)), mini(h - 1, int(h * 0.75)))
-	elif edge_dir.x < 0:
-		tx = 0
-		ty = rng.randi_range(maxi(0, int(h * 0.25)), mini(h - 1, int(h * 0.75)))
-	elif edge_dir.y > 0:
-		ty = h - 1
-		tx = rng.randi_range(maxi(0, int(w * 0.25)), mini(w - 1, int(w * 0.75)))
-	else:
-		ty = 0
-		tx = rng.randi_range(maxi(0, int(w * 0.25)), mini(w - 1, int(w * 0.75)))
+	var ff: FlowField = null
+	if world.combat_system != null:
+		var ff_var: Variant = world.combat_system.get("flow_field")
+		if ff_var is FlowField:
+			ff = ff_var as FlowField
 
-	return Vector2((float(tx) + 0.5) * SimWorld.TILE_SIZE, (float(ty) + 0.5) * SimWorld.TILE_SIZE)
+	var candidates: Array[Vector2i] = []
+	var y_lo: int = maxi(0, int(h * 0.25))
+	var y_hi: int = mini(h - 1, int(h * 0.75))
+	var x_lo: int = maxi(0, int(w * 0.25))
+	var x_hi: int = mini(w - 1, int(w * 0.75))
+
+	# 1. Primary [0.25..0.75] edge corridor
+	if edge_dir.x > 0:
+		for ty: int in range(y_lo, y_hi + 1):
+			var t := Vector2i(w - 1, ty)
+			if _is_valid_ground_spawn(world, t, ff, false):
+				candidates.append(t)
+	elif edge_dir.x < 0:
+		for ty: int in range(y_lo, y_hi + 1):
+			var t := Vector2i(0, ty)
+			if _is_valid_ground_spawn(world, t, ff, false):
+				candidates.append(t)
+	elif edge_dir.y > 0:
+		for tx: int in range(x_lo, x_hi + 1):
+			var t := Vector2i(tx, h - 1)
+			if _is_valid_ground_spawn(world, t, ff, false):
+				candidates.append(t)
+	else:
+		for tx: int in range(x_lo, x_hi + 1):
+			var t := Vector2i(tx, 0)
+			if _is_valid_ground_spawn(world, t, ff, false):
+				candidates.append(t)
+
+	# 2. Full edge fallback
+	if candidates.is_empty():
+		if edge_dir.x > 0 or edge_dir.x < 0:
+			var edge_x: int = (w - 1) if edge_dir.x > 0 else 0
+			for ty: int in range(h):
+				var t := Vector2i(edge_x, ty)
+				if _is_valid_ground_spawn(world, t, ff, false):
+					candidates.append(t)
+		else:
+			var edge_y: int = (h - 1) if edge_dir.y > 0 else 0
+			for tx: int in range(w):
+				var t := Vector2i(tx, edge_y)
+				if _is_valid_ground_spawn(world, t, ff, false):
+					candidates.append(t)
+
+	# 3. Inward spiral / ring fallback from edge midpoint
+	if candidates.is_empty():
+		var max_depth: int = mini(16, maxi(w, h) / 4)
+		var mid_x: int = w / 2
+		var mid_y: int = h / 2
+		for depth: int in range(1, max_depth + 1):
+			if edge_dir.x > 0 or edge_dir.x < 0:
+				var cx: int = (w - 1 - depth) if edge_dir.x > 0 else depth
+				if cx < 0 or cx >= w:
+					continue
+				for d: int in range(h):
+					for sgn: int in ([0] if d == 0 else [1, -1]):
+						var cy: int = mid_y + d * sgn
+						if cy >= 0 and cy < h:
+							var t := Vector2i(cx, cy)
+							if _is_valid_ground_spawn(world, t, ff, false):
+								candidates.append(t)
+			else:
+				var cy: int = (h - 1 - depth) if edge_dir.y > 0 else depth
+				if cy < 0 or cy >= h:
+					continue
+				for d: int in range(w):
+					for sgn: int in ([0] if d == 0 else [1, -1]):
+						var cx: int = mid_x + d * sgn
+						if cx >= 0 and cx < w:
+							var t := Vector2i(cx, cy)
+							if _is_valid_ground_spawn(world, t, ff, false):
+								candidates.append(t)
+			if not candidates.is_empty():
+				break
+
+	# 4. Relax liquid check (still strictly non-rock and finite flow distance)
+	if candidates.is_empty():
+		if edge_dir.x > 0 or edge_dir.x < 0:
+			var edge_x: int = (w - 1) if edge_dir.x > 0 else 0
+			for ty: int in range(h):
+				var t := Vector2i(edge_x, ty)
+				if _is_valid_ground_spawn(world, t, ff, true):
+					candidates.append(t)
+		else:
+			var edge_y: int = (h - 1) if edge_dir.y > 0 else 0
+			for tx: int in range(w):
+				var t := Vector2i(tx, edge_y)
+				if _is_valid_ground_spawn(world, t, ff, true):
+					candidates.append(t)
+
+	var chosen := Vector2i.ZERO
+	if not candidates.is_empty():
+		chosen = candidates[rng.randi_range(0, candidates.size() - 1)]
+	else:
+		if edge_dir.x > 0:
+			chosen = Vector2i(w - 1, rng.randi_range(y_lo, y_hi))
+		elif edge_dir.x < 0:
+			chosen = Vector2i(0, rng.randi_range(y_lo, y_hi))
+		elif edge_dir.y > 0:
+			chosen = Vector2i(rng.randi_range(x_lo, x_hi), h - 1)
+		else:
+			chosen = Vector2i(rng.randi_range(x_lo, x_hi), 0)
+
+	return Vector2((float(chosen.x) + 0.5) * SimWorld.TILE_SIZE, (float(chosen.y) + 0.5) * SimWorld.TILE_SIZE)
+
+
+func _is_valid_ground_spawn(world: SimWorld, t: Vector2i, ff: FlowField, allow_liquid: bool) -> bool:
+	if not world.grid.in_bounds(t):
+		return false
+	if world.grid.is_rock_wall_tile(t):
+		return false
+	if not allow_liquid and (world.grid.is_water_tile(t) or world.grid.is_lava_tile(t)):
+		return false
+	if ff != null and ff.width == world.grid.width and ff.height == world.grid.height:
+		if ff.get_distance(t) >= FlowField.INF_DIST * 0.5:
+			return false
+	return true

@@ -1,6 +1,6 @@
 # SIM_API.md — Giao ước Interface Liên Phòng (`src/sim` ↔ `src/combat` ↔ `src/render`/`src/ui`)
 
-> **Trạng thái:** v1.1 (Cập nhật Phase 1 — `PlayerDrone` 3 hành động, Blueprint Queue & Transfer Core) · **Chủ sở hữu:** PM (`contracts/`)
+> **Trạng thái:** v2.0 (`v6.0 3B` — Canyon Rock Walls `is_rock_wall` + `wall_darkness`, `SAVE_VERSION = 2`, `AStarGrid2D`) · **Chủ sở hữu:** PM (`contracts/`)
 > Mọi phòng chỉ gọi đúng các kiểu dữ liệu, hàm lệnh và tín hiệu dưới đây. Khi cần bổ sung API, ghi đề xuất lên PM cập nhật tệp này trước khi sửa chéo thư mục.
 
 ---
@@ -35,7 +35,8 @@ Toàn bộ `data/buildings.json`, `assets/MANIFEST.json` và mã nguồn dùng `
 - `step_tick() -> void`: Chạy đúng 1 tick cố định (`1/60s`): cập nhật Drone người chơi → Khai thác → Vận chuyển 3 lớp → Máy chế biến → Lưới điện → Tầm nhìn Fog of War → gọi hook `combat_system.step_tick(self)`.
 
 ### 3.2. Lệnh Tương tác từ UI/Input (`src/ui/` gọi vào `SimWorld`)
-- `can_place_building(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> Dictionary`: Trả `{ ok: bool, reason: String, blocked_tiles: Array[Vector2i] }`. Kiểm tra: đã mở khóa Tech Tree, đủ tài nguyên Core, hợp lệ theo Lớp (`L0` đặt chồng dưới `L1`), đúng địa hình mỏ/nước.
+- `can_place_building(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> Dictionary`: Trả `{ ok: bool, reason: String, blocked_tiles: Array[Vector2i] }`. Kiểm tra: đã mở khóa Tech Tree, đủ tài nguyên Core, hợp lệ theo Lớp (`L0` đặt chồng dưới `L1`), đúng địa hình mỏ/nước, và chặn toàn bộ `L0/L1/L2` trên ô núi đá `is_rock_wall` với `reason == "INVALID_TERRAIN_ROCK"`.
+- `place_gravel_road(tile: Vector2i) -> bool`: Rải đường sỏi (+25% tốc độ Robot bộ); trả `false` nếu ô là nước, dung nham hoặc `is_rock_wall`.
 - `execute_build_plan(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int`: Giữ nguyên cho đặt tức thì qua API/test (kiểm tra `can_place_building`, trừ `build_cost` và đặt ngay).
 - `queue_build(building_id: String, origin: Vector2i, dir: int, layer_override: int = -1) -> int`: Đưa vào **Hàng chờ xây dựng đa tick** của `PlayerDrone` (chạy được cả khi Tactical Pause). Kiểm tra hợp lệ + va chạm blueprint chờ khác trên cùng `(tile, layer)`, giữ chỗ & trừ trước `build_cost` (`prepaid_cost`, trừ khi `sandbox_mode`). `PlayerDrone` chỉ tăng `progress` khi nằm trong `BUILD_RANGE_TILES` (tạm dừng nếu ra khỏi tầm, hoàn tất gọi commit nội bộ không trừ tiền lần 2). Trả `plan_id > 0` (hoặc `-1`).
 - `queue_deconstruct(tile: Vector2i, layer: int) -> bool`: Nếu có blueprint `build` đang chờ tại `(tile, layer)` thì hủy ngay qua `cancel_build_plan` (hoàn 100%); ngược lại khử trùng lặp plan phá tại `(tile, layer)` và phá đa tick (chỉ tăng `progress` trong `BUILD_RANGE_TILES`), khi phá xong **hoàn trả đúng `70%` tài nguyên** về `C1 Core` (làm tròn xuống `floor`), hoặc hủy sạch với 0 hoàn trả nếu công trình đã vỡ trước khi xong.
@@ -55,7 +56,13 @@ Toàn bộ `data/buildings.json`, `assets/MANIFEST.json` và mã nguồn dùng `
 ### 3.3. Luật Kho `C1 Core` & Truy vấn Trạng thái (Read-Only cho Phòng 3 & 4)
 - **Luật đầy Core:** `core_try_insert(resource_id: String, amount: int) -> int`: Trả số lượng thực nhận. Nếu ngăn chứa của `resource_id` đạt `core_capacity`, trả `0` → **băng chuyền đổ vào Core PHẢI DỪNG (backpressure)**, không hủy tự động.
 - `get_core_inventory() -> Dictionary` & `get_core_capacity() -> int` (tự cộng thêm khi ghép `V14` sát vách `C1`).
-- `get_tile_snapshot(tile: Vector2i) -> Dictionary`: Trả biome, mỏ tài nguyên, `fog_state`, và tham chiếu thực thể ở `L0`, `L1`, `L2`.
+- `get_tile_snapshot(tile: Vector2i) -> Dictionary`: Trả biome, mỏ tài nguyên, `fog_state`, `gravel_road`, `is_rock_wall` (`bool`), `wall_darkness` (`0..3`), và tham chiếu thực thể ở `L0`, `L1`, `L2`.
+- **`SimGridMap` Canyon Rock API (`src/sim/grid_map.gd`):**
+  - `is_rock_wall_tile(tile: Vector2i) -> bool`: `true` nếu ô là núi đá bất khả xâm phạm (chặn L0/L1/L2 & di chuyển bộ, **không** chặn đạn/quân bay).
+  - `set_rock_wall(tile: Vector2i, enabled: bool) -> void`: Cập nhật `is_rock_wall` và tự động tăng `grid_obstacle_version` khi thay đổi.
+  - `get_wall_darkness(tile: Vector2i) -> int`: Độ sâu núi `0..3` (`0` = thường, `1` = rìa núi, `2` = sâu 2 ô, `3` = lõi sâu `>= 3` ô).
+  - `recompute_wall_darkness() -> void`: BFS 4 hướng tính lại toàn bộ `wall_darkness`.
+- **Save/Load `SimSaveLoad` (`src/sim/save_load.gd`):** `SAVE_VERSION = 2` (lưu `is_rock_wall_b64`, tương thích ngược save `save_version < 2` bằng cách xóa sạch `is_rock_wall` + `recompute_wall_darkness()`).
 - `get_fog_grid() -> PackedByteArray`: Mảng `map_width * map_height` chứa `FogState (0/1/2)` để Phòng 4 vẽ Fog of War tốc độ cao.
 - `get_power_summary() -> Dictionary`: `{ supply_kw, demand_kw, efficiency, stored_kj, max_kj, is_brownout }`.
 - `get_building_warnings(entity_id: int) -> Array[String]`: Trả danh sách cờ (`NO_POWER`, `NO_WATER`, `NO_FUEL`, `OUTPUT_FULL`, `OVERHEAT`, `ACID_DAMAGE`).

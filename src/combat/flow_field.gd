@@ -131,17 +131,24 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 	var water_arr: PackedByteArray = g.is_water
 	var lava_arr: PackedByteArray = g.is_lava
 
-	for i: int in range(total):
-		var eid: int = layer_ground[i]
-		if eid != -1:
-			tile_costs[i] = float(entity_cost_cache.get(eid, WALL_BASE_PENALTY + 150.0))
-		else:
-			var c: float = 1.0
-			if water_arr[i] == 1:
-				c += WATER_PENALTY
-			elif lava_arr[i] == 1:
-				c += LAVA_PENALTY
-			tile_costs[i] = c
+	for y: int in range(height):
+		var row_off: int = y * width
+		for x: int in range(width):
+			var i: int = row_off + x
+			var t := Vector2i(x, y)
+			if g.is_rock_wall_tile(t):
+				tile_costs[i] = INF_DIST
+				continue
+			var eid: int = layer_ground[i]
+			if eid != -1:
+				tile_costs[i] = float(entity_cost_cache.get(eid, WALL_BASE_PENALTY + 150.0))
+			else:
+				var c: float = 1.0
+				if water_arr[i] == 1:
+					c += WATER_PENALTY
+				elif lava_arr[i] == 1:
+					c += LAVA_PENALTY
+				tile_costs[i] = c
 
 	# Seed Dijkstra from all C1 Core footprint tiles
 	_heap_size = 0
@@ -153,10 +160,12 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 	for cy: int in range(cy0, cy1 + 1):
 		for cx: int in range(cx0, cx1 + 1):
 			var c_idx: int = cy * width + cx
+			if tile_costs[c_idx] >= INF_DIST * 0.5:
+				continue
 			dist_grid[c_idx] = 0.0
 			_heap_push(c_idx, 0.0)
 
-	# 8-neighbor Dijkstra (prevents diagonal corner-cutting across walls)
+	# 8-neighbor Dijkstra (never enters rock walls; prevents diagonal corner-cutting across walls/rock)
 	while _heap_size > 0:
 		var u: int = _heap_nodes[0]
 		var u_dist: float = _heap_dists[0]
@@ -172,65 +181,73 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 		# Cardinal neighbors
 		if ux + 1 < width:
 			v = u + 1
-			nd = u_dist + tile_costs[v]
-			if nd < dist_grid[v]:
-				dist_grid[v] = nd
-				_heap_push(v, nd)
+			if tile_costs[v] < INF_DIST * 0.5:
+				nd = u_dist + tile_costs[v]
+				if nd < dist_grid[v]:
+					dist_grid[v] = nd
+					_heap_push(v, nd)
 		if ux - 1 >= 0:
 			v = u - 1
-			nd = u_dist + tile_costs[v]
-			if nd < dist_grid[v]:
-				dist_grid[v] = nd
-				_heap_push(v, nd)
+			if tile_costs[v] < INF_DIST * 0.5:
+				nd = u_dist + tile_costs[v]
+				if nd < dist_grid[v]:
+					dist_grid[v] = nd
+					_heap_push(v, nd)
 		if uy + 1 < height:
 			v = u + width
-			nd = u_dist + tile_costs[v]
-			if nd < dist_grid[v]:
-				dist_grid[v] = nd
-				_heap_push(v, nd)
+			if tile_costs[v] < INF_DIST * 0.5:
+				nd = u_dist + tile_costs[v]
+				if nd < dist_grid[v]:
+					dist_grid[v] = nd
+					_heap_push(v, nd)
 		if uy - 1 >= 0:
 			v = u - width
-			nd = u_dist + tile_costs[v]
-			if nd < dist_grid[v]:
-				dist_grid[v] = nd
-				_heap_push(v, nd)
+			if tile_costs[v] < INF_DIST * 0.5:
+				nd = u_dist + tile_costs[v]
+				if nd < dist_grid[v]:
+					dist_grid[v] = nd
+					_heap_push(v, nd)
 
-		# Diagonal neighbors (only allow if adjacent cardinal tiles are not high-cost walls)
+		# Diagonal neighbors (only allow if target is passable and neither adjacent cardinal tile is rock/wall)
 		if ux + 1 < width and uy + 1 < height:
 			if tile_costs[u + 1] < WALL_BASE_PENALTY and tile_costs[u + width] < WALL_BASE_PENALTY:
 				v = u + width + 1
-				nd = u_dist + tile_costs[v] * SQRT2
-				if nd < dist_grid[v]:
-					dist_grid[v] = nd
-					_heap_push(v, nd)
+				if tile_costs[v] < INF_DIST * 0.5:
+					nd = u_dist + tile_costs[v] * SQRT2
+					if nd < dist_grid[v]:
+						dist_grid[v] = nd
+						_heap_push(v, nd)
 		if ux - 1 >= 0 and uy + 1 < height:
 			if tile_costs[u - 1] < WALL_BASE_PENALTY and tile_costs[u + width] < WALL_BASE_PENALTY:
 				v = u + width - 1
-				nd = u_dist + tile_costs[v] * SQRT2
-				if nd < dist_grid[v]:
-					dist_grid[v] = nd
-					_heap_push(v, nd)
+				if tile_costs[v] < INF_DIST * 0.5:
+					nd = u_dist + tile_costs[v] * SQRT2
+					if nd < dist_grid[v]:
+						dist_grid[v] = nd
+						_heap_push(v, nd)
 		if ux + 1 < width and uy - 1 >= 0:
 			if tile_costs[u + 1] < WALL_BASE_PENALTY and tile_costs[u - width] < WALL_BASE_PENALTY:
 				v = u - width + 1
-				nd = u_dist + tile_costs[v] * SQRT2
-				if nd < dist_grid[v]:
-					dist_grid[v] = nd
-					_heap_push(v, nd)
+				if tile_costs[v] < INF_DIST * 0.5:
+					nd = u_dist + tile_costs[v] * SQRT2
+					if nd < dist_grid[v]:
+						dist_grid[v] = nd
+						_heap_push(v, nd)
 		if ux - 1 >= 0 and uy - 1 >= 0:
 			if tile_costs[u - 1] < WALL_BASE_PENALTY and tile_costs[u - width] < WALL_BASE_PENALTY:
 				v = u - width - 1
-				nd = u_dist + tile_costs[v] * SQRT2
-				if nd < dist_grid[v]:
-					dist_grid[v] = nd
-					_heap_push(v, nd)
+				if tile_costs[v] < INF_DIST * 0.5:
+					nd = u_dist + tile_costs[v] * SQRT2
+					if nd < dist_grid[v]:
+						dist_grid[v] = nd
+						_heap_push(v, nd)
 
 	# Compute best normalized direction vector per tile
 	for y: int in range(height):
 		var row_off: int = y * width
 		for x: int in range(width):
 			var u: int = row_off + x
-			if dist_grid[u] == 0.0:
+			if tile_costs[u] >= INF_DIST * 0.5 or dist_grid[u] >= INF_DIST * 0.5 or dist_grid[u] == 0.0:
 				flow_vecs[u] = Vector2.ZERO
 				continue
 			var best_d: float = dist_grid[u]
@@ -241,11 +258,15 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 				var ny: int = y + d_vec.y
 				if nx < 0 or ny < 0 or nx >= width or ny >= height:
 					continue
+				var n_idx: int = ny * width + nx
+				if tile_costs[n_idx] >= INF_DIST * 0.5:
+					continue
 				if d_vec.x != 0 and d_vec.y != 0:
 					if tile_costs[row_off + nx] >= WALL_BASE_PENALTY or tile_costs[ny * width + x] >= WALL_BASE_PENALTY:
 						continue
-				var n_idx: int = ny * width + nx
 				var nd: float = dist_grid[n_idx]
+				if nd >= INF_DIST * 0.5:
+					continue
 				if nd < best_d:
 					best_d = nd
 					best_vec = Vector2(float(d_vec.x), float(d_vec.y)).normalized()

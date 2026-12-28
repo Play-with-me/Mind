@@ -17,6 +17,7 @@ func _initialize() -> void:
 	await _run_gate2_regression_tests()
 	await _run_visual_overhaul_tests()
 	await _run_jx128_topology_tests()
+	_run_v6_3b_canyon_rock_tests()
 	print("=== Summary: %d passed, 0 failed ===" % _passed if _failed == 0 else "=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -71,6 +72,11 @@ func _clear_terrain_rect(w: SimWorld, origin: Vector2i, size: Vector2i) -> void:
 			var t: Vector2i = Vector2i(origin.x + dx, origin.y + dy)
 			if w.grid.in_bounds(t):
 				w.grid.set_deposit(t, "")
+				w.grid.set_rock_wall(t, false)
+	w.grid.recompute_wall_darkness()
+	var cs: CombatSystem = w.combat_system as CombatSystem
+	if cs != null and cs.flow_field != null:
+		cs.flow_field.invalidate()
 
 
 func _place_or_fail(w: SimWorld, bid: String, origin: Vector2i, dir: int = SimWorld.Direction.EAST) -> int:
@@ -2119,6 +2125,7 @@ func _run_jx128_topology_tests() -> void:
 	ic.active_building_id = "V1"
 	ic.placement_dir = SimWorld.Direction.SOUTH
 	var rot_tile := base + Vector2i(-6, 0)
+	_clear_terrain_rect(w, rot_tile - Vector2i(1, 1), Vector2i(3, 3))
 	var rot_b_eid: int = _place_or_fail(w, "V1", rot_tile, SimWorld.Direction.EAST)
 	w.belts.try_insert_solid(w, rot_b_eid, "iron_ore", SimWorld.Direction.EAST)
 	ic._drag_start_tile = rot_tile
@@ -2143,3 +2150,388 @@ func _run_jx128_topology_tests() -> void:
 		"JX05 PA-P01 in-place V8b rotation syncs entity.dir and fluids.pipes.flow_dir"
 	)
 	ic.free()
+
+
+# ---------------------------------------------------------------------------
+# Gate A (NC-03): 3B Canyon Rock Walls, FlowField, AStarGrid2D & Save v2 Tests
+# ---------------------------------------------------------------------------
+
+func _run_v6_3b_canyon_rock_tests() -> void:
+	print("--- Gate A (NC-03) 3B Canyon Rock Walls & Pathfinding Tests ---")
+
+	# Test 1: MapGen rock coverage (12%-16%, <= 18%), rock_clear_r clear, single BFS connected component, 21/21 base ores
+	var w1: SimWorld = _make_clean_world(42, Vector2i(128, 128), false, false)
+	var total_tiles: int = w1.grid.width * w1.grid.height
+	var rock_count: int = 0
+	var rock_clear_r: int = mini(18, mini(w1.grid.width, w1.grid.height) / 4)
+	var core_center_f := Vector2(
+		float(w1.core_origin.x) + float(w1.core_size.x) * 0.5,
+		float(w1.core_origin.y) + float(w1.core_size.y) * 0.5
+	)
+	var clear_violation: bool = false
+	var ore_on_rock: bool = false
+	var found_deposits: Dictionary = {}
+
+	for y: int in range(w1.grid.height):
+		for x: int in range(w1.grid.width):
+			var t := Vector2i(x, y)
+			var is_rock: bool = w1.grid.is_rock_wall_tile(t)
+			if is_rock:
+				rock_count += 1
+				var dist_core: float = Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(core_center_f)
+				if dist_core < float(rock_clear_r) - 0.5:
+					clear_violation = true
+			var dep: String = w1.grid.get_deposit(t)
+			if not dep.is_empty():
+				if is_rock:
+					ore_on_rock = true
+				found_deposits[dep] = true
+
+	var rock_ratio: float = float(rock_count) / float(total_tiles)
+
+	# Single-component BFS from core center over all non-rock tiles
+	var bfs_start: Vector2i = w1.core_origin + Vector2i(w1.core_size.x / 2, w1.core_size.y / 2)
+	var visited: PackedByteArray = PackedByteArray()
+	visited.resize(total_tiles)
+	visited.fill(0)
+	var queue: Array[Vector2i] = []
+	var q_head: int = 0
+	if not w1.grid.is_rock_wall_tile(bfs_start):
+		visited[w1.grid.idx(bfs_start)] = 1
+		queue.append(bfs_start)
+	while q_head < queue.size():
+		var cur: Vector2i = queue[q_head]
+		q_head += 1
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nb: Vector2i = cur + d
+			if not w1.grid.in_bounds(nb):
+				continue
+			var ni: int = w1.grid.idx(nb)
+			if visited[ni] == 1 or w1.grid.is_rock_wall_tile(nb):
+				continue
+			visited[ni] = 1
+			queue.append(nb)
+
+	var non_rock_tiles: int = total_tiles - rock_count
+	var missing_base_ores: PackedStringArray = []
+	var base_count: int = 0
+	for rid_var: Variant in w1.resources_by_id.keys():
+		var rdef: Dictionary = w1.resources_by_id[rid_var] as Dictionary
+		if bool(rdef.get("is_base", false)):
+			base_count += 1
+			if not found_deposits.has(str(rid_var)):
+				missing_base_ores.append(str(rid_var))
+
+	_assert(
+		rock_ratio >= 0.12 and rock_ratio <= 0.18
+		and not clear_violation
+		and not ore_on_rock
+		and queue.size() == non_rock_tiles
+		and base_count == 21
+		and missing_base_ores.is_empty(),
+		"3B-T1 MapGen rock=%.2f%% (12-16%%,<=18%%), clear_r=%d ok, BFS=%d/%d connected, 21/21 base ores (missing=%s)" % [
+			rock_ratio * 100.0, rock_clear_r, queue.size(), non_rock_tiles, ", ".join(missing_base_ores)
+		]
+	)
+
+	# Test 2: wall_darkness depth (0 open, 1 edge, 2 depth 2, 3 deep core)
+	var w2: SimWorld = _make_clean_world(602, Vector2i(64, 64), true, false)
+	var d_base := Vector2i(16, 16)
+	_clear_terrain_rect(w2, d_base - Vector2i(2, 2), Vector2i(13, 13))
+	for dy: int in range(7):
+		for dx: int in range(7):
+			w2.grid.set_rock_wall(d_base + Vector2i(dx, dy), true)
+	w2.grid.recompute_wall_darkness()
+	_assert(
+		w2.grid.get_wall_darkness(d_base + Vector2i(-1, 3)) == 0
+		and w2.grid.get_wall_darkness(d_base + Vector2i(0, 3)) == 1
+		and w2.grid.get_wall_darkness(d_base + Vector2i(1, 3)) == 2
+		and w2.grid.get_wall_darkness(d_base + Vector2i(2, 3)) == 3
+		and w2.grid.get_wall_darkness(d_base + Vector2i(3, 3)) == 3,
+		"3B-T2 wall_darkness depths match exact BFS distances (0 open, 1 edge, 2 step, 3 deep core)"
+	)
+
+	# Test 3: can_place_building rejects L0 (V8a), L1 (V1), L2 (D2a) on rock wall with INVALID_TERRAIN_ROCK
+	var rock_tile := d_base + Vector2i(3, 3)
+	var c_l0: Dictionary = w2.can_place_building("V8a", rock_tile, SimWorld.Direction.EAST)
+	var c_l1: Dictionary = w2.can_place_building("V1", rock_tile, SimWorld.Direction.EAST)
+	var c_l2: Dictionary = w2.can_place_building("D2a", rock_tile, SimWorld.Direction.EAST)
+	var c_m1: Dictionary = w2.can_place_building("M1", d_base + Vector2i(-1, 0), SimWorld.Direction.EAST)
+	_assert(
+		not bool(c_l0.get("ok", true)) and str(c_l0.get("reason", "")) == "INVALID_TERRAIN_ROCK"
+		and not bool(c_l1.get("ok", true)) and str(c_l1.get("reason", "")) == "INVALID_TERRAIN_ROCK"
+		and not bool(c_l2.get("ok", true)) and str(c_l2.get("reason", "")) == "INVALID_TERRAIN_ROCK"
+		and not bool(c_m1.get("ok", true)) and str(c_m1.get("reason", "")) == "INVALID_TERRAIN_ROCK",
+		"3B-T3 can_place_building rejects L0 (V8a), L1 (V1), L2 (D2a), and partial overlap with INVALID_TERRAIN_ROCK"
+	)
+
+	# Test 4: place_gravel_road returns false on rock wall
+	w2.core_try_insert("gravel", 10)
+	var open_road_t := d_base + Vector2i(-1, 0)
+	var ok_open_road: bool = w2.place_gravel_road(open_road_t)
+	var ok_rock_road: bool = w2.place_gravel_road(rock_tile)
+	_assert(
+		ok_open_road and not ok_rock_road and not w2.grid.is_gravel_road(rock_tile),
+		"3B-T4 place_gravel_road succeeds on open ground and returns false on rock wall"
+	)
+
+	# Test 5: V6 item (belts) & fluid (fluids) bridges blocked across rock wall
+	var br_base := Vector2i(10, 40)
+	_clear_terrain_rect(w2, br_base - Vector2i(1, 1), Vector2i(10, 6))
+	w2.grid.set_rock_wall(br_base + Vector2i(2, 0), true)
+	w2.grid.set_rock_wall(br_base + Vector2i(2, 2), true)
+	w2.grid.recompute_wall_darkness()
+
+	var ib_src: int = _place_or_fail(w2, "V6", br_base, SimWorld.Direction.EAST)
+	var ib_dst: int = _place_or_fail(w2, "V6", br_base + Vector2i(3, 0), SimWorld.Direction.EAST)
+	var ib_store: int = _place_or_fail(w2, "V2", br_base + Vector2i(4, 0), SimWorld.Direction.EAST)
+	w2.belts.try_insert_solid(w2, ib_src, "stone", SimWorld.Direction.EAST)
+
+	var fb_src: int = w2.execute_build_plan("V6", br_base + Vector2i(0, 2), SimWorld.Direction.EAST, SimWorld.Layer.LAYER_FLUID)
+	var fb_dst: int = w2.execute_build_plan("V6", br_base + Vector2i(3, 2), SimWorld.Direction.EAST, SimWorld.Layer.LAYER_FLUID)
+	w2.fluids.try_insert_fluid(w2, fb_src, "water", 10.0, SimWorld.Direction.EAST)
+
+	for _t: int in range(120):
+		w2.step_tick()
+
+	var ib_recv: int = int((w2.get_entity(ib_store).get("storage", {}) as Dictionary).get("stone", 0))
+	var fb_recv: float = float(w2.fluids.get_fluid_state(fb_dst).get("amount", 0.0))
+	_assert(
+		ib_src > 0 and ib_dst > 0 and fb_src > 0 and fb_dst > 0 and ib_recv == 0 and fb_recv <= 0.001,
+		"3B-T5 V6 item & fluid bridges blocked across rock wall (item=%d, fluid=%.3f)" % [ib_recv, fb_recv]
+	)
+
+	# Test 6: SimSaveLoad.SAVE_VERSION == 2 roundtrip preserves runtime set_rock_wall(), and v1 clears is_rock_wall to 0
+	var w6: SimWorld = _make_clean_world(610, Vector2i(64, 64), true, false)
+	var custom_rock := w6.core_origin + Vector2i(6, 0)
+	_clear_terrain_rect(w6, custom_rock - Vector2i(1, 1), Vector2i(3, 3))
+	w6.grid.set_rock_wall(custom_rock, true)
+	w6.grid.recompute_wall_darkness()
+	var exported_v2: Dictionary = SimSaveLoad.export_state(w6)
+
+	var w6_rt: SimWorld = SimWorld.new()
+	w6_rt.load_data("res://data")
+	var rt_err: Error = SimSaveLoad.import_state(w6_rt, exported_v2)
+
+	var payload_v1: Dictionary = exported_v2.duplicate(true)
+	payload_v1["save_version"] = 1
+	payload_v1.erase("is_rock_wall_b64")
+	var w6_v1: SimWorld = SimWorld.new()
+	w6_v1.load_data("res://data")
+	var v1_err: Error = SimSaveLoad.import_state(w6_v1, payload_v1)
+	var v1_rock_sum: int = 0
+	for b_val: int in w6_v1.grid.is_rock_wall:
+		v1_rock_sum += b_val
+
+	_assert(
+		SimSaveLoad.SAVE_VERSION == 2
+		and int(exported_v2.get("save_version", 0)) == 2
+		and rt_err == OK
+		and w6_rt.grid.is_rock_wall_tile(custom_rock)
+		and w6_rt.grid.get_wall_darkness(custom_rock) >= 1
+		and v1_err == OK
+		and v1_rock_sum == 0,
+		"3B-T6 SimSaveLoad.SAVE_VERSION==2 preserves set_rock_wall() and v1 payload clears is_rock_wall to 0"
+	)
+
+	# Test 7: FlowField assigns INF_DIST on rock walls, blocks diagonal corner-cutting; WaveManager never spawns on rocks/pockets
+	var w7: SimWorld = _make_clean_world(611, Vector2i(64, 64), true, true)
+	var cs7: CombatSystem = w7.combat_system as CombatSystem
+	var ff_area: Vector2i = w7.core_origin + Vector2i(5, -3)
+	_clear_terrain_rect(w7, ff_area, Vector2i(10, 10))
+	var r_north := w7.core_origin + Vector2i(8, 2)
+	var r_west := w7.core_origin + Vector2i(7, 3)
+	var diag_corner := w7.core_origin + Vector2i(8, 3)
+	w7.grid.set_rock_wall(r_north, true)
+	w7.grid.set_rock_wall(r_west, true)
+	w7.grid.recompute_wall_darkness()
+
+	# Seal an edge pocket along East edge to verify WaveManager skips rock walls & INF_DIST pockets
+	var edge_x: int = w7.grid.width - 1
+	_clear_terrain_rect(w7, Vector2i(edge_x - 3, 28), Vector2i(4, 7))
+	for py: int in range(29, 34):
+		w7.grid.set_rock_wall(Vector2i(edge_x - 1, py), true)
+	w7.grid.set_rock_wall(Vector2i(edge_x, 29), true)
+	w7.grid.set_rock_wall(Vector2i(edge_x, 33), true)
+	w7.grid.set_rock_wall(Vector2i(edge_x, 31), true)
+	w7.grid.recompute_wall_darkness()
+	cs7.flow_field.ensure_up_to_date(w7, cs7.defense_blocks)
+
+	var corner_fv: Vector2 = cs7.flow_field.get_flow_vec(diag_corner)
+	var no_diag_cut: bool = not (corner_fv.x < -0.1 and corner_fv.y < -0.1)
+	var pocket_dist: float = cs7.flow_field.get_distance(Vector2i(edge_x, 30))
+
+	var bad_spawns: int = 0
+	for _s: int in range(40):
+		var sp_px: Vector2 = cs7.wave_manager._pick_spawn_position(w7, Vector2i(1, 0), 1)
+		var sp_t := Vector2i(
+			clampi(int(floor(sp_px.x / SimWorld.TILE_SIZE)), 0, w7.grid.width - 1),
+			clampi(int(floor(sp_px.y / SimWorld.TILE_SIZE)), 0, w7.grid.height - 1)
+		)
+		if w7.grid.is_rock_wall_tile(sp_t) or cs7.flow_field.get_distance(sp_t) >= FlowField.INF_DIST * 0.5:
+			bad_spawns += 1
+
+	_assert(
+		cs7.flow_field.get_distance(r_north) >= FlowField.INF_DIST * 0.5
+		and cs7.flow_field.get_flow_vec(r_north) == Vector2.ZERO
+		and no_diag_cut
+		and pocket_dist >= FlowField.INF_DIST * 0.5
+		and bad_spawns == 0,
+		"3B-T7 FlowField sets INF_DIST on rock, blocks corner-cutting, WaveManager avoids rocks/pockets (bad_spawns=%d)" % bad_spawns
+	)
+
+	# Test 8: Ground enemy axis-slides & recovers from flow_vecs == Vector2.ZERO without clipping; turrets shoot over low canyon ridge
+	var w8: SimWorld = _make_clean_world(612, Vector2i(64, 64), true, true)
+	var cs8: CombatSystem = w8.combat_system as CombatSystem
+	_clear_terrain_rect(w8, w8.core_origin + Vector2i(5, -5), Vector2i(20, 20))
+	var ridge_x: int = w8.core_origin.x + 10
+	for ry: int in range(w8.core_origin.y - 1, w8.core_origin.y + 6):
+		w8.grid.set_rock_wall(Vector2i(ridge_x, ry), true)
+	w8.grid.recompute_wall_darkness()
+	cs8.flow_field.ensure_up_to_date(w8, cs8.defense_blocks)
+
+	var slide_start := Vector2(float(ridge_x + 2) + 0.5, float(w8.core_origin.y + 2) + 0.5) * SimWorld.TILE_SIZE
+	var slide_uid: int = cs8.enemy_manager.spawn_enemy(w8, "swarmer_ground", slide_start)
+	var clipped_rock: bool = false
+	var slide_end: Vector2 = slide_start
+	for _t: int in range(180):
+		w8.step_tick()
+		for e_dict: Dictionary in cs8.enemy_manager.enemies:
+			if int(e_dict["uid"]) == slide_uid:
+				slide_end = e_dict["position"] as Vector2
+				var et := Vector2i(int(floor(slide_end.x / SimWorld.TILE_SIZE)), int(floor(slide_end.y / SimWorld.TILE_SIZE)))
+				if w8.grid.is_rock_wall_tile(et):
+					clipped_rock = true
+				break
+
+	# Zero-flow recovery directly East of rock ridge
+	cs8.enemy_manager.reset()
+	var z_tile := Vector2i(ridge_x + 1, w8.core_origin.y + 2)
+	var z_start := (Vector2(z_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	var z_uid: int = cs8.enemy_manager.spawn_enemy(w8, "swarmer_ground", z_start)
+	cs8.flow_field.flow_vecs[z_tile.y * w8.grid.width + z_tile.x] = Vector2.ZERO
+	var z_end: Vector2 = z_start
+	for _t: int in range(15):
+		w8.step_tick()
+		for e_dict: Dictionary in cs8.enemy_manager.enemies:
+			if int(e_dict["uid"]) == z_uid:
+				z_end = e_dict["position"] as Vector2
+				var zet := Vector2i(int(floor(z_end.x / SimWorld.TILE_SIZE)), int(floor(z_end.y / SimWorld.TILE_SIZE)))
+				if w8.grid.is_rock_wall_tile(zet):
+					clipped_rock = true
+				break
+
+	# Turret fires over low canyon rock ridge
+	cs8.enemy_manager.reset()
+	cs8.projectile_manager.reset()
+	var w1_ridge_eid: int = _place_or_fail(w8, "W1", Vector2i(ridge_x - 2, w8.core_origin.y + 2), SimWorld.Direction.EAST)
+	(w8.get_entity(w1_ridge_eid)["input_buffer"] as Dictionary)["stone"] = 10
+	var over_uid: int = cs8.enemy_manager.spawn_enemy(w8, "swarmer_ground", Vector2(float(ridge_x + 2) + 0.5, float(w8.core_origin.y + 2) + 0.5) * SimWorld.TILE_SIZE)
+	for _t: int in range(60):
+		w8.step_tick()
+	var over_hit: bool = true
+	for e_dict: Dictionary in cs8.enemy_manager.enemies:
+		if int(e_dict["uid"]) == over_uid:
+			over_hit = float(e_dict["hp"]) < float(e_dict["max_hp"])
+			break
+
+	_assert(
+		not clipped_rock
+		and (slide_end.x < float(ridge_x) * SimWorld.TILE_SIZE or absf(slide_end.y - slide_start.y) > 2.0 * SimWorld.TILE_SIZE)
+		and z_end.distance_to(z_start) > 1.0
+		and over_hit,
+		"3B-T8 ground enemy axis-slides & recovers from zero-flow without clipping; turret fires over canyon ridge"
+	)
+
+	# Test 9: RobotManager AStarGrid2D routes ground bots around rock walls via T3 gate, drone_cargo flies over, RobotStations spiral-resolves R3/R6 & R2 rally
+	var w9: SimWorld = _make_clean_world(613, Vector2i(64, 64), true, true)
+	var cs9: CombatSystem = w9.combat_system as CombatSystem
+	_clear_terrain_rect(w9, Vector2i(4, 38), Vector2i(26, 22))
+
+	for ry: int in range(40, 53):
+		if ry != 46:
+			w9.grid.set_rock_wall(Vector2i(18, ry), true)
+	_place_or_fail(w9, "T3", Vector2i(18, 46), SimWorld.Direction.EAST)
+	w9.grid.recompute_wall_darkness()
+
+	var bot_uid9: int = cs9.robot_manager.spawn_unit(w9, "bot_gunner", Vector2(16.5, 43.5) * SimWorld.TILE_SIZE, cs9.robot_stations)
+	cs9.issue_rts_command([bot_uid9], "move", Vector2(21.5, 43.5) * SimWorld.TILE_SIZE)
+
+	var cargo_uid9: int = cs9.robot_manager.spawn_unit(w9, "drone_cargo", Vector2(16.5, 42.5) * SimWorld.TILE_SIZE, cs9.robot_stations)
+	cs9.issue_rts_command([cargo_uid9], "move", Vector2(21.5, 42.5) * SimWorld.TILE_SIZE)
+
+	var bot_clipped_rock: bool = false
+	for _t: int in range(300):
+		w9.step_tick()
+		if cs9.robot_manager.units.has(bot_uid9):
+			var bp: Vector2 = (cs9.robot_manager.units[bot_uid9] as Dictionary)["position"] as Vector2
+			var bt := Vector2i(int(floor(bp.x / SimWorld.TILE_SIZE)), int(floor(bp.y / SimWorld.TILE_SIZE)))
+			if w9.grid.is_rock_wall_tile(bt):
+				bot_clipped_rock = true
+
+	var bot_end: Vector2 = (cs9.robot_manager.units[bot_uid9] as Dictionary)["position"] as Vector2
+	var cargo_end: Vector2 = (cs9.robot_manager.units[cargo_uid9] as Dictionary)["position"] as Vector2
+
+	# R2 + R3 + R6 safe spawn & rally spiral resolution
+	cs9.robot_manager.reset()
+	var d7_9: int = _place_or_fail(w9, "D7", Vector2i(5, 40), SimWorld.Direction.EAST)
+	(w9.get_entity(d7_9)["input_buffer"] as Dictionary)["water"] = 120.0
+	(w9.get_entity(d7_9)["input_buffer"] as Dictionary)["liquid_fuel"] = 120.0
+	_place_or_fail(w9, "D2b", Vector2i(9, 40), SimWorld.Direction.EAST)
+	_place_or_fail(w9, "D2b", Vector2i(13, 50), SimWorld.Direction.EAST)
+	var r2_eid9: int = _place_or_fail(w9, "R2", Vector2i(12, 40), SimWorld.Direction.EAST)
+	var r3_eid9: int = _place_or_fail(w9, "R3", Vector2i(8, 44), SimWorld.Direction.EAST)
+	var r6_eid9: int = _place_or_fail(w9, "R6", Vector2i(8, 50), SimWorld.Direction.EAST)
+	(w9.get_entity(r6_eid9)["input_buffer"] as Dictionary)["coolant"] = 60.0
+
+	# Surround south edges of R3 (y=47) and R6 (y=54) with rock walls
+	for rx: int in range(7, 12):
+		w9.grid.set_rock_wall(Vector2i(rx, 47), true)
+	for rx: int in range(8, 12):
+		w9.grid.set_rock_wall(Vector2i(rx, 54), true)
+	w9.grid.recompute_wall_darkness()
+
+	var rally_ok: bool = cs9.robot_stations.set_rally_point(w9, r2_eid9, Vector2(18.5, 43.5) * SimWorld.TILE_SIZE)
+	var resolved_rp: Vector2 = cs9.robot_stations.get_rally_point_for_r2(w9, r2_eid9)
+	var rp_tile := Vector2i(
+		clampi(int(floor(resolved_rp.x / SimWorld.TILE_SIZE)), 0, w9.grid.width - 1),
+		clampi(int(floor(resolved_rp.y / SimWorld.TILE_SIZE)), 0, w9.grid.height - 1)
+	)
+
+	w9.core_try_insert("steel", 40)
+	w9.core_try_insert("circuit_board", 20)
+	w9.core_try_insert("copper_wire", 40)
+	w9.core_try_insert("super_frame", 20)
+	w9.core_try_insert("microchip", 20)
+	w9.core_try_insert("heavy_ammo", 20)
+
+	var van_uid9: int = cs9.robot_manager.spawn_unit(w9, "bot_vanguard", Vector2(10.0, 52.0) * SimWorld.TILE_SIZE, cs9.robot_stations)
+	cs9.issue_rts_command([van_uid9], "hold", Vector2(10.0, 52.0) * SimWorld.TILE_SIZE)
+
+	for _t: int in range(800):
+		w9.step_tick()
+
+	var r3_spawned_safe: bool = false
+	var r6_upgraded_safe: bool = false
+	for u_var: Variant in cs9.robot_manager.units.values():
+		var u: Dictionary = u_var as Dictionary
+		var u_str: String = str(u.get("unit_id_str", ""))
+		var up: Vector2 = u.get("position", Vector2.ZERO) as Vector2
+		var ut := Vector2i(int(floor(up.x / SimWorld.TILE_SIZE)), int(floor(up.y / SimWorld.TILE_SIZE)))
+		if u_str in ["bot_gunner", "bot_vanguard"] and not w9.grid.is_rock_wall_tile(ut):
+			r3_spawned_safe = true
+		if u_str == "tank_t2" and not w9.grid.is_rock_wall_tile(ut):
+			r6_upgraded_safe = true
+
+	_assert(
+		cs9.defense_blocks.is_passable_by_friendly_ground("T3")
+		and not bot_clipped_rock
+		and bot_end.x > 19.0 * SimWorld.TILE_SIZE
+		and cargo_end.x > 20.0 * SimWorld.TILE_SIZE
+		and rally_ok
+		and not w9.grid.is_rock_wall_tile(rp_tile)
+		and r3_eid9 > 0 and r6_eid9 > 0
+		and r3_spawned_safe
+		and r6_upgraded_safe,
+		"3B-T9 AStarGrid2D routes bot_gunner around rock via T3 gate, drone_cargo flies over, R3/R6 & R2 rally avoid rock walls"
+	)

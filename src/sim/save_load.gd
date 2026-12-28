@@ -1,7 +1,7 @@
 class_name SimSaveLoad
 extends RefCounted
 
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
 
 
 static func save_game(world: SimWorld, path: String) -> Error:
@@ -135,6 +135,7 @@ static func export_state(world: SimWorld) -> Dictionary:
 		"building_warnings": serialized_warnings,
 		"fog_b64": Marshalls.raw_to_base64(world.fog.grid),
 		"gravel_roads_b64": Marshalls.raw_to_base64(world.grid.gravel_roads),
+		"is_rock_wall_b64": Marshalls.raw_to_base64(world.grid.is_rock_wall),
 		"drone": drone_state,
 		"belts": {
 			"slots": belt_slots,
@@ -157,12 +158,24 @@ static func import_state(world: SimWorld, state: Dictionary) -> Error:
 	if not state.has("seed_val") or not state.has("map_size"):
 		return ERR_INVALID_DATA
 
+	var loaded_ver: int = int(state.get("save_version", 1))
 	var map_size: Vector2i = _parse_vec2i(state["map_size"], Vector2i(128, 128))
 	var seed_v: int = int(state["seed_val"])
 	var was_sandbox: bool = bool(state.get("sandbox_mode", false))
 
 	world.sandbox_mode = false
 	world.init_world(seed_v, map_size)
+
+	if loaded_ver < 2:
+		world.grid.is_rock_wall.fill(0)
+		world.grid.recompute_wall_darkness()
+		world.grid.grid_obstacle_version += 1
+	elif state.has("is_rock_wall_b64"):
+		var raw_rock: PackedByteArray = Marshalls.base64_to_raw(str(state["is_rock_wall_b64"]))
+		if raw_rock.size() == world.grid.is_rock_wall.size():
+			world.grid.is_rock_wall = raw_rock
+			world.grid.recompute_wall_darkness()
+			world.grid.grid_obstacle_version += 1
 
 	# Clear starter Core/grid/techs from init_world before restoring exact snapshot
 	world.grid.layer_fluid.fill(-1)
