@@ -2429,7 +2429,7 @@ func _run_v6_3b_canyon_rock_tests() -> void:
 	var over_uid: int = cs8.enemy_manager.spawn_enemy(w8, "swarmer_ground", Vector2(float(ridge_x + 2) + 0.5, float(w8.core_origin.y + 2) + 0.5) * SimWorld.TILE_SIZE)
 	for _t: int in range(60):
 		w8.step_tick()
-	var over_hit: bool = true
+	var over_hit: bool = over_uid > 0
 	for e_dict: Dictionary in cs8.enemy_manager.enemies:
 		if int(e_dict["uid"]) == over_uid:
 			over_hit = float(e_dict["hp"]) < float(e_dict["max_hp"])
@@ -2439,6 +2439,7 @@ func _run_v6_3b_canyon_rock_tests() -> void:
 		not clipped_rock
 		and (slide_end.x < float(ridge_x) * SimWorld.TILE_SIZE or absf(slide_end.y - slide_start.y) > 2.0 * SimWorld.TILE_SIZE)
 		and z_end.distance_to(z_start) > 1.0
+		and over_uid > 0
 		and over_hit,
 		"3B-T8 ground enemy axis-slides & recovers from zero-flow without clipping; turret fires over canyon ridge"
 	)

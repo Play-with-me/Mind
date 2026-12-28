@@ -2,21 +2,24 @@
 
 ![Engine](https://img.shields.io/badge/Engine-Godot%204.8%20Stable-478CBF?style=flat-square&logo=godotengine&logoColor=white)
 ![Language](https://img.shields.io/badge/Code-Typed%20GDScript-2E7D32?style=flat-square)
-![Art](https://img.shields.io/badge/Art-Pixel%20Art%2032px%20Nearest-F59E0B?style=flat-square)
-![QA](https://img.shields.io/badge/QA%20Headless-207%2F207%20PASS-22C55E?style=flat-square)
-![Visuals](https://img.shields.io/badge/Visual%20Checks-514%2F514%20PASS-06B6D4?style=flat-square)
-![Assets](https://img.shields.io/badge/Assets-518%20PNG%20%2B%2058%20WAV%20%2B%204%20Fonts-8B5CF6?style=flat-square)
+![Art](https://img.shields.io/badge/Art-Nordic%20Pixel%2064px%200%25%20Bayer-C87654?style=flat-square)
+![QA](https://img.shields.io/badge/QA%20Headless-230%2F230%20PASS-22C55E?style=flat-square)
+![Visuals](https://img.shields.io/badge/Visual%20Checks-1721%2F1721%20PASS-4E8E87?style=flat-square)
+![Assets](https://img.shields.io/badge/Assets-8.63MB%20%7C%20MANIFEST%20v3.0.0-8B5CF6?style=flat-square)
 
-**MInd** là tựa game xây dựng nhà máy tự động hóa 3 lớp kết hợp phòng thủ tháp (Tower Defense) và điều khiển quân đội thời gian thực (RTS) theo phong cách Mindustry trên một hành tinh duy nhất. Trò chơi được phát triển hoàn toàn độc bản trên **Godot 4.8 Stable (Typed GDScript)** với đồ họa **Pixel Art đa lớp `32×32 px/ô` (`Nearest-Neighbor`)**, ánh sáng **HDR Bloom (`hdr_2d=true`)**, hiệu ứng **VFX**, địa hình **Auto-Tile**, và tự động co giãn chuẩn xác qua các khung hình **`1280×720` → `1920×1080` → `2560×1080`**.
+**MInd (`v6.0` — Nordic Slate & Copper Clockwork + Hẻm Núi Đá `3B`)** là tựa game xây dựng nhà máy tự động hóa 3 lớp kết hợp phòng thủ tháp (Tower Defense) và điều khiển quân đội thời gian thực (RTS) phát triển hoàn toàn độc bản trên **Godot 4.8 Stable (Typed GDScript)** với đồ họa **Hi-Bit Pixel Art `64×64 px/ô` (`Nearest-Neighbor`, `0% Bayer`)**, địa hình **Hẻm Núi Đá thật (`is_rock_wall`, `wall_darkness`, `AStarGrid2D`, `SAVE_VERSION = 2`)**, ánh sáng **HDR Bloom (`hdr_2d=true`)**, và tự động co giãn qua các khung hình **`1280×720` → `1920×1080` → `2560×1080`**.
 
 ---
 
-## Nâng cấp Đồ họa, VFX & UI/UX (`feat/visual-overhaul`)
+## Nâng cấp `v6.0` — Nordic Slate & Copper Clockwork + Hẻm Núi Đá (`feat/v6-nordic-canyon`)
 
-- **Pixel Art Đa Lớp (`_idle` / `_top` / `_turret` / `_emissive`) & 6 Phom Dáng Công Nghiệp:** Toàn bộ **81 công trình**, **17 đơn vị/địch/Boss**, **54×2 icon tài nguyên** và **19 mỏ** được dựng lại bằng `tools/art_gen/pixel_forge.py` với 4 bậc sáng-tối `315°`, vát góc chamfer, đinh tán, dithering kim loại nhẹ và viền `#0E131A`; tách riêng đầu khoan/chảo radar `_top`, 8 nòng pháo giật lùi `_turret`, và băng chuyền `V1/V3/V12` sạch chevron tĩnh.
-- **Ánh sáng HDR Bloom An Toàn Cho UI:** Bật `rendering/viewport/hdr_2d=true` kèm `WorldEnvironment` (`glow_hdr_threshold=1.15`) giúp các lõi năng lượng `C1`, lửa lò `M1/M8/D6/D8`, vòm khiên lục giác `T11`, đạn và động cơ Drone phát sáng rực ở pass `EmissiveZ45` mà **tuyệt đối không làm nhòe chữ HUD**.
-- **Địa hình Auto-Tile 4 Cạnh & Hệ thống VFX (`VfxManager`):** Tự động nối bờ nước (`water_shore_*`), bờ dung nham (`lava_shore_*`), chuyển tiếp dithered giữa 6 Biomes và rải đạo cụ môi trường (`prop_*`); pool `<= 180` hạt VFX nhẹ (khói lò, tia lửa đào/hàn, chớp nòng, vỏ đạn, nổ, hit-flash `80ms`, tia hologram xây dựng) cùng Trauma Camera Shake.
-- **Typography Tiếng Việt & UI Tinh Gọn:** Nhúng bộ font miễn phí **SIL OFL** (`Be Vietnam Pro` + `JetBrains Mono`) vào `assets/fonts/`; rút gọn cụm phải `GameHUD` xuống **5 nút icon + menu popover `[⚙]`**, xóa nút `CN [T]` bị lặp trên `BuildBar`, và thêm tùy chọn bật/tắt **Glow HDR** + **Rung màn hình** trong `SettingsModal`.
+- **Hẻm Núi Đá Thật (`3B`), `AStarGrid2D` & `SAVE_VERSION = 2`:**
+  - `SimGridMap` & `MapGen` sinh cụm núi đá `12%–16%` (`<= 18%`) ngoài vùng sạch Core `mini(18, mini(w,h)/4)` với **4 đại lộ `>= 8` ô**, **Flood-Fill 1 thành phần liên thông** (không túi cụt), độ sâu lõi đá `wall_darkness` (`0..3`), và bảo đảm **21/21 mỏ tài nguyên** sau khi sinh núi.
+  - Chặn mọi công trình L0/L1/L2 & đường sỏi lên núi đá (`"INVALID_TERRAIN_ROCK"`), chặn cầu `V6` xuyên núi; nâng `SimSaveLoad.SAVE_VERSION = 2` (tương thích ngược `v1` tự dọn núi).
+  - **Luật Low Canyon Ridges:** Đạn tháp pháo và quân bay (`layer == 2`, `PlayerDrone`) vượt qua vách núi đá; quân bộ địch đi vòng theo `FlowField` (`INF_DIST`, chống cắt góc chéo, trượt trục X/Y); Robot bộ phe mình dẫn đường bằng **`AStarGrid2D`** (vẫn đi qua cổng `T3`/bẫy `T4`).
+- **Mỹ Thuật Độc Bản `Nordic Slate & Copper Clockwork` (`64×64 px/ô`, `0% Bayer`, `MANIFEST v3.0.0`):**
+  - Toàn bộ **81/81 công trình + 81/81 icon (`64×64`)**, **17/17 đơn vị (`2×` + `_emissive`)**, **6 Biomes `×4`**, **19/19 mỏ**, **18 đạo cụ (`3`/Biome)**, **54×2 icon tài nguyên (`64×64` + `28×28`)**, **7 khung 9-slice (`64×64`)** và **5 icon HUD `20×20`** được dựng mới từ `tools/blender_forge/pixel_shaper_v6.py` với `4` bậc sáng `>= 36 L`, `1px #1A2129`, vát NW `#E2ECF2`, nhấn Đồng Đỏ `#C87654` + Patina `#4E8E87`, `0% Bayer`, tổng dung lượng `assets/` **`8.63 MB`** (`<= 45.0 MB`).
+  - Shader `terrain_splat.gdshader` & `WorldRenderer`: xóa `bayer2()` & vách giả `biome_elevation()`, vẽ khối đá phiến `is_rock_wall` + lõi `#1E2A34` tách rõ FoW `#0C1015`, cáp đồng chùng **Trụ ↔ Trụ** (`0.48% <= 6%`), ống Lớp 0 mờ `~34%` kèm **cửa sổ kính `100%`**, `PointLight2D.range_layer_max = 0`, khói lò pixel 3 sắc, và bảng UI WCAG 2.1 AA/AAA.
 
 ---
 
@@ -145,16 +148,16 @@ python c:\MInd\tests\bot_runner.py replay --trace c:\MInd\qa-reports\playtest\tr
 python c:\MInd\tests\bot_runner.py replay --trace c:\MInd\qa-reports\playtest\traces\trace_persona_b.json --out c:\MInd\qa-reports\playtest\replay_b
 ```
 
-| Hạng mục Kiểm chứng | Kết quả thực tế | Trạng thái |
+| Hạng mục Kiểm chứng | Kết quả thực tế (`v6.0` — `feat/v6-nordic-canyon`) | Trạng thái |
 |---|---|---|
-| `validate_visuals.py --scope all` | **514 / 514 checks PASS**, 0 lỗi (4 font SIL OFL, 81 công trình, 6 Biomes, 54×2 icon, 19 mỏ, 17 đơn vị, bờ nước/dung nham, `V1/V3/V12` 0 chevron tĩnh) | `🟢 PASS` |
-| `validate_data.ps1 -RunMutationCheck` | `54` tài nguyên (`21` gốc), `6` Biomes, `81` biến thể (`74` mã GDD), `40` công thức, `26` Tech Nodes · **5/5** mutation `RED` | `🟢 PASS` |
-| `src/sim/self_check.gd` | **29 / 29 PASS**, 0 cảnh báo, 0 rò rỉ | `🟢 PASS` |
-| `tests/run_tests.gd` (Toàn hệ thống) | **207 / 207 PASS**, bao gồm 80/80 công trình đặt được + 81/81 sprite, 21/21 mỏ gốc trên 6 Biomes, FoW, 5 lệnh RTS, 3 hành động `PlayerDrone`, HDR/VFX/UI layout `1280×720` → `2560×1080` | `🟢 PASS` |
-| Kiểm tra Cú pháp & Khởi chạy (`--check-only` & Smoke) | **41 / 41** tệp `.gd` sạch lỗi, chụp ảnh thật Vulkan `1280×720` & `1920×1080` sạch `STDERR` | `🟢 PASS` |
-| Kiểm tra Tài sản (`qa-reports/visual-overhaul-report.md`) | **518 PNG + 58 WAV + 4 TTF SIL OFL** 100% nguyên tác độc bản, khớp 1:1 `MANIFEST.json`, `0 missing` | `🟢 PASS` |
-| Hiệu năng Stress Test (`QA-P01`: 300 công trình + 50 địch) | **`6.060 ms/tick`** (vượt chuẩn `< 10.0 ms/tick` cho 60 FPS) | `🟢 PASS` |
-| Playtest Người Dùng Thực Tế (`qa-reports/user-playtest-report.md`) | Phát lại `trace_persona_a.json` (`25` bước, `5.613 ms p95`) & `trace_persona_b.json` (`13` bước, `4.439 ms p95`), **`0 Blocker / 0 Major / 0 STDERR`** | `🟢 PASS` |
+| `validate_visuals.py --scope all --check-kpi-v6` | **1721 / 1721 checks PASS**, 0 lỗi, 0 cảnh báo (`MANIFEST v3.0.0`, `0% Bayer`, `8.63 MB`, 5 KPIs §3.E + 3 Anti-Clone PASS: `GroundEdge=18.44`, `Ratio=8.73x`, `L_mean=131.01`, `Bright=8.87%`, `Neutral=84.92%`, `HighSat=2.57%`, `Wire=0.48%`, `Blur8RMS=27.94`, `SerpuloDist=59.87`) | `🟢 PASS` |
+| `build_audio.py --verify-only` | **58 / 58 PASS** (`5` BGM `.ogg` + `10` loop `.ogg` + `43` WAV, `5.858 MB`, đóng băng 0 dòng sửa) | `🟢 PASS` |
+| `validate_data.ps1 -RunMutationCheck` | `54` tài nguyên (`21` gốc), `6` Biomes, `81` biến thể (`74` mã GDD), `40` công thức, `26` Tech Nodes · **5/5** mutation `RED` (đóng băng 0 dòng sửa) | `🟢 PASS` |
+| `src/sim/self_check.gd` | **49 / 49 PASS**, 0 cảnh báo (`3B` núi đá `14.05%`, Flood-Fill `0` cô lập, `21/21` mỏ, `SAVE_VERSION = 2` + `v1`) | `🟢 PASS` |
+| `tests/run_tests.gd` (Toàn hệ thống + `3B`) | **230 / 230 PASS**, gồm 221 test cũ + 9 test `3B-T1..3B-T9` (`AStarGrid2D`, `FlowField INF_DIST`, `V6`, `SAVE_VERSION = 2`) | `🟢 PASS` |
+| Kiểm tra Cú pháp & Khởi chạy (`--check-only` & `PlayMInd.bat`) | **43 / 43** tệp `.gd` sạch lỗi; `19` PNG Vulkan `v6_final/` + `PlayMInd.bat` `--quit` **`EXIT=0` / `0 B STDERR`** | `🟢 PASS` |
+| Hiệu năng Stress Test (`QA-P01`: 300 công trình + 50 địch) | **`6.905 ms/tick`** (`< 10.0 ms/tick` cho 60 FPS) | `🟢 PASS` |
+| Playtest Người Dùng Thực Tế (`bot_runner.py replay`) | `trace_persona_a.json` (`5.675 ms p95`) & `trace_persona_b.json` (`10.057 ms p95`), **`0 dead-clicks / 0 STDERR`** | `🟢 PASS` |
 
 ---
 
@@ -162,6 +165,7 @@ python c:\MInd\tests\bot_runner.py replay --trace c:\MInd\qa-reports\playtest\tr
 - [`GDD.md`](GDD.md) — Tài liệu Thiết kế Game đầy đủ (v1.1)
 - [`DESIGN.md`](DESIGN.md) — Quy chuẩn Mỹ thuật Pixel Art, WCAG AA/AAA, 3 Lớp & HDR Bloom (v1.2)
 - [`contracts/ENGINE_SPEC.md`](contracts/ENGINE_SPEC.md) & [`contracts/SIM_API.md`](contracts/SIM_API.md) — Giao ước Kỹ thuật & Interface
+- [`qa-reports/v6-nordic-canyon-report.md`](qa-reports/v6-nordic-canyon-report.md) — Báo cáo Nghiệm thu Toàn Diện `v6.0` Nordic Slate & Copper + Hẻm Núi Đá `3B` (9 cổng, 5 KPIs, 3 Test Chống Clone, WCAG 2.1)
 - [`qa-reports/user-playtest-report.md`](qa-reports/user-playtest-report.md) — Báo cáo Chơi Thử Độc Lập Như Người Chơi Thật (Black-Box Visual Playtest `PT-01..PT-08`)
 - [`qa-reports/visual-overhaul-report.md`](qa-reports/visual-overhaul-report.md) — Báo cáo Nghiệm thu Đồ họa, VFX & UI/UX (`feat/visual-overhaul`)
 - [`qa-reports/asset-audit.md`](qa-reports/asset-audit.md) — Báo cáo Kiểm toán Tài sản & 81 Biến thể (`MANIFEST.json`)

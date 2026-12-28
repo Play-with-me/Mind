@@ -82,7 +82,9 @@ static func generate(
 	# Step 3: Carve 4 wide cardinal avenues (width >= 8 tiles) along N/E/S/W
 	_carve_cardinal_avenues(grid, center_tile)
 
-	# Step 4: Single-component Flood-Fill BFS from Core
+	# Step 4: Single-component Flood-Fill BFS from Core + balance rock band BEFORE deposits
+	_enforce_single_connected_component(grid, center_tile)
+	_balance_rock_coverage_final(grid, center, center_tile, rock_clear_r, seed_val)
 	_enforce_single_connected_component(grid, center_tile)
 
 	# Step 5: Stamp biome deposits, water, lava AFTER rock generation
@@ -115,8 +117,7 @@ static func generate(
 	# Guarantee ALL 21 base ores/deposits have > 0 tiles and remain reachable
 	_guarantee_all_21_deposits(grid, biomes_data, biome_tiles, center, center_tile)
 
-	# Ensure final rock ratio stays within [MIN_ROCK_RATIO, MAX_ROCK_RATIO] (<= HARD_MAX_ROCK_RATIO)
-	_balance_rock_coverage_final(grid, center, center_tile, rock_clear_r, seed_val)
+	# Final connectivity check (never overwrites deposits)
 	_enforce_single_connected_component(grid, center_tile)
 
 	# Step 6: Recompute wall_darkness (0..3)
@@ -275,7 +276,7 @@ static func _adjust_rock_band(
 				break
 			var ci: int = int(c["idx"])
 			if grid.is_rock_wall[ci] == 0:
-				grid.is_rock_wall[ci] = 1
+				grid.set_rock_wall(Vector2i(ci % w, ci / w), true)
 				count += 1
 				added_any = true
 		if not added_any:
@@ -305,13 +306,11 @@ static func _adjust_rock_band(
 				break
 			var ci: int = int(c["idx"])
 			if grid.is_rock_wall[ci] == 1:
-				grid.is_rock_wall[ci] = 0
+				grid.set_rock_wall(Vector2i(ci % w, ci / w), false)
 				count -= 1
 				removed_any = true
 		if not removed_any:
 			break
-
-	grid.grid_obstacle_version += 1
 
 
 static func _carve_cardinal_avenues(grid: SimGridMap, center_tile: Vector2i) -> void:
@@ -366,8 +365,14 @@ static func _enforce_single_connected_component(grid: SimGridMap, center_tile: V
 			if comp_vis[i] == 1:
 				comp_tiles.append(Vector2i(i % w, i / w))
 
+		var has_deposit: bool = false
+		for ct: Vector2i in comp_tiles:
+			if not grid.deposits[grid.idx(ct)].is_empty():
+				has_deposit = true
+				break
+
 		var cur_rock: int = _count_rock_tiles(grid)
-		if comp_tiles.size() < MIN_ISLAND_TILES and cur_rock + comp_tiles.size() <= hard_cap:
+		if comp_tiles.size() < MIN_ISLAND_TILES and not has_deposit and cur_rock + comp_tiles.size() <= hard_cap:
 			for ct: Vector2i in comp_tiles:
 				grid.set_rock_wall(ct, true)
 		else:
@@ -638,7 +643,7 @@ static func _balance_rock_coverage_final(
 	var w: int = grid.width
 	var h: int = grid.height
 	var total: int = w * h
-	var min_rocks: int = int(ceil(float(total) * MIN_ROCK_RATIO))
+	var min_rocks: int = int(ceil(float(total) * (MIN_ROCK_RATIO + 0.01)))
 	var max_rocks: int = int(floor(float(total) * MAX_ROCK_RATIO))
 	var cur: int = _count_rock_tiles(grid)
 	if cur >= min_rocks and cur <= max_rocks:

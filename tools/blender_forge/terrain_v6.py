@@ -439,6 +439,242 @@ def generate_biome_props_gate_b(size: int = 64) -> list[tuple[str, Image.Image]]
     ]
 
 
+def generate_remaining_mineral_beds_v6(size: int = 64) -> list[tuple[str, Image.Image]]:
+    """Generates crisp 64x64 full-bleed seamless Nordic mineral beds for the 8 remaining bed ores."""
+    specs = {
+        "clay": {
+            "bg": ("#4E5B69", "#5D6E7C"),
+            "clumps": ("#8A4C34", "#C87654", "#96745A", "#5E3323"),
+            "seed": 509,
+            "mode": "mound",
+        },
+        "sand": {
+            "bg": ("#A3A296", "#B9B8AC"),
+            "clumps": ("#CDCBC0", "#D8D6CC", "#B9B8AC", "#755742"),
+            "seed": 607,
+            "mode": "mound",
+        },
+        "limestone": {
+            "bg": ("#5D6E7C", "#6D7882"),
+            "clumps": ("#B9B8AC", "#CDCBC0", "#D8D6CC", "#4E5B69"),
+            "seed": 709,
+            "mode": "slab",
+        },
+        "salt": {
+            "bg": ("#82919E", "#99A9B5"),
+            "clumps": ("#C8D4DC", "#E2ECF2", "#E8EEF2", "#5D6E7C"),
+            "seed": 811,
+            "mode": "crystal",
+        },
+        "sulfur": {
+            "bg": ("#4E5B69", "#524B4D"),
+            "clumps": ("#B86A24", "#EB9C49", "#F5C270", "#7D4216"),
+            "seed": 907,
+            "mode": "crystal",
+        },
+        "lead_ore": {
+            "bg": ("#3A4B5C", "#4E5B69"),
+            "clumps": ("#4E5580", "#7E87BA", "#B0B8E3", "#27303A"),
+            "seed": 1009,
+            "mode": "block",
+        },
+        "tin_ore": {
+            "bg": ("#4E5B69", "#5D6E7C"),
+            "clumps": ("#82919E", "#C8D4DC", "#E2ECF2", "#27303A"),
+            "seed": 1109,
+            "mode": "nugget",
+        },
+        "ice": {
+            "bg": ("#2C5166", "#3A6982"),
+            "clumps": ("#4A8CAD", "#86C3DE", "#E2ECF2", "#1E4054"),
+            "seed": 1213,
+            "mode": "crystal",
+        },
+    }
+
+    out: list[tuple[str, Image.Image]] = []
+    for ore_id, cfg in specs.items():
+        c_bg0 = _rgba(cfg["bg"][0])
+        c_bg1 = _rgba(cfg["bg"][1])
+        c_mid, c_hi, c_spec, c_sh = [_rgba(h) for h in cfg["clumps"]]
+        seed = int(cfg["seed"])
+        mode = str(cfg["mode"])
+
+        im = Image.new("RGBA", (size, size), c_bg0)
+        px = im.load()
+        for y in range(size):
+            for x in range(size):
+                if _periodic_field(x, y, size, seed) > 0.50:
+                    px[x, y] = c_bg1
+
+        rng = random.Random(seed * 37)
+
+        def pset(xx: int, yy: int, col: tuple[int, int, int, int]) -> None:
+            px[xx % size, yy % size] = col
+
+        count = 16 if mode in ("nugget", "crystal") else 12
+        for _ in range(count):
+            cx = rng.randrange(size)
+            cy = rng.randrange(size)
+            rx = rng.randint(5, 8) if mode == "slab" else rng.randint(3, 6)
+            ry = rng.randint(2, 4) if mode == "slab" else rng.randint(3, 5)
+            for dy in range(-ry, ry + 2):
+                for dx in range(-rx, rx + 2):
+                    if mode == "block":
+                        d = max(abs(dx) / float(rx), abs(dy) / float(ry))
+                    elif mode == "crystal":
+                        d = (abs(dx) / float(rx)) + (abs(dy) / float(ry))
+                    else:
+                        d = (dx / float(rx)) ** 2 + (dy / float(ry)) ** 2
+                    if d <= 1.0:
+                        if dx <= -rx // 2 or dy <= -ry // 2:
+                            pset(cx + dx, cy + dy, c_hi)
+                        elif abs(dx) <= 1 and abs(dy) <= 1:
+                            pset(cx + dx, cy + dy, c_spec)
+                        else:
+                            pset(cx + dx, cy + dy, c_mid)
+                    elif d <= 1.32 and (dx > 0 or dy > 0):
+                        pset(cx + dx, cy + dy, c_sh)
+
+        out.append((f"deposit_{ore_id}.png", im))
+    return out
+
+
+def generate_all_biome_props_v6(size: int = 64) -> list[tuple[str, Image.Image]]:
+    """Generates all 18 biome props: prop_<biome_id>_{a,b,c}.png for all 6 biomes."""
+    def _ellipses(blobs: list[tuple[int, int, int, int, str, str, str]], trunk: tuple[int, int, int, int, str] | None = None, bevel: bool = False) -> Image.Image:
+        im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        px = im.load()
+        if trunk is not None:
+            tx0, tx1, ty0, ty1, th = trunk
+            tc = _rgba(th)
+            for y in range(ty0, ty1):
+                for x in range(tx0, tx1):
+                    px[x, y] = tc
+        for cx, cy, rx, ry, h_dark, h_mid, h_hi in blobs:
+            c_d, c_m, c_h = _rgba(h_dark), _rgba(h_mid), _rgba(h_hi)
+            for y in range(size):
+                for x in range(size):
+                    dx = (x - cx) / float(rx)
+                    dy = (y - cy) / float(ry)
+                    if dx * dx + dy * dy <= 1.0:
+                        if dx + dy < -0.45:
+                            px[x, y] = c_h
+                        elif dx + dy > 0.50:
+                            px[x, y] = c_d
+                        else:
+                            px[x, y] = c_m
+        if bevel:
+            im = ps6.apply_nw_bevel(im)
+        return ps6.apply_nordic_outline(im)
+
+    def _crystals(shards: list[tuple[int, int, int, int, str, str, str]]) -> Image.Image:
+        im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        px = im.load()
+        for cx, cy, rx, ry, h_d, h_m, h_h in shards:
+            c_d, c_m, c_h = _rgba(h_d), _rgba(h_m), _rgba(h_h)
+            for y in range(size):
+                for x in range(size):
+                    dx = (x - cx) / float(rx)
+                    dy = (y - cy) / float(ry)
+                    if abs(dx) + abs(dy) <= 1.0:
+                        if dx < 0 and dy < 0.2:
+                            px[x, y] = c_h
+                        elif dx > 0.15 or dy > 0.35:
+                            px[x, y] = c_d
+                        else:
+                            px[x, y] = c_m
+        im = ps6.apply_nw_bevel(im)
+        return ps6.apply_nordic_outline(im)
+
+    gate_b = {n: im for n, im in generate_biome_props_gate_b(size)}
+    out: list[tuple[str, Image.Image]] = []
+
+    # 1. plains_forest: spruce (a), birch (b), mossy slate rock (c)
+    out.append(("prop_plains_forest_a.png", gate_b["prop_tree_a.png"].copy()))
+    out.append(("prop_plains_forest_b.png", gate_b["prop_tree_b.png"].copy()))
+    out.append(("prop_plains_forest_c.png", gate_b["prop_rock_a.png"].copy()))
+
+    # 2. rocky_hills: slate crag (a), cairn stack (b), copper-vein boulder (c)
+    out.append(("prop_rocky_hills_a.png", _crystals([
+        (32, 30, 12, 20, "#27303A", "#5D6E7C", "#99A9B5"),
+        (21, 38, 8, 12, "#27303A", "#4E5B69", "#82919E"),
+        (43, 39, 7, 11, "#1E2A34", "#4E5B69", "#82919E"),
+    ])))
+    out.append(("prop_rocky_hills_b.png", _ellipses([
+        (32, 42, 13, 8, "#27303A", "#5D6E7C", "#99A9B5"),
+        (32, 33, 10, 6, "#27303A", "#82919E", "#C8D4DC"),
+        (32, 25, 6, 5, "#4E5B69", "#82919E", "#C8D4DC"),
+    ], bevel=True)))
+    out.append(("prop_rocky_hills_c.png", _ellipses([
+        (30, 34, 15, 11, "#27303A", "#4E5B69", "#82919E"),
+        (40, 38, 8, 7, "#5E3323", "#C87654", "#E8A080"),
+    ], bevel=True)))
+
+    # 3. desert_salt_flats: salt spire (a), dry scrub bush (b), sandstone arch boulder (c)
+    out.append(("prop_desert_salt_flats_a.png", _crystals([
+        (32, 30, 11, 20, "#82919E", "#C8D4DC", "#E2ECF2"),
+        (22, 38, 7, 12, "#5D6E7C", "#99A9B5", "#C8D4DC"),
+        (43, 37, 8, 13, "#5D6E7C", "#99A9B5", "#E2ECF2"),
+    ])))
+    out.append(("prop_desert_salt_flats_b.png", _ellipses([
+        (26, 36, 9, 8, "#563F30", "#755742", "#96745A"),
+        (38, 34, 10, 9, "#563F30", "#755742", "#B9B8AC"),
+        (32, 27, 8, 7, "#755742", "#96745A", "#CDCBC0"),
+    ], trunk=(30, 34, 38, 50, "#382920"))))
+    out.append(("prop_desert_salt_flats_c.png", _ellipses([
+        (28, 36, 15, 10, "#755742", "#A3A296", "#CDCBC0"),
+        (41, 40, 9, 7, "#563F30", "#96745A", "#B9B8AC"),
+    ], bevel=True)))
+
+    # 4. swamp_wetlands: willow snag (a), cattail reeds (b), mossy peat boulder (c)
+    out.append(("prop_swamp_wetlands_a.png", _ellipses([
+        (32, 24, 16, 12, "#2D5954", "#3C5456", "#4E8E87"),
+        (20, 32, 8, 11, "#2D5954", "#4B6769", "#83C2BA"),
+        (44, 33, 8, 10, "#2D5954", "#3C5456", "#4E8E87"),
+    ], trunk=(29, 35, 32, 52, "#382920"))))
+    out.append(("prop_swamp_wetlands_b.png", _crystals([
+        (24, 34, 5, 16, "#2D5954", "#4E8E87", "#83C2BA"),
+        (32, 30, 5, 19, "#2D5954", "#4E8E87", "#83C2BA"),
+        (40, 35, 5, 15, "#3C5456", "#4B6769", "#7A9188"),
+    ])))
+    out.append(("prop_swamp_wetlands_c.png", _ellipses([
+        (30, 36, 14, 10, "#27303A", "#3C5456", "#4E8E87"),
+        (40, 39, 9, 7, "#2D5954", "#4E8E87", "#83C2BA"),
+    ], bevel=True)))
+
+    # 5. volcanic_belt: obsidian spire (a), basalt fumarole (b), ember slag boulder (c)
+    out.append(("prop_volcanic_belt_a.png", _crystals([
+        (31, 29, 11, 21, "#1E2A34", "#27303A", "#5D6E7C"),
+        (42, 37, 8, 13, "#1E2A34", "#3C3638", "#665E60"),
+    ])))
+    out.append(("prop_volcanic_belt_b.png", _ellipses([
+        (32, 39, 15, 10, "#3C3638", "#524B4D", "#665E60"),
+        (32, 31, 9, 6, "#6E2B25", "#C85E54", "#EB9C49"),
+    ], bevel=True)))
+    out.append(("prop_volcanic_belt_c.png", _ellipses([
+        (28, 36, 14, 11, "#27303A", "#3C3638", "#524B4D"),
+        (41, 39, 8, 7, "#6E2B25", "#C85E54", "#EB9C49"),
+    ], bevel=True)))
+
+    # 6. polar_tundra: frost pine (a), glacier spire (b), snow boulder (c)
+    out.append(("prop_polar_tundra_a.png", _ellipses([
+        (32, 34, 16, 11, "#4B6359", "#8B9DA8", "#C8D4DC"),
+        (32, 24, 12, 9, "#60766D", "#A4B4BE", "#E2ECF2"),
+        (32, 16, 8, 7, "#82919E", "#C8D4DC", "#E8EEF2"),
+    ], trunk=(30, 34, 42, 52, "#382920"))))
+    out.append(("prop_polar_tundra_b.png", _crystals([
+        (31, 29, 11, 20, "#2C5166", "#4A8CAD", "#86C3DE"),
+        (42, 37, 8, 13, "#3A6982", "#86C3DE", "#E2ECF2"),
+    ])))
+    out.append(("prop_polar_tundra_c.png", _ellipses([
+        (29, 36, 14, 10, "#5D6E7C", "#A4B4BE", "#E2ECF2"),
+        (41, 40, 8, 6, "#4A8CAD", "#86C3DE", "#C8D4DC"),
+    ], bevel=True)))
+
+    return out
+
+
 def main() -> None:
     TILES_DIR.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
@@ -469,12 +705,12 @@ def main() -> None:
     written.append(ps6.save_pixel_png(gr_single, TILES_DIR / "gravel_road.png"))
     written.append(ps6.save_pixel_png(gr_atlas, TILES_DIR / "gravel_road_atlas.png"))
 
-    # 4. 4 Core Ores
-    for fn, im in generate_core_ores(64):
+    # 4. 4 Core Ores + 8 Remaining Mineral Beds
+    for fn, im in generate_core_ores(64) + generate_remaining_mineral_beds_v6(64):
         written.append(ps6.save_pixel_png(im, TILES_DIR / fn))
 
-    # 5. 3 Biome Props
-    for fn, im in generate_biome_props_gate_b(64):
+    # 5. Gate B Props + All 18 Biome Props (prop_<biome>_{a,b,c}.png)
+    for fn, im in generate_biome_props_gate_b(64) + generate_all_biome_props_v6(64):
         written.append(ps6.save_pixel_png(im, TILES_DIR / fn))
 
     rep = ps6.verify_v6_assets(written)

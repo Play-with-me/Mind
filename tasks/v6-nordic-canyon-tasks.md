@@ -61,16 +61,16 @@
 
 ## GATE C · Nhân Rộng 100% Tài Sản & Nghiệm Thu Toàn Game
 
-- [ ] **`NC-08a` (`dept-5-art` — `K` + `D` + `V` còn lại):** Render toàn bộ nhóm Khai thác (`K4, K5, K7–K9`), Điện (`D2b, D3–D8`), Vận chuyển (`V2, V3 6 dáng+8f, V7, V8a 6 dáng, V10–V14`) + icon `64×64` qua `pixel_shaper_v6.py`.
-- [ ] **`NC-08b` (`dept-5-art` — `M` + `T` + `W` + `R` còn lại = đủ `81/81`):** Render toàn bộ `M3–M16`, `T1a, T3–T11` (đủ `7` wall atlas `4×4`), `W2, W4–W9` (+ đủ `_turret`), `R1, R3–R6` + đủ `81/81` icon công trình `64×64`. Xuất Contact Sheet #1 (`qa-reports/previews/v6_buildings_81_sheet.png`).
-- [ ] **`NC-09` (`dept-5-art` — `17/17` Đơn vị, `19/19` Mỏ, `18` Props, `54/54` Tài nguyên & `MANIFEST v3.0.0`):**
+- [x] **`NC-08a` (`dept-5-art` — `K` + `D` + `V` còn lại):** Render toàn bộ nhóm Khai thác (`K4, K5, K7–K9`), Điện (`D2b, D3–D8`), Vận chuyển (`V2, V3 6 dáng+8f, V7, V8a 6 dáng, V10–V14`) + icon `64×64` qua `pixel_shaper_v6.py`.
+- [x] **`NC-08b` (`dept-5-art` — `M` + `T` + `W` + `R` còn lại = đủ `81/81`):** Render toàn bộ `M3–M16`, `T1a, T3–T11` (đủ `7` wall atlas `4×4`), `W2, W4–W9` (+ đủ `_turret`), `R1, R3–R6` + đủ `81/81` icon công trình `64×64`. Xuất Contact Sheet #1 (`qa-reports/previews/v6_buildings_81_sheet.png`).
+- [x] **`NC-09` (`dept-5-art` — `17/17` Đơn vị, `19/19` Mỏ, `18` Props, `54/54` Tài nguyên & `MANIFEST v3.0.0`):**
   - Render đủ `16` đơn vị còn lại (`2×` + `_emissive`), `15` mỏ còn lại (`64×64`), `18` props (`3`/Biome @ `64×64`), `54/54` icon tài nguyên (`64×64` + `28×28` `_belt`).
   - Xuất Contact Sheet #2 (`qa-reports/previews/v6_world_units_sheet.png`). Cập nhật `assets/MANIFEST.json` (`schema_version: 3.0.0`, `source_of_truth: DESIGN.md v6.0`, bảo toàn `58/58` audio). Xác nhận `assets/ <= 45.0 MB`.
 
-- [ ] **`NC-10` (`dept-6` — Kiểm Định Toàn Diện 9 Cổng & Báo Cáo Nghiệm Thu):**
+- [x] **`NC-10` (`dept-6` — Kiểm Định Toàn Diện 9 Cổng & Báo Cáo Nghiệm Thu):**
   - Chạy Exit `0` toàn bộ: `--import`, `validate_visuals.py --scope all --check-kpi-v6`, `build_audio.py --verify-only` (`58/58`), `validate_data.ps1 -RunMutationCheck` (`5/5`), `self_check.gd` (`>= 33`), `run_tests.gd` (`>= 230`, `QA-P01 < 10 ms/tick`), `--check-only` tất cả `.gd`, Vulkan `v6_final/` (6 Biomes + Gameplay + X-Ray + PowerGrid + Combat + MainMenu + `720p`, `0 B STDERR`), `bot_runner.py replay` cho `trace_persona_a/b.json` (`0 dead-clicks`, `p95 < 16.6 ms`).
   - Xuất báo cáo chi tiết `qa-reports/v6-nordic-canyon-report.md` (có bảng 5 KPI đo trên ảnh Vulkan thật + 3 Test Chống Clone + bảng WCAG UI `v6.0`).
 
-- [ ] **`NC-11` (`PM` — Bàn Giao Cuối, README & Push GitHub):**
+- [x] **`NC-11` (`PM` — Bàn Giao Cuối, README & Push GitHub):**
   - Xác nhận `git diff -- data assets/audio` = `0` dòng, `PlayMInd.bat` mở chơi sạch không lỗi.
   - Cập nhật `README.md`, `tasks/v6-nordic-canyon-tasks.md`, `.agents/PROJECT_MEMORY.md`. Commit sạch từng Gate & push **`origin/feat/v6-nordic-canyon`** lên `https://github.com/Play-with-me/Mind.git`.

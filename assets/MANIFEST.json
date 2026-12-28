@@ -1,9 +1,11 @@
 {
-  "schema_version": "2.0.0",
-  "source_of_truth": "DESIGN.md v5.1 + data/biomes.json + data/resources.json + data/buildings.json + data/combat.json + data/robots.json",
+  "schema_version": "3.0.0",
+  "source_of_truth": "DESIGN.md v6.0 + data/biomes.json + data/resources.json + data/buildings.json + data/combat.json + data/robots.json",
   "base_tile_px": 64,
   "texture_filter": "nearest",
-  "palette_colors": 57,
+  "bayer_dithering": false,
+  "palette_spec": "nordic_palette.py",
+  "palette_colors": 85,
   "summary": {
     "biome_count": 6,
     "resource_count": 54,
@@ -11,7 +13,11 @@
     "unit_count": 17,
     "sfx_count": 53,
     "bgm_count": 5,
-    "font_count": 4
+    "font_count": 4,
+    "prop_count": 18,
+    "deposit_count": 19,
+    "ui_nine_slice_count": 7,
+    "ui_hud_icon_count": 5
   },
   "biomes": [
     {
@@ -25,9 +31,9 @@
         64
       ],
       "palette_hex": {
-        "ground_a": "#4A5943",
-        "ground_b": "#55664C",
-        "accent": "#2C5970"
+        "ground_a": "#60766D",
+        "ground_b": "#7A9188",
+        "accent": "#899F96"
       },
       "tiles": {
         "ground_a": "assets/tiles/biome_plains_forest_a.png",
@@ -49,9 +55,9 @@
         64
       ],
       "palette_hex": {
-        "ground_a": "#4C515A",
-        "ground_b": "#5A606B",
-        "accent": "#393E46"
+        "ground_a": "#6D7882",
+        "ground_b": "#828E99",
+        "accent": "#99A9B5"
       },
       "tiles": {
         "ground_a": "assets/tiles/biome_rocky_hills_a.png",
@@ -73,9 +79,9 @@
         64
       ],
       "palette_hex": {
-        "ground_a": "#7D6B52",
-        "ground_b": "#8C795E",
-        "accent": "#9E998C"
+        "ground_a": "#B9B8AC",
+        "ground_b": "#CDCBC0",
+        "accent": "#D8D6CC"
       },
       "tiles": {
         "ground_a": "assets/tiles/biome_desert_salt_flats_a.png",
@@ -97,9 +103,9 @@
         64
       ],
       "palette_hex": {
-        "ground_a": "#374B45",
-        "ground_b": "#425850",
-        "accent": "#2B7A69"
+        "ground_a": "#4B6769",
+        "ground_b": "#5E7D7F",
+        "accent": "#6D837A"
       },
       "tiles": {
         "ground_a": "assets/tiles/biome_swamp_wetlands_a.png",
@@ -121,9 +127,9 @@
         64
       ],
       "palette_hex": {
-        "ground_a": "#2E2A2D",
-        "ground_b": "#3B3438",
-        "accent": "#D94E1F"
+        "ground_a": "#524B4D",
+        "ground_b": "#665E60",
+        "accent": "#78838D"
       },
       "tiles": {
         "ground_a": "assets/tiles/biome_volcanic_belt_a.png",
@@ -145,9 +151,9 @@
         64
       ],
       "palette_hex": {
-        "ground_a": "#6C7E8C",
-        "ground_b": "#7C8F9E",
-        "accent": "#4B6173"
+        "ground_a": "#A4B4BE",
+        "ground_b": "#BAC9D2",
+        "accent": "#C8D4DC"
       },
       "tiles": {
         "ground_a": "assets/tiles/biome_polar_tundra_a.png",
@@ -179,13 +185,24 @@
       "assets/tiles/gravel_road_atlas.png"
     ],
     "props": [
-      "assets/tiles/prop_tree_a.png",
-      "assets/tiles/prop_tree_b.png",
-      "assets/tiles/prop_rock_a.png",
-      "assets/tiles/prop_cactus_a.png",
-      "assets/tiles/prop_swamp_moss_a.png",
-      "assets/tiles/prop_volcanic_vent_a.png",
-      "assets/tiles/prop_ice_crystal_a.png"
+      "assets/tiles/prop_plains_forest_a.png",
+      "assets/tiles/prop_plains_forest_b.png",
+      "assets/tiles/prop_plains_forest_c.png",
+      "assets/tiles/prop_rocky_hills_a.png",
+      "assets/tiles/prop_rocky_hills_b.png",
+      "assets/tiles/prop_rocky_hills_c.png",
+      "assets/tiles/prop_desert_salt_flats_a.png",
+      "assets/tiles/prop_desert_salt_flats_b.png",
+      "assets/tiles/prop_desert_salt_flats_c.png",
+      "assets/tiles/prop_swamp_wetlands_a.png",
+      "assets/tiles/prop_swamp_wetlands_b.png",
+      "assets/tiles/prop_swamp_wetlands_c.png",
+      "assets/tiles/prop_volcanic_belt_a.png",
+      "assets/tiles/prop_volcanic_belt_b.png",
+      "assets/tiles/prop_volcanic_belt_c.png",
+      "assets/tiles/prop_polar_tundra_a.png",
+      "assets/tiles/prop_polar_tundra_b.png",
+      "assets/tiles/prop_polar_tundra_c.png"
     ],
     "deposits": [
       "assets/tiles/deposit_algae.png",
@@ -207,6 +224,33 @@
       "assets/tiles/deposit_sulfur.png",
       "assets/tiles/deposit_tin_ore.png",
       "assets/tiles/deposit_wood.png"
+    ]
+  },
+  "ui": {
+    "nine_slice_size_px": [
+      64,
+      64
+    ],
+    "nine_slice_margin_px": 6,
+    "nine_slice_frames": [
+      "assets/ui/panel_cyber.png",
+      "assets/ui/panel_cyber_elevated.png",
+      "assets/ui/btn_cyber_normal.png",
+      "assets/ui/btn_cyber_hover.png",
+      "assets/ui/btn_cyber_active.png",
+      "assets/ui/card_cyber.png",
+      "assets/ui/card_cyber_selected.png"
+    ],
+    "hud_icon_size_px": [
+      20,
+      20
+    ],
+    "hud_icons": [
+      "assets/ui/icon_hud_tech.png",
+      "assets/ui/icon_hud_xray.png",
+      "assets/ui/icon_hud_map.png",
+      "assets/ui/icon_hud_pause.png",
+      "assets/ui/icon_hud_menu.png"
     ]
   },
   "resources": [

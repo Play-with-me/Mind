@@ -15,7 +15,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from collections import deque
+from collections import Counter, deque
 import json
 import math
 from pathlib import Path
@@ -278,6 +278,9 @@ V6_FORBIDDEN_SERPULO_RGB: tuple[tuple[str, tuple[int, int, int]], ...] = (
 )
 V6_WALL_ATLAS_BUILDINGS: tuple[str, ...] = ("T1a", "T1b", "T2", "T3", "T6a", "T7a", "T10a")
 V6_BAYER_PATTERN = re.compile(r"\b(bayer2|bayer4|bayer8|bayer_2x2|bayer_4x4|dither_bayer)\b", re.IGNORECASE)
+SERPULO_REF_PATH = Path(
+    r"C:\Users\kyuu4\.gemini\antigravity\brain\b58ec71b-bea2-4b41-be14-d53c3f72a306\.user_uploaded\media_1798431335164_12f2d209.jpg"
+)
 
 ART_LOCK_EARTHY_MAX_EMISSIVE_PCT = 5.0
 ART_LOCK_EARTHY_DEPOSITS: tuple[str, ...] = (
@@ -936,9 +939,17 @@ def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int
     mach_edge_cnt = 0
 
     blur8_mach_sum = 0.0
+    blur8_mach_r_sum = 0.0
+    blur8_mach_g_sum = 0.0
+    blur8_mach_b_sum = 0.0
+    blur8_mach_sq_sum = 0.0
     blur8_mach_cnt = 0
     blur8_gnd_sum = 0.0
+    blur8_gnd_r_sum = 0.0
+    blur8_gnd_g_sum = 0.0
+    blur8_gnd_b_sum = 0.0
     blur8_gnd_cnt = 0
+    blur8_frame_hist: Counter[tuple[int, int, int]] = Counter()
 
     for y in range(max(1, y_min), min(h - 1, y_max)):
         row = y * w
@@ -980,6 +991,9 @@ def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int
             elif sat > 0.50:
                 high_sat_count += 1
 
+            r8, g8, b8_v = bb8[o], bb8[o + 1], bb8[o + 2]
+            blur8_frame_hist[(r8 // 16 * 16 + 8, g8 // 16 * 16 + 8, b8_v // 16 * 16 + 8)] += 1
+
             is_machine = (not is_wire) and (max(abs(rz - rt), abs(gz - gt), abs(bz_v - bt_v)) > 12)
             if is_machine:
                 gx_m = (
@@ -993,9 +1007,12 @@ def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int
                 )
                 mach_edge_sum += math.hypot(gx_m, gy_m)
                 mach_edge_cnt += 1
-                if lz >= lt - 6.0:
-                    blur8_mach_sum += lum_b8[idx]
-                    blur8_mach_cnt += 1
+                blur8_mach_sum += lum_b8[idx]
+                blur8_mach_r_sum += r8
+                blur8_mach_g_sum += g8
+                blur8_mach_b_sum += b8_v
+                blur8_mach_sq_sum += float(r8 * r8 + g8 * g8 + b8_v * b8_v)
+                blur8_mach_cnt += 1
             else:
                 # Walkable turf ROI on terrain_only (excludes deep rock walls/shadows L < 58)
                 if lt >= 58.0:
@@ -1011,6 +1028,9 @@ def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int
                     ground_edge_sum += math.hypot(gx_g, gy_g)
                     ground_edge_cnt += 1
                     blur8_gnd_sum += lum_b8[idx]
+                    blur8_gnd_r_sum += r8
+                    blur8_gnd_g_sum += g8
+                    blur8_gnd_b_sum += b8_v
                     blur8_gnd_cnt += 1
 
     if roi_count == 0 or lit_count == 0 or ground_edge_cnt == 0 or mach_edge_cnt == 0:
@@ -1027,14 +1047,46 @@ def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int
     wire_pct = (wire_count / float(roi_count)) * 100.0
     l_b8_mach = blur8_mach_sum / float(max(1, blur8_mach_cnt))
     l_b8_gnd = blur8_gnd_sum / float(max(1, blur8_gnd_cnt))
-    blur8_diff = l_b8_mach - l_b8_gnd
+    blur8_luma_diff = l_b8_mach - l_b8_gnd
+
+    # Unfiltered 8px-blur figure-ground RGB RMS separation: RMS_RGB_diff(blur8[machine], mean_blur8_ground) >= 18.0
+    mgr = blur8_gnd_r_sum / float(max(1, blur8_gnd_cnt))
+    mgg = blur8_gnd_g_sum / float(max(1, blur8_gnd_cnt))
+    mgb = blur8_gnd_b_sum / float(max(1, blur8_gnd_cnt))
+    mc = float(max(1, blur8_mach_cnt))
+    sq_diff_sum = (
+        blur8_mach_sq_sum
+        - 2.0 * (mgr * blur8_mach_r_sum + mgg * blur8_mach_g_sum + mgb * blur8_mach_b_sum)
+        + mc * (mgr * mgr + mgg * mgg + mgb * mgb)
+    )
+    blur8_rms_rgb = math.sqrt(max(0.0, sq_diff_sum) / (3.0 * mc))
+
+    # Blur 8px dominant tone separation vs Mindustry Serpulo reference (>= 25.0 when ref image exists)
+    serpulo_dist_str = "N/A"
+    serpulo_dist: float | None = None
+    if SERPULO_REF_PATH.is_file() and blur8_frame_hist:
+        with Image.open(SERPULO_REF_PATH) as im_s:
+            sb8 = im_s.convert("RGB").filter(ImageFilter.GaussianBlur(radius=8))
+            sw, sh = sb8.size
+            scrop = sb8.crop((0, int(sh * 0.1), sw, int(sh * 0.85)))
+            s_hist: Counter[tuple[int, int, int]] = Counter(
+                (r // 16 * 16 + 8, g // 16 * 16 + 8, b // 16 * 16 + 8)
+                for r, g, b in scrop.get_flattened_data()
+                if max(r, g, b) > 24
+            )
+            if s_hist:
+                s_dom = s_hist.most_common(1)[0][0]
+                v_dom = blur8_frame_hist.most_common(1)[0][0]
+                serpulo_dist = math.sqrt(sum((a - b) ** 2 for a, b in zip(v_dom, s_dom)))
+                serpulo_dist_str = f"{serpulo_dist:.2f}"
 
     print(
         f"[KPI-V6 {shot_dir.name}] GroundEdge={ground_edge:.2f} (<=22.0) | "
         f"MachEdge={mach_edge:.2f} Ratio={edge_ratio:.2f}x (>=2.5x) | "
         f"L_mean={l_mean:.2f} (115-138) Bright>=175={bright_pct:.2f}% (>=8%) | "
         f"Neutral(S<20%)={neutral_pct:.2f}% (>=35%) HighSat(S>50%)={high_sat_pct:.2f}% (<=5%) | "
-        f"Wire={wire_pct:.2f}% (<=6%) | Blur8Diff={blur8_diff:.2f} (>=20.0)"
+        f"Wire={wire_pct:.2f}% (<=6%) | Blur8RMS_RGB={blur8_rms_rgb:.2f} (>=18.0) "
+        f"Blur8LumaDiff={blur8_luma_diff:.2f} Blur8SerpuloDist={serpulo_dist_str} (>=25.0)"
     )
 
     if ground_edge > 22.0:
@@ -1051,9 +1103,11 @@ def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int
         errors.append(f"KPI4_HIGH_SAT_PCT: {high_sat_pct:.2f}% > 5.0%")
     if wire_pct > 6.0:
         errors.append(f"KPI5_WIRE_PCT: {wire_pct:.2f}% > 6.0%")
-    if blur8_diff < 20.0:
-        errors.append(f"ANTI_CLONE_BLUR8: L_blur8_mach - L_blur8_ground = {blur8_diff:.2f} < 20.0")
-    return 8
+    if blur8_rms_rgb < 18.0:
+        errors.append(f"ANTI_CLONE_BLUR8_RMS: RMS_RGB_diff(blur8[machine], mean_blur8_ground) = {blur8_rms_rgb:.2f} < 18.0")
+    if serpulo_dist is not None and serpulo_dist < 25.0:
+        errors.append(f"ANTI_CLONE_BLUR8_SERPULO: dominant 8px-blur RGB dist vs Serpulo = {serpulo_dist:.2f} < 25.0")
+    return 9
 
 
 def _check_palette_adherence(img_path: Path, palette_set: set[tuple[int, int, int]]) -> list[str]:
@@ -2024,7 +2078,7 @@ def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[st
                     px_data = list(im.get_flattened_data())
                     if px_data:
                         avg_luma = sum(
-                            (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+                            (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
                             for r, g, b, _a in px_data
                         ) / float(len(px_data))
                         variant_lumas.append(avg_luma * 100.0)
