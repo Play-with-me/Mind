@@ -1,32 +1,33 @@
 class_name MinimapPanel
 extends Control
 
-# Live Tactical Pixel Minimap & Expanded Map Modal (UI v5.1)
-# Collapsed: single 1px stone border #3A414A, crisp flat 22x22 expand button, faint FoW grid.
-# Expanded: modal brass frame, clean legend without stray gray swatch.
+# Live Tactical Pixel Minimap & Expanded Map Modal (UI v6.0 — Nordic Slate & Copper)
+# Collapsed: single 1px slate border #384757, crisp flat 22x22 expand button, faint FoW grid.
+# Expanded: modal copper frame, clear legend including canyon rock walls (#3A4B5C).
 
 signal pan_requested(world_pos: Vector2)
 signal expand_toggled(expanded: bool)
 
 const REFRESH_INTERVAL_S: float = 0.20
 
-const COL_FOG_UNEXPLORED := Color("#121519")
-const COL_FOG_EXPLORED_TINT := Color("#1B1E23")
-const COL_WATER := Color("#223C4D")
-const COL_LAVA := Color("#B8502E")
-const COL_CORE := Color("#E6C468")
-const COL_BUILDING := Color("#6B9E68")
-const COL_ENEMY := Color("#C95B4E")
-const COL_DRONE := Color("#C69B53")
-const COL_ALLY_UNIT := Color("#8ED0EE")
+const COL_FOG_UNEXPLORED := Color("#0C1015")
+const COL_FOG_EXPLORED_TINT := Color("#171E26")
+const COL_ROCK_WALL := Color("#3A4B5C")
+const COL_WATER := Color("#2C5570")
+const COL_LAVA := Color("#C9653B")
+const COL_CORE := Color("#E8B878")
+const COL_BUILDING := Color("#4E8E87")
+const COL_ENEMY := Color("#C85E54")
+const COL_DRONE := Color("#E8A88A")
+const COL_ALLY_UNIT := Color("#7FB8D6")
 
 const BIOME_COLORS: Dictionary = {
-	"plains_forest": Color("#4A583E"),
-	"rocky_hills": Color("#52575D"),
-	"desert_salt_flats": Color("#8A6D53"),
-	"swamp_wetlands": Color("#3C4D42"),
-	"volcanic_belt": Color("#362B29"),
-	"polar_tundra": Color("#788085"),
+	"plains_forest": Color("#5B7369"),
+	"rocky_hills": Color("#687480"),
+	"desert_salt_flats": Color("#A9A99D"),
+	"swamp_wetlands": Color("#476264"),
+	"volcanic_belt": Color("#4D4648"),
+	"polar_tundra": Color("#95A6B0"),
 }
 
 var world: SimWorld = null
@@ -251,6 +252,7 @@ func _ensure_built() -> void:
 
 	_add_legend_chip(_legend_row, COL_CORE, "C1 Core")
 	_add_legend_chip(_legend_row, COL_BUILDING, "Công trình")
+	_add_legend_chip(_legend_row, COL_ROCK_WALL, "Núi đá")
 	_add_legend_chip(_legend_row, COL_DRONE, "Drone")
 	_add_legend_chip(_legend_row, COL_ENEMY, "Địch")
 
@@ -377,19 +379,21 @@ func _rebuild_map_image() -> void:
 
 			var t := Vector2i(x, y)
 			var col: Color
-			if world.grid.is_water_tile(t):
+			if world.grid.is_rock_wall_tile(t):
+				col = COL_ROCK_WALL
+			elif world.grid.is_water_tile(t):
 				col = COL_WATER
 			elif world.grid.is_lava_tile(t):
 				col = COL_LAVA
 			else:
 				var bid: String = world.grid.get_biome_id(t)
-				col = BIOME_COLORS.get(bid, Color("#4A583E")) as Color
+				col = BIOME_COLORS.get(bid, Color("#5B7369")) as Color
 				var dep: String = world.grid.get_deposit(t)
 				if not dep.is_empty():
 					col = col.lightened(0.14)
 
 			if fog_state == SimWorld.FogState.EXPLORED:
-				col = col.lerp(COL_FOG_EXPLORED_TINT, 0.58)
+				col = col.lerp(COL_FOG_EXPLORED_TINT, 0.48 if world.grid.is_rock_wall_tile(t) else 0.58)
 			_map_image.set_pixel(x, y, col)
 
 	# 2. Player Buildings

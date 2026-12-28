@@ -164,7 +164,7 @@ func continue_saved_game() -> void:
 		loaded_ok = (int(world.call("load_game", SAVE_PATH)) == OK)
 	if not loaded_ok:
 		start_new_game(false)
-		hud.show_toast("Không thể đọc file lưu — đã khởi tạo màn mới", UITheme.COL_ERR)
+		hud.show_toast("Không thể đọc file lưu — đã khởi tạo màn mới", UITheme.COL_ERR_TEXT)
 		return
 
 	_is_sandbox = bool(world.get("sandbox_mode"))
@@ -189,7 +189,7 @@ func continue_saved_game() -> void:
 	_relayout_ui()
 	audio.set_paused_ducking(false)
 	audio.play_bgm("bgm_industrial_calm")
-	hud.show_toast("Đã tải bản lưu thành công!", UITheme.COL_OK)
+	hud.show_toast("Đã tải bản lưu thành công!", UITheme.COL_OK_TEXT)
 
 
 func save_current_game() -> void:
@@ -198,10 +198,10 @@ func save_current_game() -> void:
 	if world.has_method("save_game"):
 		var err: int = int(world.call("save_game", SAVE_PATH))
 		if err == OK:
-			hud.show_toast("Đã lưu game thành công!", UITheme.COL_OK)
+			hud.show_toast("Đã lưu game thành công!", UITheme.COL_OK_TEXT)
 			audio.play_sfx("ui_click")
 			return
-	hud.show_toast("Lưu game chưa sẵn sàng trong SimWorld", UITheme.COL_ERR)
+	hud.show_toast("Lưu game chưa sẵn sàng trong SimWorld", UITheme.COL_ERR_TEXT)
 
 
 func _enable_sandbox_on_world() -> void:
@@ -787,11 +787,11 @@ func _on_game_over(result: String, reason: String) -> void:
 	_sync_modal_state()
 	if result == "VICTORY":
 		_gameover_title.text = "CHIẾN THẮNG!"
-		_gameover_title.add_theme_color_override("font_color", UITheme.COL_OK)
+		_gameover_title.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 		_gameover_reason.text = "Đã đẩy lùi toàn bộ sóng địch và bảo vệ C1 Core.\n(%s)" % reason
 	else:
 		_gameover_title.text = "THẤT BẠI!"
-		_gameover_title.add_theme_color_override("font_color", UITheme.COL_ERR)
+		_gameover_title.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
 		_gameover_reason.text = "Nhà chính C1 Core đã bị phá hủy.\n(%s)" % reason
 
 

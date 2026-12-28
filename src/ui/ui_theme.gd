@@ -1,31 +1,31 @@
 class_name UITheme
 extends RefCounted
 
-# Shared Earthy Tactical Pixel-Diorama UI Theme & Palette Constants (UI v5.1 / sRGB WCAG AA/AAA)
+# Nordic Slate & Copper Clockwork UI Theme & Palette Constants (UI v6.0 / sRGB WCAG 2.1 AA/AAA)
 # Hybrid StyleBoxFlat (micro-widgets, semantic fills, tabs) + StyleBoxTexture (major frames, NINE_SLICE_MARGIN=6).
 
-const COL_BG_BACKDROP := Color("#121519")
-const COL_BG_BACKDROP_DIM := Color(0.071, 0.082, 0.098, 0.88)
-const COL_BG_SLOT := Color("#15191E")
-const COL_BG_PANEL := Color(0.106, 0.118, 0.137, 0.95) # #1B1E23 >= 0.95 opacity
-const COL_BG_ELEVATED := Color("#252A31")
-const COL_BG_HOVER := Color("#313740")
-const COL_BORDER := Color("#3A414A") # Weathered stone 1px default
-const COL_BORDER_TECH := Color("#4D5560") # Hairline dividers
-const COL_FOCUS := Color("#C69B53") # Burnished brass (selection/modal/active accent only)
-const COL_FOCUS_LIGHT := Color("#DEB86E") # Highlight brass text (WCAG AAA on S2)
-const COL_TEXT_PRIMARY := Color("#EAE5DA") # Parchment
-const COL_TEXT_SECONDARY := Color("#C2BCB0") # Warm stone
-const COL_TEXT_MUTED := Color("#9A9486") # Muted linen (>= 4.5:1 AA on S2)
-const COL_OK := Color("#6B9E68")
-const COL_OK_TEXT := Color("#84B880") # WCAG AA+ green text on S2
-const COL_WARN := Color("#D69F4C")
-const COL_ERR := Color("#C95B4E")
-const COL_ERR_ICON := Color("#D46A5D")
-const COL_ERR_TEXT := Color("#E58577") # WCAG AA coral text on S2
-const COL_FLUID := Color("#4B93B5")
-const COL_FLUID_TEXT := Color("#8ED0EE") # WCAG AAA cyan-slate text on S0/S1
-const COL_POWER := Color("#E6C468")
+const COL_BG_BACKDROP := Color("#0C1015")
+const COL_BG_BACKDROP_DIM := Color(0.047, 0.063, 0.082, 0.88)
+const COL_BG_SLOT := Color("#121820")
+const COL_BG_PANEL := Color(0.090, 0.118, 0.149, 0.95) # #171E26 @ 0.95 opacity
+const COL_BG_ELEVATED := Color("#222B34")
+const COL_BG_HOVER := Color("#2D3844")
+const COL_BORDER := Color("#384757") # Nordic slate 1px default
+const COL_BORDER_TECH := Color("#4C5E70") # Hairline dividers
+const COL_FOCUS := Color("#C87654") # Brushed copper (border/selected/active ONLY!)
+const COL_FOCUS_LIGHT := Color("#E8A88A") # Highlight copper text (7.11:1 WCAG AAA on S2)
+const COL_TEXT_PRIMARY := Color("#E8EEF2") # 12.26:1 AAA
+const COL_TEXT_SECONDARY := Color("#B8C5CE") # 8.14:1 AAA
+const COL_TEXT_MUTED := Color("#8EA0AD") # 5.32:1 AA
+const COL_OK := Color("#4E8E87") # Aged patina teal
+const COL_OK_TEXT := Color("#7CB898") # 6.26:1 WCAG AA+ text
+const COL_WARN := Color("#E0A458")
+const COL_ERR := Color("#C85E54")
+const COL_ERR_ICON := Color("#EE9287")
+const COL_ERR_TEXT := Color("#EE9287") # 5.8:1 WCAG AA coral text
+const COL_FLUID := Color("#4A8CAD")
+const COL_FLUID_TEXT := Color("#7FB8D6") # 6.65:1 WCAG AA+ text
+const COL_POWER := Color("#E8B878")
 
 const UI_TEX_PANEL := "res://assets/ui/panel_cyber.png"
 const UI_TEX_PANEL_ELEVATED := "res://assets/ui/panel_cyber_elevated.png"
@@ -36,10 +36,10 @@ const UI_TEX_BTN_HOVER := "res://assets/ui/btn_cyber_hover.png"
 const UI_TEX_BTN_ACTIVE := "res://assets/ui/btn_cyber_active.png"
 const NINE_SLICE_MARGIN: float = 6.0
 
-const COL_TIER_0 := Color("#C2BCB0")
-const COL_TIER_1 := Color("#C69B53")
-const COL_TIER_2 := Color("#84B880")
-const COL_TIER_3 := Color("#D69F4C")
+const COL_TIER_0 := Color("#B8C5CE")
+const COL_TIER_1 := Color("#E8A88A")
+const COL_TIER_2 := Color("#7CB898")
+const COL_TIER_3 := Color("#E0A458")
 
 const FONT_REGULAR_PATH := "res://assets/fonts/BeVietnamPro-Regular.ttf"
 const FONT_SEMIBOLD_PATH := "res://assets/fonts/BeVietnamPro-SemiBold.ttf"
@@ -164,11 +164,11 @@ static func _border_tint(border: Color) -> Color:
 	if border.a < 0.15:
 		return Color.WHITE
 	if border.is_equal_approx(COL_BORDER) or border.is_equal_approx(COL_BORDER_TECH):
-		return Color(0.84, 0.87, 0.92, 1.0)
+		return Color(0.84, 0.88, 0.94, 1.0)
 	if border.is_equal_approx(COL_FOCUS) or border.is_equal_approx(COL_FOCUS_LIGHT):
-		return Color(1.0, 0.94, 0.78, 1.0)
+		return Color(1.0, 0.88, 0.80, 1.0)
 	if border.is_equal_approx(COL_OK) or border.is_equal_approx(COL_OK_TEXT):
-		return Color(0.84, 1.0, 0.86, 1.0)
+		return Color(0.80, 0.98, 0.94, 1.0)
 	if border.is_equal_approx(COL_ERR) or border.is_equal_approx(COL_ERR_TEXT):
 		return Color(1.0, 0.82, 0.80, 1.0)
 	if border.is_equal_approx(COL_WARN):
@@ -271,25 +271,25 @@ static func make_button_style(
 static func make_primary_cta_style(state: String = "normal", pad_h: int = 12, pad_v: int = 6) -> StyleBoxFlat:
 	match state:
 		"hover":
-			return make_flat_style(Color("#415D3D"), COL_OK_TEXT, 1, pad_h, pad_v)
+			return make_flat_style(Color("#325853"), COL_OK_TEXT, 1, pad_h, pad_v)
 		"pressed":
-			return make_flat_style(Color("#2A3D28"), COL_OK_TEXT, 2, pad_h, pad_v)
+			return make_flat_style(Color("#1D3431"), COL_OK_TEXT, 2, pad_h, pad_v)
 		"disabled":
 			return make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.6), 1, pad_h, pad_v)
 		_:
-			return make_flat_style(Color("#354C32"), COL_OK, 1, pad_h, pad_v)
+			return make_flat_style(Color("#264440"), COL_OK, 1, pad_h, pad_v)
 
 
 static func make_danger_btn_style(state: String = "normal", pad_h: int = 10, pad_v: int = 5) -> StyleBoxFlat:
 	match state:
 		"hover":
-			return make_flat_style(Color("#3A201E"), COL_ERR_TEXT, 1, pad_h, pad_v)
+			return make_flat_style(Color("#3B2120"), COL_ERR_TEXT, 1, pad_h, pad_v)
 		"pressed":
-			return make_flat_style(Color("#221211"), COL_ERR_TEXT, 2, pad_h, pad_v)
+			return make_flat_style(Color("#221212"), COL_ERR_TEXT, 2, pad_h, pad_v)
 		"disabled":
 			return make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.6), 1, pad_h, pad_v)
 		_:
-			return make_flat_style(Color("#2A1918"), Color(COL_ERR, 0.72), 1, pad_h, pad_v)
+			return make_flat_style(Color("#2B1918"), Color(COL_ERR, 0.72), 1, pad_h, pad_v)
 
 
 static func make_tab_style(active: bool, pad_h: int = 8, pad_v: int = 2) -> StyleBoxFlat:
@@ -575,7 +575,7 @@ static func _build_pixel_theme() -> Theme:
 
 	# Scrollbars (sleek compact crisp StyleBoxFlat)
 	var scroll_track: StyleBoxFlat = make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 2, 2)
-	var grabber_norm: StyleBoxFlat = make_flat_style(Color("#4A525C"), COL_BORDER_TECH, 1, 2, 2)
+	var grabber_norm: StyleBoxFlat = make_flat_style(Color("#3E4E5E"), COL_BORDER_TECH, 1, 2, 2)
 	var grabber_hov: StyleBoxFlat = make_flat_style(COL_TEXT_MUTED, COL_FOCUS, 1, 2, 2)
 	var grabber_prs: StyleBoxFlat = make_flat_style(COL_FOCUS, COL_FOCUS_LIGHT, 1, 2, 2)
 	for sb_type: String in ["VScrollBar", "HScrollBar"]:
@@ -620,8 +620,8 @@ static func _get_checkbox_icon(checked: bool) -> Texture2D:
 	img.fill(Color(0, 0, 0, 0))
 
 	var border_col: Color = COL_OK if checked else COL_BORDER_TECH
-	var inner_col: Color = Color("#1D2B1D") if checked else COL_BG_SLOT
-	var rim_col: Color = Color("#466B44") if checked else COL_BORDER
+	var inner_col: Color = Color("#182C2A") if checked else COL_BG_SLOT
+	var rim_col: Color = Color("#34605B") if checked else COL_BORDER
 
 	for y: int in range(1, 15):
 		for x: int in range(1, 15):

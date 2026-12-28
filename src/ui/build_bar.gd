@@ -1,9 +1,9 @@
 class_name BuildBar
 extends PanelContainer
 
-# Slim Centered Earthy Tactical Build Dock (UI v5.1)
-# <= 100px locked height, top_level=true clamped BuildTooltip, flat 2px brass underline tabs,
-# 1px divider before R/F/Gravel/Deconstruct flat tools, S0 #15191E cards with >= 11px labels.
+# Slim Centered Nordic Slate & Copper Build Dock (UI v6.0)
+# <= 100px locked height, top_level=true clamped BuildTooltip, flat 2px copper underline tabs,
+# 1px divider before R/F/Gravel/Deconstruct flat tools, S0 #121820 cards with >= 11px labels.
 
 signal building_selected(building_id: String)
 signal deconstruct_toggled(active: bool)
@@ -420,9 +420,9 @@ func _rebuild_items() -> void:
 			b_icon = UITheme.load_icon("res://assets/sprites/buildings/%s_idle.png" % bid)
 		tex_rect.texture = b_icon
 		if not unlocked:
-			tex_rect.modulate = Color(0.48, 0.46, 0.42, 0.45)
+			tex_rect.modulate = Color(0.44, 0.50, 0.56, 0.45)
 		elif not can_afford and buildable:
-			tex_rect.modulate = Color(0.86, 0.84, 0.82, 0.88)
+			tex_rect.modulate = Color(0.84, 0.89, 0.94, 0.88)
 		else:
 			tex_rect.modulate = Color(1, 1, 1, 1)
 		icon_wrap.add_child(tex_rect)

@@ -1,8 +1,8 @@
 class_name TechTreePanel
 extends PanelContainer
 
-# 26-Node Tech Tree Graph (Discovery Reveal + Core Spend Unlock) & Core Database Encyclopedia (UI v5.1)
-# Fullscreen dim backdrop, flat S0 #15191E graph canvas, 4 distinct node card states,
+# 26-Node Tech Tree Graph (Discovery Reveal + Core Spend Unlock) & Core Database Encyclopedia (UI v6.0)
+# Fullscreen dim backdrop, flat S0 #121820 graph canvas, 4 distinct node card states,
 # clean lane-separated connectors, WCAG AA/AAA text colors, standalone DB mode when world==null.
 
 signal node_unlocked_sfx
@@ -557,7 +557,7 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 	if is_readonly:
 		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 8, 6))
 	elif is_unlocked:
-		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 2, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 2, 8, 6))
 	elif is_revealed:
 		var ready: bool = (reqs_met and affordable)
 		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS if ready else UITheme.COL_BORDER_TECH, 2 if ready else 1, 8, 6))

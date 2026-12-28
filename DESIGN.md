@@ -1,58 +1,63 @@
-# DESIGN.md — Quy Chuẩn Mỹ Thuật, UI/UX & Độ Dễ Đọc 3 Lớp (`v5.1`)
+# DESIGN.md — Quy Chuẩn Mỹ Thuật, UI/UX & Độ Dễ Đọc 3 Lớp (`v6.0`)
 
-> **Phiên bản chính thức hiện hành:** **v5.1 (`ART LOCK` — Crisp Earthy Pixel-Diorama · `64×64 px/ô` · `Nearest-Neighbor`)** · **Sở hữu:** Phòng 5 (Art & Audio)  
+> **Phiên bản chính thức hiện hành:** **v6.0 (`NORDIC SLATE & COPPER CLOCKWORK` · `64×64 px/ô` · `0% Bayer` · `Hẻm Núi Đá 3B`)** · **Sở hữu:** Phòng 5 (Art & Audio)  
 > **Engine chuẩn:** **Godot 4.8 Stable** (`Typed GDScript`, `Nearest-Neighbor`, `default_texture_filter = 0`, **`64×64 px/ô`**, `TEX_DENSITY_SCALE = 2.0`, `texture_mipmap_bias = 0.0`, `SIM_TPS = 60`)  
-> **Định hướng thẩm mỹ:** *16-bit Isometric/3-4 Top-Down Tactical RPG Miniature Diorama* — cụm pixel sắc nét, đổ bóng định hướng ấm, bảng màu Earthy Tactical `57` màu / `10` dải giá trị (`earthy_palette.py`), đồng thau tiết chế làm nẹp điểm nhấn, **0% blur, 0 ALPHA_FRINGE, 0 neon slop**.  
-> **Nguồn sự thật:** `GDD.md v1.1` (1 Hành tinh · 6 Biomes · 21 Tài nguyên cơ bản / 54 Tài nguyên · 8 nhóm / 74 mã GDD / **81 biến thể thực tế** · 3 Lớp vận chuyển + Fog of War · `PlayerDrone` hỗ trợ chiến đấu `CAN_ATTACK = true`) · `contracts/ENGINE_SPEC.md` · `qa-reports/ui-audit-vs-references.md` §5.  
-> **Đối tượng sử dụng:** Phòng 4 (`src/render/`, `src/ui/`), Phòng 5 (`assets/`, `tools/blender_forge/`), Phòng 6 (kiểm thử hiển thị).
+> **Định hướng thẩm mỹ:** *Nordic Slate & Copper Clockwork* — đá phiến Bắc Âu xanh-xám mát (`4` bậc sáng tách rõ `>= 36 L`), đồng đỏ chải (`#C87654`), xanh gỉ đồng patina (`#4E8E87`), nền địa hình phẳng êm sáng thoáng (`GroundEdge <= 18`), vách núi đá thật (`is_rock_wall` + `wall_darkness 0..3`), `6` phom kiến trúc cơ khí đồng hồ độc bản, **0% Bayer dithering, 0% blur, 0 ALPHA_FRINGE, 0% trùng Serpulo**.  
+> **Nguồn sự thật:** `GDD.md v1.1` · `contracts/ENGINE_SPEC.md v6.0` · `contracts/SIM_API.md` · `tasks/plan-v6-nordic-canyon.md`.  
+> **Đối tượng sử dụng:** Phòng 4 (`src/render/`, `src/ui/`), Phòng 5 (`assets/`, `tools/blender_forge/`), Phòng 6 (`tests/validate_visuals.py`).
 
 ---
 
-## 0. CHUẨN `ART LOCK` v5.1 — Crisp Earthy Pixel-Diorama (`ED-04` → Chặng 2)
+## 0. CHUẨN `v6.0` — Nordic Slate & Copper Clockwork (`NC-04` → `NC-09`)
 
-### 0.1. Tham số Kỹ thuật Bất biến (`0% Blur · 0 ALPHA_FRINGE`)
-| Tham số | Giá trị khóa `v5.1` | Ghi chú |
+### 0.1. Tham số Kỹ thuật Bất biến (`0% Bayer · 0% Blur · 0 ALPHA_FRINGE`)
+| Tham số | Giá trị khóa `v6.0` | Ghi chú |
 |---|---|---|
 | **Mật độ & Lọc ảnh** | **`64×64 px/ô`** (`TEX_DENSITY_SCALE = 2.0`) · **`Nearest-Neighbor`** | Bảo toàn `TILE_SIZE = 32.0` world units; `default_texture_filter = 0`; cấm `LINEAR` blur |
-| **Supersample Blender → Pixel** | Cycles OptiX **`192 px/ô` (`3×`)** → **`BOX` downsample** → **Snap core** | Ánh sáng ấm tự nhiên (Sun vàng kem `#FFF0D4` NW `315°`, Sky fill `#8DA4BA`, Bounce `#D9C7A3`) |
-| **Dithering** | **Bayer `4×4` có trật tự (chỉ cho world sprites/terrain)** | Địa hình/mỏ nền `0.18–0.22`, công trình `0.10–0.14`, icon/belt `0.06–0.10`; **CẤM Bayer trong vùng co giãn 9-slice UI** |
-| **Viền Pixel (Anuken style)** | **`1px` color-matched dark outline** (kéo về `#1B1E23`, **CẤM `#000000` tinh**) | **BẬT:** `C1, K1, M1, W1, player_drone, V4..V7, V9, props, 7 cluster deposits, icons` · **TẮT:** `V1`, `V1_tread_*`, `V8b`, `T1b_atlas`, `gravel_road_atlas`, `biome_*`, `water_*`, `12 full-bleed beds` |
-| **Alpha & Phát sáng** | **Binary alpha (`a < 128 → 0`, `>= 128 → 255`)** · Emissive **`<= 5.0%`** | Bảo đảm tuyệt đối **`0 ALPHA_FRINGE`** & `assets/ <= 45.0 MB` |
-| **HDR Bloom An Toàn** | `hdr_2d = true`, **`glow_hdr_threshold = 1.32`**, **`glow_intensity = 0.22`**, **`glow_bloom = 0.03`** | Emissive tint `1.12`; giữ toàn bộ UI LDR (`<= 1.0`) sắc nét; QA screenshot phải qua `linear_to_srgb()` khi `hdr_2d = true` |
-| **Kích thước Sprite** | `1×1=64` · `2×2=128` · `3×3=192` · `4×4=256` · `5×5=320` (`C1`) | `W1_turret = 40×40` · `player_drone = 44×44` · UI icon = `64×64` · Belt icon = `28×28` |
-| **Mỏ Tài nguyên (`19/19`)** | **100% `64×64` crisp pixel-clusters** | 12 nền khoáng liền mạch (`stone, iron_ore, copper_ore, coal, clay, sand, salt, sulfur, lead_ore, tin_ore, limestone, ice`) + 7 cụm 3D trong suốt (`wood, plant_fiber, resin, seeds, algae, crude_oil, natural_gas`) |
-| **Mạng nối & Atlas** | `V1` 6 dáng + `V1_dock` + **6× 8f (`512×64`)** · `V8b` 6 dáng + `V9` | `T1b_atlas.png` & `gravel_road_atlas.png`: **`256×256`** (16 ô `64×64` bitmask `0..15`) |
-| **Pipeline & Kiểm định** | `tools/blender_forge/{earthy_palette,earthy_materials,earthy_deposits,postprocess_pixel,gen_earthy_ui,render_earthy}.py` | `python tests/validate_visuals.py --scope art_lock_earthy` + Preview `qa-reports/previews/` |
+| **Pipeline Blender → Pixel** | Cycles OptiX **Zero-AA Multi-Pass (`ID + Height + Normal`)** | Ánh sáng NW `315°` sắc nét, lượng tử hóa trực tiếp vào 4 bậc sáng + màu chức năng (**`0% Bayer`**) |
+| **Dithering** | **`0% Bayer dithering`** (cấm tuyệt đối trên địa hình, máy, icon, shader, UI) | Thay thế bằng cụm pixel phẳng sắc nét & chuyển bậc rõ ràng |
+| **Viền & Vát sáng Pixel** | **`1px` outline `#1A2129`** (CẤM `#000000`) + **`1px` NW rim bevel `#E2ECF2`** | **BẬT:** công trình rời, tháp pháo, unit, props, icon · **TẮT:** `V1`, `V1_tread_*`, `V8b`, tường atlas `4×4`, `gravel_road_atlas`, `biome_*`, `water_*`, `lava_*` |
+| **4 Bậc Sáng Thân Máy (`>= 36 L`)** | **`#27303A`** → **`#4E5B69`** → **`#82919E`** → **`#C8D4DC`** | Độ bão hòa thân máy `< 18%`, cách nhau tối thiểu `36 L`, nổi bật trên mọi Biome |
+| **Alpha & Phát sáng** | **Binary alpha (`a < 128 → 0`, `>= 128 → 255`)** · Emissive **`<= 5.0%`** | Bảo đảm **`0 ALPHA_FRINGE`** & `assets/ <= 45.0 MB` |
+| **Canyon Rock Wall vs FoW** | Núi `is_rock_wall`: `#5D6E7C/#99A9B5/#C8D4DC` (`d=1`) → `#2C3A47` (`d=2`) → **`#1E2A34`** (`d=3`, sọc `#263440`) | Tách biệt rõ với **FoW `UNEXPLORED` `#0C1015`**; bóng đổ SE `#151D24` |
+| **HDR Bloom An Toàn** | `hdr_2d = true`, **`glow_hdr_threshold = 1.32`**, **`glow_intensity = 0.22`**, **`glow_bloom = 0.03`** | Emissive tint `1.12`; giữ toàn bộ UI LDR (`<= 1.0`) sắc nét |
+| **Kích thước Sprite** | `1×1=64` · `2×2=128` · `3×3=192` · `4×4=256` · `5×5=320` (`C1`) | `W1_turret = 40×40` · `player_drone = 44×44` · UI icon = `64×64` · Belt icon = `28×28` · HUD icon = `20×20` |
+| **Pipeline & Kiểm định** | `tools/blender_forge/{nordic_palette,pixel_shaper_v6,terrain_v6,gen_nordic_ui}.py` | `python tests/validate_visuals.py --scope v6_gate_b --check-kpi-v6` |
 
-### 0.2. Bảng Màu Earthy Tactical (`57` Màu Duy Nhất / `10` Dải Giá trị — `earthy_palette.py`)
-| Dải màu (Ramp) | Hex sáng dần (Tối → Sáng) | Vai trò chính |
+### 0.2. Bảng Màu Nordic Slate & Copper (`tools/blender_forge/nordic_palette.py`)
+| Dải màu (Ramp) | Hex chuẩn (Tối → Sáng) | Vai trò chính & Quy tắc Anti-Clone |
 |---|---|---|
-| **Mossy Olive** | `#242E20` `#34422C` `#4A583E` `#5D6B4E` `#788565` `#94A07E` | `plains_forest`, cây `wood`, tán lá, tường/rêu |
-| **Stone Gray** | `#1D2126` `#2F343A` `#464E56` `#5E666E` `#7B838A` `#9BA2A8` `#BABDBB` | `rocky_hills`, `stone`, `T1b`, nền/viền UI đá, `K1/W1` giáp |
-| **Terracotta / Copper** | `#3B231B` `#5C3427` `#8A4E38` `#AD6B4B` `#C88A65` `#D9AA88` | Lò `M1`, `clay`, `copper_ore`, gỉ `iron_ore` |
-| **Warm Timber** | `#281E17` `#423024` `#5E4532` `#7D5E43` `#9C7B5A` `#BA9A76` | Băng chuyền `V1` khung gỗ-đồng, thân cây, kết cấu `T0`, nền nhấn tối |
-| **Deep Slate Blue** | `#121A24` `#1E2E3E` `#223C4D` `#365569` `#4B758A` `#6B94A6` `#91B3BE` | Nước, bờ hồ, ống kính `V8b`, `ice`, `lead_ore`, `natural_gas` |
-| **Burnished Brass** | `#423217` `#6D5224` `#9B7534` `#C69B53` `#DEB86E` `#EBD296` | Điểm nhấn UI chọn/modal/active, `K1`, `V9` van đồng thau, bu-lông, `C1` |
-| **Parchment / Sand** | `#6F624E` `#8F7E64` `#B09F83` `#CFC2A8` `#EAE5DA` | `sand`, `salt`, `limestone`, đá đẽo `C1`, chữ UI chính |
-| **Ember / Hazard** | `#5C221A` `#8C3426` `#C95B4E` `#E68B3A` `#F0C05A` | Lửa lò `M1`, `W1` oxide crimson, `resin`, cảnh báo |
-| **Charcoal / Coal** | `#121519` `#1B1E23` `#262A30` `#363B42` | Nền UI tối, `coal`, `crude_oil`, sắt rèn, viền pixel ấm (KHÔNG `#000000`) |
-| **Muted Bio / Sulfur** | `#324234` `#4D6644` `#6B9E68` `#94913B` `#C4B84D` | `plant_fiber`, `algae`, `seeds`, `sulfur` |
+| **Nordic Slate (4 bậc + viền)** | `#1A2129` `#27303A` `#4E5B69` `#82919E` `#C8D4DC` `#E2ECF2` | Thân máy 4 bậc sáng `>= 36 L` (`Sat < 18%`), outline `#1A2129`, bevel NW `#E2ECF2` |
+| **Brushed Copper (Đồng Đỏ)** | `#8A4C34` `#C87654` `#E8A080` | Core `C1`, mạng điện, cáp nối Trụ↔Trụ, nòng pháo `W*`, L-notch UI |
+| **Aged Patina (Xanh Gỉ Đồng)** | `#2D5954` `#4E8E87` `#83C2BA` | Điểm nhấn độc bản của MInd cho máy bậc cao, mái vòm, ống/van & trạng thái `OK` |
+| **Furnace Amber (Hổ Phách Lò)** | `#B86A24` `#EB9C49` `#FAD987` | Lửa lò `M*`, nhiệt điện, quặng đồng/hổ phách, dung nham nóng *(CẤM `#FFD37F`)* |
+| **North Sea Blue (Xanh Biển Bắc)** | `#2B5B75` `#4A8CAD` `#86C3DE` | Nước, ống Lớp 0, cửa sổ kính `V8b`, chất làm mát *(CẤM `#00FFFF`)* |
+| **Arctic Mineral (Tím Bắc Cực)** | `#4E5580` `#7E87BA` `#B0B8E3` | Khí đốt tự nhiên, hóa chất, tinh lọc *(CẤM `#BF92F9`)* |
+| **Canyon Rock & FoW** | `#0C1015` `#151D24` `#1E2A34` `#263440` `#2C3A47` `#5D6E7C` `#99A9B5` | FoW `#0C1015`; bóng đổ SE `#151D24`; lõi núi `#1E2A34` + `#263440` → `#2C3A47` → rìa `#5D6E7C/#99A9B5/#C8D4DC` |
+| **UI Slate & WCAG Text** | `#121820` `#171E26` `#222B34` `#2D3844` `#384757` `#4C5E70` `#E8EEF2` `#B8C5CE` `#8EA0AD` | Khung UI Nordic & chữ đạt WCAG 2.1 AA/AAA (`5.32:1` → `12.26:1`) |
 
-### 0.3. Bảng 9-Slice UI Đá & Đồng Thau (`assets/ui/*.png` — `64×64 RGBA8`, `NINE_SLICE_MARGIN = 6.0`)
-- **Quy tắc hình học bất biến:** Lõi co giãn `[6..57]×[6..57]` là màu phẳng đơn sắc (**xóa sạch dải Bayer & chấm `y=3`**), toàn bộ đường vát góc và L-notch nằm gọn trong `0..5px` và `58..63px` để kéo giãn không méo với **`NINE_SLICE_MARGIN = 6.0`**. `100%` pixel thuộc `earthy_palette.py`, `0 ALPHA_FRINGE`, mỗi tệp `>= 4` màu.
-- **Phân tầng rõ viền đá vs đồng thau (hết Box Soup):**
+### 0.3. Bảng 9-Slice UI Nordic Slate & Copper (`assets/ui/*.png` — `64×64 RGBA8`, `NINE_SLICE_MARGIN = 6.0`)
+- **Quy tắc hình học bất biến:** Lõi co giãn `[6..57]×[6..57]` phẳng tuyệt đối (`0% Bayer`), đường vát và L-notch nằm gọn trong `0..5px` và `58..63px` (`NINE_SLICE_MARGIN = 6.0`). Tách riêng **viền Đồng Đỏ `#C87654`** cho border/selected và **chữ `#E8A88A` (`7.11:1` AAA)** cho text. Kèm **5 icon HUD `20×20`**: `icon_hud_tech.png`, `icon_hud_xray.png`, `icon_hud_map.png`, `icon_hud_pause.png`, `icon_hud_menu.png`.
 
-| Tên tệp (`assets/ui/`) | Vai trò | Lõi `[6..57]` | Viền & Điểm nhấn góc (`<= 5px`) | Đồng thau |
+| Tên tệp (`assets/ui/`) | Vai trò | Lõi `[6..57]` | Viền & Điểm nhấn góc (`<= 5px`) | Đồng Đỏ `#C87654` |
 |---|---|---|---|---|
-| `panel_cyber.png` | Panel nền chính (`HUD`, `BuildBar`, `Minimap`, `MainMenu`) | `#1B1E23` | Viền ngoài `#121519`, vát trên-trái `#363B42`, dưới-phải `#262A30`, lót trong `#1D2126` | **0%** |
-| `panel_cyber_elevated.png` | Modal nổi, `Tooltip`, `Popover` | `#262A30` | Viền đá `#464E56` / `#2F343A` / `#1D2126`, chỉ thêm **L-notch góc `<= 5px`** | Trầm `#9B7534` / `#C69B53` |
-| `card_cyber.png` | Ô slot chìm (`BuildBar`, kho, hộp con) | `#121519` | Viền đá mảnh `#262A30` / `#1D2126` / `#1B1E23` | **0%, 0 đinh tán** |
-| `card_cyber_selected.png` | Thẻ công trình đang chọn | `#262A30` | Viền đồng thau `#6D5224` / `#C69B53` / `#DEB86E` + góc `#EBD296` | Sáng (chỉ thẻ chọn) |
-| `btn_cyber_normal.png` | Nút bấm mặc định | `#262A30` | Viền đá `#121519` / `#464E56` / `#363B42` / `#1D2126` | **0%** |
-| `btn_cyber_hover.png` | Nút khi rê chuột | `#2F343A` | Viền đá sáng `#5E666E` / `#464E56` + góc `<= 5px` `#C69B53` | Chỉ góc `<= 5px` |
-| `btn_cyber_active.png` | Nút đang bật / nhấn | `#423217` *(>8:1 AAA với `#EAE5DA`)* | Viền đồng thau `#DEB86E` / `#C69B53`, lót trong `#281E17`, góc `#EBD296` | Toàn viền + lõi đồng tối |
+| `panel_cyber.png` | Panel nền chính (`HUD`, `BuildBar`, `Minimap`, `MainMenu`) | `#171E26` | Viền ngoài `#0C1015`, viền đá `#384757` / `#222B34`, lót trong `#121820` | **0%** |
+| `panel_cyber_elevated.png` | Modal nổi, `Tooltip`, `Popover` | `#222B34` | Viền đá `#4C5E70` / `#384757`, **L-notch góc `<= 5px`** `#C87654` / `#E8A88A` | Chỉ L-notch góc |
+| `card_cyber.png` | Ô slot chìm (`BuildBar`, kho, hộp con) | `#121820` | Viền đá mảnh `#222B34` / `#384757` / `#171E26` | **0%** |
+| `card_cyber_selected.png` | Thẻ công trình đang chọn | `#222B34` | Viền đồng đỏ `#8A4C34` / `#C87654` / `#E8A88A` + góc `#FAD987` | Sáng (chỉ thẻ chọn) |
+| `btn_cyber_normal.png` | Nút bấm mặc định | `#222B34` | Viền đá `#0C1015` / `#4C5E70` / `#384757` / `#171E26` | **0%** |
+| `btn_cyber_hover.png` | Nút khi rê chuột | `#2D3844` | Viền sáng `#5D6E7C` / `#4C5E70` + góc `<= 5px` `#C87654` | Chỉ góc `<= 5px` |
+| `btn_cyber_active.png` | Nút đang bật / nhấn | `#3D2920` *(>8:1 AAA với `#E8EEF2`)* | Viền đồng đỏ `#E8A080` / `#C87654`, lót trong `#271C17`, góc `#FAD987` | Toàn viền + lõi đồng tối |
 
-> **Ghi chú lưu trữ phiên bản cũ (ĐÃ THAY THẾ BỞI `v5.1`):** Các chuẩn `v3.0 Tactical Neo-Cyber` (`LINEAR_WITH_MIPMAPS`, `80/15/5`, token `#121821`/`#56CCF2`, `glow 1.15/0.45`) và `v4.0 Ultra-HD` (`128×128 px/ô`, `4×` POT) đã được đóng lưu trữ và thay thế hoàn toàn bởi `v5.1 Crisp Earthy Pixel-Diorama` (`64×64 px/ô`, `Nearest-Neighbor`, `57` màu). Mọi mã nguồn, asset và QA đều tuân thủ `v5.1`.
+### 0.4. 5 KPI Định lượng & 3 Test Chống Clone (`v6.0`)
+- **KPI 1 (Độ êm mặt đất):** `GroundEdge <= 22.0` (mục tiêu `< 18.0` trên `v6_terrain_only.png`).
+- **KPI 2 (Tách nền Tiền/Hậu cảnh):** `MachEdge / GroundEdge >= 2.5×`.
+- **KPI 3 (Cân bằng Trung tính Sáng):** `L_mean = 115–138` và `Bright >= 175 >= 8%` trên vùng chơi sáng tự nhiên (KHÔNG dùng glow giả `1.35×`).
+- **KPI 4 (Kiểm soát Bão hòa):** `Neutral (Sat < 20%) >= 35%` và `HighSat (Sat > 50%) <= 5%`.
+- **KPI 5 (Cáp điện thoáng):** `Power Wire Coverage <= 6%` (`DEFAULT` chỉ vẽ Trụ↔Trụ dạng dây chùng catenary).
+- **3 Test Chống Clone:** (1) Alpha silhouette fill ratio `0.42..0.92` (`6` phom độc bản); (2) `0` màu trong phạm vi Euclidean RGB `< 18` của `#FFD37F`, `#BF92F9`, `#00FFFF` và `0% Bayer`; (3) Blur `8px`: `L_blur8_mach - L_blur8_ground >= 20.0`.
+
+> **Ghi chú lưu trữ phiên bản cũ:** Các chuẩn `v3.0`, `v4.0`, `v5.1 Earthy` đã được đóng lưu trữ và thay thế hoàn toàn bởi `v6.0 Nordic Slate & Copper Clockwork`. Mọi mã nguồn, asset và QA đều tuân thủ `v6.0`.
 
 ---
 
@@ -91,36 +96,38 @@
 
 ---
 
-## 2. Hệ thống UI, Token Màu Earthy Tactical `v5.1` & Hybrid StyleBox
+## 2. Hệ thống UI, Token Màu Nordic Slate & Copper `v6.0` & Hybrid StyleBox
 
-### 2.1. Bảng Token Màu `v5.1` (sRGB chuẩn WCAG 2.1 AA/AAA)
+### 2.1. Bảng Token Màu `v6.0` (sRGB chuẩn WCAG 2.1 AA/AAA)
 
-| Token (`ui_theme.gd`) | Hex / RGBA | Vai trò hiển thị | Tương phản trên `S1 (#1B1E23)` / `S2 (#252A31)` |
+| Token (`ui_theme.gd`) | Hex / RGBA | Vai trò hiển thị | Tương phản trên `S1 (#171E26)` / `S2 (#222B34)` |
 |---|---|---|---:|
-| `COL_BG_BACKDROP` | `#121519` | Nền phủ sâu nhất khi mở Modal / Pause | — |
-| `COL_BG_SLOT` (`S0`) | `#15191E` | Lõi thẻ `BuildBar`, ô nhập liệu, hộp con không viền sáng | `14.1:1` (với `#EAE5DA`) |
-| `COL_BG_PANEL` (`S1`) | `Color("#1B1E23", 0.95)` | Nền chính HUD, BuildBar, Inspector, Minimap, Menu | `13.1:1` (với `#EAE5DA`) |
-| `COL_BG_ELEVATED` (`S2`) | `#252A31` | Card nổi, nút mặc định, Tooltip, Popover | `11.1:1` (với `#EAE5DA`) |
-| `COL_BG_HOVER` (`S3`) | `#313740` | Hover nút & hàng danh sách | `9.2:1` (với `#EAE5DA`) |
-| `COL_BORDER` | `#3A414A` | **Viền đá xám mặc định (`1px`)** — thay thế viền đồng thau đại trà | — |
-| `COL_BORDER_TECH` | `#4D5560` | Đường kẻ chia vùng `1px` | — |
-| `COL_FOCUS` | `#C69B53` | **Đồng thau đánh bóng** (chỉ cho viền chọn / modal / active) | `5.7:1` trên `S1` (large/border) |
-| `COL_FOCUS_LIGHT` | `#DEB86E` | Chữ nhấn đồng thau sáng (`tooltip_meta`, tiêu đề `MInd`) | **`7.6:1` trên `S2`** (AAA) |
-| `COL_TEXT_PRIMARY` | `#EAE5DA` | Giấy da sáng — chữ chính | `11.1–14.1:1` (AAA) |
-| `COL_TEXT_SECONDARY` | `#C2BCB0` | Đá ấm sáng — chữ phụ | `8.5:1` trên `S1` (AAA) |
-| `COL_TEXT_MUTED` | `#9A9486` | Vải lanh trầm — phím tắt, meta, hàng `= 0`, disabled | **`4.75:1` trên `S2`** (AA) |
-| `COL_OK` / `COL_OK_TEXT` | `#6B9E68` / `#84B880` | Viền/nền Primary CTA (`#354C32`) & chữ xanh đạt AA | **`6.5:1` trên `S2`** (AA+) |
-| `COL_WARN` | `#D69F4C` | Cảnh báo `SỤT ÁP`, `Hướng`, node đã hé lộ | `6.8:1` trên `S2` (AA+) |
-| `COL_ERR` / `COL_ERR_TEXT` | `#C95B4E` / `#E58577` | Viền/icon lỗi (`COL_ERR`) & chữ lỗi (`COL_ERR_TEXT`) | **`5.4:1` trên `S2`** (AA) |
-| `COL_FLUID` / `COL_FLUID_TEXT` | `#4B93B5` / `#8ED0EE` | Thanh/viền Ống & Pause (`COL_FLUID`); chữ `Quân` & `TẠM DỪNG` (`#8ED0EE`) | **`8.9:1` trên `S0/S1`** (AAA) |
+| `COL_BG_BACKDROP` | `#0C1015` | Nền phủ sâu nhất khi mở Modal / Pause / FoW | — |
+| `COL_BG_SLOT` (`S0`) | `#121820` | Lõi thẻ `BuildBar`, ô nhập liệu, hộp con không viền sáng | `15.4:1` (với `#E8EEF2`) |
+| `COL_BG_PANEL` (`S1`) | `Color("#171E26", 0.95)` | Nền chính HUD, BuildBar, Inspector, Minimap, Menu | `14.1:1` (với `#E8EEF2`) |
+| `COL_BG_ELEVATED` (`S2`) | `#222B34` | Card nổi, nút mặc định, Tooltip, Popover | `12.26:1` (với `#E8EEF2`) |
+| `COL_BG_HOVER` (`S3`) | `#2D3844` | Hover nút & hàng danh sách | `9.8:1` (với `#E8EEF2`) |
+| `COL_BORDER` | `#384757` | **Viền đá phiến mặc định (`1px`)** | — |
+| `COL_BORDER_TECH` | `#4C5E70` | Đường kẻ chia vùng `1px` | — |
+| `COL_FOCUS` | `#C87654` | **Đồng Đỏ chải** (CHỈ dùng cho border/selected/active — KHÔNG dùng cho chữ nhỏ) | `4.7:1` (border/large) |
+| `COL_FOCUS_LIGHT` | `#E8A88A` | Chữ Đồng sáng (`tooltip_meta`, tiêu đề `MInd`) | **`7.11:1` trên `S2`** (AAA) |
+| `COL_TEXT_PRIMARY` | `#E8EEF2` | Băng sương sáng — chữ chính | **`12.26:1` trên `S2`** (AAA) |
+| `COL_TEXT_SECONDARY` | `#B8C5CE` | Đá phiến sáng — chữ phụ | **`8.14:1` trên `S2`** (AAA) |
+| `COL_TEXT_MUTED` | `#8EA0AD` | Đá xám dịu — phím tắt, meta, hàng `= 0`, disabled | **`5.32:1` trên `S2`** (AA) |
+| `COL_OK` / `COL_OK_TEXT` | `#4E8E87` / `#7CB898` | Xanh Patina (`COL_OK`) & chữ đạt chuẩn (`COL_OK_TEXT`) | **`6.26:1` trên `S2`** (AA+) |
+| `COL_WARN` | `#E0A458` | Cảnh báo `SỤT ÁP`, `Hướng`, node đã hé lộ | **`6.7:1` trên `S2`** (AA+) |
+| `COL_ERR` / `COL_ERR_TEXT` | `#C85E54` / `#EE9287` | Viền/icon lỗi (`COL_ERR`) & chữ lỗi (`COL_ERR_TEXT`) | **`5.8:1` trên `S2`** (AA) |
+| `COL_FLUID` / `COL_FLUID_TEXT` | `#4A8CAD` / `#7FB8D6` | Thanh/viền Ống & Pause (`COL_FLUID`); chữ `Quân` & `TẠM DỪNG` (`#7FB8D6`) | **`6.65:1` trên `S2`** (AA+) |
+| `COL_POWER` | `#E8B878` | Điện năng, đồng hồ `kW` | **`8.2:1` trên `S2`** (AAA) |
 
-### 2.2. Quy tắc Dùng Viền Đồng Thau & Hybrid `StyleBoxFlat` vs `StyleBoxTexture`
+### 2.2. Quy tắc Dùng Viền Đồng Đỏ & Hybrid `StyleBoxFlat` vs `StyleBoxTexture`
 
-| Đối tượng UI | Cơ chế StyleBox (`v5.1` Hybrid) | Quy tắc viền `#C69B53` |
+| Đối tượng UI | Cơ chế StyleBox (`v6.0` Hybrid) | Quy tắc viền `#C87654` |
 |---|---|---|
-| **Khung lớn `>= 28px`** (`MainMenu`, `HUD` clusters, `BuildBar`, `Minimap`, `Inspector`, `Modals`, `Tooltip`) | `StyleBoxTexture` (`assets/ui/*.png` mới, **`NINE_SLICE_MARGIN = 6.0`**, lõi phẳng `[6..57]`) | **KHÔNG** vẽ `#C69B53` trên `HUD`, `BuildBar`, `Minimap` thu gọn (chỉ viền đá `#3A414A 1px`). Chỉ vẽ điểm nhấn góc `<= 5px` trên Modal nổi (`panel_cyber_elevated.png`). |
-| **Widget `< 28px` & Control đặc biệt** (`BuildBar` tabs `22px`, `HUD` nút `26px`, nút `22×22`, `HSlider`, `CheckBox`, `ScrollBar`, `ProgressBar`) | **BẮT BUỘC `StyleBoxFlat` pixel-crisp** (`anti_aliasing = false`, viền `1–2px`) — **cấm** dùng 9-slice margin `6–10px` | Chỉ dùng `#C69B53` cho Primary CTA, gạch chân `2px` tab đang chọn, hoặc Hover/Selected. |
-| **Thẻ công trình `BuildBar` (`64×60`)** | `card_cyber.png` (nền `S0 #121519` phẳng, 0 đồng thau); `card_cyber_selected.png` cho ô chọn | **DUY NHẤT** thẻ đang chọn để đặt (`selected_building_id`) lên viền `#C69B53` `2px`; thẻ thiếu tài nguyên dùng badge `!` + chữ `#E58577`. |
+| **Khung lớn `>= 28px`** (`MainMenu`, `HUD` clusters, `BuildBar`, `Minimap`, `Inspector`, `Modals`, `Tooltip`) | `StyleBoxTexture` (`assets/ui/*.png`, **`NINE_SLICE_MARGIN = 6.0`**, lõi phẳng `[6..57]`) | **KHÔNG** vẽ `#C87654` trên `HUD`, `BuildBar`, `Minimap` thu gọn (chỉ viền đá `#384757 1px`). Chỉ vẽ L-notch `<= 5px` trên Modal nổi (`panel_cyber_elevated.png`). |
+| **Widget `< 28px` & Control đặc biệt** (`BuildBar` tabs `22px`, `HUD` nút `26px`, nút `22×22`, `HSlider`, `CheckBox`, `ScrollBar`, `ProgressBar`) | **BẮT BUỘC `StyleBoxFlat` pixel-crisp** (`anti_aliasing = false`, viền `1–2px`) | Chỉ dùng `#C87654` cho Primary CTA, gạch chân `2px` tab đang chọn, hoặc Hover/Selected. |
+| **Thẻ công trình `BuildBar` (`64×60`)** | `card_cyber.png` (nền `S0 #121820` phẳng, 0 đồng đỏ); `card_cyber_selected.png` cho ô chọn | **DUY NHẤT** thẻ đang chọn để đặt (`selected_building_id`) lên viền `#C87654` `2px`; thẻ thiếu tài nguyên dùng badge `!` + chữ `#EE9287`. |
+| **5 Nút góc phải HUD (`_right_grid == 5`, `_btn_sys_menu x≈1251`)** | 5 icon pixel **`20×20`** (`icon_hud_tech`, `icon_hud_xray`, `icon_hud_map`, `icon_hud_pause`, `icon_hud_menu`) | **KHÔNG** ghi đè `.text` làm giãn chiều rộng cụm nút; dùng tint icon + `tooltip_text`. |
 
 ### 2.3. Typography, Anti-Overflow & Tương tác
 - **Font đóng gói (`assets/fonts/`, SIL OFL 1.1):** `BeVietnamPro-{Regular,SemiBold,Bold}.ttf` (nhãn tiếng Việt) và `JetBrainsMono-Medium.ttf` kèm `tabular-nums` cho số liệu (`kW`, `/s`, đếm ngược). Kèm `assets/fonts/OFL_LICENSE.txt`.
@@ -131,20 +138,21 @@
 
 ---
 
-## 3. Bảng màu Địa hình 6 Vùng sinh thái (Biomes)
+## 3. Bảng màu Địa hình 6 Vùng sinh thái (Biomes) & Vách Núi Đá (`3B`)
 
-Nguyên tắc: Địa hình dùng tông trầm, độ tương phản nội bộ thấp (chênh lệch giữa 2 ô kề nhau `≤ 8%` sáng) để công trình và vật phẩm nhỏ luôn nổi bật tức thì.
+Nguyên tắc: Địa hình dùng tông phẳng êm sáng thoáng (`GroundEdge <= 18`, `0% Bayer`, `0%` khe ô đen, `L_mean 115–138`) để công trình `4` bậc sáng Bắc Âu và vật phẩm nhỏ luôn nổi bật tức thì (`MachEdge / GroundEdge >= 2.5×`).
 
 | STT | Mã `id` (`data/biomes.json`) | Vùng sinh thái (GDD §2.2) | Milestone | Nền chính (Tile A/B) | Phụ / Bờ / Khe | Điểm nhấn Tài nguyên / Môi trường | Lưu ý Độ dễ đọc |
 |---:|---|---|---|---|---|---|---|
-| 1 | `plains_forest` | **Đồng bằng & Rừng** | M1 | `#4A583E` / `#5D6B4E` | Rừng `#34422C` · Sông `#223C4D` | Tán cây mềm `#34422C`, bờ sông `#6F624E` | Xanh rêu trầm — làm nổi Sắt/Đồng/Gỗ sáng |
-| 2 | `rocky_hills` | **Đồi đá & Mỏ sâu** | M1 | `#464E56` / `#5E666E` | Sườn đá `#2F343A` · Khe `#1D2126` | Vân đá vôi/quặng ẩn nhẹ `#7B838A` | Xám đá vừa — tách khỏi công trình nhờ viền `#1B1E23` |
-| 3 | `desert_salt_flats` | **Sa mạc & Hồ muối** | M2 | `#7D6B52` / `#8F7E64` | Hồ muối khô `#B09F83` | Gợn cát mềm `#6F624E` · Vũng dầu `#262A30` | Vàng cát trầm, muối nền màu ghi kem để Muối/Cát trên băng chuyền vẫn bật |
-| 4 | `swamp_wetlands` | **Đầm lầy & Bờ ẩm** | M2 | `#324234` / `#4A583E` | Nước đầm `#1E2E3E` · Bùn `#423024` | Cụm tảo/rêu dịu `#4D6644` | Xanh rêu tối — làm nổi ống Nước & Băng chuyền gỗ/sắt |
-| 5 | `volcanic_belt` | **Vành đai Núi lửa** | M2 | `#262A30` / `#3B231B` | Vỏ bazan `#423024` · Viền dung nham `#121519` | Hồ Dung nham `#C95B4E` → lõi `#F0C05A` | Bắt buộc viền bazan tối `3px` (`#121519`) tách khỏi cảnh báo đỏ |
-| 6 | `polar_tundra` | **Vùng Cực lạnh** | M2 | `#4B758A` / `#6B94A6` | Khe băng sâu `#223C4D` | Tuyết nén `#91B3BE` (cấm `#FFFFFF` chói) | Giữ tương phản cho Băng, Thiếc, Muối và dây điện vàng |
+| 1 | `plains_forest` | **Đồng bằng & Rừng** | M1 | `#60766D` ↔ `#7A9188` | Rừng thông `#4B6359` · Sông `#2B5B75` | Rêu thông sáng Bắc Âu thoáng | Làm nổi thân máy đá phiến + đồng đỏ |
+| 2 | `rocky_hills` | **Đồi đá & Mỏ sâu** | M1 | `#6D7882` ↔ `#828E99` | Sườn đá `#5D6E7C` · Khe `#4E5B69` | Vân đá phiến nhẹ | Tách khỏi công trình nhờ outline `#1A2129` + bevel NW |
+| 3 | `desert_salt_flats` | **Sa mạc & Hồ muối** | M2 | `#B9B8AC` ↔ `#CDCBC0` | Hồ muối khô `#D8D6CC` | Gợn cát nhạt · Vũng dầu `#27303A` | Cát muối sáng dịu — không chói trắng |
+| 4 | `swamp_wetlands` | **Đầm lầy & Bờ ẩm** | M2 | `#4B6769` ↔ `#5E7D7F` | Nước đầm `#2B5B75` · Bùn `#424E4F` | Cụm rêu xanh-lam dịu | Nổi ống nước & đồng đỏ `#C87654` |
+| 5 | `volcanic_belt` | **Vành đai Núi lửa** | M2 | `#524B4D` ↔ `#665E60` | Vỏ bazan `#3C3638` · Viền dung nham `#1E2A34` | Dung nham `2πk/64` `#C85E54` → `#FAD987` | Bazan ấm tách khỏi cảnh báo & vách núi |
+| 6 | `polar_tundra` | **Vùng Cực lạnh** | M2 | `#A4B4BE` ↔ `#BAC9D2` | Khe băng `#4A8CAD` | Tuyết đá xanh mát (cấm `#FFFFFF`) | Giữ tương phản cho Băng, Thiếc và Cáp đồng |
 
-- **Đường rải Sỏi (`gravel_road_atlas.png`, `+25%` tốc độ Robot):** Atlas `4×4` (`256×256 px`) sắc độ xám-cát trầm (`#5E666E` / `#6F624E`), hạt sỏi pixel thô gọn trong tâm ô, viền `0px` để không nhầm với băng chuyền `V1`.
+- **Vách Núi Đá Hẻm Núi (`is_rock_wall`, `wall_darkness 0..3`):** Rìa (`d=1`) đá phiến chạm vát sáng `#5D6E7C / #99A9B5 / #C8D4DC` + rim NW `1px` `#E2ECF2` → bậc sâu (`d=2`) `#2C3A47` → lõi sâu (`d=3`) **`#1E2A34`** kèm sọc vỉa `#263440`, bóng đổ SE `#151D24` xuống nền đất; tách biệt hoàn toàn với **FoW `UNEXPLORED` `#0C1015`**.
+- **Đường rải Sỏi (`gravel_road_atlas.png` + `gravel_road.png`, `+25%` tốc độ Robot):** Atlas `4×4` (`256×256 px`) sỏi đá phiến Bắc Âu (`#5D6E7C` / `#82919E` / `#4E5B69`), viền đá gọn, `0% Bayer`, không nhầm với băng chuyền `V1`.
 
 ---
 
@@ -266,7 +274,7 @@ Z=80  Cảnh báo không gian (Đếm ngược nổ D8, Mũi tên hướng sóng
 
 | Trạng thái (`FogState`) | Màu & Alpha lớp phủ (`Z=65`) | Địa hình & Mỏ | Công trình phe mình | Địch & Đạn địch | Chuyển biên |
 |---|---|---|---|---|---|
-| **`UNEXPLORED = 0`** (Chưa khám phá) | Than sâu **`#121519` (`alpha 100%`)** + lưới trắc địa rất mờ | Ẩn hoàn toàn | Không có | Ẩn hoàn toàn | Viền chuyển bậc pixel dithered 1–2 tile |
+| **`UNEXPLORED = 0`** (Chưa khám phá) | Đêm sâu **`#0C1015` (`alpha 100%`)** — tách biệt với lõi núi đá `#1E2A34` | Ẩn hoàn toàn | Không có | Ẩn hoàn toàn | Biên chuyển mịn **`0%` Bayer** |
 | **`EXPLORED = 1`** (Đã từng qua) | Tối mờ lạnh **`#121A24` (`alpha 58%`)** | Hiện mờ để lập kế hoạch kéo mỏ | Hiện bóng tĩnh | **Ẩn hoàn toàn** (không lộ vị trí địch di chuyển) | Mềm 1 tile sang `VISIBLE` |
 | **`VISIBLE = 2`** (Trong tầm nhìn sống) | Trong suốt **`alpha 0%`** | Sáng `100%` | Sáng `100%` | Sáng `100%` | — |
 
@@ -278,9 +286,9 @@ Z=80  Cảnh báo không gian (Đếm ngược nổ D8, Mũi tên hướng sóng
 |---|---|---|---|
 | **Địa hình (Z=00)** | `100%` | Giảm sáng (`60%`, phủ màn tối `#121519` 30%) | `85%` |
 | **Lớp 0 — Ống lộ thiên** | `90%` (thấy màu chất lỏng êm) | **`100%` + viền sáng `1px` + mũi tên chảy + icon chất lỏng** | `35%` |
-| **Lớp 0 — Ống nằm dưới Lớp 1** | **Bóng mờ `35%`** *(KHÔNG vẽ mũi tên để tránh rối mắt)* | **`100%` sắc nét hoàn toàn** *(nổi lên trên Lớp 1 mờ)* | `20%` |
+| **Lớp 0 — Ống nằm dưới Lớp 1** | **Bóng mờ `~34%` + cửa sổ kính tròn viền đồng `100%`** thấy rõ màu chất lỏng *(KHÔNG vẽ mũi tên)* | **`100%` sắc nét hoàn toàn** *(nổi lên trên Lớp 1 mờ)* | `20%` |
 | **Lớp 1 — Băng chuyền & Máy** | `100%` | **Giảm mờ theo `X-Ray dim = 0.15`..`0.40`** để soi ống xuyên nhà máy | `75%` |
-| **Lớp 2 — Dây điện** | `65%` (`1px–1.5px` vàng `#F0C05A`, không che máy) | `20%` | **`100%` (`2px`) + vòng vùng phủ + mũi tên Diode `D4`** |
+| **Lớp 2 — Dây điện** | `<= 6%` diện tích màn hình — **CHỈ vẽ cáp đồng chùng (catenary `#C87654/#E8A080`, `alpha 0.36`) nối Trụ ↔ Trụ** | `20%` | **`100%` + nhánh nối vào từng máy + vòng vùng phủ + mũi tên Diode `D4`** |
 | **Lớp 2 — Drone & Đạn** | `100%` | `60%` | `100%` |
 
 ---
@@ -329,48 +337,48 @@ Z=80  Cảnh báo không gian (Đếm ngược nổ D8, Mũi tên hướng sóng
 
 ---
 
-## 8. Quy ước Bàn giao Tài sản (`assets/`) & Phạm vi `ED-07`
+## 8. Quy ước Bàn giao Tài sản (`assets/`) & Lộ trình `v6.0` (Gate B → Gate C)
 
-- **Đặt tên tệp tài sản (`assets/`):** Bám sát `1:1` mã `id` trong `data/resources.json` (`54` tài nguyên) và `data/buildings.json` (`81` `building_id`, gồm 7 cặp biến thể đôi `V8a/b`, `T1a/b`, `T4a/b`, `D2a/b`, `T6a/b`, `T7a/b`, `T10a/b`), lưu danh mục tại `assets/MANIFEST.json` và `assets/AUDIO_SPEC.md`:
+- **Đặt tên tệp tài sản (`assets/`):** Bám sát `1:1` mã `id` trong `data/resources.json` (`54` tài nguyên) và `data/buildings.json` (`81` `building_id`, gồm 7 cặp biến thể đôi `V8a/b`, `T1a/b`, `T4a/b`, `D2a/b`, `T6a/b`, `T7a/b`, `T10a/b`), lưu danh mục tại `assets/MANIFEST.json` (`schema_version = "3.0.0"` khi chốt Gate C) và `assets/AUDIO_SPEC.md`:
   - `assets/icons/resources/<resource_id>.png` (`64×64 px`) & `<resource_id>_belt.png` (`28×28 px`)
   - `assets/icons/buildings/<building_id>.png` (`64×64 px`)
-  - `assets/sprites/buildings/<building_id>_{idle,active,arrow,top,turret,emissive}.png` (`64/128/192/256/320 px`)
+  - `assets/sprites/buildings/<building_id>_{idle,active,top,turret,emissive}.png` (`64/128/192/256/320 px`)
   - `assets/sprites/units/<unit_id>.png` (`17` units: `player_drone`, `R1..R6`, địch M1–M3, Boss)
-  - `assets/tiles/{biome_*,deposit_*,water_*,prop_*,gravel_road_atlas}.png` (`64×64 px` / `256×256 px`)
-  - `assets/ui/*.png` (`7` texture 9-slice `64×64 RGBA8`, `NINE_SLICE_MARGIN = 6.0`)
-  - `assets/audio/{bgm/*.ogg,sfx/*.wav}` (nguồn CC0/tự tổng hợp tại `assets/LICENSES.md`, tổng `assets/ <= 45.0 MB`)
-- **Trạng thái hiện tại (Chặng 2 `v5.1`):**
-  - Đã hoàn tất chuẩn `ART LOCK v5.1` cho `19/19` mỏ `64×64`, các công trình/mạng nối Gate 0 (`C1, K1, M1, W1, V1, V4..V7, V8b, V9, T1b`, `player_drone`), `20` bộ icon tài nguyên + `12` icon công trình Earthy, và **7 texture 9-slice UI Chặng 2 sạch dải Bayer / phân tầng Đá vs Đồng thau**.
-  - **Ticket `ED-07` độc lập:** Nâng cấp `69` icon công trình + `34` icon tài nguyên còn lại (bao gồm tăng tương phản `coal.png`) sang chuẩn `64×64` Earthy Tactical.
+  - `assets/tiles/{biome_*,deposit_*,water_*,lava_*,prop_*,gravel_road*}.png` (`64×64 px` / `256×256 px`, `3` props/biome)
+  - `assets/ui/*.png` (`7` texture 9-slice `64×64 RGBA8`, `NINE_SLICE_MARGIN = 6.0` + `5` icon HUD `20×20`: `icon_hud_{tech,xray,map,pause,menu}.png`)
+  - `assets/audio/{bgm/*.ogg,sfx/*.wav}` (đóng băng `58/58`, tổng `assets/ <= 45.0 MB`)
+- **Lộ trình `v6.0`:**
+  - **Gate B (`NC-04`):** Lát cắt dọc `Nordic Slate & Copper`: `6` Biomes (`×4`), nước/dung nham tuần hoàn `2πk/64`, `gravel_road` + atlas, `4` mỏ cốt lõi + `8` icon tài nguyên khởi đầu, `20` công trình M1 chủ lực (`C1, K1, K2, K3, K6, V1, V4, V5, V6, V8b, V9, M1, M2, D1, D2a, T1b, T2, W1, W3, R2`) + icon, `player_drone`, `3` prop khởi đầu, `7` 9-slice + `5` icon HUD `20×20`.
+  - **Gate C (`NC-08a` → `NC-09`):** Mở rộng đủ `81/81` công trình + `81/81` icon, `17/17` đơn vị, `19/19` mỏ, `18` props (`3`/Biome), `54×2` icon tài nguyên, cập nhật `MANIFEST.json v3.0.0`.
 
 ---
 
-## 9. Chuẩn Đồ Họa Đa Lớp, HDR Bloom & Giao Diện Tinh Gọn (`v5.1`)
+## 9. Chuẩn Đồ Họa Đa Lớp, HDR Bloom & Giao Diện Tinh Gọn (`v6.0`)
 
 ### 9.1. Kiến trúc Sprite 3 Lớp (Base / Animated Top / Emissive HDR)
 
 | Lớp Sprite | Quy ước đặt tên | Nội dung & Chuẩn Pixel Art bắt buộc | Cách `renderer.gd` hiển thị |
 |---|---|---|---|
-| **Lớp 1: Base Hull** | `<id>_idle.png` | Thân công trình chuẩn `64×64 px/ô` với 4 mức sáng–tối theo hướng sáng `315°`, viền `#1B1E23` `1px` (với khối không nối liền), dither Bayer `4×4` tinh tế trên palette `57` màu. | Vẽ cố định tại `Z=30` (Lớp 1); không `return` sớm để luôn vẽ tiếp `_top` và `_emissive`. |
-| **Lớp 2: Animated Top / Turret** | `<id>_top.png` *(pháo `W1–W9` dùng `<id>_turret.png`)* | Bộ phận chuyển động tách rời hoàn toàn trên nền trong suốt (`K1–K9` đầu khoan, `D1/D6` tuabin, `C1/D8` nắp lõi, `W1–W9` nòng pháo xoay `360°`). | Xoay/giật lùi mượt theo trạng thái `active` và tốc độ sản xuất thực. |
+| **Lớp 1: Base Hull** | `<id>_idle.png` | Thân công trình chuẩn `64×64 px/ô` với **4 bậc sáng `>= 36 L`** (`#27303A`, `#4E5B69`, `#82919E`, `#C8D4DC`), vát sáng NW `1px #E2ECF2`, viền `#1A2129` `1px`, **`0% Bayer dithering`**. | Vẽ cố định tại `Z=30` (Lớp 1); không `return` sớm để luôn vẽ tiếp `_top` và `_emissive`. |
+| **Lớp 2: Animated Top / Turret** | `<id>_top.png` *(pháo `W1–W9` dùng `<id>_turret.png`)* | Bộ phận chuyển động tách rời hoàn toàn trên nền trong suốt (`K1–K9` đầu khoan, `D1/D6` tuabin, `C1/D8` nắp lõi, `W1–W9` nòng pháo đồng đỏ xoay `360°`). | Xoay/giật lùi mượt theo trạng thái `active` và tốc độ sản xuất thực. |
 | **Lớp 3: HDR Glow Mask** | `<id>_emissive.png` | Nền trong suốt `100%`, diện tích phát sáng **`<= 5.0%`** (lõi `C1`, lửa lò `M1`, đèn `W1`, mắt/động cơ `player_drone`). | Vẽ tại pass `EmissiveZ45` với `BLEND_MODE_ADD` và tint `1.12`. |
 
 - **Luật riêng cho Băng chuyền (`V1`, `V3`, `V12`):** Cấm vẽ chevron tĩnh vào `_idle.png`; dùng 6 dáng kết nối + dải 8 khung con lăn (`512×64 px`) để chạy hoạt ảnh hướng chuyển động sạch.
 
-### 9.2. Bảng 6 Phom Dáng Công Trình (Silhouette-First)
+### 9.2. Bảng 6 Phom Kiến Trúc Cơ Khí Đồng Hồ Độc Bản (Clockwork Silhouettes — Chống Clone)
 
-| STT | Phom dáng (Silhouette) | Nhóm áp dụng | Đặc điểm hình khối & Đọc nhanh từ trên xuống |
+| STT | Phom dáng (Silhouette) | Nhóm áp dụng | Đặc điểm hình khối & Cắt gọt kiến trúc (`0.42..0.92` fill ratio) |
 |---:|---|---|---|
-| 1 | **Pháo đài bát giác vát sâu** | `C1` (`5×5`), `W1–W9` (`1×1..3×3`) | 8 cạnh giáp tầng vát mép `45°`, hốc tròn chìm đặt lõi/ụ xoay ở tâm, 4 trụ gia cố góc |
-| 2 | **Khung giàn hở 4 chân** | `K1–K9` (`2×2..3×3`) | Khung thép 4 chân neo góc nhìn xuyên thấy mỏ khoáng bên dưới, cụm `_top` xoay ở tâm |
-| 3 | **Bồn trụ / Tháp tròn có cầu ống** | `M8` (`3×3`), `V10`, `D1`, `D7` | Thân trụ chuyển sáng theo chiều ngang, đai thép, cầu ống nối và kính đo mức lỏng |
-| 4 | **Xưởng hộp vát góc lộ họng lửa/bể** | `M1–M16` (`2×2..3×3`) | Thân hộp vát góc, rãnh tản nhiệt, họng lửa (`M1/M3`) hoặc bể kính (`M5/M9`) lộ thiên |
-| 5 | **Tường vát liền mạch & Băng chuyền rãnh sâu** | `T1a–T11`, `V1–V14` | Tường tự nối theo bitmask `4×4` (`256×256`); băng chuyền & ống có khớp nối khít cạnh |
-| 6 | **Đơn vị cơ khí có cánh / xích / bóng đổ** | **17 units** (`player_drone`, `R1–R6`, Địch, Boss) | Tách rõ thân giáp, cánh quạt/xích/động cơ `_emissive` và bóng đổ tách lớp |
+| 1 | **Pháo đài bát giác + 4 cổng nhô** | `C1` (`5×5`) | Thân bát giác vát 45° + **4 cổng nhận hàng nhô ra ngoài viền**, giếng lõi kính + vòng đồng đỏ `#C87654` + điểm nhấn patina `#4E8E87` |
+| 2 | **Giàn khoan 4 chân hở (`Open Derrick`)** | `K1–K5, K7–K9` (`2×2..3×3`) | Khung 4 chân dầm chéo khoét rỗng lòng giữa nhìn xuyên xuống mỏ khoáng, đầu khoan/cánh gặt quay ở tâm |
+| 3 | **Xưởng cánh L + ống khói lệch / Bồn trụ đai đồng** | `M1–M16` (`2×2..3×3`), `K6`, `V10` | `M*` thân chữ L bất đối xứng + ống khói tròn lệch góc + họng lửa/bể lộ thiên; `K6/M8/V10` bồn trụ tròn đai đồng đỏ + nắp kính |
+| 4 | **Trụ / Cuộn dây thắt eo chữ H (`H-Waist`)** | `D1–D8` (`1×1..4×4`) | Thân thắt eo hình chữ H đặc trưng với cuộn đồng đỏ lộ thiên, sứ cách điện & tuabin |
+| 5 | **Lũy đá phiến vát cạnh mô-đun & Mạng nối** | `T1a–T11`, `V1–V14` | Tường vát cạnh đá phiến Bắc Âu (`4×4` atlas); `V1/V3/V12` rãnh sạch `0` chevron tĩnh; `V8b` kính trong suốt viền đồng đỏ thấy rõ lòng ống |
+| 6 | **Ụ pháo nòng đồng đôi / lệch & Đơn vị cơ khí** | `W1–W9` (`1×1..3×3`), `17` units | Đế bát giác đá phiến vát cạnh + ụ xoay nòng đồng đỏ `#C87654` đôi/lệch; `player_drone` 2 càng kẹp + pháo xung nhẹ (`44×44`) |
 
 ### 9.3. Thông số HDR Bloom An Toàn Cho UI (`project.godot` + `main.gd`)
 
-| Tham số | Nơi cấu hình | Giá trị chuẩn `v5.1` | Tác dụng |
+| Tham số | Nơi cấu hình | Giá trị chuẩn `v6.0` | Tác dụng |
 |---|---|---|---|
 | `rendering/viewport/hdr_2d` | `project.godot` | **`true`** | Bật buffer HDR cho viewport 2D *(QA script chụp PNG phải gọi `linear_to_srgb()` trước `save_png()`)*. |
 | `background_mode` | `WorldEnvironment` (`main.gd`) | **`BG_CANVAS`** | Giữ nền canvas 2D trực giao không bị skybox che. |
@@ -380,13 +388,13 @@ Z=80  Cảnh báo không gian (Đếm ngược nổ D8, Mũi tên hướng sóng
 | `glow_bloom` | `WorldEnvironment` (`main.gd`) | **`0.03`** | Độ lan quầng sáng gọn, giữ tương phản pixel-diorama. |
 | `glow_blend_mode` | `WorldEnvironment` (`main.gd`) | **`GLOW_BLEND_MODE_ADDITIVE`** | Cộng sáng sạch trên vùng `_emissive` (tint `1.12`). |
 
-### 9.4. Ma trận HUD Tinh Gọn (5 Nút Cụm Phải · 0 Emoji)
-- Cụm phải `hud.gd` giữ đúng **5 nút vuông** gọn (`26×26 px` dùng `StyleBoxFlat` sắc nét, `font_size >= 11`):
+### 9.4. Ma trận HUD Tinh Gọn (5 Icon `20×20` Cụm Phải · 0 Emoji · Cố định `x≈1251`)
+- Cụm phải `hud.gd` giữ đúng **5 nút vuông** gọn (`StyleBoxFlat` sắc nét, không ghi đè `.text` để cố định tọa độ nút `Hệ` tại `x≈1251`):
 
-| Vị trí | Nhãn nút trên HUD | Phím tắt | Vai trò & Quy tắc |
+| Vị trí | Icon `20×20` (`assets/ui/`) | Phím tắt | Vai trò & Quy tắc |
 |---:|---|---|---|
-| 1 | **`CN`** | `T` | Mở Cây Công nghệ (**duy nhất tại HUD — cấm lặp nút `CN` trên `build_bar.gd`**) |
-| 2 | **`Ống`** | `Tab` | Bật/tắt chế độ X-Ray soi ống Lớp 0 |
-| 3 | **`Map`** | `M` | Mở/đóng bản đồ lớn toàn khu vực |
-| 4 | **`||` / `▶`** | `Space` | Bật/tắt Tạm dừng Chiến thuật |
-| 5 | **`Hệ`** *(cấm emoji `⚙`)* | — | Mở popover Hệ thống (dịch trái khỏi `Minimap`): **`Lưu`**, **`Cài đặt`**, **`Âm`**, **`Cam [V]`**, **`Menu [Esc]`** |
+| 1 | **`icon_hud_tech.png`** | `T` | Mở Cây Công nghệ (**duy nhất tại HUD — cấm lặp nút `CN` trên `build_bar.gd`**) |
+| 2 | **`icon_hud_xray.png`** | `Tab` | Bật/tắt chế độ X-Ray soi ống Lớp 0 |
+| 3 | **`icon_hud_map.png`** | `M` | Mở/đóng bản đồ lớn toàn khu vực |
+| 4 | **`icon_hud_pause.png`** | `Space` | Bật/tắt Tạm dừng Chiến thuật |
+| 5 | **`icon_hud_menu.png`** *(cấm emoji `⚙`)* | — | Mở popover Hệ thống (dịch trái khỏi `Minimap`): **`Lưu`**, **`Cài đặt`**, **`Âm`**, **`Cam [V]`**, **`Menu [Esc]`** |

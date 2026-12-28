@@ -17,12 +17,14 @@ from __future__ import annotations
 import argparse
 from collections import deque
 import json
+import math
 from pathlib import Path
+import re
 import sys
 from typing import Any
 import wave
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -242,8 +244,40 @@ CACHE_DIRS_NO_IMPORT: tuple[str, ...] = (
     "tools/blender_forge/_cache",
     "tools/blender_forge/_cache_cyber",
     "tools/blender_forge/_cache_earthy",
+    "tools/blender_forge/_cache_v6",
     "tools/audio_forge/_cache",
 )
+
+V6_HUD_ICONS: tuple[str, ...] = (
+    "assets/ui/icon_hud_tech.png",
+    "assets/ui/icon_hud_xray.png",
+    "assets/ui/icon_hud_map.png",
+    "assets/ui/icon_hud_pause.png",
+    "assets/ui/icon_hud_menu.png",
+)
+V6_BIOMES: tuple[str, ...] = (
+    "plains_forest",
+    "rocky_hills",
+    "desert_salt_flats",
+    "swamp_wetlands",
+    "volcanic_belt",
+    "polar_tundra",
+)
+V6_GATE_B_ORES: tuple[str, ...] = ("stone", "iron_ore", "copper_ore", "coal")
+V6_GATE_B_BUILDINGS: tuple[str, ...] = (
+    "C1", "K1", "K2", "K3", "K6",
+    "V1", "V4", "V5", "V6", "V8b", "V9",
+    "M1", "M2", "D1", "D2a",
+    "T1b", "T2", "W1", "W3", "R2",
+)
+V6_SILHOUETTE_HERO_PREFIXES: tuple[str, ...] = ("C", "K", "M", "D", "W", "R")
+V6_FORBIDDEN_SERPULO_RGB: tuple[tuple[str, tuple[int, int, int]], ...] = (
+    ("#FFD37F", (255, 211, 127)),
+    ("#BF92F9", (191, 146, 249)),
+    ("#00FFFF", (0, 255, 255)),
+)
+V6_WALL_ATLAS_BUILDINGS: tuple[str, ...] = ("T1a", "T1b", "T2", "T3", "T6a", "T7a", "T10a")
+V6_BAYER_PATTERN = re.compile(r"\b(bayer2|bayer4|bayer8|bayer_2x2|bayer_4x4|dither_bayer)\b", re.IGNORECASE)
 
 ART_LOCK_EARTHY_MAX_EMISSIVE_PCT = 5.0
 ART_LOCK_EARTHY_DEPOSITS: tuple[str, ...] = (
@@ -701,6 +735,327 @@ def _load_earthy_palette() -> set[tuple[int, int, int]] | None:
         return None
 
 
+def _load_nordic_palette() -> set[tuple[int, int, int]] | None:
+    forge_dir = str(ROOT_DIR / "tools" / "blender_forge")
+    if forge_dir not in sys.path:
+        sys.path.insert(0, forge_dir)
+    try:
+        import nordic_palette  # type: ignore[import-not-found]
+        for attr in ("PALETTE_RGB_SET", "NORDIC_PALETTE_RGB_SET", "ALL_RGB"):
+            val = getattr(nordic_palette, attr, None)
+            if val is not None:
+                return set(tuple(int(c) for c in rgb[:3]) for rgb in val)
+        hex_src = getattr(nordic_palette, "PALETTE_HEX", None) or getattr(nordic_palette, "PALETTE", None)
+        if isinstance(hex_src, dict):
+            out: set[tuple[int, int, int]] = set()
+            for v in hex_src.values():
+                if isinstance(v, str) and v.startswith("#") and len(v) >= 7:
+                    out.add((int(v[1:3], 16), int(v[3:5], 16), int(v[5:7], 16)))
+                elif isinstance(v, (tuple, list)) and len(v) >= 3:
+                    out.add((int(v[0]), int(v[1]), int(v[2])))
+            if out:
+                return out
+        return None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _check_zero_bayer(errors: list[str], extra_images: list[Path] | None = None) -> int:
+    checked = 0
+    code_dirs = (
+        sorted((ROOT_DIR / "src" / "render").glob("*.gd"))
+        + sorted((ROOT_DIR / "src" / "render").glob("*.gdshader"))
+        + [
+            ROOT_DIR / "tools" / "blender_forge" / "pixel_shaper_v6.py",
+            ROOT_DIR / "tools" / "blender_forge" / "terrain_v6.py",
+            ROOT_DIR / "tools" / "blender_forge" / "gen_nordic_ui.py",
+        ]
+    )
+    for fpath in code_dirs:
+        if not fpath.is_file():
+            continue
+        checked += 1
+        rel = fpath.relative_to(ROOT_DIR).as_posix()
+        for ln_no, line in enumerate(fpath.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith("#") or stripped.startswith("//"):
+                continue
+            code_part = stripped.split("//", 1)[0].split("#", 1)[0]
+            m = V6_BAYER_PATTERN.search(code_part)
+            if m:
+                errors.append(f"ZERO_BAYER_CODE: {rel}:{ln_no} contains active Bayer symbol '{m.group(1)}'")
+
+    # Check 2x2 Bayer checkerboard periodicity on ground biome tiles / screenshots
+    check_imgs: list[Path] = []
+    for bm in V6_BIOMES:
+        p = ASSETS_DIR / "tiles" / f"biome_{bm}_a.png"
+        if p.is_file():
+            check_imgs.append(p)
+    if extra_images:
+        check_imgs.extend(extra_images)
+
+    for img_p in check_imgs:
+        if not img_p.is_file():
+            continue
+        checked += 1
+        with Image.open(img_p) as im:
+            rgb = im.convert("RGB")
+            w, h = rgb.size
+            # Sample center crop up to 256x256 for fast exact 2x2 checkerboard check
+            x0 = max(0, (w - 256) // 2)
+            y0 = max(0, (h - 256) // 2)
+            crop = rgb.crop((x0, y0, min(w, x0 + 256), min(h, y0 + 256)))
+            cw, ch = crop.size
+            l_bytes = crop.convert("L").tobytes()
+            checker_hits = 0
+            total_cells = 0
+            for y in range(0, ch - 1, 2):
+                row0 = y * cw
+                row1 = (y + 1) * cw
+                for x in range(0, cw - 1, 2):
+                    a = l_bytes[row0 + x]
+                    b = l_bytes[row0 + x + 1]
+                    c = l_bytes[row1 + x]
+                    d = l_bytes[row1 + x + 1]
+                    total_cells += 1
+                    # Strict 2x2 Bayer alternates diagonal highs vs lows with crisp >= 4 delta
+                    if (a > b + 3 and d > c + 3 and a > c + 3 and d > b + 3) or (
+                        b > a + 3 and c > d + 3 and b > d + 3 and c > a + 3
+                    ):
+                        checker_hits += 1
+            if total_cells > 0:
+                ratio = checker_hits / float(total_cells)
+                if ratio > 0.35:
+                    errors.append(
+                        f"ZERO_BAYER_IMAGE: {img_p.relative_to(ROOT_DIR)} shows {ratio * 100:.1f}% 2x2 Bayer checkerboard blocks (> 35%)"
+                    )
+    return checked
+
+
+def _check_anti_clone_palette(palette_set: set[tuple[int, int, int]] | None, errors: list[str]) -> int:
+    if not palette_set:
+        return 0
+    checked = 0
+    for rgb in palette_set:
+        checked += 1
+        for hex_lbl, frgb in V6_FORBIDDEN_SERPULO_RGB:
+            dist = math.sqrt((rgb[0] - frgb[0]) ** 2 + (rgb[1] - frgb[1]) ** 2 + (rgb[2] - frgb[2]) ** 2)
+            if dist < 18.0:
+                errors.append(
+                    f"ANTI_CLONE_COLOR: Nordic RGB {rgb} within {dist:.1f} (< 18.0) of forbidden Mindustry {hex_lbl}"
+                )
+    return checked
+
+
+def _check_silhouette_cutouts(
+    building_ids: list[str],
+    errors: list[str],
+    warnings: list[str],
+) -> int:
+    checked = 0
+    for bid in building_ids:
+        if not bid or bid[0] not in V6_SILHOUETTE_HERO_PREFIXES:
+            continue
+        p = ASSETS_DIR / "sprites" / "buildings" / f"{bid}_idle.png"
+        if not p.is_file():
+            continue
+        checked += 1
+        with Image.open(p) as im:
+            rgba = im.convert("RGBA")
+            w, h = rgba.size
+            total = w * h
+            alpha_bytes = rgba.getchannel("A").tobytes()
+            opaque = sum(1 for a in alpha_bytes if a > 10)
+            ratio = opaque / float(total) if total > 0 else 0.0
+            if ratio < 0.42 or ratio > 0.92:
+                errors.append(
+                    f"ANTI_CLONE_SILHOUETTE: {p.relative_to(ROOT_DIR)} opaque_fill_ratio={ratio:.3f} "
+                    f"(must be in [0.42, 0.92] architectural cutout range)"
+                )
+    return checked
+
+
+def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int:
+    p_zoom = shot_dir / "v6_zoom_100.png"
+    p_terr = shot_dir / "v6_terrain_only.png"
+    p_nowire = shot_dir / "v6_no_wires_100.png"
+    for req in (p_zoom, p_terr, p_nowire):
+        if not req.is_file():
+            errors.append(f"KPI_V6_MISSING: {req.relative_to(ROOT_DIR)} not found (run capture_visual_slice.gd first)")
+            return 1
+
+    with Image.open(p_zoom) as im_z, Image.open(p_terr) as im_t, Image.open(p_nowire) as im_w:
+        rgb_z = im_z.convert("RGB")
+        rgb_t = im_t.convert("RGB")
+        rgb_w = im_w.convert("RGB")
+        if rgb_z.size != rgb_t.size or rgb_z.size != rgb_w.size:
+            errors.append(
+                f"KPI_V6_SIZE: mismatched sizes zoom={rgb_z.size}, terrain={rgb_t.size}, no_wires={rgb_w.size}"
+            )
+            return 1
+
+        w, h = rgb_z.size
+        bz = rgb_z.tobytes()
+        bt = rgb_t.tobytes()
+        bw = rgb_w.tobytes()
+
+        # Generate and save 8px Gaussian blur of v6_zoom_100.png for PM visual review + Anti-Clone Test 3
+        blur8_im = rgb_z.filter(ImageFilter.GaussianBlur(radius=8))
+        blur8_path = shot_dir / "v6_zoom_100_blur8.png"
+        blur8_im.save(blur8_path)
+        bb8 = blur8_im.tobytes()
+
+    # Precompute exact sRGB luminance maps L = 0.2126*R + 0.7152*G + 0.0722*B
+    n_px = w * h
+    lum_z = [0.0] * n_px
+    lum_t = [0.0] * n_px
+    lum_b8 = [0.0] * n_px
+    for i in range(n_px):
+        o = i * 3
+        lum_z[i] = 0.2126 * bz[o] + 0.7152 * bz[o + 1] + 0.0722 * bz[o + 2]
+        lum_t[i] = 0.2126 * bt[o] + 0.7152 * bt[o + 1] + 0.0722 * bt[o + 2]
+        lum_b8[i] = 0.2126 * bb8[o] + 0.7152 * bb8[o + 1] + 0.0722 * bb8[o + 2]
+
+    # Playable Viewport ROI (excludes top HUD y<48, bottom BuildBar y>=H-104, top-right Minimap x>=W-200 & y<220)
+    y_min = 48
+    y_max = max(y_min + 2, h - 104)
+    mm_x0 = w - 200
+    mm_y1 = 220
+
+    roi_count = 0
+    lit_count = 0
+    wire_count = 0
+    l_sum = 0.0
+    bright_175_count = 0
+    neutral_sat_count = 0
+    high_sat_count = 0
+
+    ground_edge_sum = 0.0
+    ground_edge_cnt = 0
+    mach_edge_sum = 0.0
+    mach_edge_cnt = 0
+
+    blur8_mach_sum = 0.0
+    blur8_mach_cnt = 0
+    blur8_gnd_sum = 0.0
+    blur8_gnd_cnt = 0
+
+    for y in range(max(1, y_min), min(h - 1, y_max)):
+        row = y * w
+        row_u = (y - 1) * w
+        row_d = (y + 1) * w
+        in_mm_y = y < mm_y1
+        for x in range(1, w - 1):
+            if in_mm_y and x >= mm_x0:
+                continue
+            idx = row + x
+            o = idx * 3
+            rz, gz, bz_v = bz[o], bz[o + 1], bz[o + 2]
+            rt, gt, bt_v = bt[o], bt[o + 1], bt[o + 2]
+            rw, gw, bw_v = bw[o], bw[o + 1], bw[o + 2]
+
+            roi_count += 1
+
+            # Wire mask (v6_zoom_100 vs v6_no_wires_100)
+            is_wire = max(abs(rz - rw), abs(gz - gw), abs(bz_v - bw_v)) > 8
+            if is_wire:
+                wire_count += 1
+
+            # Exclude FoW UNEXPLORED (#0C1015, max RGB <= 24)
+            if max(rz, gz, bz_v) <= 24 and max(rt, gt, bt_v) <= 24:
+                continue
+
+            lit_count += 1
+            lz = lum_z[idx]
+            lt = lum_t[idx]
+            l_sum += lz
+            if lz >= 175.0:
+                bright_175_count += 1
+
+            mx = max(rz, gz, bz_v)
+            mn = min(rz, gz, bz_v)
+            sat = (mx - mn) / float(mx) if mx > 0 else 0.0
+            if sat < 0.20:
+                neutral_sat_count += 1
+            elif sat > 0.50:
+                high_sat_count += 1
+
+            is_machine = (not is_wire) and (max(abs(rz - rt), abs(gz - gt), abs(bz_v - bt_v)) > 12)
+            if is_machine:
+                gx_m = (
+                    -lum_z[row_u + x - 1] + lum_z[row_u + x + 1]
+                    - 2.0 * lum_z[row + x - 1] + 2.0 * lum_z[row + x + 1]
+                    - lum_z[row_d + x - 1] + lum_z[row_d + x + 1]
+                )
+                gy_m = (
+                    -lum_z[row_u + x - 1] - 2.0 * lum_z[row_u + x] - lum_z[row_u + x + 1]
+                    + lum_z[row_d + x - 1] + 2.0 * lum_z[row_d + x] + lum_z[row_d + x + 1]
+                )
+                mach_edge_sum += math.hypot(gx_m, gy_m)
+                mach_edge_cnt += 1
+                if lz >= lt - 6.0:
+                    blur8_mach_sum += lum_b8[idx]
+                    blur8_mach_cnt += 1
+            else:
+                # Walkable turf ROI on terrain_only (excludes deep rock walls/shadows L < 58)
+                if lt >= 58.0:
+                    gx_g = (
+                        -lum_t[row_u + x - 1] + lum_t[row_u + x + 1]
+                        - 2.0 * lum_t[row + x - 1] + 2.0 * lum_t[row + x + 1]
+                        - lum_t[row_d + x - 1] + lum_t[row_d + x + 1]
+                    )
+                    gy_g = (
+                        -lum_t[row_u + x - 1] - 2.0 * lum_t[row_u + x] - lum_t[row_u + x + 1]
+                        + lum_t[row_d + x - 1] + 2.0 * lum_t[row_d + x] + lum_t[row_d + x + 1]
+                    )
+                    ground_edge_sum += math.hypot(gx_g, gy_g)
+                    ground_edge_cnt += 1
+                    blur8_gnd_sum += lum_b8[idx]
+                    blur8_gnd_cnt += 1
+
+    if roi_count == 0 or lit_count == 0 or ground_edge_cnt == 0 or mach_edge_cnt == 0:
+        errors.append("KPI_V6_EMPTY_ROI: insufficient lit/ground/machine pixels in screenshots")
+        return 1
+
+    ground_edge = ground_edge_sum / float(ground_edge_cnt)
+    mach_edge = mach_edge_sum / float(mach_edge_cnt)
+    edge_ratio = mach_edge / max(ground_edge, 0.01)
+    l_mean = l_sum / float(lit_count)
+    bright_pct = (bright_175_count / float(lit_count)) * 100.0
+    neutral_pct = (neutral_sat_count / float(lit_count)) * 100.0
+    high_sat_pct = (high_sat_count / float(lit_count)) * 100.0
+    wire_pct = (wire_count / float(roi_count)) * 100.0
+    l_b8_mach = blur8_mach_sum / float(max(1, blur8_mach_cnt))
+    l_b8_gnd = blur8_gnd_sum / float(max(1, blur8_gnd_cnt))
+    blur8_diff = l_b8_mach - l_b8_gnd
+
+    print(
+        f"[KPI-V6 {shot_dir.name}] GroundEdge={ground_edge:.2f} (<=22.0) | "
+        f"MachEdge={mach_edge:.2f} Ratio={edge_ratio:.2f}x (>=2.5x) | "
+        f"L_mean={l_mean:.2f} (115-138) Bright>=175={bright_pct:.2f}% (>=8%) | "
+        f"Neutral(S<20%)={neutral_pct:.2f}% (>=35%) HighSat(S>50%)={high_sat_pct:.2f}% (<=5%) | "
+        f"Wire={wire_pct:.2f}% (<=6%) | Blur8Diff={blur8_diff:.2f} (>=20.0)"
+    )
+
+    if ground_edge > 22.0:
+        errors.append(f"KPI1_GROUND_EDGE: {ground_edge:.2f} > 22.0")
+    if edge_ratio < 2.5:
+        errors.append(f"KPI2_EDGE_RATIO: {edge_ratio:.2f}x < 2.5x (Mach={mach_edge:.2f}, Ground={ground_edge:.2f})")
+    if not (115.0 <= l_mean <= 138.0):
+        errors.append(f"KPI3_L_MEAN: {l_mean:.2f} outside [115.0, 138.0]")
+    if bright_pct < 8.0:
+        errors.append(f"KPI3_BRIGHT_PCT: {bright_pct:.2f}% < 8.0%")
+    if neutral_pct < 35.0:
+        errors.append(f"KPI4_NEUTRAL_PCT: {neutral_pct:.2f}% < 35.0%")
+    if high_sat_pct > 5.0:
+        errors.append(f"KPI4_HIGH_SAT_PCT: {high_sat_pct:.2f}% > 5.0%")
+    if wire_pct > 6.0:
+        errors.append(f"KPI5_WIRE_PCT: {wire_pct:.2f}% > 6.0%")
+    if blur8_diff < 20.0:
+        errors.append(f"ANTI_CLONE_BLUR8: L_blur8_mach - L_blur8_ground = {blur8_diff:.2f} < 20.0")
+    return 8
+
+
 def _check_palette_adherence(img_path: Path, palette_set: set[tuple[int, int, int]]) -> list[str]:
     rel = str(img_path.relative_to(ROOT_DIR))
     if not img_path.is_file():
@@ -1045,7 +1400,7 @@ def _validate_building_entry(
     return checked
 
 
-def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
+def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
     checked = 0
@@ -1066,6 +1421,89 @@ def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
     units_by_id: dict[str, dict[str, Any]] = {
         str(u.get("unit_id", "")): u for u in manifest.get("units", [])
     }
+
+    if scope == "v6_gate_b":
+        checked += _check_licenses_and_budget(errors)
+        checked += _check_no_cache_imports(errors)
+        checked += _check_audio_manifest(errors, manifest)
+
+        palette_set = _load_nordic_palette()
+        if palette_set is None:
+            errors.append("PALETTE_LOAD: Could not import tools/blender_forge/nordic_palette.py")
+        else:
+            checked += _check_anti_clone_palette(palette_set, errors)
+
+        extra_bayer_imgs: list[Path] = []
+        terr_shot = ROOT_DIR / "qa-reports" / "screenshots" / "v6_gate_b" / "v6_terrain_only.png"
+        if terr_shot.is_file():
+            extra_bayer_imgs.append(terr_shot)
+        checked += _check_zero_bayer(errors, extra_bayer_imgs)
+
+        # 1. 7 UI 9-slice (64x64) + 5 HUD icons (20x20)
+        for ui_rel in GATE0_CYBER_UI_TEXTURES:
+            _check_v51_sprite(ROOT_DIR / ui_rel, (64, 64), True, 4, palette_set, errors, warnings)
+            checked += 1
+        for hud_rel in V6_HUD_ICONS:
+            _check_v51_sprite(ROOT_DIR / hud_rel, (20, 20), True, 2, palette_set, errors, warnings)
+            checked += 1
+
+        # 2. 6 Biomes x 4 variants (64x64, luma spread < 2.0%), looping water(5) + lava(5), gravel
+        for bm_id in V6_BIOMES:
+            variant_lumas: list[float] = []
+            for suf in ("a", "b", "c", "d"):
+                tp = ASSETS_DIR / "tiles" / f"biome_{bm_id}_{suf}.png"
+                _check_v51_sprite(tp, (64, 64), True, 4, palette_set, errors, warnings)
+                if tp.is_file():
+                    with Image.open(tp) as im:
+                        px_data = list(im.get_flattened_data())
+                        if px_data:
+                            avg_luma = sum(
+                                (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+                                for r, g, b, _a in px_data
+                            ) / float(len(px_data))
+                            variant_lumas.append(avg_luma * 100.0)
+                checked += 1
+            if len(variant_lumas) == 4 and (max(variant_lumas) - min(variant_lumas)) >= 2.0:
+                errors.append(
+                    f"BIOME_LUMA: Biome {bm_id} a..d luma diff {max(variant_lumas) - min(variant_lumas):.2f}% >= 2.0%"
+                )
+            checked += 1
+
+        for liq in ("water", "lava"):
+            for sh in ("deep", "shore_n", "shore_e", "shore_s", "shore_w"):
+                _check_v51_sprite(ASSETS_DIR / "tiles" / f"{liq}_{sh}.png", (64, 64), True, 4, palette_set, errors, warnings)
+                checked += 1
+        _check_v51_sprite(ASSETS_DIR / "tiles" / "gravel_road.png", (64, 64), True, 4, palette_set, errors, warnings)
+        _check_v51_sprite(ASSETS_DIR / "tiles" / "gravel_road_atlas.png", (256, 256), True, 4, palette_set, errors, warnings)
+        checked += 2
+
+        # 3. 4 Core Ores (64x64 deposit + 64x64 icon + 28x28 _belt)
+        for rid in V6_GATE_B_ORES:
+            _check_v51_sprite(ASSETS_DIR / "tiles" / f"deposit_{rid}.png", (64, 64), True, 4, palette_set, errors, warnings)
+            _check_v51_sprite(ASSETS_DIR / "icons" / "resources" / f"{rid}.png", (64, 64), True, 4, palette_set, errors, warnings)
+            _check_v51_sprite(ASSETS_DIR / "icons" / "resources" / f"{rid}_belt.png", (28, 28), True, 3, palette_set, errors, warnings)
+            checked += 3
+
+        # 4. 20 Primary M1 Buildings + Icons + player_drone
+        for bid in V6_GATE_B_BUILDINGS:
+            if bid in buildings_by_id:
+                checked += _validate_building_entry(
+                    buildings_by_id[bid], errors, warnings, palette_set=palette_set, base_tile_px=64
+                )
+            else:
+                errors.append(f"MANIFEST: Gate B building '{bid}' missing from MANIFEST.json")
+        checked += _check_silhouette_cutouts(list(V6_GATE_B_BUILDINGS), errors, warnings)
+
+        _check_v51_sprite(ASSETS_DIR / "sprites" / "units" / "player_drone.png", (44, 44), True, 4, palette_set, errors, warnings)
+        pd_em = ASSETS_DIR / "sprites" / "units" / "player_drone_emissive.png"
+        _check_v51_sprite(pd_em, (44, 44), False, 1, palette_set, errors, warnings)
+        errors.extend(_check_emissive_budget(pd_em, ART_LOCK_EARTHY_MAX_EMISSIVE_PCT))
+        checked += 3
+
+        if check_kpi_v6:
+            checked += _check_kpi_v6(ROOT_DIR / "qa-reports" / "screenshots" / "v6_gate_b", errors, warnings)
+
+        return checked, errors, warnings
 
     if scope == "art_lock_earthy":
         checked += _check_licenses_and_budget(errors)
@@ -1507,20 +1945,20 @@ def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
         checked += 1
         return checked, errors, warnings
 
-    # scope == "buildings" or scope == "all" (MANIFEST v2.0.0 & DESIGN v5.1 Earthy Pixel-Diorama)
-    if str(manifest.get("schema_version", "")) != "2.0.0":
-        errors.append(f"MANIFEST: Expected schema_version '2.0.0', got {manifest.get('schema_version')!r}")
+    # scope == "buildings" or scope == "all" (MANIFEST v3.0.0 & DESIGN.md v6.0 Nordic Slate & Copper)
+    if str(manifest.get("schema_version", "")) != "3.0.0":
+        errors.append(f"MANIFEST: Expected schema_version '3.0.0', got {manifest.get('schema_version')!r}")
+    if "DESIGN.md v6.0" not in str(manifest.get("source_of_truth", "")):
+        errors.append(f"MANIFEST: Expected source_of_truth referencing 'DESIGN.md v6.0', got {manifest.get('source_of_truth')!r}")
     base_tile_px = int(manifest.get("base_tile_px", 0))
     if base_tile_px != 64:
         errors.append(f"MANIFEST: Expected base_tile_px == 64, got {base_tile_px}")
-    if int(manifest.get("palette_colors", 0)) != 57:
-        errors.append(f"MANIFEST: Expected palette_colors == 57, got {manifest.get('palette_colors')}")
 
-    palette_set = _load_earthy_palette()
+    palette_set = _load_nordic_palette()
     if palette_set is None:
-        errors.append("PALETTE_LOAD: Could not import tools/blender_forge/earthy_palette.py")
-    elif len(palette_set) != 57:
-        errors.append(f"PALETTE_COUNT: Expected 57 Earthy colors, got {len(palette_set)}")
+        errors.append("PALETTE_LOAD: Could not import tools/blender_forge/nordic_palette.py")
+    else:
+        checked += _check_anti_clone_palette(palette_set, errors)
 
     if len(buildings_by_id) != 81:
         errors.append(f"MANIFEST: Expected 81 buildings, found {len(buildings_by_id)}")
@@ -1534,6 +1972,12 @@ def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
             base_tile_px=base_tile_px if base_tile_px > 0 else 64,
         )
 
+    for wall_bid in V6_WALL_ATLAS_BUILDINGS:
+        _check_v51_sprite(ASSETS_DIR / "sprites" / "buildings" / f"{wall_bid}_atlas.png", (256, 256), True, 6, palette_set, errors, warnings)
+        checked += 1
+
+    checked += _check_silhouette_cutouts(sorted(buildings_by_id.keys()), errors, warnings)
+
     for belt_id in ("V1", "V3", "V12"):
         errors.extend(
             _check_belt_no_static_chevron(
@@ -1546,11 +1990,16 @@ def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
     if scope == "buildings":
         return checked, errors, warnings
 
-    # scope == "all" (100% Earthy v5.1 Full Rollout)
+    # scope == "all" (100% Nordic Slate & Copper v6.0 Full Rollout)
     checked += _check_licenses_and_budget(errors)
     checked += _check_no_cache_imports(errors)
     checked += _check_no_stray_legacy_files(errors)
     checked += _check_audio_manifest(errors, manifest)
+    extra_bayer_imgs_all: list[Path] = []
+    terr_final = ROOT_DIR / "qa-reports" / "screenshots" / "v6_final" / "v6_terrain_only.png"
+    if terr_final.is_file():
+        extra_bayer_imgs_all.append(terr_final)
+    checked += _check_zero_bayer(errors, extra_bayer_imgs_all)
 
     # 1. Biomes (6 biomes x 4 variants 64x64, luma diff < 2.0%) + gravel_road + gravel_road_atlas
     biomes = manifest.get("biomes", [])
@@ -1600,7 +2049,10 @@ def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
         exp_gr = (256, 256) if "atlas" in str(gr_rel) else (64, 64)
         _check_v51_sprite(ROOT_DIR / str(gr_rel), exp_gr, True, 4, palette_set, errors, warnings)
         checked += 1
-    for pr_rel in world_tiles.get("props", []):
+    props_list = world_tiles.get("props", [])
+    if len(props_list) != 18:
+        errors.append(f"PROPS_COUNT: Expected 18 props (3 per biome x 6 biomes), found {len(props_list)}")
+    for pr_rel in props_list:
         _check_v51_sprite(ROOT_DIR / str(pr_rel), (64, 64), True, 4, palette_set, errors, warnings)
         checked += 1
 
@@ -1650,25 +2102,36 @@ def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
         errors.extend(_check_emissive_budget(em_p, ART_LOCK_EARTHY_MAX_EMISSIVE_PCT))
         checked += 2
 
-    # 5. UI 9-slice textures (7 files, 64x64)
+    # 5. UI 9-slice textures (7 files, 64x64) + 5 HUD icons (20x20)
     for ui_rel in GATE0_CYBER_UI_TEXTURES:
         _check_v51_sprite(ROOT_DIR / ui_rel, (64, 64), True, 4, palette_set, errors, warnings)
         checked += 1
+    for hud_rel in V6_HUD_ICONS:
+        _check_v51_sprite(ROOT_DIR / hud_rel, (20, 20), True, 2, palette_set, errors, warnings)
+        checked += 1
+
+    if check_kpi_v6:
+        checked += _check_kpi_v6(ROOT_DIR / "qa-reports" / "screenshots" / "v6_final", errors, warnings)
 
     return checked, errors, warnings
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate MInd visual assets and Factorio HD / Pixel Art quality.")
+    parser = argparse.ArgumentParser(description="Validate MInd visual assets and Pixel Art quality.")
     parser.add_argument(
         "--scope",
-        choices=("art_lock_earthy", "gate0_jx128", "gate0_sharp", "gate0_cyber", "gate0", "wave1", "buildings", "all"),
+        choices=("v6_gate_b", "art_lock_earthy", "gate0_jx128", "gate0_sharp", "gate0_cyber", "gate0", "wave1", "buildings", "all"),
         default="all",
         help="Validation scope (default: all)",
     )
+    parser.add_argument(
+        "--check-kpi-v6",
+        action="store_true",
+        help="Run v6.0 5 quantitative KPIs and Blur 8px anti-clone check on live screenshots",
+    )
     args = parser.parse_args()
 
-    checked, errors, warnings = validate_scope(args.scope)
+    checked, errors, warnings = validate_scope(args.scope, check_kpi_v6=args.check_kpi_v6)
     if warnings:
         print(f"[WARN] validate_visuals.py --scope {args.scope}: {len(warnings)} warning(s)")
         for w in warnings:

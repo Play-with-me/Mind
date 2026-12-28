@@ -487,6 +487,9 @@ func _on_lmb_released(screen_pos: Vector2, _shift: bool) -> void:
 				selected_unit_ids.clear()
 				if overlay != null:
 					overlay.set_selected_units([])
+			elif hud != null and world.grid.in_bounds(tile) and world.grid.is_rock_wall_tile(tile):
+				if world.fog == null or world.fog.get_state(tile) != FogOfWar.UNEXPLORED:
+					hud.show_toast("Vách núi đá · Không thể xây dựng hoặc đi xuyên", UITheme.COL_TEXT_SECONDARY)
 
 
 func _on_rmb_clicked(screen_pos: Vector2, shift_pressed: bool) -> void:
@@ -760,7 +763,7 @@ func _commit_drag_build_path() -> void:
 		if audio != null:
 			audio.play_sfx("ui_error")
 		if hud != null:
-			hud.show_toast(_translate_place_error(first_invalid_reason), GameHUD.COL_ERR)
+			hud.show_toast(_translate_place_error(first_invalid_reason), GameHUD.COL_ERR_TEXT)
 
 	_cancel_drag_build_line()
 
@@ -839,7 +842,10 @@ func _try_place_at(tile: Vector2i) -> void:
 				if audio != null:
 					audio.play_sfx("ui_error")
 				if hud != null:
-					hud.show_toast("Không thể rải sỏi (Cần 1 Sỏi trong Core & ô đất trống)", GameHUD.COL_ERR)
+					if world.grid.in_bounds(tile) and world.grid.is_rock_wall_tile(tile):
+						hud.show_toast(_translate_place_error("INVALID_TERRAIN_ROCK"), GameHUD.COL_ERR_TEXT)
+					else:
+						hud.show_toast("Không thể rải sỏi (Cần 1 Sỏi trong Core & ô đất trống)", GameHUD.COL_ERR_TEXT)
 		return
 
 	var check: Dictionary = world.can_place_building(active_building_id, tile, placement_dir)
@@ -847,7 +853,7 @@ func _try_place_at(tile: Vector2i) -> void:
 		if audio != null:
 			audio.play_sfx("ui_error")
 		if hud != null:
-			hud.show_toast(_translate_place_error(str(check.get("reason", ""))), GameHUD.COL_ERR)
+			hud.show_toast(_translate_place_error(str(check.get("reason", ""))), GameHUD.COL_ERR_TEXT)
 		return
 
 	var pid: int = world.queue_build(active_building_id, tile, placement_dir)
@@ -969,4 +975,5 @@ func _translate_place_error(reason: String) -> String:
 		"REQUIRES_LAVA_EDGE": return "Phải đặt sát hồ Dung nham"
 		"REQUIRES_DEPOSIT": return "Phải đặt trực tiếp lên mỏ tài nguyên phù hợp"
 		"INVALID_TERRAIN_WATER", "INVALID_TERRAIN_LAVA": return "Không thể xây trên mặt Nước / Dung nham"
+		"INVALID_TERRAIN_ROCK": return "Không thể xây trên vách núi đá"
 		_: return "Không thể đặt tại vị trí này (%s)" % reason

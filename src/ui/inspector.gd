@@ -1,8 +1,8 @@
 class_name BuildingInspector
 extends PanelContainer
 
-# Contextual Right-Side Building Inspector (UI v5.1)
-# Flat S0 inner sections (no 4-layer border soup), highlighted active recipe/mode (✓ + moss #1E2C1E),
+# Contextual Right-Side Building Inspector (UI v6.0 — Nordic Slate & Copper)
+# Flat S0 inner sections (no 4-layer border soup), highlighted active recipe/mode (✓ + patina #192D2B),
 # cycle craft ProgressBar, crisp tag warnings, danger deconstruct CTA, WCAG AA text colors.
 
 signal closed
@@ -289,9 +289,9 @@ func _ensure_built() -> void:
 
 func _style_selectable_btn(btn: Button, selected: bool, pad_h: int = 8, pad_v: int = 5) -> void:
 	if selected:
-		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 2, pad_h, pad_v))
-		btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(Color("#273B27"), UITheme.COL_OK_TEXT, 2, pad_h, pad_v))
-		btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(Color("#1A261A"), UITheme.COL_OK_TEXT, 2, pad_h, pad_v))
+		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 2, pad_h, pad_v))
+		btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(Color("#223D3A"), UITheme.COL_OK_TEXT, 2, pad_h, pad_v))
+		btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(Color("#142422"), UITheme.COL_OK_TEXT, 2, pad_h, pad_v))
 		btn.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 	else:
 		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, pad_h, pad_v))
@@ -518,7 +518,7 @@ func _rebuild_transfer_controls() -> void:
 
 			var btn_s5 := _make_btn("Nạp +5", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
 			btn_s5.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn_s5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 1, 6, 4))
+			btn_s5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 6, 4))
 			btn_s5.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 			btn_s5.pressed.connect(func() -> void:
 				if _storage_picker != null and _storage_picker.selected >= 0:
@@ -566,7 +566,7 @@ func _rebuild_transfer_controls() -> void:
 
 		var b5 := _make_btn("+5", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
 		b5.custom_minimum_size = Vector2(32, 22)
-		b5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 1, 4, 1))
+		b5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 4, 1))
 		b5.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 		b5.tooltip_text = "Nạp 5 %s từ C1 Core vào máy" % r_name
 		b5.pressed.connect(func() -> void: _do_transfer_to_entity(rid, 5))
@@ -880,7 +880,7 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 
 		var btn := _make_btn("Thu về Core", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
 		btn.custom_minimum_size = Vector2(82, 22)
-		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#1E2C1E"), UITheme.COL_OK, 1, 6, 1))
+		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 6, 1))
 		btn.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 		btn.pressed.connect(func() -> void: _do_transfer_to_core(rid, amt))
 		row.add_child(btn)

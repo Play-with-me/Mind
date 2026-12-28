@@ -34,25 +34,25 @@
 
 ## GATE B · Lát Cắt Dọc Đồ Họa `Nordic Slate & Copper` (`64×64`, `0% Bayer`) + UI `v6.0` + Shader
 
-- [ ] **`NC-04` (`dept-5-art` — Hệ Pipeline `Pixel Shaper v6` & Lát Cắt Dọc 20 Công Trình + UI 9-Slice):**
+- [x] **`NC-04` (`dept-5-art` — Hệ Pipeline `Pixel Shaper v6` & Lát Cắt Dọc 20 Công Trình + UI 9-Slice):**
   - Cập nhật `DESIGN.md` lên **`v6.0`** (Nordic Slate & Copper Clockwork + Xanh Patina, `64×64`, `0% Bayer`, bảng token WCAG).
   - Tạo `tools/blender_forge/nordic_palette.py`, `tools/blender_forge/pixel_shaper_v6.py` (Blender Zero-AA Multi-Pass `ID+Height+Normal` → 4 bậc sáng `≥36 L`, `1px #1A2129`, `1px` vát NW `#E2ECF2`, `0%` Bayer), và `tools/blender_forge/terrain_v6.py`.
   - Tái sinh **`7` khung 9-slice `assets/ui/*.png`** (`NINE_SLICE_MARGIN = 6.0`, lõi đá phiến `#171E26`/`#222B34`, góc L-notch Đồng Đỏ `#C87654`) + **`5` icon HUD `20×20` (`assets/ui/icon_hud_*.png`)**.
   - Render Lát cắt dọc **`64×64`**: `6` Biomes (`×4` biến thể phẳng êm `GroundEdge ≤ 18`), nước + dung nham tuần hoàn (`2πk/64`), `4` mỏ nền cốt lõi (`stone, iron_ore, copper_ore, coal`), `20` công trình M1 chủ lực (`C1, K1, K2, K3, K6, V1 6 dáng+8f, V4, V5, V6, V8b 6 dáng+sight-glass, V9, M1, M2, D1, D2a, T1b atlas, T2 atlas, W1, W3, R2` + icon) & `player_drone` — đạt **6 phom độc bản** (C1 bát giác, K 4 chân hở, M cánh L, K6 bồn trụ, D chữ H, T lũy đá, W 2 nòng).
 
-- [ ] **`NC-05` (`dept-4a` · `src/render/*` — Shader Không Bayer, Núi Đá Thật & Cáp Trụ–Trụ):**
+- [x] **`NC-05` (`dept-4a` · `src/render/*` — Shader Không Bayer, Núi Đá Thật & Cáp Trụ–Trụ):**
   - `src/render/terrain_splat.gdshader`: Xóa 100% `bayer2()`, xóa vách giả `biome_elevation`, đọc `is_rock_wall` + `wall_darkness (0..3)` từ `terrain_data_tex.a` vẽ khối đá phiến rìa bo góc sắc nét (`d=1`) → bậc (`d=2`) → lõi `#1E2A34` có vỉa nhẹ (`d=3`) + bóng đổ xanh-đá mềm SE.
   - `src/render/renderer.gd`: Đóng gói `is_rock_wall` (`bit 1`) & `wall_darkness` (`bits 2..3`) vào `terrain_data_tex.a`; xóa `bayer` khỏi `FOG_SHADER_CODE` & đổi `col_unexplored = #0C1015`; đặt `PointLight2D.range_layer_max = 0`; bỏ `_terrain_props` trên `is_rock_wall`; sửa `_draw_power_network()` chế độ `DEFAULT` chỉ vẽ cáp đồng chùng **Trụ ↔ Trụ** (`alpha 0.36`, `<= 6%`), hiện nhánh vào máy ở `POWER_GRID`; vẽ ống Lớp 0 mờ `~34%` + sight-glass sáng `100%`; đồng bộ màu hardcoded sang Nordic Slate & Copper.
   - `src/render/layer_overlay.gd` & `src/render/vfx_manager.gd`: Đồng bộ màu Nordic Slate & Copper, chặn ghost rải sỏi lên `is_rock_wall`, thêm khói lò pixel 3 sắc.
 
-- [ ] **`NC-06` (`dept-4b` · `src/ui/*` — UI `v6.0` Nordic Copper + Full-Bleed Menu + 5 HUD Icons + Minimap Núi Đá):**
+- [x] **`NC-06` (`dept-4b` · `src/ui/*` — UI `v6.0` Nordic Copper + Full-Bleed Menu + 5 HUD Icons + Minimap Núi Đá):**
   - `src/ui/ui_theme.gd`: Cập nhật bảng token Nordic Slate & Copper tách riêng viền vs chữ (`COL_FOCUS #C87654`, `COL_FOCUS_LIGHT #E8A88A`, `COL_FLUID_TEXT #7FB8D6`, `COL_TEXT_PRIMARY #E8EEF2`, `COL_TEXT_MUTED #8EA0AD` — 100% WCAG AA/AAA).
   - `src/ui/minimap_panel.gd`: Vẽ rõ ô `is_rock_wall` (`#3A4B5C`) trên Minimap + bảng mở rộng `[M]` + đồng bộ màu 6 Biomes Nordic.
   - `src/ui/main_menu.gd`: Nâng nền sa bàn pixel tràn 100% màn hình tông Nordic Slate & Copper (GIỮ NGUYÊN tọa độ Y của `_card` `310, 360, 452` & `world == null` test).
   - `src/ui/hud.gd`: Thay nhãn chữ chật 5 nút góc phải bằng 5 icon `20×20` (`assets/ui/icon_hud_*.png`), giữ `_right_grid.get_child_count() == 5`, `_btn_sys_menu` tại `x≈1251`, bỏ ghi đè `.text` ở `:169,990`.
   - `src/ui/inspector.gd`, `src/ui/tech_tree_panel.gd`, `src/ui/input_controller.gd`: Đồng bộ mã màu Nordic + thêm chuỗi dịch `"INVALID_TERRAIN_ROCK"` (*"Không thể xây trên vách núi đá"*).
 
-- [ ] **`NC-07` (`dept-6` + `PM` — CỔNG GATE B BẮT BUỘC TRƯỚC KHI NHÂN RỘNG):**
+- [x] **`NC-07` (`dept-6` + `PM` — CỔNG GATE B BẮT BUỘC TRƯỚC KHI NHÂN RỘNG):**
   - Chạy `--import` → cập nhật `tests/capture_visual_slice.gd` (`v6_gate_b`, xóa fake biome cliffs test paint, chụp rõ hẻm núi thật + ống Lớp 0 + cáp Trụ–Trụ + Minimap + MainMenu + `720p`) → cập nhật `tests/validate_visuals.py` dùng `nordic_palette.py` + **5 KPI định lượng §3.E + Test Chống Clone (Blur 8px vs Mindustry & Silhouette)**.
   - Chạy `run_tests.gd` (`>= 230 PASS`) + phát lại `trace_persona_a/b.json` (`0 dead-clicks`, `0 B STDERR`).
   - **PM soi trực tiếp từng PNG `v6_gate_b/` bằng `read_file(high)`:** Chỉ mở Gate C khi đạt **100% 5 KPI + 0% Bayer + FoW tách rõ lõi núi + 0 lỗi UI WCAG + 0 giống Serpulo**!

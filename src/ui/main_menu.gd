@@ -1,9 +1,9 @@
 class_name MainMenu
 extends Control
 
-# Warm Earthy Tactical Diorama Title Screen (UI v5.1 — Method B-Hybrid)
-# Asymmetric 38/62 (1080p) / 42/58 (720p) layout: left command card + right static/lightweight
-# pixel-diorama sprite collage (zero SimWorld/WorldRenderer boot overhead).
+# Nordic Slate & Copper Clockwork Full-Bleed Diorama Title Screen (UI v6.0)
+# Left command card (preserved Y=310, 360, 452 on 1280x720) + full-bleed Nordic Slate
+# canyon diorama with clockwork machines, copper catenary cables, and FoW perimeter.
 
 signal play_campaign_requested(seed_val: int)
 signal play_sandbox_requested(seed_val: int)
@@ -296,8 +296,16 @@ func _update_responsive_layout() -> void:
 class _CyberBackdropCanvas extends Control:
 	const NODE_COUNT: int = 12
 	const LINK_DIST: float = 130.0
-	const COL_VIGNETTE_CORE := Color("#212730")
-	const COL_VIGNETTE_EDGE := Color("#121519")
+	const COL_VIGNETTE_CORE := Color("#1E2833")
+	const COL_VIGNETTE_EDGE := Color("#0C1015")
+	const COL_SLATE_GROUND := Color("#60766D")
+	const COL_ROCK_CORE := Color("#1E2A34")
+	const COL_ROCK_STEP := Color("#2C3A47")
+	const COL_ROCK_EDGE := Color("#5D6E7C")
+	const COL_ROCK_BEVEL := Color("#E2ECF2")
+	const COL_ROCK_SHADOW := Color("#151D24")
+	const COL_WIRE_COPPER := Color("#C87654")
+	const COL_WIRE_HIGHLIGHT := Color("#E8A080")
 
 	var menu_card_right_px: float = 468.0
 	var _time: float = 0.0
@@ -310,7 +318,7 @@ class _CyberBackdropCanvas extends Control:
 		rng.seed = 20261227
 		for _i: int in range(NODE_COUNT):
 			_nodes.append({
-				"pos": Vector2(rng.randf_range(0.40, 0.98), rng.randf_range(0.06, 0.94)),
+				"pos": Vector2(rng.randf_range(0.38, 0.98), rng.randf_range(0.06, 0.94)),
 				"vel": Vector2(rng.randf_range(-0.008, 0.008), rng.randf_range(-0.007, 0.007)),
 				"size": rng.randf_range(2.0, 3.0),
 				"phase": rng.randf_range(0.0, TAU),
@@ -330,6 +338,7 @@ class _CyberBackdropCanvas extends Control:
 			"grass_a": "res://assets/tiles/biome_plains_forest_a.png",
 			"grass_b": "res://assets/tiles/biome_plains_forest_b.png",
 			"grass_c": "res://assets/tiles/biome_plains_forest_c.png",
+			"slate_a": "res://assets/tiles/biome_rocky_hills_a.png",
 			"water_deep": "res://assets/tiles/water_deep.png",
 			"shore_w": "res://assets/tiles/water_shore_w.png",
 			"shore_n": "res://assets/tiles/water_shore_n.png",
@@ -342,6 +351,7 @@ class _CyberBackdropCanvas extends Control:
 			"V1": "res://assets/sprites/buildings/V1_idle.png",
 			"T1b": "res://assets/sprites/buildings/T1b_idle.png",
 			"W1": "res://assets/sprites/buildings/W1_idle.png",
+			"D2a": "res://assets/sprites/buildings/D2a_idle.png",
 			"drone": "res://assets/sprites/units/player_drone.png",
 		}
 		for k_var: Variant in paths.keys():
@@ -367,22 +377,45 @@ class _CyberBackdropCanvas extends Control:
 		if tex != null:
 			draw_texture_rect(tex, rect, false, mod)
 
+	func _is_diorama_rock(gx: int, gy: int, cols: int, rows: int) -> bool:
+		# Sculpted Nordic canyon ridges framing upper-left, bottom-left and far top-right
+		if gy <= 0 and (gx <= 4 or gx >= cols - 3):
+			return true
+		if gy == 1 and (gx <= 2 or gx >= cols - 2):
+			return true
+		if gy >= rows - 2 and gx <= 3:
+			return true
+		if gy == rows - 1 and gx >= cols - 3:
+			return true
+		return false
+
+	func _draw_catenary(p0: Vector2, p1: Vector2, sag: float, col: Color, hl_col: Color) -> void:
+		var segs: int = 12
+		var pts := PackedVector2Array()
+		for s: int in range(segs + 1):
+			var t: float = float(s) / float(segs)
+			var pt: Vector2 = p0.lerp(p1, t)
+			pt.y += sin(t * PI) * sag
+			pts.append(pt)
+		draw_polyline(pts, Color(0.04, 0.06, 0.08, 0.45), 3.0, false)
+		draw_polyline(pts, col, 1.8, false)
+		draw_polyline(pts, hl_col, 1.0, false)
+
 	func _draw() -> void:
 		_ensure_diorama_textures()
 		var vp: Vector2 = size
 		if vp.x <= 0.0 or vp.y <= 0.0:
 			return
 
-		# 1. Base slate backdrop
+		# 1. Full-bleed Nordic Slate FoW backdrop
 		draw_rect(Rect2(Vector2.ZERO, vp), COL_VIGNETTE_EDGE, true)
 
-		# Diorama showcase area occupies the right ~58-62%
 		var dio_left: float = maxf(menu_card_right_px + 12.0, vp.x * 0.38)
 		var dio_w: float = maxf(240.0, vp.x - dio_left)
 		var dio_center := Vector2(dio_left + dio_w * 0.50, vp.y * 0.50)
 
-		# 2. Warm tactical radial vignette centered on diorama
-		var max_diag: float = vp.length() * 0.58
+		# 2. Cool slate radial atmosphere centered on diorama
+		var max_diag: float = vp.length() * 0.65
 		var layers: int = 8
 		for i: int in range(layers):
 			var t: float = float(layers - i) / float(layers)
@@ -390,71 +423,110 @@ class _CyberBackdropCanvas extends Control:
 			var col: Color = COL_VIGNETTE_EDGE.lerp(COL_VIGNETTE_CORE, (1.0 - t) * 0.90 + 0.10)
 			draw_circle(dio_center, r, col)
 
-		# 3. Lightweight static/gentle sprite-collage diorama (zero SimWorld/WorldRenderer)
+		# 3. Full-bleed pixel-art Nordic Canyon diorama across viewport
 		var tile_px: float = 48.0 if vp.x >= 1600.0 else 36.0
-		var grid_cols: int = 12
-		var grid_rows: int = 9
+		var grid_cols: int = 16
+		var grid_rows: int = 12
+		var anchor_col: int = 9
+		var anchor_row: int = 5
 		var grid_origin := Vector2(
-			floor(dio_center.x - float(grid_cols) * tile_px * 0.5),
-			floor(dio_center.y - float(grid_rows) * tile_px * 0.5)
+			floor(dio_center.x - float(anchor_col) * tile_px),
+			floor(dio_center.y - float(anchor_row) * tile_px)
 		)
 
 		for gy: int in range(grid_rows):
 			for gx: int in range(grid_cols):
 				var t_rect := Rect2(grid_origin + Vector2(float(gx) * tile_px, float(gy) * tile_px), Vector2(tile_px, tile_px))
-				var dx_c: float = (float(gx) + 0.5 - float(grid_cols) * 0.5) / (float(grid_cols) * 0.5)
-				var dy_c: float = (float(gy) + 0.5 - float(grid_rows) * 0.5) / (float(grid_rows) * 0.5)
-				var dist_n: float = sqrt(dx_c * dx_c + dy_c * dy_c)
-				var edge_fade: float = clampf(1.0 - maxf(0.0, dist_n - 0.52) / 0.58, 0.08, 0.92)
-				var tint := Color(0.86, 0.85, 0.82, edge_fade)
+				if t_rect.position.x > vp.x or t_rect.position.y > vp.y or t_rect.end.x < 0.0 or t_rect.end.y < 0.0:
+					continue
 
-				if gx >= 9 and gy >= 2 and gy <= 7:
-					if gx == 9:
+				var dx_c: float = (float(gx) + 0.5 - float(anchor_col)) / 7.5
+				var dy_c: float = (float(gy) + 0.5 - float(anchor_row)) / 5.5
+				var dist_n: float = sqrt(dx_c * dx_c + dy_c * dy_c)
+				# FoW darkening near outer edges
+				var edge_fade: float = clampf(1.0 - maxf(0.0, dist_n - 0.65) / 0.55, 0.12, 0.96)
+				var tint := Color(0.92, 0.95, 0.98, edge_fade)
+
+				if _is_diorama_rock(gx, gy, grid_cols, grid_rows):
+					var deep: bool = _is_diorama_rock(gx - 1, gy, grid_cols, grid_rows) and _is_diorama_rock(gx + 1, gy, grid_cols, grid_rows) and _is_diorama_rock(gx, gy - 1, grid_cols, grid_rows) and _is_diorama_rock(gx, gy + 1, grid_cols, grid_rows)
+					var r_col: Color = COL_ROCK_CORE if deep else COL_ROCK_EDGE
+					draw_rect(t_rect, Color(r_col.r, r_col.g, r_col.b, edge_fade), true)
+					if not deep:
+						draw_rect(Rect2(t_rect.position, Vector2(t_rect.size.x, 3.0)), Color(COL_ROCK_BEVEL, 0.65 * edge_fade), true)
+						draw_rect(Rect2(t_rect.position, Vector2(3.0, t_rect.size.y)), Color(COL_ROCK_BEVEL, 0.50 * edge_fade), true)
+						draw_rect(Rect2(t_rect.position + Vector2(3.0, 3.0), t_rect.size - Vector2(6.0, 6.0)), Color(COL_ROCK_STEP, 0.55 * edge_fade), true)
+					continue
+
+				# SE cast shadow from adjacent rock wall NW
+				if _is_diorama_rock(gx - 1, gy - 1, grid_cols, grid_rows) or _is_diorama_rock(gx, gy - 1, grid_cols, grid_rows):
+					draw_rect(t_rect, Color(COL_ROCK_SHADOW, 0.40 * edge_fade), true)
+
+				if gx >= 12 and gy >= 3 and gy <= 9:
+					if gx == 12:
 						_draw_tex("shore_w", t_rect, tint)
 					else:
 						_draw_tex("water_deep", t_rect, tint)
 				else:
-					var h_idx: int = posmod(gx * 7 + gy * 13, 3)
-					var g_key: String = "grass_a" if h_idx == 0 else ("grass_b" if h_idx == 1 else "grass_c")
+					var h_idx: int = posmod(gx * 7 + gy * 13, 4)
+					var g_key: String = "slate_a" if h_idx == 3 else ("grass_a" if h_idx == 0 else ("grass_b" if h_idx == 1 else "grass_c"))
 					_draw_tex(g_key, t_rect, tint)
+					if not (_tex_cache.get(g_key, null) is Texture2D):
+						draw_rect(t_rect, Color(COL_SLATE_GROUND, edge_fade), true)
 
-				# Ore deposits on diorama
-				if (gx == 1 or gx == 2) and (gy == 2 or gy == 3):
+				# Ore deposits
+				if (gx == 4 or gx == 5) and (gy == 3 or gy == 4):
 					_draw_tex("dep_iron", t_rect, tint)
-				elif (gx == 1 or gx == 2) and (gy == 6 or gy == 7):
+				elif (gx == 4 or gx == 5) and (gy == 7 or gy == 8):
 					_draw_tex("dep_copper", t_rect, tint)
 
-		# 3b. Diorama structures (C1 Core 5x5, K1 Drills, V1 Belts, M1 Smelter, T1b Walls, W1 Turret)
-		var ent_tint := Color(0.95, 0.94, 0.90, 0.96)
-		# C1 Core (5x5 at grid 4..8, 2..6) -> placed cleanly at (4, 2)
-		_draw_tex("C1", Rect2(grid_origin + Vector2(4.0 * tile_px, 2.0 * tile_px), Vector2(5.0 * tile_px, 5.0 * tile_px)), ent_tint)
-		# K1 on Iron (1, 2) 2x2
-		_draw_tex("K1", Rect2(grid_origin + Vector2(1.0 * tile_px, 2.0 * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
-		# V1 belts from K1 (3, 3) -> C1 (4, 3) and from M1
-		_draw_tex("V1", Rect2(grid_origin + Vector2(3.0 * tile_px, 2.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("V1", Rect2(grid_origin + Vector2(3.0 * tile_px, 3.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		# M1 Smelter (1, 5) 2x2 + V1 belt (3, 5) -> C1
-		_draw_tex("M1", Rect2(grid_origin + Vector2(1.0 * tile_px, 5.0 * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
-		_draw_tex("V1", Rect2(grid_origin + Vector2(3.0 * tile_px, 5.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		# Defensive T1b stone wall perimeter & W1 turret
-		for wx: int in [4, 5, 6, 7, 8]:
-			_draw_tex("T1b", Rect2(grid_origin + Vector2(float(wx) * tile_px, 1.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("W1", Rect2(grid_origin + Vector2(6.0 * tile_px, 0.0), Vector2(tile_px, tile_px)), ent_tint)
+		# 3b. Diorama structures (C1 Core 5x5 at (7, 3), K1, V1, M1, D2a poles, T1b walls, W1 turret)
+		var ent_tint := Color(0.97, 0.98, 1.0, 0.98)
+		_draw_tex("C1", Rect2(grid_origin + Vector2(7.0 * tile_px, 3.0 * tile_px), Vector2(5.0 * tile_px, 5.0 * tile_px)), ent_tint)
+		_draw_tex("K1", Rect2(grid_origin + Vector2(4.0 * tile_px, 3.0 * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
+		_draw_tex("V1", Rect2(grid_origin + Vector2(6.0 * tile_px, 3.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("V1", Rect2(grid_origin + Vector2(6.0 * tile_px, 4.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("M1", Rect2(grid_origin + Vector2(4.0 * tile_px, 6.0 * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
+		_draw_tex("V1", Rect2(grid_origin + Vector2(6.0 * tile_px, 6.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("D2a", Rect2(grid_origin + Vector2(3.0 * tile_px, 5.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("D2a", Rect2(grid_origin + Vector2(6.0 * tile_px, 2.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("D2a", Rect2(grid_origin + Vector2(6.0 * tile_px, 8.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+
+		for wx: int in [7, 8, 9, 10, 11]:
+			_draw_tex("T1b", Rect2(grid_origin + Vector2(float(wx) * tile_px, 2.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("W1", Rect2(grid_origin + Vector2(9.0 * tile_px, 1.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+
+		# Copper catenary power cables connecting D2a poles <-> C1 Core
+		var pole_nw := grid_origin + Vector2(6.5 * tile_px, 2.25 * tile_px)
+		var pole_sw := grid_origin + Vector2(6.5 * tile_px, 8.25 * tile_px)
+		var pole_w := grid_origin + Vector2(3.5 * tile_px, 5.25 * tile_px)
+		var core_hub := grid_origin + Vector2(9.5 * tile_px, 5.2 * tile_px)
+		_draw_catenary(pole_w, pole_nw, tile_px * 0.28, Color(COL_WIRE_COPPER, 0.78), Color(COL_WIRE_HIGHLIGHT, 0.55))
+		_draw_catenary(pole_w, pole_sw, tile_px * 0.30, Color(COL_WIRE_COPPER, 0.78), Color(COL_WIRE_HIGHLIGHT, 0.55))
+		_draw_catenary(pole_nw, core_hub, tile_px * 0.26, Color(COL_WIRE_COPPER, 0.72), Color(COL_WIRE_HIGHLIGHT, 0.50))
+
+		# Subtle 3-tone pixel smoke puffs rising from M1 smelter
+		for puff_i: int in range(3):
+			var phase: float = fmod(_time * 0.45 + float(puff_i) * 0.33, 1.0)
+			var puff_pos := grid_origin + Vector2(5.4 * tile_px + sin(_time + float(puff_i)) * 4.0, 6.2 * tile_px - phase * tile_px * 1.4)
+			var puff_r: float = lerpf(4.0, 9.0, phase)
+			var puff_a: float = (1.0 - phase) * 0.48
+			draw_circle(puff_pos, puff_r, Color("#4E5B69", puff_a))
+			draw_circle(puff_pos - Vector2(1.5, 1.5), puff_r * 0.55, Color("#82919E", puff_a))
 
 		# Gentle hovering PlayerDrone above C1
 		var bob_y: float = sin(_time * 1.8) * 4.0
 		var drone_sz: float = tile_px * 1.15
-		var drone_pos := grid_origin + Vector2(6.0 * tile_px - drone_sz * 0.5, 4.1 * tile_px + bob_y)
+		var drone_pos := grid_origin + Vector2(9.5 * tile_px - drone_sz * 0.5, 5.2 * tile_px + bob_y)
 		draw_circle(drone_pos + Vector2(drone_sz * 0.5, drone_sz * 0.72), drone_sz * 0.34, Color(0.04, 0.05, 0.07, 0.42))
 		_draw_tex("drone", Rect2(drone_pos, Vector2(drone_sz, drone_sz)), Color.WHITE)
 
-		# Warm shadow gradient separating left menu card from right diorama
+		# Slate FoW gradient separating left command card from right diorama
 		var sep_w: float = maxf(64.0, dio_left * 0.16)
-		draw_rect(Rect2(Vector2.ZERO, Vector2(dio_left - sep_w * 0.4, vp.y)), Color(0.071, 0.082, 0.098, 0.65), true)
+		draw_rect(Rect2(Vector2.ZERO, Vector2(dio_left - sep_w * 0.4, vp.y)), Color(0.047, 0.063, 0.082, 0.74), true)
 
-		# 4. Subtle cartographic brass grid & compass rings over diorama
+		# 4. Subtle cartographic copper grid & compass rings over diorama
 		var step_minor: float = 48.0
-		var grid_col := Color(UITheme.COL_FOCUS, 0.07)
+		var grid_col := Color(UITheme.COL_FOCUS, 0.06)
 		var x: float = 0.0
 		while x < vp.x:
 			draw_line(Vector2(x, 0.0), Vector2(x, vp.y), grid_col, 1.0)
@@ -493,16 +565,16 @@ class _CyberBackdropCanvas extends Control:
 			var ph: float = float(nd["phase"])
 			var na: float = 0.16 + 0.06 * (0.5 + 0.5 * sin(_time * 1.4 + ph))
 			var p: Vector2 = pts_px[i]
-			draw_rect(Rect2(p - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(UITheme.COL_FOCUS, na), true)
+			draw_rect(Rect2(p - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(UITheme.COL_FOCUS_LIGHT, na), true)
 
-		# Subtle bottom-right caption (zero cyber debug codes)
+		# Subtle bottom-right caption (WCAG AA #8EA0AD)
 		var ui_font: Font = UITheme.get_font_regular()
 		draw_string(
 			ui_font,
-			Vector2(vp.x - 320.0, vp.y - 16.0),
-			"Sa bàn chiến thuật 3 lớp · Sẵn sàng triển khai",
+			Vector2(vp.x - 340.0, vp.y - 16.0),
+			"Hẻm núi Bắc Âu · Sa bàn 3 lớp · Sẵn sàng triển khai",
 			HORIZONTAL_ALIGNMENT_RIGHT,
-			300.0,
+			320.0,
 			11,
-			Color(UITheme.COL_TEXT_MUTED, 0.85)
+			Color(UITheme.COL_TEXT_MUTED, 0.90)
 		)

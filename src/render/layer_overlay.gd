@@ -14,19 +14,19 @@ const TILE_SIZE: float = 32.0
 const RADAR_SWEEP_PERIOD_S: float = 3.0
 const CMD_VISUAL_DURATION_S: float = 1.2
 
-const COL_VALID_FILL := Color(0.420, 0.620, 0.408, 0.25)   # #6B9E68 25%
-const COL_VALID_BORDER := Color(0.420, 0.620, 0.408, 0.92) # #6B9E68 92%
-const COL_INVALID_FILL := Color(0.788, 0.357, 0.306, 0.30) # #C95B4E 30%
-const COL_INVALID_BORDER := Color(0.788, 0.357, 0.306, 0.92) # #C95B4E 92%
-const COL_BOX_FILL := Color(0.776, 0.608, 0.325, 0.14)     # #C69B53 brass 14%
-const COL_BOX_BORDER := Color(0.776, 0.608, 0.325, 0.92)   # #C69B53 brass 92%
+const COL_VALID_FILL := Color(0.306, 0.557, 0.529, 0.25)   # #4E8E87 Nordic Patina Teal 25%
+const COL_VALID_BORDER := Color(0.306, 0.557, 0.529, 0.92) # #4E8E87 Nordic Patina Teal 92%
+const COL_INVALID_FILL := Color(0.784, 0.369, 0.329, 0.30) # #C85E54 Coral 30%
+const COL_INVALID_BORDER := Color(0.784, 0.369, 0.329, 0.92) # #C85E54 Coral 92%
+const COL_BOX_FILL := Color(0.784, 0.463, 0.329, 0.14)     # #C87654 Nordic Copper 14%
+const COL_BOX_BORDER := Color(0.784, 0.463, 0.329, 0.92)   # #C87654 Nordic Copper 92%
 
-const COL_POWER := Color("#E6C468")
-const COL_TURRET := Color("#C95B4E")
-const COL_RADAR := Color("#6B9E68")
-const COL_SUPPORT := Color("#4B93B5")
-const COL_SOLID_ARROW := Color("#D69F4C")
-const COL_HOLD := Color("#EAE5DA")
+const COL_POWER := Color("#E8B878")
+const COL_TURRET := Color("#C85E54")
+const COL_RADAR := Color("#4E8E87")
+const COL_SUPPORT := Color("#7FB8D6")
+const COL_SOLID_ARROW := Color("#EB9C49")
+const COL_HOLD := Color("#E8EEF2")
 
 var world: SimWorld = null
 var camera: GameCamera = null
@@ -175,7 +175,7 @@ func _draw_placement_preview() -> void:
 		return
 	if preview_building_id == "gravel_road":
 		var tile_rect := Rect2(Vector2(preview_origin) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
-		var valid_g: bool = world.grid.in_bounds(preview_origin) and not world.grid.is_water_tile(preview_origin) and not world.grid.is_lava_tile(preview_origin) and int(world.core_inventory.get("gravel", 0)) >= 1
+		var valid_g: bool = world.grid.in_bounds(preview_origin) and not world.grid.is_rock_wall_tile(preview_origin) and not world.grid.is_water_tile(preview_origin) and not world.grid.is_lava_tile(preview_origin) and int(world.core_inventory.get("gravel", 0)) >= 1
 		draw_rect(tile_rect, COL_VALID_FILL if valid_g else COL_INVALID_FILL)
 		draw_rect(tile_rect, COL_VALID_BORDER if valid_g else COL_INVALID_BORDER, false, 1.5)
 		return
@@ -311,7 +311,7 @@ func _draw_drag_build_path() -> void:
 		if is_junction:
 			var badge_col: Color = (COL_SUPPORT if is_fluid else COL_SOLID_ARROW) if is_valid else COL_INVALID_BORDER
 			var badge_rect := Rect2(center - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
-			draw_rect(badge_rect, Color(0.071, 0.082, 0.098, 0.92))
+			draw_rect(badge_rect, Color(0.071, 0.094, 0.125, 0.92))
 			draw_rect(badge_rect, badge_col, false, 1.5)
 			draw_line(center - Vector2(5.0, 0.0), center + Vector2(5.0, 0.0), badge_col, 2.5)
 			draw_line(center - Vector2(0.0, 5.0), center + Vector2(0.0, 5.0), badge_col, 2.5)
@@ -374,7 +374,7 @@ func _draw_drag_build_path() -> void:
 	var pill_text: String = count_str if cost_parts.is_empty() else "%s · %s" % [count_str, ", ".join(cost_parts)]
 	var pill_col: Color = COL_RADAR
 	if not affordable or eff_valid == 0:
-		pill_col = Color("#C95B4E")
+		pill_col = Color("#C85E54")
 	elif eff_valid < total_count:
 		pill_col = COL_SOLID_ARROW
 
@@ -385,7 +385,7 @@ func _draw_drag_build_path() -> void:
 		var pad := Vector2(8.0, 4.0)
 		var pill_pos: Vector2 = end_rect.position + Vector2(end_rect.size.x + 8.0, -2.0)
 		var pill_rect := Rect2(pill_pos, text_sz + pad * 2.0)
-		draw_rect(pill_rect, Color(0.071, 0.082, 0.098, 0.94))
+		draw_rect(pill_rect, Color(0.071, 0.094, 0.125, 0.94))
 		draw_rect(pill_rect, pill_col, false, 1.5)
 		draw_string(font, pill_pos + Vector2(pad.x, pad.y + text_sz.y - 2.0), pill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, pill_col)
 
@@ -412,6 +412,8 @@ func _draw_preview_v6_span(origin: Vector2i, dir: int, layer: int, queue_lookup:
 	for step_d: int in range(1, TopologyResolver.MAX_BRIDGE_SPAN + 1):
 		var check_tile: Vector2i = origin + d_vec * step_d
 		if not world.grid.in_bounds(check_tile):
+			break
+		if world.grid.is_rock_wall_tile(check_tile):
 			break
 		var eid: int = world.grid.get_entity_at(check_tile, layer)
 		if eid != -1 and world.entities.has(eid):
@@ -533,7 +535,7 @@ func _draw_rts_selection_and_commands() -> void:
 		draw_rect(selection_box_rect, COL_BOX_FILL)
 		draw_rect(selection_box_rect, COL_BOX_BORDER, false, 1.5)
 
-	# 2. Unit selection ellipses (moss #6B9E68) & thin HP bars
+	# 2. Unit selection ellipses (patina #4E8E87) & thin HP bars
 	if world.combat_system != null and not selected_unit_ids.is_empty():
 		var unit_lookup: Dictionary = _get_friendly_units_by_id()
 		for uid: int in selected_unit_ids:
@@ -548,7 +550,7 @@ func _draw_rts_selection_and_commands() -> void:
 			var max_hp: float = maxf(1.0, float(u.get("max_hp", 100.0)))
 			var ratio: float = clampf(hp / max_hp, 0.0, 1.0)
 			var bar_rect := Rect2(pos - Vector2(size_px * 0.5, size_px * 0.65), Vector2(size_px, 2.0))
-			draw_rect(bar_rect, Color("#0E131A"))
+			draw_rect(bar_rect, Color("#1A2129"))
 			draw_rect(Rect2(bar_rect.position, Vector2(size_px * ratio, 2.0)), COL_RADAR)
 
 	# 3. Persistent R2 Rally lines (from combat_system.robot_stations.rally_points or get_rally_points)

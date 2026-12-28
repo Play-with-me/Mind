@@ -1,11 +1,12 @@
 shader_type canvas_item;
 
-// GPU Terrain Splatting Shader for MInd (CY-02, < 4 MB VRAM for 128x128 map)
-// Samples packed 128x128 RGBA8 terrain_data_tex (filter_nearest):
+// GPU Terrain Splatting Shader for MInd v6.0 (Nordic Slate & Copper Clockwork + Real Canyon Rock Walls 3B)
+// Zero Bayer dithering (0% Bayer), zero fake biome elevation cliffs.
+// Samples packed RGBA8 terrain_data_tex (filter_nearest):
 //   R: biome_idx * 16 + variant_idx (variant 0..3 for a..d)
 //   G: deposit_idx (0 = none, 1..21 = deposit slot + 1)
 //   B: shore_mask (bits 0..3: N=1, E=2, S=4, W=8) + tile_noise (bits 4..7)
-//   A: flags (bit 0: gravel_road, bit 1: border_hint)
+//   A: flags (bit 0: gravel_road, bit 1: is_rock_wall, bits 2..3: wall_darkness 0..3)
 
 uniform sampler2D terrain_data_tex : filter_nearest, repeat_disable;
 uniform sampler2D biome_atlas : source_color, filter_nearest, repeat_disable;
@@ -22,34 +23,25 @@ uniform vec2 deposit_atlas_cells = vec2(6.0, 4.0);
 uniform float biome_pad_frac = 0.0555556;
 uniform float deposit_pad_frac = 0.0555556;
 
-uniform vec3 COL_WATER_DEEP : source_color = vec3(0.133, 0.235, 0.302);   // #223C4D
-uniform vec3 COL_WATER_CYBER : source_color = vec3(0.294, 0.576, 0.710);  // #4B93B5 (muted earthy ripple)
-uniform vec3 COL_WATER_FOAM : source_color = vec3(0.478, 0.604, 0.651);   // #7A9AA6
-uniform vec3 COL_LAVA_SHORE : source_color = vec3(0.165, 0.141, 0.137);   // #2A2423
-uniform vec3 COL_LAVA_THERMAL : source_color = vec3(0.490, 0.231, 0.149); // #7D3B26
-uniform vec3 COL_LAVA_FLOW : source_color = vec3(0.722, 0.290, 0.153);    // #B84A27
-uniform vec3 COL_LAVA_HOT : source_color = vec3(0.902, 0.608, 0.227);     // #E69B3A
-uniform vec3 COL_ROCK_TINT_VOLCANIC : source_color = vec3(0.240, 0.212, 0.206); // #3D3635
-uniform vec3 COL_ROCK_TINT_DEFAULT : source_color = vec3(0.322, 0.341, 0.365);  // #52575D
+// Nordic Slate & Copper Water / Lava / Canyon Rock Uniforms (sRGB -> Linear via : source_color)
+uniform vec3 COL_WATER_DEEP : source_color = vec3(0.118, 0.200, 0.259);    // #1E3342
+uniform vec3 COL_WATER_CYBER : source_color = vec3(0.290, 0.549, 0.678);   // #4A8CAD
+uniform vec3 COL_WATER_FOAM : source_color = vec3(0.525, 0.765, 0.871);    // #86C3DE
+uniform vec3 COL_LAVA_SHORE : source_color = vec3(0.149, 0.129, 0.133);    // #262122
+uniform vec3 COL_LAVA_THERMAL : source_color = vec3(0.490, 0.231, 0.149);  // #7D3B26
+uniform vec3 COL_LAVA_FLOW : source_color = vec3(0.784, 0.369, 0.329);     // #C85E54
+uniform vec3 COL_LAVA_HOT : source_color = vec3(0.922, 0.612, 0.286);      // #EB9C49
 
-int biome_elevation(int b_idx) {
-	if (b_idx == 1 || b_idx == 4) {
-		return 2; // rocky_hills, volcanic_belt
-	}
-	if (b_idx == 2 || b_idx == 5) {
-		return 1; // desert_salt_flats, polar_tundra
-	}
-	return 0; // plains_forest, swamp_wetlands
-}
-
-float bayer2(ivec2 p) {
-	int x = p.x & 1;
-	int y = p.y & 1;
-	if (y == 0) {
-		return (x == 0) ? 0.0 : 0.5;
-	}
-	return (x == 0) ? 0.75 : 0.25;
-}
+uniform vec3 COL_ROCK_SLATE_BASE : source_color = vec3(0.306, 0.357, 0.412); // #4E5B69
+uniform vec3 COL_ROCK_EDGE_DARK : source_color = vec3(0.365, 0.431, 0.486);  // #5D6E7C
+uniform vec3 COL_ROCK_EDGE_MID : source_color = vec3(0.600, 0.663, 0.710);   // #99A9B5
+uniform vec3 COL_ROCK_EDGE_LIGHT : source_color = vec3(0.784, 0.831, 0.863); // #C8D4DC
+uniform vec3 COL_ROCK_BEVEL_NW : source_color = vec3(0.886, 0.925, 0.949);   // #E2ECF2
+uniform vec3 COL_ROCK_STEP : source_color = vec3(0.173, 0.227, 0.278);       // #2C3A47
+uniform vec3 COL_ROCK_CORE : source_color = vec3(0.118, 0.165, 0.204);       // #1E2A34
+uniform vec3 COL_ROCK_STRATA : source_color = vec3(0.149, 0.204, 0.251);     // #263440
+uniform vec3 COL_ROCK_SHADOW : source_color = vec3(0.082, 0.114, 0.141);     // #151D24
+uniform vec3 COL_ROCK_OUTLINE : source_color = vec3(0.102, 0.129, 0.161);    // #1A2129
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -101,6 +93,11 @@ int unpack_dep_idx(float g_norm) {
 	return int(round(g_norm * 255.0));
 }
 
+bool unpack_is_rock_wall(float a_norm) {
+	int a_byte = int(round(a_norm * 255.0));
+	return (a_byte & 2) != 0;
+}
+
 vec3 sample_biome(int b_idx, int b_var, vec2 local_uv) {
 	vec2 clamped = clamp(local_uv, vec2(0.0), vec2(1.0));
 	vec2 inner = mix(vec2(biome_pad_frac), vec2(1.0 - biome_pad_frac), clamped);
@@ -125,11 +122,8 @@ vec4 sample_deposit(int slot_idx, vec2 local_uv, ivec2 tc) {
 }
 
 // Smooth rounded SDF shore distance using 4 cardinal + 4 diagonal neighbors.
-// Returns > 0 inside liquid, 0 right on shoreline edge, < 0 outside rounded corner.
 float compute_rounded_shore_sdf(
 	int target_dep,
-	ivec2 tc,
-	ivec2 max_tc,
 	vec2 local_uv,
 	int shore_mask,
 	int dep_nw,
@@ -152,7 +146,6 @@ float compute_rounded_shore_sdf(
 	if (ls) d = min(d, 1.0 - local_uv.y);
 	if (lw) d = min(d, local_uv.x);
 
-	// Outer convex liquid corners (two adjacent cardinals are land) -> smooth rounded cove
 	float r_out = 0.44;
 	if (ln && lw) {
 		vec2 q = vec2(r_out - local_uv.x, r_out - local_uv.y);
@@ -171,7 +164,6 @@ float compute_rounded_shore_sdf(
 		if (q.x > 0.0 && q.y > 0.0) d = min(d, r_out - length(q));
 	}
 
-	// Inner concave liquid corners (both cardinals are liquid, diagonal is land) -> rounded cape
 	float r_in = 0.16;
 	if (!ln && !lw && lnw) {
 		d = min(d, length(local_uv) - r_in);
@@ -189,11 +181,81 @@ float compute_rounded_shore_sdf(
 	return d;
 }
 
+vec3 render_rock_wall(
+	ivec2 tc,
+	vec2 tile_pos,
+	vec2 local_uv,
+	vec2 px_uv,
+	int wall_darkness,
+	bool open_n,
+	bool open_e,
+	bool open_s,
+	bool open_w,
+	vec3 ground_col
+) {
+	float strata_n = value_noise(vec2(tile_pos.x * 2.2, tile_pos.y * 5.6));
+	float facet_n = value_noise(tile_pos * 4.5);
+
+	if (wall_darkness >= 3) {
+		// Deep rock core (#1E2A34) with subtle #263440 strata seams (distinct from FoW #0C1015)
+		float seam = smoothstep(0.60, 0.78, sin((tile_pos.y * 3.0 + strata_n * 1.6) * 3.14159) * 0.5 + 0.5);
+		vec3 core_col = mix(COL_ROCK_CORE, COL_ROCK_STRATA, seam * 0.72 + facet_n * 0.18);
+		return core_col;
+	}
+
+	if (wall_darkness == 2) {
+		// Stepped slate (#2C3A47) with subtle strata variation
+		float step_seam = smoothstep(0.55, 0.80, sin((tile_pos.y * 2.5 + strata_n * 1.4) * 3.14159) * 0.5 + 0.5);
+		vec3 step_col = mix(COL_ROCK_STEP, COL_ROCK_STRATA, step_seam * 0.42);
+		step_col *= mix(0.97, 1.03, facet_n);
+		return step_col;
+	}
+
+	// wall_darkness == 1: Clean, calm Nordic slate ridge face (#4E5B69 / #5D6E7C, <= 5% grain)
+	float grain = clamp(strata_n * 0.6 + facet_n * 0.4, 0.0, 1.0);
+	vec3 ridge_col = mix(COL_ROCK_SLATE_BASE, COL_ROCK_EDGE_DARK, 0.35 + grain * 0.35);
+	ridge_col *= mix(0.975, 1.025, grain);
+
+	// Subtle stepped slate slope along exposed South / East edges
+	if (open_s && px_uv.y >= 59.0) {
+		ridge_col = (px_uv.y >= 62.5) ? COL_ROCK_OUTLINE : COL_ROCK_STEP;
+	} else if (open_e && px_uv.x >= 60.0) {
+		ridge_col = (px_uv.x >= 62.5) ? COL_ROCK_OUTLINE : COL_ROCK_STEP;
+	}
+
+	// Sharp corner chamfer at exposed convex corners (cut 4px bevel)
+	float corner_chamfer = 4.5;
+	if (open_n && open_w && (px_uv.x + px_uv.y) < corner_chamfer) {
+		return ground_col;
+	}
+	if (open_n && open_e && ((64.0 - px_uv.x) + px_uv.y) < corner_chamfer) {
+		return ground_col;
+	}
+	if (open_s && open_w && (px_uv.x + (64.0 - px_uv.y)) < corner_chamfer) {
+		return mix(ground_col, COL_ROCK_SHADOW, 0.55);
+	}
+	if (open_s && open_e && ((64.0 - px_uv.x) + (64.0 - px_uv.y)) < corner_chamfer) {
+		return mix(ground_col, COL_ROCK_SHADOW, 0.65);
+	}
+
+	// Crisp 1-2px NW bevel highlight (#C8D4DC 1px / #99A9B5 2px) ONLY on exposed N/W faces
+	bool nw_chamfer_rim_1 = open_n && open_w && (px_uv.x + px_uv.y) >= corner_chamfer && (px_uv.x + px_uv.y) < (corner_chamfer + 1.4);
+	bool nw_chamfer_rim_2 = open_n && open_w && (px_uv.x + px_uv.y) >= (corner_chamfer + 1.4) && (px_uv.x + px_uv.y) < (corner_chamfer + 2.6);
+	if ((open_n && px_uv.y < 1.2) || (open_w && px_uv.x < 1.2) || nw_chamfer_rim_1) {
+		ridge_col = COL_ROCK_EDGE_LIGHT;
+	} else if ((open_n && px_uv.y < 2.3) || (open_w && px_uv.x < 2.3) || nw_chamfer_rim_2) {
+		ridge_col = COL_ROCK_EDGE_MID;
+	}
+
+	return ridge_col;
+}
+
 void fragment() {
 	ivec2 max_tc = ivec2(map_size_tiles) - ivec2(1);
 	vec2 tile_pos = UV * map_size_tiles;
 	ivec2 tc = clamp(ivec2(floor(tile_pos)), ivec2(0), max_tc);
 	vec2 local_uv = fract(tile_pos);
+	vec2 px_uv = local_uv * 64.0;
 
 	vec4 cur = fetch_data(tc, max_tc);
 	int b_idx = unpack_biome_idx(cur.r);
@@ -203,12 +265,16 @@ void fragment() {
 	int shore_mask = b_byte % 16;
 	float tile_noise = float(b_byte / 16) / 15.0;
 
-	// Base biome color with subtle organic macro variation (avoids repetitive tile grid)
-	vec3 col = sample_biome(b_idx, b_var, local_uv);
-	float macro = value_noise(tile_pos * 0.22) * 0.6 + value_noise(tile_pos * 0.85) * 0.4;
-	col *= mix(0.95, 1.05, macro);
+	int a_byte = int(round(cur.a * 255.0));
+	bool is_gravel = (a_byte & 1) != 0;
+	bool is_rock_wall = (a_byte & 2) != 0;
+	int wall_darkness = (a_byte >> 2) & 3;
 
-	// Soft procedural-noise biome border blending across 4 cardinal neighbors
+	// Calm flat base biome color with gentle macro variation
+	vec3 col = sample_biome(b_idx, b_var, local_uv);
+	float macro = value_noise(tile_pos * 0.20) * 0.6 + value_noise(tile_pos * 0.75) * 0.4;
+	col *= mix(0.97, 1.03, macro);
+
 	vec4 d_n = fetch_data(tc + ivec2(0, -1), max_tc);
 	vec4 d_e = fetch_data(tc + ivec2(1, 0), max_tc);
 	vec4 d_s = fetch_data(tc + ivec2(0, 1), max_tc);
@@ -218,220 +284,171 @@ void fragment() {
 	int bs = unpack_biome_idx(d_s.r);
 	int bw = unpack_biome_idx(d_w.r);
 
-	int elev_cur = biome_elevation(b_idx);
-	int elev_n = biome_elevation(bn);
-	int elev_e = biome_elevation(be);
-	int elev_s = biome_elevation(bs);
-	int elev_w = biome_elevation(bw);
-
-	// Blend only same-elevation biome borders so stepped diorama cliffs stay razor crisp.
-	if ((bn != b_idx && elev_n == elev_cur) || (be != b_idx && elev_e == elev_cur) || (bs != b_idx && elev_s == elev_cur) || (bw != b_idx && elev_w == elev_cur)) {
-		float n_edge = (value_noise(tile_pos * 4.2) - 0.5) * 0.28 + (value_noise(tile_pos * 9.5) - 0.5) * 0.12;
-		float edge_width = 0.36;
-		if (bn != b_idx && elev_n == elev_cur) {
-			float wn = (1.0 - smoothstep(0.0, edge_width, local_uv.y + n_edge)) * 0.55;
+	// Calm flat biome transitions across all 4 cardinal neighbors (zero fake cliffs)
+	if (bn != b_idx || be != b_idx || bs != b_idx || bw != b_idx) {
+		float n_edge = (value_noise(tile_pos * 3.8) - 0.5) * 0.26 + (value_noise(tile_pos * 8.4) - 0.5) * 0.10;
+		float edge_width = 0.42;
+		if (bn != b_idx) {
+			float wn = (1.0 - smoothstep(0.0, edge_width, local_uv.y + n_edge)) * 0.52;
 			col = mix(col, sample_biome(bn, unpack_variant_idx(d_n.r), local_uv), wn);
 		}
-		if (bs != b_idx && elev_s == elev_cur) {
-			float ws = (1.0 - smoothstep(0.0, edge_width, (1.0 - local_uv.y) + n_edge)) * 0.55;
+		if (bs != b_idx) {
+			float ws = (1.0 - smoothstep(0.0, edge_width, (1.0 - local_uv.y) + n_edge)) * 0.52;
 			col = mix(col, sample_biome(bs, unpack_variant_idx(d_s.r), local_uv), ws);
 		}
-		if (bw != b_idx && elev_w == elev_cur) {
-			float ww = (1.0 - smoothstep(0.0, edge_width, local_uv.x + n_edge)) * 0.55;
+		if (bw != b_idx) {
+			float ww = (1.0 - smoothstep(0.0, edge_width, local_uv.x + n_edge)) * 0.52;
 			col = mix(col, sample_biome(bw, unpack_variant_idx(d_w.r), local_uv), ww);
 		}
-		if (be != b_idx && elev_e == elev_cur) {
-			float we = (1.0 - smoothstep(0.0, edge_width, (1.0 - local_uv.x) + n_edge)) * 0.55;
+		if (be != b_idx) {
+			float we = (1.0 - smoothstep(0.0, edge_width, (1.0 - local_uv.x) + n_edge)) * 0.52;
 			col = mix(col, sample_biome(be, unpack_variant_idx(d_e.r), local_uv), we);
 		}
 	}
 
-	vec2 px_uv = local_uv * 64.0;
-	ivec2 p_xy = ivec2(floor(px_uv));
-	float dith = bayer2(p_xy);
+	if (is_rock_wall) {
+		bool open_n = !unpack_is_rock_wall(d_n.a);
+		bool open_e = !unpack_is_rock_wall(d_e.a);
+		bool open_s = !unpack_is_rock_wall(d_s.a);
+		bool open_w = !unpack_is_rock_wall(d_w.a);
+		col = render_rock_wall(tc, tile_pos, local_uv, px_uv, max(1, wall_darkness), open_n, open_e, open_s, open_w, col);
+	} else {
+		// Liquid & deposit layers on open ground
+		if (dep_idx == water_dep_idx) {
+			int dep_nw = unpack_dep_idx(fetch_data(tc + ivec2(-1, -1), max_tc).g);
+			int dep_ne = unpack_dep_idx(fetch_data(tc + ivec2(1, -1), max_tc).g);
+			int dep_sw = unpack_dep_idx(fetch_data(tc + ivec2(-1, 1), max_tc).g);
+			int dep_se = unpack_dep_idx(fetch_data(tc + ivec2(1, 1), max_tc).g);
 
-	// Liquid & deposit layers
-	if (dep_idx == water_dep_idx) {
-		// Fetch 4 diagonal neighbors (NW/NE/SW/SE) for rounded SDF shore corners
-		int dep_nw = unpack_dep_idx(fetch_data(tc + ivec2(-1, -1), max_tc).g);
-		int dep_ne = unpack_dep_idx(fetch_data(tc + ivec2(1, -1), max_tc).g);
-		int dep_sw = unpack_dep_idx(fetch_data(tc + ivec2(-1, 1), max_tc).g);
-		int dep_se = unpack_dep_idx(fetch_data(tc + ivec2(1, 1), max_tc).g);
+			float wave_x = sin(tile_pos.y * 5.0 + anim_time * 1.35 + tile_pos.x * 1.8) * 0.028;
+			float wave_y = cos(tile_pos.x * 4.2 + anim_time * 1.05 - tile_pos.y * 1.4) * 0.024;
+			vec2 w_uv = clamp(local_uv + vec2(wave_x, wave_y), vec2(0.0), vec2(1.0));
+			vec3 w_col = sample_deposit_raw(water_dep_idx - 1, w_uv).rgb;
 
-		float wave_x = sin(tile_pos.y * 5.0 + anim_time * 1.35 + tile_pos.x * 1.8) * 0.032;
-		float wave_y = cos(tile_pos.x * 4.2 + anim_time * 1.05 - tile_pos.y * 1.4) * 0.028;
-		vec2 w_uv = clamp(local_uv + vec2(wave_x, wave_y), vec2(0.0), vec2(1.0));
-		vec3 w_col = sample_deposit_raw(water_dep_idx - 1, w_uv).rgb;
+			float r1 = value_noise(tile_pos * 2.6 + vec2(anim_time * 0.30, -anim_time * 0.16));
+			float r2 = value_noise(tile_pos * 4.8 + vec2(-anim_time * 0.24, anim_time * 0.32));
+			float ripple = smoothstep(0.62, 0.90, (r1 + r2) * 0.5);
+			w_col = mix(COL_WATER_DEEP, w_col, 0.80);
+			w_col = mix(w_col, COL_WATER_CYBER, ripple * 0.18);
 
-		// Muted earthy slate-blue water ripples (no neon glow)
-		float r1 = value_noise(tile_pos * 2.8 + vec2(anim_time * 0.30, -anim_time * 0.16));
-		float r2 = value_noise(tile_pos * 5.2 + vec2(-anim_time * 0.24, anim_time * 0.32));
-		float ripple = smoothstep(0.62, 0.90, (r1 + r2) * 0.5);
-		float caustic = smoothstep(0.78, 0.95, abs(sin((tile_pos.x + r1 * 1.4) * 4.6 + anim_time * 0.9) * cos((tile_pos.y + r2 * 1.4) * 4.2 - anim_time * 0.7)));
-		w_col = mix(COL_WATER_DEEP, w_col, 0.78);
-		w_col = mix(w_col, COL_WATER_CYBER, ripple * 0.16 + caustic * 0.10);
-
-		bool has_edge = (shore_mask != 0) || (dep_nw != water_dep_idx) || (dep_ne != water_dep_idx) || (dep_sw != water_dep_idx) || (dep_se != water_dep_idx);
-		if (has_edge) {
-			float s_dist = compute_rounded_shore_sdf(water_dep_idx, tc, max_tc, local_uv, shore_mask, dep_nw, dep_ne, dep_sw, dep_se);
-			float foam_n = (value_noise(tile_pos * 7.5 + vec2(anim_time * 0.38, 0.0)) - 0.5) * 0.045;
-			float sd = s_dist + foam_n;
-			float crest = 0.125 + 0.025 * sin(anim_time * 2.0 + tile_noise * 6.283 + (tile_pos.x + tile_pos.y) * 1.5);
-			float land_mask = 1.0 - step(0.0, sd);
-			float bank_px = s_dist * 64.0;
-			float rim = smoothstep(-0.01, 0.015, sd) * (1.0 - smoothstep(0.040, 0.062, sd));
-			float foam = smoothstep(0.055, 0.095, sd) * (1.0 - smoothstep(crest, crest + 0.06, sd));
-			// Stepped ~3px bank wall where solid land borders water (carved diorama lake)
-			if (bank_px >= 0.0 && bank_px < 3.2) {
-				float bank_shade = (bank_px < 1.5) ? 0.34 : ((dith < 0.5) ? 0.48 : 0.39);
-				if ((shore_mask & 1) != 0 && px_uv.y < 3.5) {
-					bank_shade *= 0.80; // Deeper face on north wall facing south
+			bool has_edge = (shore_mask != 0) || (dep_nw != water_dep_idx) || (dep_ne != water_dep_idx) || (dep_sw != water_dep_idx) || (dep_se != water_dep_idx);
+			if (has_edge) {
+				float s_dist = compute_rounded_shore_sdf(water_dep_idx, local_uv, shore_mask, dep_nw, dep_ne, dep_sw, dep_se);
+				float foam_n = (value_noise(tile_pos * 6.5 + vec2(anim_time * 0.35, 0.0)) - 0.5) * 0.04;
+				float sd = s_dist + foam_n;
+				float crest = 0.115 + 0.022 * sin(anim_time * 2.0 + tile_noise * 6.283 + (tile_pos.x + tile_pos.y) * 1.4);
+				float land_mask = 1.0 - smoothstep(-0.015, 0.015, sd);
+				float bank_px = s_dist * 64.0;
+				float rim = smoothstep(-0.01, 0.018, sd) * (1.0 - smoothstep(0.038, 0.068, sd));
+				float foam = smoothstep(0.048, 0.088, sd) * (1.0 - smoothstep(crest, crest + 0.055, sd));
+				if (bank_px >= 0.0 && bank_px < 4.5) {
+					float bank_t = smoothstep(0.0, 4.5, bank_px);
+					float bank_shade = mix(0.46, 0.72, bank_t);
+					w_col = mix(w_col, col * bank_shade, 0.72 * (1.0 - bank_t * 0.65));
 				}
-				w_col = mix(w_col, col * bank_shade, 0.86);
-			} else if (bank_px >= 3.2 && bank_px < 6.0 && (((shore_mask & 1) != 0 && px_uv.y < 6.5) || ((shore_mask & 8) != 0 && px_uv.x < 6.0))) {
-				w_col = mix(w_col, w_col * 0.48, (dith < 0.65) ? 0.85 : 0.45);
+				w_col = mix(w_col, col * 0.52, rim * 0.36);
+				w_col = mix(w_col, COL_WATER_FOAM, foam * 0.46);
+				w_col = mix(w_col, col * 0.96, land_mask);
 			}
-			w_col = mix(w_col, col * 0.40, rim * 0.42);
-			w_col = mix(w_col, COL_WATER_FOAM, foam * 0.52);
-			w_col = mix(w_col, col * 0.94, land_mask);
-		}
-		col = w_col;
-	} else if (dep_idx == lava_dep_idx) {
-		// Fetch 4 diagonal neighbors (NW/NE/SW/SE) for rounded SDF shore corners
-		int dep_nw = unpack_dep_idx(fetch_data(tc + ivec2(-1, -1), max_tc).g);
-		int dep_ne = unpack_dep_idx(fetch_data(tc + ivec2(1, -1), max_tc).g);
-		int dep_sw = unpack_dep_idx(fetch_data(tc + ivec2(-1, 1), max_tc).g);
-		int dep_se = unpack_dep_idx(fetch_data(tc + ivec2(1, 1), max_tc).g);
+			col = w_col;
+		} else if (dep_idx == lava_dep_idx) {
+			int dep_nw = unpack_dep_idx(fetch_data(tc + ivec2(-1, -1), max_tc).g);
+			int dep_ne = unpack_dep_idx(fetch_data(tc + ivec2(1, -1), max_tc).g);
+			int dep_sw = unpack_dep_idx(fetch_data(tc + ivec2(-1, 1), max_tc).g);
+			int dep_se = unpack_dep_idx(fetch_data(tc + ivec2(1, 1), max_tc).g);
 
-		float flow_n = value_noise(tile_pos * 1.9 + vec2(anim_time * 0.20, anim_time * 0.11));
-		float vein_n = value_noise(tile_pos * 4.1 + vec2(-anim_time * 0.18, anim_time * 0.24) + flow_n * 0.75);
-		float ember_n = value_noise(tile_pos * 7.8 + vec2(anim_time * 0.35, -anim_time * 0.28));
-		vec2 l_uv = clamp(local_uv + vec2(flow_n - 0.5, vein_n - 0.5) * 0.06, vec2(0.0), vec2(1.0));
-		vec3 l_col = sample_deposit_raw(lava_dep_idx - 1, l_uv).rgb;
+			float flow_n = value_noise(tile_pos * 1.9 + vec2(anim_time * 0.20, anim_time * 0.11));
+			float vein_n = value_noise(tile_pos * 4.1 + vec2(-anim_time * 0.18, anim_time * 0.24) + flow_n * 0.75);
+			float ember_n = value_noise(tile_pos * 7.8 + vec2(anim_time * 0.35, -anim_time * 0.28));
+			vec2 l_uv = clamp(local_uv + vec2(flow_n - 0.5, vein_n - 0.5) * 0.06, vec2(0.0), vec2(1.0));
+			vec3 l_col = sample_deposit_raw(lava_dep_idx - 1, l_uv).rgb;
 
-		float hot_pulse = 0.74 + 0.26 * sin(anim_time * 2.5 + tile_noise * 6.283 + flow_n * 4.0);
-		float vein = smoothstep(0.46, 0.76, vein_n);
-		float core_hot = smoothstep(0.69, 0.89, vein_n);
-		float ember = smoothstep(0.79, 0.94, ember_n) * (0.5 + 0.5 * sin(anim_time * 4.0 + tile_pos.x * 3.1));
-		l_col = mix(l_col, COL_LAVA_FLOW, vein * 0.50 * hot_pulse);
-		l_col = mix(l_col, COL_LAVA_HOT, (core_hot * 0.56 + ember * 0.35) * hot_pulse);
+			float hot_pulse = 0.74 + 0.26 * sin(anim_time * 2.5 + tile_noise * 6.283 + flow_n * 4.0);
+			float vein = smoothstep(0.46, 0.76, vein_n);
+			float core_hot = smoothstep(0.69, 0.89, vein_n);
+			float ember = smoothstep(0.79, 0.94, ember_n) * (0.5 + 0.5 * sin(anim_time * 4.0 + tile_pos.x * 3.1));
+			l_col = mix(l_col, COL_LAVA_FLOW, vein * 0.48 * hot_pulse);
+			l_col = mix(l_col, COL_LAVA_HOT, (core_hot * 0.56 + ember * 0.35) * hot_pulse);
 
-		bool has_edge = (shore_mask != 0) || (dep_nw != lava_dep_idx) || (dep_ne != lava_dep_idx) || (dep_sw != lava_dep_idx) || (dep_se != lava_dep_idx);
-		if (has_edge) {
-			float s_dist = compute_rounded_shore_sdf(lava_dep_idx, tc, max_tc, local_uv, shore_mask, dep_nw, dep_ne, dep_sw, dep_se);
-			float crust_n = (value_noise(tile_pos * 8.0) - 0.5) * 0.055;
-			float sd = s_dist + crust_n;
-			float land_mask = 1.0 - smoothstep(-0.025, 0.020, sd);
-			float outer = 1.0 - smoothstep(0.01, 0.11, sd);
-			float inner_rim = (1.0 - smoothstep(0.09, 0.19, sd)) * (1.0 - outer);
-			l_col = mix(l_col, COL_LAVA_THERMAL, inner_rim * 0.80);
-			l_col = mix(l_col, COL_LAVA_SHORE, outer * 0.90);
-			l_col = mix(l_col, col * 0.60, land_mask);
-		}
-		col = l_col;
-	} else if (wood_dep_idx > 0 && dep_idx == wood_dep_idx) {
-		// 3D canopy bio-timber cluster with south-east shader contact shadow
-		int sym = int(floor(hash21(vec2(tc)) * 8.0)) & 7;
-		vec2 rot_uv = apply_dihedral_uv(local_uv, sym);
-		vec2 shadow_uv = local_uv - vec2(0.08, 0.11);
-		float sh_a = 0.0;
-		if (shadow_uv.x >= 0.0 && shadow_uv.x <= 1.0 && shadow_uv.y >= 0.0 && shadow_uv.y <= 1.0) {
-			sh_a = sample_deposit_raw(dep_idx - 1, apply_dihedral_uv(shadow_uv, sym)).a;
-		}
-		vec4 w_col = sample_deposit_raw(dep_idx - 1, rot_uv);
-		col = mix(col, col * 0.38, sh_a * 0.46);
-		col = mix(col, w_col.rgb, w_col.a);
-	} else if (dep_idx > 0 && dep_idx <= int(deposit_atlas_cells.x * deposit_atlas_cells.y)) {
-		// Connected Ore Field SDF using already-fetched cardinal d_n/d_e/d_s/d_w.g
-		int dn_dep = unpack_dep_idx(d_n.g);
-		int de_dep = unpack_dep_idx(d_e.g);
-		int ds_dep = unpack_dep_idx(d_s.g);
-		int dw_dep = unpack_dep_idx(d_w.g);
-		int ore_edge_mask = ((dn_dep != dep_idx) ? 1 : 0)
-			| ((de_dep != dep_idx) ? 2 : 0)
-			| ((ds_dep != dep_idx) ? 4 : 0)
-			| ((dw_dep != dep_idx) ? 8 : 0);
-
-		int dep_nw = (dn_dep == dep_idx && dw_dep == dep_idx) ? unpack_dep_idx(fetch_data(tc + ivec2(-1, -1), max_tc).g) : dep_idx;
-		int dep_ne = (dn_dep == dep_idx && de_dep == dep_idx) ? unpack_dep_idx(fetch_data(tc + ivec2(1, -1), max_tc).g) : dep_idx;
-		int dep_sw = (ds_dep == dep_idx && dw_dep == dep_idx) ? unpack_dep_idx(fetch_data(tc + ivec2(-1, 1), max_tc).g) : dep_idx;
-		int dep_se = (ds_dep == dep_idx && de_dep == dep_idx) ? unpack_dep_idx(fetch_data(tc + ivec2(1, 1), max_tc).g) : dep_idx;
-
-		float field_mask = 1.0;
-		float rim_mask = 0.0;
-		bool has_ore_edge = (ore_edge_mask != 0) || (dep_nw != dep_idx) || (dep_ne != dep_idx) || (dep_sw != dep_idx) || (dep_se != dep_idx);
-		if (has_ore_edge) {
-			float ore_dist = compute_rounded_shore_sdf(dep_idx, tc, max_tc, local_uv, ore_edge_mask, dep_nw, dep_ne, dep_sw, dep_se);
-			float ore_n = (value_noise(tile_pos * 5.2) - 0.5) * 0.14 + (value_noise(tile_pos * 11.4) - 0.5) * 0.06;
-			float sd = ore_dist + ore_n;
-			field_mask = smoothstep(-0.02, 0.11, sd);
-			rim_mask = smoothstep(-0.04, 0.05, sd) * (1.0 - smoothstep(0.05, 0.16, sd));
-		}
-
-		vec4 ore_sample = sample_deposit(dep_idx - 1, local_uv, tc);
-		vec3 rim_col = col * 0.54;
-		vec3 base_with_rim = mix(col, rim_col, rim_mask * 0.85);
-		float vein_alpha = ore_sample.a * field_mask;
-		col = mix(base_with_rim, ore_sample.rgb, vein_alpha);
-	}
-
-	// Miniature Diorama Stepped Cliffs (zero sim edits, pure shader depth):
-	// 1) Vertical 4-6px stepped stone strata wall along bottom (+Y) edge when higher than South neighbor.
-	if (elev_cur > elev_s && dep_idx != water_dep_idx && dep_idx != lava_dep_idx) {
-		int diff_s = elev_cur - elev_s;
-		float step_jitter = (hash21(vec2(floor(tile_pos.x * 8.0), float(tc.y) + 17.3)) > 0.62) ? 1.0 : 0.0;
-		float cliff_h = (diff_s >= 2) ? (6.0 - step_jitter) : (4.0 + step_jitter * 0.5);
-		float from_s = 64.0 - px_uv.y;
-		if (from_s <= cliff_h) {
-			vec3 rock_tint = (b_idx == 4) ? COL_ROCK_TINT_VOLCANIC : COL_ROCK_TINT_DEFAULT;
-			vec3 wall_base = mix(col, rock_tint, 0.48);
-			float strata_coord = from_s + (dith - 0.35) * 0.45;
-			int band = clamp(int(floor(strata_coord / 2.0)), 0, 2);
-			float shade = 0.26;
-			if (band == 2) {
-				shade = 0.60;
-			} else if (band == 1) {
-				shade = 0.40;
+			bool has_edge = (shore_mask != 0) || (dep_nw != lava_dep_idx) || (dep_ne != lava_dep_idx) || (dep_sw != lava_dep_idx) || (dep_se != lava_dep_idx);
+			if (has_edge) {
+				float s_dist = compute_rounded_shore_sdf(lava_dep_idx, local_uv, shore_mask, dep_nw, dep_ne, dep_sw, dep_se);
+				float crust_n = (value_noise(tile_pos * 7.5) - 0.5) * 0.05;
+				float sd = s_dist + crust_n;
+				float land_mask = 1.0 - smoothstep(-0.025, 0.020, sd);
+				float outer = 1.0 - smoothstep(0.01, 0.11, sd);
+				float inner_rim = (1.0 - smoothstep(0.09, 0.19, sd)) * (1.0 - outer);
+				l_col = mix(l_col, COL_LAVA_THERMAL, inner_rim * 0.78);
+				l_col = mix(l_col, COL_LAVA_SHORE, outer * 0.88);
+				l_col = mix(l_col, col * 0.72, land_mask);
 			}
-			// Subtle horizontal pixel-block cracks along the cliff strata
-			float crack_n = hash21(vec2(floor(tile_pos.x * 16.0), float(tc.y * 4 + band)));
-			if (crack_n > 0.76) {
-				shade *= 0.80;
+			col = l_col;
+		} else if (wood_dep_idx > 0 && dep_idx == wood_dep_idx) {
+			int sym = int(floor(hash21(vec2(tc)) * 8.0)) & 7;
+			vec2 rot_uv = apply_dihedral_uv(local_uv, sym);
+			vec2 shadow_uv = local_uv - vec2(0.08, 0.11);
+			float sh_a = 0.0;
+			if (shadow_uv.x >= 0.0 && shadow_uv.x <= 1.0 && shadow_uv.y >= 0.0 && shadow_uv.y <= 1.0) {
+				sh_a = sample_deposit_raw(dep_idx - 1, apply_dihedral_uv(shadow_uv, sym)).a;
 			}
-			col = wall_base * shade;
-		} else if (from_s <= cliff_h + 1.5) {
-			// Crisp 1px NW key-light top lip bevel along the plateau edge
-			col = col * 1.24;
-		}
-	}
+			vec4 w_col = sample_deposit_raw(dep_idx - 1, rot_uv);
+			col = mix(col, COL_ROCK_SHADOW, sh_a * 0.42);
+			col = mix(col, w_col.rgb, w_col.a);
+		} else if (dep_idx > 0 && dep_idx <= int(deposit_atlas_cells.x * deposit_atlas_cells.y)) {
+			int dn_dep = unpack_dep_idx(d_n.g);
+			int de_dep = unpack_dep_idx(d_e.g);
+			int ds_dep = unpack_dep_idx(d_s.g);
+			int dw_dep = unpack_dep_idx(d_w.g);
+			int ore_edge_mask = ((dn_dep != dep_idx) ? 1 : 0)
+				| ((de_dep != dep_idx) ? 2 : 0)
+				| ((ds_dep != dep_idx) ? 4 : 0)
+				| ((dw_dep != dep_idx) ? 8 : 0);
 
-	// 2) Directional SE drop shadow cast by higher North (-Y) or West (-X) neighbors.
-	float shadow_mask = 0.0;
-	if (elev_n > elev_cur) {
-		float sh_n = (elev_n - elev_cur >= 2) ? 6.0 : 4.0;
-		if (px_uv.y < sh_n) {
-			float inner_band = (px_uv.y < sh_n * 0.55) ? 1.0 : ((dith < 0.55) ? 1.0 : 0.0);
-			shadow_mask = max(shadow_mask, inner_band);
-		}
-	}
-	if (elev_w > elev_cur) {
-		float sh_w = (elev_w - elev_cur >= 2) ? 5.0 : 3.0;
-		if (px_uv.x < sh_w) {
-			float inner_band = (px_uv.x < sh_w * 0.55) ? 1.0 : ((dith < 0.55) ? 1.0 : 0.0);
-			shadow_mask = max(shadow_mask, inner_band);
-		}
-	}
-	if (shadow_mask == 0.0 && px_uv.x < 4.5 && px_uv.y < 4.5) {
-		int bnw = unpack_biome_idx(fetch_data(tc + ivec2(-1, -1), max_tc).r);
-		if (biome_elevation(bnw) > elev_cur) {
-			float d_nw = length(px_uv);
-			if (d_nw < 3.0 || (d_nw < 4.5 && dith < 0.5)) {
-				shadow_mask = 1.0;
+			int dep_nw = (dn_dep == dep_idx && dw_dep == dep_idx) ? unpack_dep_idx(fetch_data(tc + ivec2(-1, -1), max_tc).g) : dep_idx;
+			int dep_ne = (dn_dep == dep_idx && de_dep == dep_idx) ? unpack_dep_idx(fetch_data(tc + ivec2(1, -1), max_tc).g) : dep_idx;
+			int dep_sw = (ds_dep == dep_idx && dw_dep == dep_idx) ? unpack_dep_idx(fetch_data(tc + ivec2(-1, 1), max_tc).g) : dep_idx;
+			int dep_se = (ds_dep == dep_idx && de_dep == dep_idx) ? unpack_dep_idx(fetch_data(tc + ivec2(1, 1), max_tc).g) : dep_idx;
+
+			float field_mask = 1.0;
+			float rim_mask = 0.0;
+			bool has_ore_edge = (ore_edge_mask != 0) || (dep_nw != dep_idx) || (dep_ne != dep_idx) || (dep_sw != dep_idx) || (dep_se != dep_idx);
+			if (has_ore_edge) {
+				float ore_dist = compute_rounded_shore_sdf(dep_idx, local_uv, ore_edge_mask, dep_nw, dep_ne, dep_sw, dep_se);
+				float ore_n = (value_noise(tile_pos * 5.2) - 0.5) * 0.14 + (value_noise(tile_pos * 11.4) - 0.5) * 0.06;
+				float sd = ore_dist + ore_n;
+				field_mask = smoothstep(-0.02, 0.11, sd);
+				rim_mask = smoothstep(-0.04, 0.05, sd) * (1.0 - smoothstep(0.05, 0.16, sd));
 			}
+
+			vec4 ore_sample = sample_deposit(dep_idx - 1, local_uv, tc);
+			vec3 rim_col = mix(col, COL_ROCK_SHADOW, 0.35);
+			vec3 base_with_rim = mix(col, rim_col, rim_mask * 0.72);
+			float vein_alpha = ore_sample.a * field_mask;
+			col = mix(base_with_rim, ore_sample.rgb, vein_alpha);
 		}
-	}
-	if (shadow_mask > 0.0) {
-		col = mix(col, col * 0.38, shadow_mask);
+
+		if (is_gravel) {
+			// Subtle warm mineral gravel tint hint beneath gravel_road atlas
+			col = mix(col, COL_ROCK_EDGE_DARK, 0.12);
+		}
+
+		// Soft blue-slate cast shadow (#151D24) projecting South-East onto open ground from adjacent canyon rock walls
+		bool rock_n = unpack_is_rock_wall(d_n.a);
+		bool rock_w = unpack_is_rock_wall(d_w.a);
+		bool rock_nw = unpack_is_rock_wall(fetch_data(tc + ivec2(-1, -1), max_tc).a);
+		float rock_shadow = 0.0;
+		if (rock_n) {
+			rock_shadow = max(rock_shadow, 1.0 - smoothstep(0.0, 0.16, local_uv.y));
+		}
+		if (rock_w) {
+			rock_shadow = max(rock_shadow, 1.0 - smoothstep(0.0, 0.14, local_uv.x));
+		}
+		if (rock_nw && !rock_n && !rock_w) {
+			rock_shadow = max(rock_shadow, 1.0 - smoothstep(0.0, 0.16, length(local_uv)));
+		}
+		if (rock_shadow > 0.0) {
+			col = mix(col, COL_ROCK_SHADOW, rock_shadow * 0.58);
+		}
 	}
 
 	COLOR = vec4(col, 1.0);

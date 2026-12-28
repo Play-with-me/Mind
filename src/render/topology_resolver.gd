@@ -498,6 +498,8 @@ static func _find_v6_target_from_tile(world: SimWorld, origin: Vector2i, dir: in
 		var check_tile: Vector2i = origin + dir_vec * step_d
 		if not world.grid.in_bounds(check_tile):
 			break
+		if world.grid.is_rock_wall_tile(check_tile):
+			break
 		var cand: int = world.grid.get_entity_at(check_tile, layer)
 		if cand == -1 or not world.entities.has(cand):
 			continue

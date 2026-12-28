@@ -1,8 +1,8 @@
 class_name GameHUD
 extends Control
 
-# Slim Single-Row Earthy Tactical HUD (UI v5.1)
-# 3 non-overlapping 1px stone-bordered clusters across 1280x720, 1920x1080, 2560x1080.
+# Slim Single-Row Nordic Slate & Copper HUD (UI v6.0)
+# 3 non-overlapping 1px slate-bordered clusters across 1280x720, 1920x1080, 2560x1080.
 # Zero emoji fallbacks, WCAG AA/AAA text colors, SystemPopover anchored clear of MinimapCard.
 
 signal tech_tree_toggled
@@ -27,10 +27,14 @@ const COL_TEXT_PRIMARY := UITheme.COL_TEXT_PRIMARY
 const COL_TEXT_SECONDARY := UITheme.COL_TEXT_SECONDARY
 const COL_TEXT_MUTED := UITheme.COL_TEXT_MUTED
 const COL_OK := UITheme.COL_OK
+const COL_OK_TEXT := UITheme.COL_OK_TEXT
 const COL_WARN := UITheme.COL_WARN
 const COL_ERR := UITheme.COL_ERR
+const COL_ERR_TEXT := UITheme.COL_ERR_TEXT
+const COL_FOCUS_LIGHT := UITheme.COL_FOCUS_LIGHT
 const COL_POWER := UITheme.COL_POWER
 const COL_FLUID := UITheme.COL_FLUID
+const COL_FLUID_TEXT := UITheme.COL_FLUID_TEXT
 
 const KEY_RESOURCES: Array[String] = [
 	"wood", "stone", "iron_ore", "iron_ingot", "copper_ingot", "coal", "steel", "concrete"
@@ -165,9 +169,10 @@ func set_paused_state(paused: bool) -> void:
 	_ensure_built()
 	_pause_border.visible = _paused
 	_pause_banner.visible = _paused
-	_btn_pause.text = "▶" if _paused else "||"
+	_btn_pause.text = ""
 	_btn_pause.tooltip_text = "Tiếp tục chiến thuật [Space]" if _paused else "Tạm dừng chiến thuật [Space]"
-	_apply_compact_toolbar_padding(_btn_pause, UITheme.COL_FLUID if _paused else UITheme.COL_BORDER, _paused)
+	_apply_compact_toolbar_padding(_btn_pause, UITheme.COL_FLUID if _paused else UITheme.COL_BORDER, _paused, 3, 2)
+	_set_toolbar_icon_tint(_btn_pause, UITheme.COL_FLUID_TEXT if _paused else UITheme.COL_TEXT_PRIMARY)
 	_update_overlay_anchors(_last_vp_size)
 
 
@@ -175,7 +180,9 @@ func set_xray_state(active: bool) -> void:
 	_xray_active = active
 	_ensure_built()
 	_btn_xray.button_pressed = active
-	_style_toggle_button(_btn_xray, active, UITheme.COL_FLUID, 5, 2)
+	_btn_xray.tooltip_text = "Đang soi lớp Ống dẫn ngầm [Tab] — Bấm để tắt" if active else "Soi lớp Ống dẫn ngầm [Tab]"
+	_style_toggle_button(_btn_xray, active, UITheme.COL_FLUID, 3, 2)
+	_set_toolbar_icon_tint(_btn_xray, UITheme.COL_FLUID_TEXT if active else UITheme.COL_TEXT_PRIMARY)
 
 
 func set_mute_state(muted: bool) -> void:
@@ -529,26 +536,24 @@ func _ensure_built() -> void:
 	_right_grid.custom_minimum_size = Vector2.ZERO
 	_cluster_right.add_child(_right_grid)
 
-	_btn_tech = _make_compact_toolbar_btn("CN", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER, Vector2(36, 26), 11)
-	UITheme.apply_mono_font(_btn_tech)
+	_btn_tech = _make_icon_toolbar_btn("res://assets/ui/icon_hud_tech.png", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER, Vector2(36, 26))
 	_btn_tech.pressed.connect(func() -> void: tech_tree_toggled.emit())
 	_right_grid.add_child(_btn_tech)
 
-	_btn_xray = _make_compact_toolbar_btn("Ống", "Soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER, Vector2(34, 26), 11)
+	_btn_xray = _make_icon_toolbar_btn("res://assets/ui/icon_hud_xray.png", "Soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER, Vector2(34, 26))
 	_btn_xray.toggle_mode = true
 	_btn_xray.pressed.connect(func() -> void: xray_toggled.emit())
 	_right_grid.add_child(_btn_xray)
 
-	_btn_map = _make_compact_toolbar_btn("Map", "Bản đồ chiến thuật [M]", UITheme.COL_BORDER, Vector2(36, 26), 11)
+	_btn_map = _make_icon_toolbar_btn("res://assets/ui/icon_hud_map.png", "Bản đồ chiến thuật [M]", UITheme.COL_BORDER, Vector2(36, 26))
 	_btn_map.pressed.connect(func() -> void: minimap_toggled.emit())
 	_right_grid.add_child(_btn_map)
 
-	_btn_pause = _make_compact_toolbar_btn("||", "Tạm dừng chiến thuật [Space]", UITheme.COL_BORDER, Vector2(28, 26), 11)
-	UITheme.apply_mono_font(_btn_pause)
+	_btn_pause = _make_icon_toolbar_btn("res://assets/ui/icon_hud_pause.png", "Tạm dừng chiến thuật [Space]", UITheme.COL_BORDER, Vector2(28, 26))
 	_btn_pause.pressed.connect(func() -> void: pause_toggled.emit())
 	_right_grid.add_child(_btn_pause)
 
-	_btn_sys_menu = _make_compact_toolbar_btn("Hệ", "Menu Hệ thống: Lưu, Cài đặt, Âm thanh, Cam, Menu", UITheme.COL_BORDER, Vector2(32, 26), 11)
+	_btn_sys_menu = _make_icon_toolbar_btn("res://assets/ui/icon_hud_menu.png", "Menu Hệ thống: Lưu, Cài đặt, Âm thanh, Cam, Menu", UITheme.COL_BORDER, Vector2(32, 26))
 	_btn_sys_menu.pressed.connect(_toggle_system_popover)
 	_right_grid.add_child(_btn_sys_menu)
 
@@ -809,14 +814,16 @@ func _toggle_system_popover() -> void:
 	_system_popover.visible = not _system_popover.visible
 	if _system_popover.visible:
 		_update_overlay_anchors(_last_vp_size)
-	_style_toggle_button(_btn_sys_menu, _system_popover.visible, UITheme.COL_FOCUS, 5, 2)
+	_style_toggle_button(_btn_sys_menu, _system_popover.visible, UITheme.COL_FOCUS, 3, 2)
+	_set_toolbar_icon_tint(_btn_sys_menu, UITheme.COL_FOCUS_LIGHT if _system_popover.visible else UITheme.COL_TEXT_PRIMARY)
 
 
 func _close_system_popover() -> void:
 	if _system_popover != null:
 		_system_popover.visible = false
 	if _btn_sys_menu != null:
-		_style_toggle_button(_btn_sys_menu, false, UITheme.COL_BORDER, 5, 2)
+		_style_toggle_button(_btn_sys_menu, false, UITheme.COL_BORDER, 3, 2)
+		_set_toolbar_icon_tint(_btn_sys_menu, UITheme.COL_TEXT_PRIMARY)
 
 
 func _refresh_core_display() -> void:
@@ -875,7 +882,7 @@ func _refresh_core_popup() -> void:
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.texture = UITheme.load_icon("res://assets/icons/resources/%s.png" % rid)
-		ic.modulate = Color(1, 1, 1, 1) if amt > 0 else Color(0.75, 0.74, 0.70, 0.65)
+		ic.modulate = Color(1, 1, 1, 1) if amt > 0 else Color(0.72, 0.78, 0.84, 0.65)
 		row.add_child(ic)
 
 		var text_col: Color = UITheme.COL_WARN if amt >= cap else (UITheme.COL_TEXT_PRIMARY if amt > 0 else UITheme.COL_TEXT_MUTED)
@@ -971,12 +978,11 @@ func _refresh_tech_badge() -> void:
 		if afford:
 			ready_count += 1
 
-	var prev_count: int = _ready_tech_count
 	_ready_tech_count = ready_count
-	_btn_tech.text = "CN(%d)" % ready_count if ready_count > 0 else "CN"
-	_style_toggle_button(_btn_tech, ready_count > 0, UITheme.COL_FOCUS, 5, 2)
-	if prev_count != ready_count:
-		_relayout_clusters(_last_vp_size)
+	_btn_tech.text = ""
+	_btn_tech.tooltip_text = ("Mở Cây Công nghệ [T] — Có %d nhánh sẵn sàng mở khóa!" % ready_count) if ready_count > 0 else "Mở Cây Công nghệ & Cơ sở dữ liệu [T]"
+	_style_toggle_button(_btn_tech, ready_count > 0, UITheme.COL_FOCUS, 3, 2)
+	_set_toolbar_icon_tint(_btn_tech, UITheme.COL_FOCUS_LIGHT if ready_count > 0 else UITheme.COL_TEXT_PRIMARY)
 
 
 func _dir_name_vi(d: Vector2i) -> String:
@@ -1003,13 +1009,39 @@ func _make_compact_toolbar_btn(txt: String, tip: String, border: Color, min_sz: 
 	return b
 
 
-func _apply_compact_toolbar_padding(b: Button, border: Color = UITheme.COL_BORDER, active: bool = false) -> void:
+func _make_icon_toolbar_btn(icon_path: String, tip: String, border: Color, min_sz: Vector2) -> Button:
+	var b := Button.new()
+	b.text = ""
+	b.tooltip_text = tip
+	b.custom_minimum_size = min_sz
+	b.icon = UITheme.load_icon(icon_path)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.expand_icon = false
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.add_theme_constant_override("icon_max_width", 20)
+	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, 11)
+	_apply_compact_toolbar_padding(b, border, false, 3, 2)
+	_set_toolbar_icon_tint(b, UITheme.COL_TEXT_PRIMARY)
+	return b
+
+
+func _set_toolbar_icon_tint(b: Button, tint: Color) -> void:
+	if b == null:
+		return
+	b.add_theme_color_override("icon_normal_color", tint)
+	b.add_theme_color_override("icon_hover_color", UITheme.COL_TEXT_PRIMARY)
+	b.add_theme_color_override("icon_pressed_color", tint)
+	b.add_theme_color_override("icon_hover_pressed_color", UITheme.COL_TEXT_PRIMARY)
+
+
+func _apply_compact_toolbar_padding(b: Button, border: Color = UITheme.COL_BORDER, active: bool = false, pad_h: int = 5, pad_v: int = 2) -> void:
 	if b == null:
 		return
 	var bg_norm: Color = UITheme.COL_BG_ELEVATED if not active else UITheme.COL_BG_HOVER
-	b.add_theme_stylebox_override("normal", UITheme.make_flat_style(bg_norm, border, 2 if active else 1, 5, 2))
-	b.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 5, 2))
-	b.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FOCUS, 2, 5, 2))
+	b.add_theme_stylebox_override("normal", UITheme.make_flat_style(bg_norm, border, 2 if active else 1, pad_h, pad_v))
+	b.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, pad_h, pad_v))
+	b.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FOCUS, 2, pad_h, pad_v))
 	b.add_theme_color_override("font_pressed_color", UITheme.COL_TEXT_PRIMARY)
 
 
