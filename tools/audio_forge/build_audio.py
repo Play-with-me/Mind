@@ -40,6 +40,7 @@ FFMPEG = Path(r"C:\Users\kyuu4\AppData\Local\Microsoft\WinGet\Links\ffmpeg.exe")
 FFPROBE = Path(r"C:\Users\kyuu4\AppData\Local\Microsoft\WinGet\Links\ffprobe.exe")
 MANIFEST_OUT = ROOT / "tools" / "audio_forge" / "gate0_audio_manifest.json"
 CYBER_MANIFEST_OUT = ROOT / "tools" / "audio_forge" / "gate0_cyber_audio_manifest.json"
+EARTHY_MANIFEST_OUT = ROOT / "tools" / "audio_forge" / "earthy_audio_manifest.json"
 MAX_PEAK_DBFS = -3.0
 
 
@@ -2498,13 +2499,242 @@ def run_gate0_cyber(verify_only: bool) -> int:
     return 0 if all_ok else 1
 
 
+def _earthy_track_specs() -> Tuple[List[Dict[str, object]], List[Dict[str, object]]]:
+    """Exact 58-track specification matching assets/MANIFEST.json & GDD v1.1 (Task ED-09)."""
+    bgm_specs = [
+        {"id": "bgm_menu_theme", "path": "assets/audio/bgm/bgm_menu_theme.ogg", "milestone": "M1", "bus": "Ambience", "loop": True, "bpm": 88, "key": "D Dorian"},
+        {"id": "bgm_industrial_calm", "path": "assets/audio/bgm/bgm_industrial_calm.ogg", "milestone": "M1", "bus": "Ambience", "loop": True, "bpm": 96, "key": "D Dorian"},
+        {"id": "bgm_expansion_frontier", "path": "assets/audio/bgm/bgm_expansion_frontier.ogg", "milestone": "M2", "bus": "Ambience", "loop": True, "bpm": 106, "key": "E Dorian"},
+        {"id": "bgm_combat_wave", "path": "assets/audio/bgm/bgm_combat_wave.ogg", "milestone": "M1", "bus": "Ambience", "loop": True, "bpm": 124, "key": "D Minor"},
+        {"id": "bgm_boss_siege", "path": "assets/audio/bgm/bgm_boss_siege.ogg", "milestone": "M3", "bus": "Ambience", "loop": True, "bpm": 136, "key": "D Phrygian"},
+    ]
+    sfx_specs = [
+        # 10 Machine & Drone Loops (.ogg, mono 44.1kHz, 2.5-4.0s, <= -5.0 dBFS, loop_delta <= 0.01)
+        {"id": "drone_mine_loop", "path": "assets/audio/sfx/drone_mine_loop.ogg", "milestone": "M1", "bus": "SFX", "category": "player_drone", "cooldown_ms": 0, "max_polyphony": 1, "distance_attenuation_px": 900, "loop": True},
+        {"id": "drone_weld_loop", "path": "assets/audio/sfx/drone_weld_loop.ogg", "milestone": "M1", "bus": "SFX", "category": "player_drone", "cooldown_ms": 0, "max_polyphony": 1, "distance_attenuation_px": 900, "loop": True},
+        {"id": "belt_hum_loop", "path": "assets/audio/sfx/belt_hum_loop.ogg", "milestone": "M1", "bus": "Ambience", "category": "machinery_loop", "cooldown_ms": 0, "max_polyphony": 2, "distance_attenuation_px": 700, "loop": True},
+        {"id": "pipe_flow_loop", "path": "assets/audio/sfx/pipe_flow_loop.ogg", "milestone": "M1", "bus": "Ambience", "category": "machinery_loop", "cooldown_ms": 0, "max_polyphony": 2, "distance_attenuation_px": 650, "loop": True},
+        {"id": "drill_hum_loop", "path": "assets/audio/sfx/drill_hum_loop.ogg", "milestone": "M1", "bus": "Ambience", "category": "machinery_loop", "cooldown_ms": 0, "max_polyphony": 3, "distance_attenuation_px": 950, "loop": True},
+        {"id": "crafter_kiln_loop", "path": "assets/audio/sfx/crafter_kiln_loop.ogg", "milestone": "M1", "bus": "Ambience", "category": "machinery_loop", "cooldown_ms": 0, "max_polyphony": 3, "distance_attenuation_px": 950, "loop": True},
+        {"id": "crafter_heavy_loop", "path": "assets/audio/sfx/crafter_heavy_loop.ogg", "milestone": "M2", "bus": "Ambience", "category": "machinery_loop", "cooldown_ms": 0, "max_polyphony": 3, "distance_attenuation_px": 1050, "loop": True},
+        {"id": "generator_steam_loop", "path": "assets/audio/sfx/generator_steam_loop.ogg", "milestone": "M1", "bus": "Ambience", "category": "machinery_loop", "cooldown_ms": 0, "max_polyphony": 2, "distance_attenuation_px": 1000, "loop": True},
+        {"id": "generator_turbine_loop", "path": "assets/audio/sfx/generator_turbine_loop.ogg", "milestone": "M2", "bus": "Ambience", "category": "machinery_loop", "cooldown_ms": 0, "max_polyphony": 2, "distance_attenuation_px": 1100, "loop": True},
+        {"id": "reactor_core_loop", "path": "assets/audio/sfx/reactor_core_loop.ogg", "milestone": "M3", "bus": "Ambience", "category": "machinery_loop", "cooldown_ms": 0, "max_polyphony": 2, "distance_attenuation_px": 1300, "loop": True},
+        # 43 Oneshots (.wav, pcm_s16le mono 44.1kHz, <= -3.5 dBFS)
+        {"id": "build_place", "path": "assets/audio/sfx/build_place.wav", "milestone": "M1", "bus": "SFX", "category": "construction", "cooldown_ms": 45, "max_polyphony": 4, "distance_attenuation_px": 1400, "loop": False},
+        {"id": "build_complete", "path": "assets/audio/sfx/build_complete.wav", "milestone": "M1", "bus": "SFX", "category": "construction", "cooldown_ms": 60, "max_polyphony": 4, "distance_attenuation_px": 1400, "loop": False},
+        {"id": "deconstruct_start", "path": "assets/audio/sfx/deconstruct_start.wav", "milestone": "M1", "bus": "SFX", "category": "construction", "cooldown_ms": 50, "max_polyphony": 4, "distance_attenuation_px": 1400, "loop": False},
+        {"id": "deconstruct_refund", "path": "assets/audio/sfx/deconstruct_refund.wav", "milestone": "M1", "bus": "SFX", "category": "construction", "cooldown_ms": 60, "max_polyphony": 3, "distance_attenuation_px": 1400, "loop": False},
+        {"id": "alarm_brownout", "path": "assets/audio/sfx/alarm_brownout.wav", "milestone": "M1", "bus": "UI", "category": "alarm", "cooldown_ms": 4000, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "alarm_no_power", "path": "assets/audio/sfx/alarm_no_power.wav", "milestone": "M1", "bus": "UI", "category": "alarm", "cooldown_ms": 3500, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "alarm_no_water", "path": "assets/audio/sfx/alarm_no_water.wav", "milestone": "M1", "bus": "UI", "category": "alarm", "cooldown_ms": 3500, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "alarm_no_fuel", "path": "assets/audio/sfx/alarm_no_fuel.wav", "milestone": "M1", "bus": "UI", "category": "alarm", "cooldown_ms": 3500, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "alarm_output_full", "path": "assets/audio/sfx/alarm_output_full.wav", "milestone": "M1", "bus": "UI", "category": "alarm", "cooldown_ms": 4000, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "alarm_overheat", "path": "assets/audio/sfx/alarm_overheat.wav", "milestone": "M3", "bus": "UI", "category": "alarm", "cooldown_ms": 1000, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "alarm_acid_damage", "path": "assets/audio/sfx/alarm_acid_damage.wav", "milestone": "M1", "bus": "UI", "category": "alarm", "cooldown_ms": 2500, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "reactor_meltdown_explosion", "path": "assets/audio/sfx/reactor_meltdown_explosion.wav", "milestone": "M3", "bus": "SFX", "category": "alarm", "cooldown_ms": 500, "max_polyphony": 2, "distance_attenuation_px": 2400, "loop": False},
+        {"id": "turret_w1_fire", "path": "assets/audio/sfx/turret_w1_fire.wav", "milestone": "M1", "bus": "SFX", "category": "weapon", "cooldown_ms": 90, "max_polyphony": 4, "distance_attenuation_px": 1200, "loop": False},
+        {"id": "turret_w2_relay", "path": "assets/audio/sfx/turret_w2_relay.wav", "milestone": "M1", "bus": "SFX", "category": "weapon", "cooldown_ms": 120, "max_polyphony": 2, "distance_attenuation_px": 800, "loop": False},
+        {"id": "turret_w3_fire", "path": "assets/audio/sfx/turret_w3_fire.wav", "milestone": "M1", "bus": "SFX", "category": "weapon", "cooldown_ms": 75, "max_polyphony": 4, "distance_attenuation_px": 1250, "loop": False},
+        {"id": "turret_w4_fire", "path": "assets/audio/sfx/turret_w4_fire.wav", "milestone": "M1", "bus": "SFX", "category": "weapon", "cooldown_ms": 110, "max_polyphony": 4, "distance_attenuation_px": 1400, "loop": False},
+        {"id": "turret_w5_fire", "path": "assets/audio/sfx/turret_w5_fire.wav", "milestone": "M2", "bus": "SFX", "category": "weapon", "cooldown_ms": 140, "max_polyphony": 3, "distance_attenuation_px": 1200, "loop": False},
+        {"id": "turret_w6_fire", "path": "assets/audio/sfx/turret_w6_fire.wav", "milestone": "M2", "bus": "SFX", "category": "weapon", "cooldown_ms": 160, "max_polyphony": 4, "distance_attenuation_px": 1600, "loop": False},
+        {"id": "turret_w7_fire", "path": "assets/audio/sfx/turret_w7_fire.wav", "milestone": "M2", "bus": "SFX", "category": "weapon", "cooldown_ms": 110, "max_polyphony": 4, "distance_attenuation_px": 1400, "loop": False},
+        {"id": "turret_w8_fire", "path": "assets/audio/sfx/turret_w8_fire.wav", "milestone": "M2", "bus": "SFX", "category": "weapon", "cooldown_ms": 140, "max_polyphony": 3, "distance_attenuation_px": 1500, "loop": False},
+        {"id": "turret_w9_fire", "path": "assets/audio/sfx/turret_w9_fire.wav", "milestone": "M3", "bus": "SFX", "category": "weapon", "cooldown_ms": 250, "max_polyphony": 3, "distance_attenuation_px": 2000, "loop": False},
+        {"id": "enemy_hit", "path": "assets/audio/sfx/enemy_hit.wav", "milestone": "M1", "bus": "SFX", "category": "combat", "cooldown_ms": 65, "max_polyphony": 5, "distance_attenuation_px": 1200, "loop": False},
+        {"id": "enemy_death_small", "path": "assets/audio/sfx/enemy_death_small.wav", "milestone": "M1", "bus": "SFX", "category": "combat", "cooldown_ms": 70, "max_polyphony": 5, "distance_attenuation_px": 1300, "loop": False},
+        {"id": "enemy_death_heavy", "path": "assets/audio/sfx/enemy_death_heavy.wav", "milestone": "M2", "bus": "SFX", "category": "combat", "cooldown_ms": 120, "max_polyphony": 4, "distance_attenuation_px": 1600, "loop": False},
+        {"id": "boss_spawn_roar", "path": "assets/audio/sfx/boss_spawn_roar.wav", "milestone": "M3", "bus": "SFX", "category": "combat", "cooldown_ms": 1000, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "boss_death_explosion", "path": "assets/audio/sfx/boss_death_explosion.wav", "milestone": "M3", "bus": "SFX", "category": "combat", "cooldown_ms": 1000, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "landmine_explode", "path": "assets/audio/sfx/landmine_explode.wav", "milestone": "M2", "bus": "SFX", "category": "combat", "cooldown_ms": 90, "max_polyphony": 4, "distance_attenuation_px": 1400, "loop": False},
+        {"id": "shield_absorb", "path": "assets/audio/sfx/shield_absorb.wav", "milestone": "M3", "bus": "SFX", "category": "combat", "cooldown_ms": 80, "max_polyphony": 4, "distance_attenuation_px": 1400, "loop": False},
+        {"id": "building_destroyed", "path": "assets/audio/sfx/building_destroyed.wav", "milestone": "M1", "bus": "SFX", "category": "combat", "cooldown_ms": 120, "max_polyphony": 4, "distance_attenuation_px": 1500, "loop": False},
+        {"id": "wave_warning_horn", "path": "assets/audio/sfx/wave_warning_horn.wav", "milestone": "M1", "bus": "UI", "category": "wave", "cooldown_ms": 3000, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "rts_select", "path": "assets/audio/sfx/rts_select.wav", "milestone": "M1", "bus": "UI", "category": "rts", "cooldown_ms": 60, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "rts_order_move", "path": "assets/audio/sfx/rts_order_move.wav", "milestone": "M1", "bus": "UI", "category": "rts", "cooldown_ms": 80, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "rts_order_attack", "path": "assets/audio/sfx/rts_order_attack.wav", "milestone": "M1", "bus": "UI", "category": "rts", "cooldown_ms": 80, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "rts_order_hold", "path": "assets/audio/sfx/rts_order_hold.wav", "milestone": "M1", "bus": "UI", "category": "rts", "cooldown_ms": 80, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "ui_click", "path": "assets/audio/sfx/ui_click.wav", "milestone": "M1", "bus": "UI", "category": "ui", "cooldown_ms": 40, "max_polyphony": 3, "distance_attenuation_px": 0, "loop": False},
+        {"id": "ui_hover", "path": "assets/audio/sfx/ui_hover.wav", "milestone": "M1", "bus": "UI", "category": "ui", "cooldown_ms": 50, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "ui_rotate_toggle", "path": "assets/audio/sfx/ui_rotate_toggle.wav", "milestone": "M1", "bus": "UI", "category": "ui", "cooldown_ms": 40, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "ui_xray_toggle", "path": "assets/audio/sfx/ui_xray_toggle.wav", "milestone": "M1", "bus": "UI", "category": "ui", "cooldown_ms": 80, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "ui_error", "path": "assets/audio/sfx/ui_error.wav", "milestone": "M1", "bus": "UI", "category": "ui", "cooldown_ms": 150, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "tech_reveal_ping", "path": "assets/audio/sfx/tech_reveal_ping.wav", "milestone": "M1", "bus": "UI", "category": "progression", "cooldown_ms": 250, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "tech_unlock_chime", "path": "assets/audio/sfx/tech_unlock_chime.wav", "milestone": "M1", "bus": "UI", "category": "progression", "cooldown_ms": 250, "max_polyphony": 2, "distance_attenuation_px": 0, "loop": False},
+        {"id": "victory_fanfare", "path": "assets/audio/sfx/victory_fanfare.wav", "milestone": "M3", "bus": "UI", "category": "outcome", "cooldown_ms": 1000, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+        {"id": "defeat_stinger", "path": "assets/audio/sfx/defeat_stinger.wav", "milestone": "M1", "bus": "UI", "category": "outcome", "cooldown_ms": 1000, "max_polyphony": 1, "distance_attenuation_px": 0, "loop": False},
+    ]
+    return bgm_specs, sfx_specs
+
+
+def run_earthy_all(verify_only: bool) -> int:
+    # Ensure sibling modules under tools/audio_forge/ are importable regardless of cwd
+    forge_dir = str(Path(__file__).resolve().parent)
+    if forge_dir not in sys.path:
+        sys.path.insert(0, forge_dir)
+
+    from earthy_bgm import BGM_BUILDERS
+    from earthy_dsp import analyze_earthy_asset
+    from earthy_sfx import LOOP_BUILDERS, ONESHOT_BUILDERS
+
+    bgm_specs, sfx_specs = _earthy_track_specs()
+
+    if not verify_only:
+        print("=== Building 58 Warm Earthy Electro-Mechanical Audio Tracks (ED-09) ===")
+        for spec in bgm_specs:
+            bid = str(spec["id"])
+            BGM_BUILDERS[bid](ROOT / str(spec["path"]))
+        for spec in sfx_specs:
+            sid = str(spec["id"])
+            out_p = ROOT / str(spec["path"])
+            if spec["loop"]:
+                LOOP_BUILDERS[sid](out_p)
+            else:
+                ONESHOT_BUILDERS[sid](out_p)
+        print("  [43/43] Synthesized all oneshot SFX WAVs.")
+
+    print("\n=== Verifying 58 Warm Earthy Audio Tracks (ED-09) ===")
+    bgm_entries: List[Dict[str, object]] = []
+    sfx_entries: List[Dict[str, object]] = []
+    all_ok = True
+    peaks: List[float] = []
+    loop_deltas: List[float] = []
+    total_earthy_bytes = 0
+
+    for spec in bgm_specs:
+        bid = str(spec["id"])
+        rel = str(spec["path"])
+        m = analyze_earthy_asset(
+            rel, expect_ext="ogg", expect_ch=2, is_loop=True,
+            max_peak_dbfs=-3.0, max_loop_delta=0.015, min_dur_s=60.0, max_dur_s=90.0,
+        )
+        peaks.append(float(m["peak_dbfs"]))
+        loop_deltas.append(float(m["loop_boundary_delta"]))
+        total_earthy_bytes += int(m["size_bytes"])
+        status = "PASS" if m["verified"] else f"FAIL ({', '.join(m['issues'])})"
+        if not m["verified"]:
+            all_ok = False
+        print(
+            f"  [{status}] {bid}: {m['codec']} {m['channels']}ch {m['sample_rate_hz']}Hz "
+            f"dur={m['duration_s']:.3f}s br={int(m['bit_rate_bps']) // 1000}kbps "
+            f"peak={m['peak_dbfs']:.2f}dBFS clips={m['clip_count']} loop_delta={m['loop_boundary_delta']}"
+        )
+        bgm_entries.append({
+            **spec,
+            "format": "ogg_vorbis",
+            "duration_s": m["duration_s"],
+            "peak_dbfs": m["peak_dbfs"],
+            "rms_dbfs": m["rms_dbfs"],
+            "clip_count": m["clip_count"],
+            "loop_boundary_delta": m["loop_boundary_delta"],
+            "bit_rate_bps": m["bit_rate_bps"],
+            "size_bytes": m["size_bytes"],
+            "sha256": m["sha256"],
+            "license": "Original/Self-Authored",
+            "verified": m["verified"],
+        })
+
+    for spec in sfx_specs:
+        sid = str(spec["id"])
+        rel = str(spec["path"])
+        is_loop = bool(spec["loop"])
+        ext = "ogg" if is_loop else "wav"
+        pk_lim = -5.0 if is_loop else -3.5
+        ld_lim = 0.010 if is_loop else 0.0
+        min_d = 2.5 if is_loop else 0.02
+        max_d = 4.0 if is_loop else 5.0
+        m = analyze_earthy_asset(
+            rel, expect_ext=ext, expect_ch=1, is_loop=is_loop,
+            max_peak_dbfs=pk_lim, max_loop_delta=ld_lim, min_dur_s=min_d, max_dur_s=max_d,
+        )
+        peaks.append(float(m["peak_dbfs"]))
+        if is_loop and m["loop_boundary_delta"] is not None:
+            loop_deltas.append(float(m["loop_boundary_delta"]))
+        total_earthy_bytes += int(m["size_bytes"])
+        status = "PASS" if m["verified"] else f"FAIL ({', '.join(m['issues'])})"
+        if not m["verified"]:
+            all_ok = False
+        delta_str = f" loop_delta={m['loop_boundary_delta']}" if is_loop else ""
+        print(
+            f"  [{status}] {sid}: {m['codec']} {m['channels']}ch {m['sample_rate_hz']}Hz "
+            f"dur={m['duration_s']:.3f}s size={m['size_bytes']}B "
+            f"peak={m['peak_dbfs']:.2f}dBFS clips={m['clip_count']}{delta_str}"
+        )
+        sfx_entries.append({
+            **spec,
+            "format": "ogg_vorbis" if is_loop else "wav_pcm_s16le",
+            "duration_s": m["duration_s"],
+            "peak_dbfs": m["peak_dbfs"],
+            "rms_dbfs": m["rms_dbfs"],
+            "clip_count": m["clip_count"],
+            "loop_boundary_delta": m["loop_boundary_delta"],
+            "size_bytes": m["size_bytes"],
+            "sha256": m["sha256"],
+            "license": "Original/Self-Authored",
+            "verified": m["verified"],
+        })
+
+    # Compute total assets/audio/ directory size (including preserved Trap R4 .wav files)
+    audio_dir = ROOT / "assets" / "audio"
+    audio_dir_bytes = sum(
+        p.stat().st_size for p in audio_dir.rglob("*")
+        if p.is_file() and not p.name.endswith(".import")
+    )
+
+    legacy_wavs_preserved = sorted(
+        str(p.relative_to(ROOT)).replace("\\", "/")
+        for p in (
+            list((audio_dir / "bgm").glob("*.wav"))
+            + list((audio_dir / "sfx").glob("*_loop.wav"))
+        )
+        if p.is_file()
+    )
+
+    manifest = {
+        "schema_version": "3.0.0-earthy",
+        "task_id": "ED-09",
+        "direction": "Warm Earthy Electro-Mechanical",
+        "generator": "tools/audio_forge/build_audio.py --scope earthy_all",
+        "license": "Original/Self-Authored (100% procedural Python 3.12 + ffmpeg DSP)",
+        "summary": {
+            "total_tracks": len(bgm_entries) + len(sfx_entries),
+            "bgm_count": len(bgm_entries),
+            "sfx_loop_count": sum(1 for x in sfx_entries if x["loop"]),
+            "sfx_oneshot_count": sum(1 for x in sfx_entries if not x["loop"]),
+            "peak_dbfs_min": round(min(peaks), 2) if peaks else None,
+            "peak_dbfs_max": round(max(peaks), 2) if peaks else None,
+            "max_loop_boundary_delta": round(max(loop_deltas), 6) if loop_deltas else None,
+            "earthy_tracks_mb": round(total_earthy_bytes / (1024 * 1024), 3),
+            "audio_dir_mb_with_legacy_r4": round(audio_dir_bytes / (1024 * 1024), 3),
+            "all_verified": all_ok,
+        },
+        "legacy_wavs_preserved_r4": legacy_wavs_preserved,
+        "bgm": bgm_entries,
+        "sfx": sfx_entries,
+    }
+    EARTHY_MANIFEST_OUT.parent.mkdir(parents=True, exist_ok=True)
+    EARTHY_MANIFEST_OUT.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    print(
+        f"\nSummary: {manifest['summary']['total_tracks']} tracks | "
+        f"peak=[{manifest['summary']['peak_dbfs_min']}, {manifest['summary']['peak_dbfs_max']}] dBFS | "
+        f"max_loop_delta={manifest['summary']['max_loop_boundary_delta']} | "
+        f"earthy={manifest['summary']['earthy_tracks_mb']} MB | "
+        f"audio_dir={manifest['summary']['audio_dir_mb_with_legacy_r4']} MB | "
+        f"R4_legacy_wavs={len(legacy_wavs_preserved)}"
+    )
+    print(f"Wrote manifest: {EARTHY_MANIFEST_OUT.relative_to(ROOT)}")
+    return 0 if all_ok else 1
+
+
 def main() -> int:
     verify_only = "--verify-only" in sys.argv
-    scope = "gate0_hd"
+    scope = "earthy_all"
     if "--scope" in sys.argv:
         idx = sys.argv.index("--scope")
         if idx + 1 >= len(sys.argv):
-            raise SystemExit("Missing value for --scope (expected: gate0_hd | gate0_cyber)")
+            raise SystemExit("Missing value for --scope (expected: earthy_all | gate0_hd | gate0_cyber)")
         scope = sys.argv[idx + 1].strip()
     elif any(a.startswith("--scope=") for a in sys.argv):
         for a in sys.argv:
@@ -2512,10 +2742,12 @@ def main() -> int:
                 scope = a.split("=", 1)[1].strip()
                 break
 
+    if scope == "earthy_all":
+        return run_earthy_all(verify_only)
     if scope == "gate0_cyber":
         return run_gate0_cyber(verify_only)
     if scope != "gate0_hd":
-        raise SystemExit(f"Unknown --scope '{scope}' (expected: gate0_hd | gate0_cyber)")
+        raise SystemExit(f"Unknown --scope '{scope}' (expected: earthy_all | gate0_hd | gate0_cyber)")
 
     targets = [
         ("bgm_industrial_calm", "assets/audio/bgm/bgm_industrial_calm.ogg", "ogg", 2, True),

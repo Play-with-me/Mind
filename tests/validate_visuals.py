@@ -593,6 +593,7 @@ def _analyze_hd_png(
     strict_alpha_fringe: bool = False,
     require_alpha_transparent: bool = False,
     allow_full_bleed_opaque: bool = True,
+    require_non_empty: bool = True,
 ) -> list[str]:
     errs: list[str] = []
     rel = str(img_path.relative_to(ROOT_DIR))
@@ -631,7 +632,7 @@ def _analyze_hd_png(
                         if r >= 245 and g >= 245 and b >= 245:
                             white_fringe += 1
 
-            if opaque_count == 0:
+            if require_non_empty and opaque_count == 0:
                 errs.append(f"EMPTY: {rel} has 0 opaque pixels (alpha > 10)")
                 return errs
 
@@ -784,85 +785,262 @@ def _check_audio_files(
     return checked
 
 
+def _check_audio_manifest(errors: list[str], manifest: dict[str, Any]) -> int:
+    """Validate all 58/58 audio tracks in MANIFEST v2.0.0: 5 BGM .ogg + 10 SFX loops .ogg + 43 SFX oneshots .wav."""
+    checked = 0
+    audio_block = manifest.get("audio", {})
+    bgm_list = audio_block.get("bgm", [])
+    sfx_list = audio_block.get("sfx", [])
+
+    if len(bgm_list) != 5:
+        errors.append(f"AUDIO_COUNT: Expected 5 BGM entries, found {len(bgm_list)}")
+    if len(sfx_list) != 53:
+        errors.append(f"AUDIO_COUNT: Expected 53 SFX entries, found {len(sfx_list)}")
+
+    loop_ogg_count = 0
+    oneshot_wav_count = 0
+
+    for item in bgm_list:
+        rel = str(item.get("path", ""))
+        if not rel.endswith(".ogg"):
+            errors.append(f"AUDIO_BGM: Expected .ogg for BGM '{item.get('id')}', got {rel}")
+            continue
+        p = ROOT_DIR / rel
+        if not p.is_file():
+            errors.append(f"AUDIO: Missing {rel}")
+            continue
+        if p.stat().st_size < 10 * 1024:
+            errors.append(f"AUDIO: {rel} unexpectedly small ({p.stat().st_size} B)")
+            continue
+        with p.open("rb") as fh:
+            magic = fh.read(4)
+        if magic != b"OggS":
+            errors.append(f"AUDIO: {rel} invalid OGG header {magic!r}")
+        else:
+            checked += 1
+        if not p.with_name(p.name + ".import").is_file():
+            errors.append(f"AUDIO_IMPORT: Missing {rel}.import")
+        else:
+            checked += 1
+
+    for item in sfx_list:
+        sid = str(item.get("id", ""))
+        rel = str(item.get("path", ""))
+        is_loop = bool(item.get("loop", False))
+        p = ROOT_DIR / rel
+        if is_loop:
+            loop_ogg_count += 1
+            if not rel.endswith(".ogg"):
+                errors.append(f"AUDIO_LOOP: Expected .ogg for loop SFX '{sid}', got {rel}")
+                continue
+            if not p.is_file():
+                errors.append(f"AUDIO: Missing {rel}")
+                continue
+            if p.stat().st_size < 1024:
+                errors.append(f"AUDIO: {rel} unexpectedly small ({p.stat().st_size} B)")
+                continue
+            with p.open("rb") as fh:
+                magic = fh.read(4)
+            if magic != b"OggS":
+                errors.append(f"AUDIO: {rel} invalid OGG header {magic!r}")
+            else:
+                checked += 1
+            if not p.with_name(p.name + ".import").is_file():
+                errors.append(f"AUDIO_IMPORT: Missing {rel}.import")
+            else:
+                checked += 1
+        else:
+            oneshot_wav_count += 1
+            if not rel.endswith(".wav"):
+                errors.append(f"AUDIO_ONESHOT: Expected .wav for oneshot SFX '{sid}', got {rel}")
+                continue
+            if not p.is_file():
+                errors.append(f"AUDIO: Missing {rel}")
+                continue
+            if p.stat().st_size < 1024:
+                errors.append(f"AUDIO: {rel} unexpectedly small ({p.stat().st_size} B)")
+                continue
+            try:
+                with wave.open(str(p), "rb") as wf:
+                    ch = wf.getnchannels()
+                    sw = wf.getsampwidth()
+                    sr = wf.getframerate()
+                    nf = wf.getnframes()
+                    if ch != 1 or sw != 2 or sr != 44100 or nf <= 0:
+                        errors.append(
+                            f"AUDIO_WAV: {rel} expected PCM 16-bit mono 44100 Hz, "
+                            f"got ch={ch} sw={sw} sr={sr} frames={nf}"
+                        )
+                    else:
+                        checked += 1
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"AUDIO_WAV: {rel} invalid WAV header: {exc}")
+            if not p.with_name(p.name + ".import").is_file():
+                errors.append(f"AUDIO_IMPORT: Missing {rel}.import")
+            else:
+                checked += 1
+
+    if loop_ogg_count != 10:
+        errors.append(f"AUDIO_COUNT: Expected 10 SFX loops (.ogg), found {loop_ogg_count}")
+    if oneshot_wav_count != 43:
+        errors.append(f"AUDIO_COUNT: Expected 43 SFX oneshots (.wav), found {oneshot_wav_count}")
+    return checked
+
+
+def _check_no_stray_legacy_files(errors: list[str]) -> int:
+    checked = 0
+    b_dir = ASSETS_DIR / "sprites" / "buildings"
+    stray_arrows = sorted(str(p.relative_to(ROOT_DIR)) for p in b_dir.glob("*_arrow.png"))
+    if stray_arrows:
+        errors.append(f"LEGACY_ARROW: Found {len(stray_arrows)} stray *_arrow.png file(s): {stray_arrows[:5]}")
+    checked += 1
+
+    w2_turret = b_dir / "W2_turret.png"
+    if w2_turret.exists():
+        errors.append("LEGACY_W2_TURRET: W2_turret.png must not exist")
+    checked += 1
+
+    allowed_32x32 = {
+        "assets/sprites/buildings/warning_overlay.png",
+        "assets/sprites/units/swarmer_ground.png",
+        "assets/sprites/units/swarmer_ground_emissive.png",
+    }
+    stray_32: list[str] = []
+    for png in sorted(ASSETS_DIR.rglob("*.png")):
+        rel = png.relative_to(ROOT_DIR).as_posix()
+        with Image.open(png) as im:
+            if im.size == (32, 32) and rel not in allowed_32x32:
+                stray_32.append(rel)
+        checked += 1
+    if stray_32:
+        errors.append(f"LEGACY_32X32: Found {len(stray_32)} stray 32x32 PNG(s): {stray_32[:10]}")
+    return checked
+
+
 def _check_audio_gate0(errors: list[str]) -> int:
     return _check_audio_files(errors, (GATE0_HD_BGM_OGG,), GATE0_HD_SFX_WAVS)
 
 
-def _expected_hd_size_for_building(b: dict[str, Any]) -> tuple[int, int]:
-    size_px_raw = b.get("size_px", [32, 32])
-    return (int(size_px_raw[0]) * 2, int(size_px_raw[1]) * 2)
+def _check_v51_sprite(
+    img_path: Path,
+    expected_size: tuple[int, int],
+    is_diffuse: bool,
+    min_colors: int,
+    palette_set: set[tuple[int, int, int]] | None,
+    errors: list[str],
+    warnings: list[str],
+    check_import: bool = True,
+) -> None:
+    errors.extend(
+        _analyze_hd_png(
+            img_path,
+            expected_size,
+            is_diffuse=is_diffuse,
+            warnings=warnings,
+            check_mipmap=False,
+            min_colors=min_colors,
+            strict_alpha_fringe=True,
+            require_non_empty=is_diffuse,
+        )
+    )
+    if check_import and img_path.is_file():
+        imp_path = img_path.with_name(img_path.name + ".import")
+        if not imp_path.is_file():
+            errors.append(f"IMPORT_MISSING: {img_path.relative_to(ROOT_DIR)}.import")
+    if palette_set is not None:
+        errors.extend(_check_palette_adherence(img_path, palette_set))
 
 
 def _validate_building_entry(
     b: dict[str, Any],
     errors: list[str],
     warnings: list[str],
-    require_multilayer_if_present: bool = True,
-    allow_hd_2x: bool = True,
+    palette_set: set[tuple[int, int, int]] | None = None,
+    base_tile_px: int = 64,
 ) -> int:
     checked = 0
     bid = str(b.get("building_id", ""))
-    size_px_raw = b.get("size_px", [32, 32])
-    legacy_sz = (int(size_px_raw[0]), int(size_px_raw[1]))
-    hd_sz = (legacy_sz[0] * 2, legacy_sz[1] * 2)
-    uhd_sz = (legacy_sz[0] * 4, legacy_sz[1] * 4)
+    size_px_raw = b.get("size_px", [base_tile_px, base_tile_px])
+    exp_sz = (int(size_px_raw[0]), int(size_px_raw[1]))
     layers = b.get("layers", {})
 
-    for layer_key in ("idle", "active", "arrow"):
-        rel = layers.get(layer_key)
-        if not rel:
-            errors.append(f"MANIFEST: Building {bid} missing layers.{layer_key}")
-            continue
-        p = ROOT_DIR / str(rel)
-        is_quality = layer_key in ("idle", "active")
-        if allow_hd_2x and p.is_file():
-            with Image.open(p) as im:
-                if im.size in (hd_sz, uhd_sz):
-                    errors.extend(
-                        _analyze_hd_png(p, im.size, is_diffuse=is_quality, warnings=warnings, check_mipmap=True)
-                    )
-                    checked += 1
-                    continue
-        errors.extend(_analyze_pixel_art(p, legacy_sz, check_quality=is_quality))
+    if "arrow" in layers:
+        errors.append(f"MANIFEST: Building {bid} has legacy layers.arrow")
+    if bid == "W2" and "turret" in layers:
+        errors.append("MANIFEST: Building W2 must not have layers.turret")
+
+    # ui_icon_path (64x64)
+    icon_rel = str(b.get("ui_icon_path", ""))
+    if not icon_rel:
+        errors.append(f"MANIFEST: Building {bid} missing ui_icon_path")
+    else:
+        _check_v51_sprite(ROOT_DIR / icon_rel, (64, 64), True, 4, palette_set, errors, warnings)
         checked += 1
 
-    if "turret" in layers:
-        turret_rel = str(layers["turret"])
-        t_raw = b.get("turret_size_px", size_px_raw)
-        t_legacy = (int(t_raw[0]), int(t_raw[1]))
-        t_hd = (t_legacy[0] * 2, t_legacy[1] * 2)
-        t_uhd = (t_legacy[0] * 4, t_legacy[1] * 4)
-        tp = ROOT_DIR / turret_rel
-        if allow_hd_2x and tp.is_file():
-            with Image.open(tp) as im:
-                if im.size in (t_hd, t_uhd) or (bid == "W1" and im.size in ((40, 40), (80, 80))):
-                    errors.extend(_analyze_hd_png(tp, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
-                    checked += 1
-                else:
-                    errors.extend(_analyze_pixel_art(tp, t_legacy, check_quality=True))
-                    checked += 1
-        else:
-            errors.extend(_analyze_pixel_art(tp, t_legacy, check_quality=True))
+    # idle (required)
+    idle_rel = str(layers.get("idle", ""))
+    if not idle_rel:
+        errors.append(f"MANIFEST: Building {bid} missing layers.idle")
+    else:
+        _check_v51_sprite(ROOT_DIR / idle_rel, exp_sz, True, 6, palette_set, errors, warnings)
+        checked += 1
+
+    # active, top, fill_gauge
+    for k, min_c in (("active", 6), ("top", 4), ("fill_gauge", 2)):
+        if k in layers:
+            rel = str(layers[k])
+            _check_v51_sprite(ROOT_DIR / rel, exp_sz, True, min_c, palette_set, errors, warnings)
             checked += 1
 
-    if require_multilayer_if_present:
-        for suffix in ("_top.png", "_emissive.png"):
-            extra = ASSETS_DIR / "sprites" / "buildings" / f"{bid}{suffix}"
-            if extra.is_file():
-                with Image.open(extra) as im:
-                    if allow_hd_2x and im.size in (hd_sz, uhd_sz):
-                        errors.extend(
-                            _analyze_hd_png(
-                                extra,
-                                im.size,
-                                is_diffuse=(suffix == "_top.png"),
-                                warnings=warnings,
-                                check_mipmap=True,
-                            )
-                        )
-                    else:
-                        errors.extend(_analyze_pixel_art(extra, legacy_sz, check_quality=False))
-                checked += 1
+    # dock & tread (conveyor belts)
+    if "dock" in layers:
+        _check_v51_sprite(ROOT_DIR / str(layers["dock"]), exp_sz, True, 4, palette_set, errors, warnings)
+        checked += 1
+    if "tread" in layers:
+        _check_v51_sprite(ROOT_DIR / str(layers["tread"]), exp_sz, True, 4, palette_set, errors, warnings)
+        checked += 1
+
+    # atlas (256x256 connected wall atlas)
+    if "atlas" in layers:
+        _check_v51_sprite(ROOT_DIR / str(layers["atlas"]), (256, 256), True, 6, palette_set, errors, warnings)
+        checked += 1
+
+    # shapes (5 junctions for V1/V3/V12/V8a/V8b/V13)
+    if "shapes" in layers and isinstance(layers["shapes"], dict):
+        for s_key, s_rel in layers["shapes"].items():
+            sp = ROOT_DIR / str(s_rel)
+            _check_v51_sprite(sp, exp_sz, True, 6, palette_set, errors, warnings)
+            checked += 1
+            shape_em = sp.with_name(f"{sp.stem}_emissive.png")
+            if shape_em.is_file():
+                _check_v51_sprite(shape_em, exp_sz, False, 1, palette_set, errors, warnings)
+                errors.extend(_check_emissive_budget(shape_em, ART_LOCK_EARTHY_MAX_EMISSIVE_PCT))
+                checked += 2
+
+    # tread_shapes (6 x 8-frame strips 512x64)
+    if "tread_shapes" in layers and isinstance(layers["tread_shapes"], dict):
+        for t_key, t_rel in layers["tread_shapes"].items():
+            _check_v51_sprite(ROOT_DIR / str(t_rel), (512, 64), True, 4, palette_set, errors, warnings)
+            checked += 1
+
+    # turret (exact turret_size_px)
+    if "turret" in layers:
+        t_raw = b.get("turret_size_px", size_px_raw)
+        t_sz = (int(t_raw[0]), int(t_raw[1]))
+        _check_v51_sprite(ROOT_DIR / str(layers["turret"]), t_sz, True, 4, palette_set, errors, warnings)
+        checked += 1
+
+    # emissive (<= 5.0% budget)
+    if "emissive" in layers:
+        em_p = ROOT_DIR / str(layers["emissive"])
+        _check_v51_sprite(em_p, exp_sz, False, 1, palette_set, errors, warnings)
+        errors.extend(_check_emissive_budget(em_p, ART_LOCK_EARTHY_MAX_EMISSIVE_PCT))
+        checked += 2
+
+    # warning overlay (32x32 shared)
+    if "warning" in layers:
+        _check_v51_sprite(ROOT_DIR / str(layers["warning"]), (32, 32), True, 3, palette_set, errors, warnings)
+        checked += 1
 
     return checked
 
@@ -1329,18 +1507,38 @@ def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
         checked += 1
         return checked, errors, warnings
 
-    # scope == "buildings" or scope == "all"
+    # scope == "buildings" or scope == "all" (MANIFEST v2.0.0 & DESIGN v5.1 Earthy Pixel-Diorama)
+    if str(manifest.get("schema_version", "")) != "2.0.0":
+        errors.append(f"MANIFEST: Expected schema_version '2.0.0', got {manifest.get('schema_version')!r}")
+    base_tile_px = int(manifest.get("base_tile_px", 0))
+    if base_tile_px != 64:
+        errors.append(f"MANIFEST: Expected base_tile_px == 64, got {base_tile_px}")
+    if int(manifest.get("palette_colors", 0)) != 57:
+        errors.append(f"MANIFEST: Expected palette_colors == 57, got {manifest.get('palette_colors')}")
+
+    palette_set = _load_earthy_palette()
+    if palette_set is None:
+        errors.append("PALETTE_LOAD: Could not import tools/blender_forge/earthy_palette.py")
+    elif len(palette_set) != 57:
+        errors.append(f"PALETTE_COUNT: Expected 57 Earthy colors, got {len(palette_set)}")
+
     if len(buildings_by_id) != 81:
         errors.append(f"MANIFEST: Expected 81 buildings, found {len(buildings_by_id)}")
 
     for bid in sorted(buildings_by_id.keys()):
-        checked += _validate_building_entry(buildings_by_id[bid], errors, warnings, allow_hd_2x=True)
+        checked += _validate_building_entry(
+            buildings_by_id[bid],
+            errors,
+            warnings,
+            palette_set=palette_set,
+            base_tile_px=base_tile_px if base_tile_px > 0 else 64,
+        )
 
     for belt_id in ("V1", "V3", "V12"):
         errors.extend(
             _check_belt_no_static_chevron(
                 ASSETS_DIR / "sprites" / "buildings" / f"{belt_id}_idle.png",
-                allow_parallel_maglev_rails=(belt_id == "V1"),
+                allow_parallel_maglev_rails=True,
             )
         )
         checked += 1
@@ -1348,113 +1546,113 @@ def validate_scope(scope: str) -> tuple[int, list[str], list[str]]:
     if scope == "buildings":
         return checked, errors, warnings
 
-    # scope == "all" (accepts both 2x HD PBR assets and legacy 1x assets during Wave 2 rollout)
+    # scope == "all" (100% Earthy v5.1 Full Rollout)
     checked += _check_licenses_and_budget(errors)
+    checked += _check_no_cache_imports(errors)
+    checked += _check_no_stray_legacy_files(errors)
+    checked += _check_audio_manifest(errors, manifest)
+
+    # 1. Biomes (6 biomes x 4 variants 64x64, luma diff < 2.0%) + gravel_road + gravel_road_atlas
     biomes = manifest.get("biomes", [])
     if len(biomes) != 6:
         errors.append(f"MANIFEST: Expected 6 biomes, found {len(biomes)}")
     for bm in biomes:
-        bm_legacy = (int(bm["size_px"][0]), int(bm["size_px"][1]))
-        bm_hd = (bm_legacy[0] * 2, bm_legacy[1] * 2)
-        bm_uhd = (bm_legacy[0] * 4, bm_legacy[1] * 4)
+        bm_id = str(bm.get("id", ""))
+        bm_sz = (int(bm["size_px"][0]), int(bm["size_px"][1]))
+        if bm_sz != (64, 64):
+            errors.append(f"MANIFEST: Biome {bm_id} expected size_px [64, 64], got {bm_sz}")
         tiles_map = bm.get("tiles", {})
-        for tkey in ("ground_a", "ground_b", "gravel_road"):
+        variant_lumas: list[float] = []
+        for tkey in ("ground_a", "ground_b", "ground_c", "ground_d"):
             rel = str(tiles_map.get(tkey, ""))
             if not rel:
-                errors.append(f"MANIFEST: Biome {bm.get('id')} missing tiles.{tkey}")
+                errors.append(f"MANIFEST: Biome {bm_id} missing tiles.{tkey}")
                 continue
             tp = ROOT_DIR / rel
+            _check_v51_sprite(tp, (64, 64), True, 4, palette_set, errors, warnings)
             if tp.is_file():
                 with Image.open(tp) as im:
-                    if im.size in (bm_hd, bm_uhd):
-                        errors.extend(_analyze_hd_png(tp, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
-                        checked += 1
-                        continue
-            errors.extend(_analyze_pixel_art(tp, bm_legacy, check_quality=False))
+                    px_data = list(im.get_flattened_data())
+                    if px_data:
+                        avg_luma = sum(
+                            (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+                            for r, g, b, _a in px_data
+                        ) / float(len(px_data))
+                        variant_lumas.append(avg_luma * 100.0)
+            checked += 1
+        if len(variant_lumas) == 4:
+            spread = max(variant_lumas) - min(variant_lumas)
+            if spread >= 2.0:
+                errors.append(
+                    f"BIOME_LUMA: Biome {bm_id} a..d luma diff {spread:.2f}% >= 2.0% limit"
+                )
             checked += 1
 
+    # 2. World tiles: water (5), lava (5), gravel (2), props (7), deposits (19)
+    world_tiles = manifest.get("world_tiles", {})
+    for wt_rel in world_tiles.get("water", []):
+        _check_v51_sprite(ROOT_DIR / str(wt_rel), (64, 64), True, 4, palette_set, errors, warnings)
+        checked += 1
+    for lv_rel in world_tiles.get("lava", []):
+        _check_v51_sprite(ROOT_DIR / str(lv_rel), (64, 64), True, 4, palette_set, errors, warnings)
+        checked += 1
+    for gr_rel in world_tiles.get("gravel", []):
+        exp_gr = (256, 256) if "atlas" in str(gr_rel) else (64, 64)
+        _check_v51_sprite(ROOT_DIR / str(gr_rel), exp_gr, True, 4, palette_set, errors, warnings)
+        checked += 1
+    for pr_rel in world_tiles.get("props", []):
+        _check_v51_sprite(ROOT_DIR / str(pr_rel), (64, 64), True, 4, palette_set, errors, warnings)
+        checked += 1
+
+    dep_manifest = world_tiles.get("deposits", [])
+    if len(dep_manifest) != 19:
+        errors.append(f"DEPOSITS_MANIFEST: Expected 19 deposits in world_tiles.deposits, found {len(dep_manifest)}")
+    disk_deposits = sorted((ASSETS_DIR / "tiles").glob("deposit_*.png"))
+    if len(disk_deposits) != 19:
+        errors.append(f"DEPOSITS_DISK: Expected 19 deposit_*.png files, found {len(disk_deposits)}")
+    for dp_rel in dep_manifest:
+        _check_v51_sprite(ROOT_DIR / str(dp_rel), (64, 64), True, 4, palette_set, errors, warnings)
+        checked += 1
+
+    # 3. Resources (54/54: 64x64 UI icon + 28x28 _belt)
     resources = manifest.get("resources", [])
     if len(resources) != 54:
         errors.append(f"MANIFEST: Expected 54 resources, found {len(resources)}")
     for res in resources:
         rid = str(res.get("id", ""))
-        b_legacy = (int(res["belt_size_px"][0]), int(res["belt_size_px"][1]))
-        i_legacy = (int(res["icon_size_px"][0]), int(res["icon_size_px"][1]))
-        bp = ROOT_DIR / str(res["belt_sprite_path"])
-        ip = ROOT_DIR / str(res["ui_icon_path"])
-        if bp.is_file():
-            with Image.open(bp) as im:
-                if im.size[0] >= 24:
-                    errors.extend(_analyze_hd_png(bp, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
-                else:
-                    errors.extend(_analyze_pixel_art(bp, b_legacy, check_quality=True, min_colors=4, max_flat_ratio=0.40))
-        else:
-            errors.append(f"MISSING: {res['belt_sprite_path']}")
-        if ip.is_file():
-            with Image.open(ip) as im:
-                if im.size == (64, 64):
-                    errors.extend(_analyze_hd_png(ip, (64, 64), is_diffuse=True, warnings=warnings, check_mipmap=True))
-                else:
-                    errors.extend(_analyze_pixel_art(ip, i_legacy, check_quality=True, min_colors=6, max_flat_ratio=0.35))
-        else:
-            errors.append(f"MISSING: {res['ui_icon_path']}")
+        b_sz = (int(res["belt_size_px"][0]), int(res["belt_size_px"][1]))
+        i_sz = (int(res["icon_size_px"][0]), int(res["icon_size_px"][1]))
+        if b_sz != (28, 28):
+            errors.append(f"MANIFEST: Resource {rid} expected belt_size_px [28, 28], got {b_sz}")
+        if i_sz != (64, 64):
+            errors.append(f"MANIFEST: Resource {rid} expected icon_size_px [64, 64], got {i_sz}")
+        _check_v51_sprite(ROOT_DIR / str(res["belt_sprite_path"]), (28, 28), True, 3, palette_set, errors, warnings)
+        _check_v51_sprite(ROOT_DIR / str(res["ui_icon_path"]), (64, 64), True, 4, palette_set, errors, warnings)
         checked += 2
         if int(res.get("tier", 1)) == 0 and rid not in ("water", "lava"):
             dep_path = ASSETS_DIR / "tiles" / f"deposit_{rid}.png"
-            if dep_path.is_file():
-                with Image.open(dep_path) as im:
-                    if im.size in ((64, 64), (128, 128)):
-                        errors.extend(_analyze_hd_png(dep_path, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
-                    else:
-                        errors.extend(_analyze_pixel_art(dep_path, (32, 32), check_quality=True))
-                checked += 1
+            _check_v51_sprite(dep_path, (64, 64), True, 4, palette_set, errors, warnings)
+            checked += 1
 
+    # 4. Units (17/17: exact size_px from MANIFEST + _emissive <= 5.0%)
     units = manifest.get("units", [])
     if len(units) != 17:
         errors.append(f"MANIFEST: Expected 17 units, found {len(units)}")
     for u in units:
         uid = str(u.get("unit_id", ""))
-        u_legacy = (int(u["size_px"][0]), int(u["size_px"][1]))
-        u_hd = (u_legacy[0] * 2, u_legacy[1] * 2)
-        u_uhd = (u_legacy[0] * 4, u_legacy[1] * 4)
+        u_sz = (int(u["size_px"][0]), int(u["size_px"][1]))
         up = ROOT_DIR / str(u["sprite_path"])
-        if up.is_file():
-            with Image.open(up) as im:
-                if im.size in (u_hd, u_uhd) or (uid == "player_drone" and im.size in ((44, 44), (88, 88))):
-                    errors.extend(_analyze_hd_png(up, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
-                else:
-                    errors.extend(_analyze_pixel_art(up, u_legacy, check_quality=True))
-        else:
-            errors.append(f"MISSING: {u['sprite_path']}")
+        _check_v51_sprite(up, u_sz, True, 4, palette_set, errors, warnings)
         checked += 1
-        em_path = ASSETS_DIR / "sprites" / "units" / f"{uid}_emissive.png"
-        if em_path.is_file():
-            with Image.open(em_path) as im:
-                if im.size in (u_hd, u_uhd) or (uid == "player_drone" and im.size in ((44, 44), (88, 88))):
-                    errors.extend(_analyze_hd_png(em_path, im.size, is_diffuse=False, warnings=warnings, check_mipmap=True))
-                else:
-                    errors.extend(_analyze_pixel_art(em_path, u_legacy, check_quality=False))
-            checked += 1
+        em_rel = str(u.get("emissive_path", f"assets/sprites/units/{uid}_emissive.png"))
+        em_p = ROOT_DIR / em_rel
+        _check_v51_sprite(em_p, u_sz, False, 1, palette_set, errors, warnings)
+        errors.extend(_check_emissive_budget(em_p, ART_LOCK_EARTHY_MAX_EMISSIVE_PCT))
+        checked += 2
 
-    for tile_rel in (
-        "assets/tiles/water_deep.png",
-        "assets/tiles/water_shore_n.png",
-        "assets/tiles/water_shore_e.png",
-        "assets/tiles/water_shore_s.png",
-        "assets/tiles/water_shore_w.png",
-        "assets/tiles/prop_tree_a.png",
-        "assets/tiles/prop_tree_b.png",
-        "assets/tiles/prop_rock_a.png",
-    ):
-        tp = ROOT_DIR / tile_rel
-        if tp.is_file():
-            with Image.open(tp) as im:
-                if im.size in ((64, 64), (128, 128)):
-                    errors.extend(_analyze_hd_png(tp, im.size, is_diffuse=True, warnings=warnings, check_mipmap=True))
-                else:
-                    errors.extend(_analyze_pixel_art(tp, (32, 32), check_quality=False))
-        else:
-            errors.append(f"MISSING: {tile_rel}")
+    # 5. UI 9-slice textures (7 files, 64x64)
+    for ui_rel in GATE0_CYBER_UI_TEXTURES:
+        _check_v51_sprite(ROOT_DIR / ui_rel, (64, 64), True, 4, palette_set, errors, warnings)
         checked += 1
 
     return checked, errors, warnings

@@ -1,0 +1,82 @@
+{
+  "trace": "C:\\MInd\\qa-reports\\playtest\\traces\\trace_persona_b.json",
+  "out_dir": "C:\\MInd\\qa-reports\\playtest\\earthy_replay_b",
+  "overall_frame_ms_p95": 7.506,
+  "dead_click_count": 0,
+  "stderr_line_count": 0,
+  "stderr_lines": [],
+  "steps": [
+    {
+      "cmd_id": 1,
+      "png": "step_01.png",
+      "ruler_png": "step_01_ruler.png",
+      "rms_diff": 22.5756,
+      "dead_click_flag": false,
+      "frame_ms_p95": 4.659
+    },
+    {
+      "cmd_id": 2,
+      "png": "step_02.png",
+      "ruler_png": "step_02_ruler.png",
+      "rms_diff": 22.6116,
+      "dead_click_flag": false,
+      "frame_ms_p95": 4.572
+    },
+    {
+      "cmd_id": 3,
+      "png": "step_03.png",
+      "ruler_png": "step_03_ruler.png",
+      "rms_diff": 29.8063,
+      "dead_click_flag": false,
+      "frame_ms_p95": 4.505
+    },
+    {
+      "cmd_id": 4,
+      "png": "step_04.png",
+      "ruler_png": "step_04_ruler.png",
+      "rms_diff": 25.9939,
+      "dead_click_flag": false,
+      "frame_ms_p95": 5.602
+    },
+    {
+      "cmd_id": 5,
+      "png": "step_05.png",
+      "ruler_png": "step_05_ruler.png",
+      "rms_diff": 26.2723,
+      "dead_click_flag": false,
+      "frame_ms_p95": 8.177
+    },
+    {
+      "cmd_id": 6,
+      "png": "step_06.png",
+      "ruler_png": "step_06_ruler.png",
+      "rms_diff": 26.7749,
+      "dead_click_flag": false,
+      "frame_ms_p95": 7.368
+    },
+    {
+      "cmd_id": 7,
+      "png": "step_07.png",
+      "ruler_png": "step_07_ruler.png",
+      "rms_diff": 7.0509,
+      "dead_click_flag": false,
+      "frame_ms_p95": 10.294
+    },
+    {
+      "cmd_id": 8,
+      "png": "step_08.png",
+      "ruler_png": "step_08_ruler.png",
+      "rms_diff": 2.5587,
+      "dead_click_flag": false,
+      "frame_ms_p95": 6.901
+    },
+    {
+      "cmd_id": 9,
+      "png": "",
+      "ruler_png": "",
+      "rms_diff": -1.0,
+      "dead_click_flag": false,
+      "frame_ms_p95": 0.0
+    }
+  ]
+}

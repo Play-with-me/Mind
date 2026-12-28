@@ -111,6 +111,8 @@ const TIER_MATERIALS: Dictionary = {
 const FOG_SHADER_CODE: String = """
 shader_type canvas_item;
 uniform vec2 map_size_tiles = vec2(128.0, 128.0);
+uniform vec4 col_unexplored : source_color = vec4(0.0706, 0.0824, 0.0980, 1.0); // #121519 100%
+uniform vec4 col_explored : source_color = vec4(0.1059, 0.1255, 0.1490, 0.54);   // #1B2026 54%
 
 void fragment() {
 	ivec2 max_tc = ivec2(map_size_tiles) - ivec2(1);
@@ -118,7 +120,7 @@ void fragment() {
 	ivec2 tc = ivec2(floor(tile_pos));
 	int state = int(round(texelFetch(TEXTURE, clamp(tc, ivec2(0), max_tc), 0).r * 255.0));
 	if (state == 0) {
-		COLOR = vec4(0.071, 0.082, 0.098, 1.0); // #121519 100%
+		COLOR = col_unexplored;
 	} else {
 		int s_l = int(round(texelFetch(TEXTURE, clamp(tc + ivec2(-1, 0), ivec2(0), max_tc), 0).r * 255.0));
 		int s_r = int(round(texelFetch(TEXTURE, clamp(tc + ivec2(1, 0), ivec2(0), max_tc), 0).r * 255.0));
@@ -128,19 +130,19 @@ void fragment() {
 		ivec2 sub_px = ivec2(floor(sub * 4.0));
 		int bayer = (sub_px.x + sub_px.y) & 1;
 		if (state == 1) {
-			float a = 0.54;
+			float a = col_explored.a;
 			if (sub.x < 0.25 && s_l == 0 && bayer == 0) a = 0.82;
 			else if (sub.x > 0.75 && s_r == 0 && bayer == 0) a = 0.82;
 			else if (sub.y < 0.25 && s_u == 0 && bayer == 0) a = 0.82;
 			else if (sub.y > 0.75 && s_d == 0 && bayer == 0) a = 0.82;
-			COLOR = vec4(0.106, 0.125, 0.149, a); // #1B2026 54%
+			COLOR = vec4(col_explored.rgb, a);
 		} else {
 			float a = 0.0;
 			if (sub.x < 0.20 && s_l == 1 && bayer == 0) a = 0.24;
 			else if (sub.x > 0.80 && s_r == 1 && bayer == 0) a = 0.24;
 			else if (sub.y < 0.20 && s_u == 1 && bayer == 0) a = 0.24;
 			else if (sub.y > 0.80 && s_d == 1 && bayer == 0) a = 0.24;
-			COLOR = vec4(0.106, 0.125, 0.149, a);
+			COLOR = vec4(col_explored.rgb, a);
 		}
 	}
 }
@@ -1679,16 +1681,15 @@ func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2
 	var tread_tex: Texture2D = null
 	var tread_is_8frame: bool = false
 	if is_belt:
-		if belt_shape != "straight":
-			var curved_tread: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_tread_%s.png" % [bid, belt_shape])
-			if curved_tread != null:
-				tread_tex = curved_tread
-				tread_is_8frame = (curved_tread.get_width() >= curved_tread.get_height() * 6)
+		var shaped_tread: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_tread_%s.png" % [bid, belt_shape])
+		if shaped_tread != null:
+			tread_tex = shaped_tread
+			tread_is_8frame = (shaped_tread.get_width() >= shaped_tread.get_height() * 6)
 		if tread_tex == null:
-			var straight_tread: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_tread.png" % bid)
-			if straight_tread != null:
-				tread_tex = straight_tread
-				tread_is_8frame = (straight_tread.get_width() >= straight_tread.get_height() * 6)
+			var fallback_tread: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_tread.png" % bid)
+			if fallback_tread != null:
+				tread_tex = fallback_tread
+				tread_is_8frame = (fallback_tread.get_width() >= fallback_tread.get_height() * 6)
 
 	var tex: Texture2D = null
 	if is_belt and belt_shape != "straight":
@@ -2586,7 +2587,17 @@ func _draw_emissive_layer(canvas: CanvasItem) -> void:
 			continue
 		var bid: String = str(ent.get("building_id", ""))
 		var eid: int = int(ent.get("entity_id", -1))
-		var em_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_emissive.png" % bid)
+		var em_tex: Texture2D = null
+		if bid in ["V1", "V3", "V12"]:
+			var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+			var dir: int = posmod(int(ent.get("dir", 0)), 4)
+			var belt_topo: Dictionary = TopologyResolver.resolve_belt_shape(world, origin, bid, dir)
+			var belt_shape: String = str(belt_topo.get("shape", "straight"))
+			em_tex = _load_optional_texture("res://assets/sprites/buildings/%s_%s_emissive.png" % [bid, belt_shape])
+			if em_tex == null and belt_shape == "straight":
+				em_tex = _load_optional_texture("res://assets/sprites/buildings/%s_idle_emissive.png" % bid)
+		if em_tex == null:
+			em_tex = _load_optional_texture("res://assets/sprites/buildings/%s_emissive.png" % bid)
 		if em_tex == null:
 			continue
 

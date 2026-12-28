@@ -8,8 +8,8 @@ shader_type canvas_item;
 //   A: flags (bit 0: gravel_road, bit 1: border_hint)
 
 uniform sampler2D terrain_data_tex : filter_nearest, repeat_disable;
-uniform sampler2D biome_atlas : filter_nearest, repeat_disable;
-uniform sampler2D deposit_atlas : filter_nearest, repeat_disable;
+uniform sampler2D biome_atlas : source_color, filter_nearest, repeat_disable;
+uniform sampler2D deposit_atlas : source_color, filter_nearest, repeat_disable;
 
 uniform vec2 map_size_tiles = vec2(128.0, 128.0);
 uniform float anim_time = 0.0;
@@ -22,13 +22,15 @@ uniform vec2 deposit_atlas_cells = vec2(6.0, 4.0);
 uniform float biome_pad_frac = 0.0555556;
 uniform float deposit_pad_frac = 0.0555556;
 
-const vec3 COL_WATER_DEEP = vec3(0.133, 0.235, 0.302);   // #223C4D
-const vec3 COL_WATER_CYBER = vec3(0.294, 0.576, 0.710);  // #4B93B5 (muted earthy ripple)
-const vec3 COL_WATER_FOAM = vec3(0.478, 0.604, 0.651);   // #7A9AA6
-const vec3 COL_LAVA_SHORE = vec3(0.165, 0.141, 0.137);   // #2A2423
-const vec3 COL_LAVA_THERMAL = vec3(0.490, 0.231, 0.149); // #7D3B26
-const vec3 COL_LAVA_FLOW = vec3(0.722, 0.290, 0.153);    // #B84A27
-const vec3 COL_LAVA_HOT = vec3(0.902, 0.608, 0.227);     // #E69B3A
+uniform vec3 COL_WATER_DEEP : source_color = vec3(0.133, 0.235, 0.302);   // #223C4D
+uniform vec3 COL_WATER_CYBER : source_color = vec3(0.294, 0.576, 0.710);  // #4B93B5 (muted earthy ripple)
+uniform vec3 COL_WATER_FOAM : source_color = vec3(0.478, 0.604, 0.651);   // #7A9AA6
+uniform vec3 COL_LAVA_SHORE : source_color = vec3(0.165, 0.141, 0.137);   // #2A2423
+uniform vec3 COL_LAVA_THERMAL : source_color = vec3(0.490, 0.231, 0.149); // #7D3B26
+uniform vec3 COL_LAVA_FLOW : source_color = vec3(0.722, 0.290, 0.153);    // #B84A27
+uniform vec3 COL_LAVA_HOT : source_color = vec3(0.902, 0.608, 0.227);     // #E69B3A
+uniform vec3 COL_ROCK_TINT_VOLCANIC : source_color = vec3(0.240, 0.212, 0.206); // #3D3635
+uniform vec3 COL_ROCK_TINT_DEFAULT : source_color = vec3(0.322, 0.341, 0.365);  // #52575D
 
 int biome_elevation(int b_idx) {
 	if (b_idx == 1 || b_idx == 4) {
@@ -281,17 +283,17 @@ void fragment() {
 			float foam = smoothstep(0.055, 0.095, sd) * (1.0 - smoothstep(crest, crest + 0.06, sd));
 			// Stepped ~3px bank wall where solid land borders water (carved diorama lake)
 			if (bank_px >= 0.0 && bank_px < 3.2) {
-				float bank_shade = (bank_px < 1.5) ? 0.54 : ((dith < 0.5) ? 0.66 : 0.58);
+				float bank_shade = (bank_px < 1.5) ? 0.34 : ((dith < 0.5) ? 0.48 : 0.39);
 				if ((shore_mask & 1) != 0 && px_uv.y < 3.5) {
-					bank_shade *= 0.88; // Deeper face on north wall facing south
+					bank_shade *= 0.80; // Deeper face on north wall facing south
 				}
 				w_col = mix(w_col, col * bank_shade, 0.86);
 			} else if (bank_px >= 3.2 && bank_px < 6.0 && (((shore_mask & 1) != 0 && px_uv.y < 6.5) || ((shore_mask & 8) != 0 && px_uv.x < 6.0))) {
-				w_col = mix(w_col, w_col * 0.68, (dith < 0.65) ? 0.85 : 0.45);
+				w_col = mix(w_col, w_col * 0.48, (dith < 0.65) ? 0.85 : 0.45);
 			}
-			w_col = mix(w_col, col * 0.58, rim * 0.42);
+			w_col = mix(w_col, col * 0.40, rim * 0.42);
 			w_col = mix(w_col, COL_WATER_FOAM, foam * 0.52);
-			w_col = mix(w_col, col * 0.96, land_mask);
+			w_col = mix(w_col, col * 0.94, land_mask);
 		}
 		col = w_col;
 	} else if (dep_idx == lava_dep_idx) {
@@ -324,7 +326,7 @@ void fragment() {
 			float inner_rim = (1.0 - smoothstep(0.09, 0.19, sd)) * (1.0 - outer);
 			l_col = mix(l_col, COL_LAVA_THERMAL, inner_rim * 0.80);
 			l_col = mix(l_col, COL_LAVA_SHORE, outer * 0.90);
-			l_col = mix(l_col, col * 0.78, land_mask);
+			l_col = mix(l_col, col * 0.60, land_mask);
 		}
 		col = l_col;
 	} else if (wood_dep_idx > 0 && dep_idx == wood_dep_idx) {
@@ -337,7 +339,7 @@ void fragment() {
 			sh_a = sample_deposit_raw(dep_idx - 1, apply_dihedral_uv(shadow_uv, sym)).a;
 		}
 		vec4 w_col = sample_deposit_raw(dep_idx - 1, rot_uv);
-		col = mix(col, col * 0.45, sh_a * 0.42);
+		col = mix(col, col * 0.38, sh_a * 0.46);
 		col = mix(col, w_col.rgb, w_col.a);
 	} else if (dep_idx > 0 && dep_idx <= int(deposit_atlas_cells.x * deposit_atlas_cells.y)) {
 		// Connected Ore Field SDF using already-fetched cardinal d_n/d_e/d_s/d_w.g
@@ -367,7 +369,7 @@ void fragment() {
 		}
 
 		vec4 ore_sample = sample_deposit(dep_idx - 1, local_uv, tc);
-		vec3 rim_col = col * 0.72;
+		vec3 rim_col = col * 0.54;
 		vec3 base_with_rim = mix(col, rim_col, rim_mask * 0.85);
 		float vein_alpha = ore_sample.a * field_mask;
 		col = mix(base_with_rim, ore_sample.rgb, vein_alpha);
@@ -381,25 +383,25 @@ void fragment() {
 		float cliff_h = (diff_s >= 2) ? (6.0 - step_jitter) : (4.0 + step_jitter * 0.5);
 		float from_s = 64.0 - px_uv.y;
 		if (from_s <= cliff_h) {
-			vec3 rock_tint = (b_idx == 4) ? vec3(0.240, 0.212, 0.206) : vec3(0.322, 0.341, 0.365);
+			vec3 rock_tint = (b_idx == 4) ? COL_ROCK_TINT_VOLCANIC : COL_ROCK_TINT_DEFAULT;
 			vec3 wall_base = mix(col, rock_tint, 0.48);
 			float strata_coord = from_s + (dith - 0.35) * 0.45;
 			int band = clamp(int(floor(strata_coord / 2.0)), 0, 2);
-			float shade = 0.44;
+			float shade = 0.26;
 			if (band == 2) {
-				shade = 0.78;
-			} else if (band == 1) {
 				shade = 0.60;
+			} else if (band == 1) {
+				shade = 0.40;
 			}
 			// Subtle horizontal pixel-block cracks along the cliff strata
 			float crack_n = hash21(vec2(floor(tile_pos.x * 16.0), float(tc.y * 4 + band)));
 			if (crack_n > 0.76) {
-				shade *= 0.86;
+				shade *= 0.80;
 			}
 			col = wall_base * shade;
 		} else if (from_s <= cliff_h + 1.5) {
 			// Crisp 1px NW key-light top lip bevel along the plateau edge
-			col = col * 1.12;
+			col = col * 1.24;
 		}
 	}
 
@@ -429,7 +431,7 @@ void fragment() {
 		}
 	}
 	if (shadow_mask > 0.0) {
-		col = mix(col, col * 0.62, shadow_mask);
+		col = mix(col, col * 0.38, shadow_mask);
 	}
 
 	COLOR = vec4(col, 1.0);

@@ -18,6 +18,7 @@ const GATE0_JX128_OUT_DIR: String = "res://qa-reports/screenshots/gate0_jx128"
 const ART_LOCK_EARTHY_OUT_DIR: String = "res://qa-reports/screenshots/art_lock_earthy"
 const UI_AUDIT_V5_OUT_DIR: String = "res://qa-reports/screenshots/ui_audit_v5"
 const UI_AUDIT_V5_AFTER_OUT_DIR: String = "res://qa-reports/screenshots/ui_audit_v5_after"
+const EARTHY_FINAL_OUT_DIR: String = "res://qa-reports/screenshots/earthy_final"
 
 var _ui_metrics: Dictionary = {}
 
@@ -44,6 +45,8 @@ func _initialize() -> void:
 		target_dir = UI_AUDIT_V5_OUT_DIR
 	elif slice_mode == "ui_audit_v5_after":
 		target_dir = UI_AUDIT_V5_AFTER_OUT_DIR
+	elif slice_mode == "earthy_final":
+		target_dir = EARTHY_FINAL_OUT_DIR
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(target_dir))
 
 	var packed_scene: PackedScene = load("res://src/ui/main.tscn") as PackedScene
@@ -63,19 +66,21 @@ func _initialize() -> void:
 	_set_resolution(main_node, Vector2i(1920, 1080))
 
 	get_root().add_child(main_node)
-	await _wait_frames(12 if slice_mode in ["gate0_cyber", "gate0_sharp", "art_lock_earthy", "ui_audit_v5", "ui_audit_v5_after"] else 6)
+	await _wait_frames(12 if slice_mode in ["gate0_cyber", "gate0_sharp", "art_lock_earthy", "ui_audit_v5", "ui_audit_v5_after", "earthy_final"] else 6)
 
 	if slice_mode == "final":
 		_capture_png(OUT_DIR.path_join("main_menu_1080p.png"))
 	elif slice_mode == "art_lock_earthy":
 		_capture_png(ART_LOCK_EARTHY_OUT_DIR.path_join("01_main_menu_1080p.png"))
-	elif slice_mode in ["ui_audit_v5", "ui_audit_v5_after"]:
+	elif slice_mode in ["ui_audit_v5", "ui_audit_v5_after", "earthy_final"]:
 		_capture_png(target_dir.path_join("01_main_menu_1080p.png"))
-		_record_ui_shot_metrics("01_main_menu_1080p", main_node)
+		if slice_mode != "earthy_final":
+			_record_ui_shot_metrics("01_main_menu_1080p", main_node)
 		_set_resolution(main_node, Vector2i(1280, 720))
 		await _wait_frames(10)
-		_capture_png(target_dir.path_join("01b_main_menu_720p.png"))
-		_record_ui_shot_metrics("01b_main_menu_720p", main_node)
+		_capture_png(target_dir.path_join("02_main_menu_720p.png" if slice_mode == "earthy_final" else "01b_main_menu_720p.png"))
+		if slice_mode != "earthy_final":
+			_record_ui_shot_metrics("01b_main_menu_720p", main_node)
 		_set_resolution(main_node, Vector2i(1920, 1080))
 		await _wait_frames(6)
 	elif slice_mode == "gate0_cyber":
@@ -95,6 +100,8 @@ func _initialize() -> void:
 		await _run_art_lock_earthy_capture_sequence(main_node, ART_LOCK_EARTHY_OUT_DIR)
 	elif slice_mode in ["ui_audit_v5", "ui_audit_v5_after"]:
 		await _run_ui_audit_v5_sequence(main_node, target_dir)
+	elif slice_mode == "earthy_final":
+		await _run_earthy_final_capture_sequence(main_node, EARTHY_FINAL_OUT_DIR)
 	elif slice_mode == "gate0_jx128":
 		await _run_gate0_jx128_capture_sequence(main_node, GATE0_JX128_OUT_DIR)
 	elif slice_mode == "gate0_cyber":
@@ -1667,3 +1674,425 @@ func _save_ui_metrics(out_dir: String) -> void:
 		print("[METRICS] Saved %s" % abs_json)
 	else:
 		printerr("[METRICS FAIL] Could not write %s" % abs_json)
+
+
+func _run_earthy_final_capture_sequence(main_node: MainGame, out_dir: String) -> void:
+	var w: SimWorld = main_node.world
+	var co: Vector2i = w.core_origin
+	main_node.hud.set_freecam_state(true)
+	main_node.camera.set_free_cam(true)
+
+	# Map biome ids -> indices
+	var biome_idx_by_id: Dictionary = {}
+	for i: int in range(w.biomes_data.size()):
+		var b_dict: Dictionary = w.biomes_data[i] as Dictionary
+		biome_idx_by_id[str(b_dict.get("id", ""))] = i
+
+	# -----------------------------------------------------------------------
+	# Part A: Capture All 6 Biomes cleanly on dedicated far-NW showcase zone (22, 22)
+	# (plus UNEXPLORED FoW border in 03_biome_plains_forest.png for R2 RGB check!)
+	# -----------------------------------------------------------------------
+	var b_origin := Vector2i(22, 22)
+	var biome_specs: Array[Dictionary] = [
+		{
+			"id": "plains_forest",
+			"file": "03_biome_plains_forest.png",
+			"fow_split": true,
+			"liquid": "water",
+			"deps": ["stone", "iron_ore", "copper_ore", "coal", "wood", "plant_fiber", "seeds"],
+			"bldgs": ["K1", "K5", "T1a"],
+		},
+		{
+			"id": "rocky_hills",
+			"file": "04_biome_rocky_hills.png",
+			"fow_split": false,
+			"liquid": "water",
+			"deps": ["stone", "iron_ore", "tin_ore", "lead_ore", "coal", "limestone"],
+			"bldgs": ["K4", "T1b", "M2"],
+		},
+		{
+			"id": "desert_salt_flats",
+			"file": "05_biome_desert_salt_flats.png",
+			"fow_split": false,
+			"liquid": "water",
+			"deps": ["sand", "salt", "clay", "sulfur", "crude_oil", "natural_gas"],
+			"bldgs": ["K6", "K7", "T6a"],
+		},
+		{
+			"id": "swamp_wetlands",
+			"file": "06_biome_swamp_wetlands.png",
+			"fow_split": false,
+			"liquid": "water",
+			"deps": ["algae", "plant_fiber", "resin", "wood", "clay", "crude_oil"],
+			"bldgs": ["K3", "K5", "V8b"],
+		},
+		{
+			"id": "volcanic_belt",
+			"file": "07_biome_volcanic_belt.png",
+			"fow_split": false,
+			"liquid": "lava",
+			"deps": ["sulfur", "coal", "lead_ore", "stone", "iron_ore", "natural_gas"],
+			"bldgs": ["D6", "M3", "T7a"],
+		},
+		{
+			"id": "polar_tundra",
+			"file": "08_biome_polar_tundra.png",
+			"fow_split": false,
+			"liquid": "water",
+			"deps": ["ice", "tin_ore", "salt", "stone", "lead_ore"],
+			"bldgs": ["K4", "M12", "T10a"],
+		},
+	]
+
+	var saved_drone_pos: Vector2 = w.drone.position
+	w.drone.position = (Vector2(co) + Vector2(2.5, 2.5)) * SimWorld.TILE_SIZE
+
+	for spec: Dictionary in biome_specs:
+		var bid_name: String = str(spec["id"])
+		var b_idx: int = int(biome_idx_by_id.get(bid_name, 0))
+		var fow_split: bool = bool(spec.get("fow_split", false))
+		var spawned_eids: Array[int] = []
+
+		for dy: int in range(-18, 20):
+			for dx: int in range(-22, 26):
+				var t := b_origin + Vector2i(dx, dy)
+				if not w.grid.in_bounds(t):
+					continue
+				w.grid.set_biome_index(t, b_idx)
+				w.grid.set_deposit(t, "")
+				w.grid.set_gravel_road(t, false)
+				for li: int in [SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR]:
+					var eeid: int = w.grid.get_entity_at(t, li)
+					if eeid > 0 and eeid != w.core_entity_id:
+						w.destroy_entity(eeid)
+				if fow_split and dx < -4:
+					w.fog.static_grid[t.y * w.grid.width + t.x] = SimWorld.FogState.UNEXPLORED
+					w.fog.grid[t.y * w.grid.width + t.x] = SimWorld.FogState.UNEXPLORED
+				else:
+					w.fog.static_grid[t.y * w.grid.width + t.x] = SimWorld.FogState.VISIBLE
+					w.fog.grid[t.y * w.grid.width + t.x] = SimWorld.FogState.VISIBLE
+
+		# Add contrasting neighbor plateau on NE corner to show Diorama cliffs
+		if bid_name != "rocky_hills" and biome_idx_by_id.has("rocky_hills"):
+			var r_idx: int = int(biome_idx_by_id["rocky_hills"])
+			for dy: int in range(-10, -4):
+				for dx: int in range(7, 16):
+					var ct := b_origin + Vector2i(dx, dy)
+					if w.grid.in_bounds(ct):
+						w.grid.set_biome_index(ct, r_idx)
+
+		# Liquid pond (water or lava)
+		var liq_id: String = str(spec["liquid"])
+		for pt: Vector2i in [
+			Vector2i(-2, 2), Vector2i(-1, 2), Vector2i(0, 2),
+			Vector2i(-3, 3), Vector2i(-2, 3), Vector2i(-1, 3), Vector2i(0, 3), Vector2i(1, 3),
+			Vector2i(-2, 4), Vector2i(-1, 4), Vector2i(0, 4), Vector2i(1, 4),
+		]:
+			w.grid.set_deposit(b_origin + pt, liq_id)
+
+		# Native deposits strip
+		var deps_arr: Array = spec["deps"] as Array
+		for di: int in range(deps_arr.size()):
+			var dt := b_origin + Vector2i(-1 + di * 2, -2)
+			w.grid.set_deposit(dt, str(deps_arr[di]))
+			w.grid.set_deposit(dt + Vector2i(0, 1), str(deps_arr[di]))
+
+		# Sample gravel road
+		w.core_try_insert("gravel", 40)
+		for gx: int in range(3, 10):
+			w.place_gravel_road(b_origin + Vector2i(gx, 2))
+			w.place_gravel_road(b_origin + Vector2i(gx, 3))
+
+		# Vision beacons for non-fow_split shots (or east side only for fow_split)
+		if fow_split:
+			for bx: int in [0, 6, 12]:
+				for by: int in [-4, 4]:
+					var e_b: int = w.execute_build_plan("D2a", b_origin + Vector2i(bx, by), SimWorld.Direction.EAST)
+					if e_b > 0:
+						spawned_eids.append(e_b)
+		else:
+			var bldgs_arr: Array = spec["bldgs"] as Array
+			for bi: int in range(bldgs_arr.size()):
+				var b_code: String = str(bldgs_arr[bi])
+				var b_pos := b_origin + Vector2i(3 + bi * 4, 4)
+				if b_code == "D6":
+					b_pos = b_origin + Vector2i(2, 3)
+				var beid: int = w.execute_build_plan(b_code, b_pos, SimWorld.Direction.EAST)
+				if beid > 0:
+					spawned_eids.append(beid)
+
+		main_node.renderer.rebuild_terrain_cache()
+		if fow_split:
+			w.step_tick()
+			for dy: int in range(-18, 20):
+				for dx: int in range(-22, -4):
+					var ut := b_origin + Vector2i(dx, dy)
+					if w.grid.in_bounds(ut):
+						w.fog.static_grid[ut.y * w.grid.width + ut.x] = SimWorld.FogState.UNEXPLORED
+						w.fog.grid[ut.y * w.grid.width + ut.x] = SimWorld.FogState.UNEXPLORED
+		else:
+			w.step_tick()
+			for dy: int in range(-18, 20):
+				for dx: int in range(-22, 26):
+					var vt := b_origin + Vector2i(dx, dy)
+					if w.grid.in_bounds(vt):
+						w.fog.static_grid[vt.y * w.grid.width + vt.x] = SimWorld.FogState.VISIBLE
+						w.fog.grid[vt.y * w.grid.width + vt.x] = SimWorld.FogState.VISIBLE
+
+		var focus_b: Vector2 = (Vector2(b_origin) + Vector2(-1.5 if fow_split else 4.0, 1.5)) * SimWorld.TILE_SIZE
+		main_node.camera.set_zoom_index(3) # 1.25x
+		main_node.camera.zoom = Vector2(1.25, 1.25)
+		main_node.camera.focus_world_pos(focus_b, true)
+		var prev_paused: bool = main_node._tactical_paused
+		main_node._tactical_paused = true
+		await _wait_frames(8)
+		_capture_png(out_dir.path_join(str(spec["file"])))
+		main_node._tactical_paused = prev_paused
+
+		for eid_rm: int in spawned_eids:
+			if w.entities.has(eid_rm):
+				w.destroy_entity(eid_rm)
+
+	w.drone.position = saved_drone_pos
+
+	# -----------------------------------------------------------------------
+	# Part B: Full Showcase around C1 Core (W1..W9, V1/V3/V12/V8a/V8b/V13, Allies, Enemies + Boss)
+	# -----------------------------------------------------------------------
+	var plains_idx: int = int(biome_idx_by_id.get("plains_forest", 0))
+	var rocky_idx: int = int(biome_idx_by_id.get("rocky_hills", 1))
+	for dy: int in range(-16, 18):
+		for dx: int in range(-16, 30):
+			var t := co + Vector2i(dx, dy)
+			if not w.grid.in_bounds(t):
+				continue
+			w.grid.set_biome_index(t, plains_idx)
+			w.fog.static_grid[t.y * w.grid.width + t.x] = SimWorld.FogState.VISIBLE
+			w.fog.grid[t.y * w.grid.width + t.x] = SimWorld.FogState.VISIBLE
+			if dx >= 0 and dx < 5 and dy >= 0 and dy < 5:
+				continue
+			w.grid.set_deposit(t, "")
+			w.grid.set_gravel_road(t, false)
+			for l_i: int in [SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR]:
+				var eid: int = w.grid.get_entity_at(t, l_i)
+				if eid > 0 and eid != w.core_entity_id:
+					w.destroy_entity(eid)
+
+	# Rocky cliffs on NW & NE
+	for dy: int in range(-14, -7):
+		for dx: int in range(-12, -2):
+			var ct := co + Vector2i(dx, dy)
+			if w.grid.in_bounds(ct):
+				w.grid.set_biome_index(ct, rocky_idx)
+	for dy: int in range(-14, -7):
+		for dx: int in range(8, 22):
+			var ct := co + Vector2i(dx, dy)
+			if w.grid.in_bounds(ct):
+				w.grid.set_biome_index(ct, rocky_idx)
+
+	# Water pond (SW) + Lava pool (NW)
+	for pt: Vector2i in [
+		Vector2i(-7, 4), Vector2i(-6, 4), Vector2i(-5, 4),
+		Vector2i(-8, 5), Vector2i(-7, 5), Vector2i(-6, 5), Vector2i(-5, 5), Vector2i(-4, 5),
+		Vector2i(-7, 6), Vector2i(-6, 6), Vector2i(-5, 6),
+	]:
+		w.grid.set_deposit(co + pt, "water")
+	for lt: Vector2i in [
+		Vector2i(-7, -6), Vector2i(-6, -6), Vector2i(-5, -6),
+		Vector2i(-8, -5), Vector2i(-7, -5), Vector2i(-6, -5), Vector2i(-5, -5),
+		Vector2i(-7, -4), Vector2i(-6, -4),
+	]:
+		w.grid.set_deposit(co + lt, "lava")
+
+	# Deposits
+	for dy: int in range(2):
+		for dx: int in range(2):
+			w.grid.set_deposit(co + Vector2i(7 + dx, -4 + dy), "iron_ore")
+			w.grid.set_deposit(co + Vector2i(4 + dx, -6 + dy), "tin_ore")
+	var copper_tile := co + Vector2i(1, -3)
+	w.grid.set_deposit(copper_tile, "copper_ore")
+	w.grid.set_deposit(copper_tile + Vector2i(1, 0), "copper_ore")
+	w.grid.set_deposit(co + Vector2i(-4, -2), "coal")
+	w.grid.set_deposit(co + Vector2i(-3, -2), "coal")
+	w.grid.set_deposit(co + Vector2i(-5, 0), "stone")
+	w.grid.set_deposit(co + Vector2i(-4, 0), "stone")
+	w.grid.set_deposit(co + Vector2i(-2, -3), "wood")
+
+	w.core_try_insert("gravel", 200)
+	for gx: int in range(-1, 10):
+		w.place_gravel_road(co + Vector2i(gx, 6))
+		w.place_gravel_road(co + Vector2i(gx, 7))
+	main_node.renderer.rebuild_terrain_cache()
+
+	# Core expansion V14 + Power D6/D7/D8/D5/D2b/D2a
+	w.execute_build_plan("V14", co + Vector2i(-3, 2), SimWorld.Direction.EAST)
+	var d6_eid: int = w.execute_build_plan("D6", co + Vector2i(-4, -5), SimWorld.Direction.EAST)
+	var d7_eid: int = w.execute_build_plan("D7", co + Vector2i(-1, -7), SimWorld.Direction.EAST)
+	var d8_eid: int = w.execute_build_plan("D8", co + Vector2i(-10, -2), SimWorld.Direction.EAST)
+	w.execute_build_plan("D5", co + Vector2i(2, -7), SimWorld.Direction.EAST)
+	w.execute_build_plan("D2b", co + Vector2i(5, -2), SimWorld.Direction.EAST)
+	w.execute_build_plan("D2a", co + Vector2i(9, -1), SimWorld.Direction.EAST)
+	w.execute_build_plan("D2a", co + Vector2i(9, 5), SimWorld.Direction.EAST)
+
+	# Extractors & Crafters (K1, K4, M1, M3, M8) + Belts (V1, V3, V12, V4, V5, V6, V7, V11)
+	var k1_eid: int = w.execute_build_plan("K1", co + Vector2i(7, -4), SimWorld.Direction.SOUTH)
+	w.execute_build_plan("V1", co + Vector2i(7, -2), SimWorld.Direction.SOUTH)
+	w.execute_build_plan("V1", co + Vector2i(7, -1), SimWorld.Direction.SOUTH)
+	w.execute_build_plan("V1", co + Vector2i(7, 0), SimWorld.Direction.SOUTH)
+
+	var k4_eid: int = w.execute_build_plan("K4", co + Vector2i(4, -6), SimWorld.Direction.EAST)
+	w.execute_build_plan("V3", co + Vector2i(6, -6), SimWorld.Direction.EAST)
+	w.execute_build_plan("V3", co + Vector2i(7, -6), SimWorld.Direction.SOUTH)
+	w.execute_build_plan("V3", co + Vector2i(7, -5), SimWorld.Direction.SOUTH)
+
+	var m1_eid: int = w.execute_build_plan("M1", co + Vector2i(6, 2), SimWorld.Direction.WEST)
+	if m1_eid > 0:
+		w.set_building_recipe(m1_eid, "m1_iron_ingot")
+	w.execute_build_plan("V12", co + Vector2i(5, 2), SimWorld.Direction.WEST)
+	var m8_eid: int = w.execute_build_plan("M8", co + Vector2i(2, 6), SimWorld.Direction.NORTH)
+	w.execute_build_plan("V10", co + Vector2i(0, 6), SimWorld.Direction.EAST)
+
+	# Layer 0 Pipes (V8a, V8b, V9, V13) crossing under V1/V3/V12 belts
+	var pipes: Array[Dictionary] = []
+	for px: int in range(-1, 9):
+		var p_bid: String = "V8b" if (px % 3 == 0) else ("V9" if px == 4 else ("V13" if px % 3 == 1 else "V8a"))
+		var peid: int = w.execute_build_plan(p_bid, co + Vector2i(px, 1), SimWorld.Direction.EAST)
+		if peid > 0:
+			pipes.append({ "eid": peid, "fluid": "water" if px < 5 else "coolant", "dir": SimWorld.Direction.EAST })
+	for py: int in range(2, 6):
+		var peid2: int = w.execute_build_plan("V13" if py >= 4 else "V8b", co + Vector2i(5, py), SimWorld.Direction.NORTH)
+		if peid2 > 0:
+			pipes.append({ "eid": peid2, "fluid": "crude_oil", "dir": SimWorld.Direction.NORTH })
+	w.execute_build_plan("V3", co + Vector2i(5, 0), SimWorld.Direction.SOUTH)
+	w.execute_build_plan("V3", co + Vector2i(5, 1), SimWorld.Direction.SOUTH)
+
+	# Robot Factory R1, R3, R6 + Defenses T1b, T5, T11 + ALL 9 Turrets W1..W9 + W2 Relay
+	w.execute_build_plan("R1", co + Vector2i(6, 5), SimWorld.Direction.EAST)
+	w.execute_build_plan("R6", co + Vector2i(-6, 7), SimWorld.Direction.EAST)
+	w.execute_build_plan("T5", co + Vector2i(-2, 0), SimWorld.Direction.EAST)
+	w.execute_build_plan("T11", co + Vector2i(9, 2), SimWorld.Direction.EAST)
+
+	for wy: int in range(-6, 9):
+		w.execute_build_plan("T1b" if wy % 2 == 0 else "T10a", co + Vector2i(14, wy), SimWorld.Direction.EAST)
+	w.execute_build_plan("T3", co + Vector2i(14, 1), SimWorld.Direction.EAST)
+
+	var turret_specs: Array[Dictionary] = [
+		{ "id": "W1", "pos": Vector2i(13, -6), "ammo": "stone" },
+		{ "id": "W2", "pos": Vector2i(12, -6), "ammo": "stone" },
+		{ "id": "W3", "pos": Vector2i(12, -5), "ammo": "steel" },
+		{ "id": "W4", "pos": Vector2i(12, -3), "ammo": "lead_ingot" },
+		{ "id": "W5", "pos": Vector2i(12, -1), "ammo": "coal" },
+		{ "id": "W6", "pos": Vector2i(12, 1), "ammo": "explosive" },
+		{ "id": "W7", "pos": Vector2i(12, 3), "ammo": "copper_ingot" },
+		{ "id": "W8", "pos": Vector2i(12, 5), "ammo": "explosive" },
+		{ "id": "W9", "pos": Vector2i(11, 7), "ammo": "heavy_ammo" },
+	]
+	for ts: Dictionary in turret_specs:
+		var teid: int = w.execute_build_plan(str(ts["id"]), co + (ts["pos"] as Vector2i), SimWorld.Direction.EAST)
+		if teid > 0:
+			var ib: Dictionary = w.get_entity(teid).get("input_buffer", {}) as Dictionary
+			ib[str(ts["ammo"])] = 40
+
+	# Allied units (all 8 types + PlayerDrone)
+	if w.combat_system != null:
+		var cs: CombatSystem = w.combat_system as CombatSystem
+		var ally_placements: Array[Dictionary] = [
+			{ "id": "drone_miner", "pos": Vector2i(9, -3) },
+			{ "id": "drone_builder", "pos": Vector2i(9, 4) },
+			{ "id": "drone_cargo", "pos": Vector2i(7, 4) },
+			{ "id": "drone_fighter", "pos": Vector2i(11, 0) },
+			{ "id": "bot_vanguard", "pos": Vector2i(10, 1) },
+			{ "id": "bot_gunner", "pos": Vector2i(10, 3) },
+			{ "id": "tank_t2", "pos": Vector2i(9, 6) },
+			{ "id": "gunship_t3", "pos": Vector2i(10, -2) },
+		]
+		for ap: Dictionary in ally_placements:
+			cs.robot_manager.spawn_unit(w, str(ap["id"]), (Vector2(co + (ap["pos"] as Vector2i)) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE, cs.robot_stations)
+
+	w.drone.position = (Vector2(co) + Vector2(1.4, -1.6)) * SimWorld.TILE_SIZE
+	w.drone.last_aim_angle = (Vector2(copper_tile) + Vector2(0.5, 0.5) - (Vector2(co) + Vector2(1.4, -1.6))).angle()
+
+	# Warm up factory
+	for t: int in range(60):
+		w.set_player_drone_input(Vector2.ZERO, copper_tile, Vector2.INF, false, true)
+		_keep_wave3_factory_alive(w, k1_eid, k4_eid, m1_eid, m8_eid, d7_eid, d6_eid, pipes)
+		if d8_eid > 0 and w.entities.has(d8_eid):
+			var d8_in: Dictionary = w.get_entity(d8_eid).get("input_buffer", {}) as Dictionary
+			d8_in["coolant"] = 40.0
+			w.get_entity(d8_eid)["active"] = true
+		w.step_tick()
+
+	# Re-force showcase region VISIBLE before spawning enemy column + Boss
+	for dy: int in range(-14, 16):
+		for dx: int in range(-12, 28):
+			var vt := co + Vector2i(dx, dy)
+			if w.grid.in_bounds(vt):
+				w.fog.static_grid[vt.y * w.grid.width + vt.x] = SimWorld.FogState.VISIBLE
+				w.fog.grid[vt.y * w.grid.width + vt.x] = SimWorld.FogState.VISIBLE
+
+	# Spawn all 8 enemy types (7 regular + Boss Juggernaut)
+	if w.combat_system != null:
+		var cs2: CombatSystem = w.combat_system as CombatSystem
+		var enemy_placements: Array[Dictionary] = [
+			{ "id": "swarmer_ground", "pos": Vector2i(17, -5) },
+			{ "id": "ranger_ground", "pos": Vector2i(18, -3) },
+			{ "id": "bruiser_ground", "pos": Vector2i(17, -1) },
+			{ "id": "artillery_ground", "pos": Vector2i(19, 1) },
+			{ "id": "heavy_tank_ground", "pos": Vector2i(18, 4) },
+			{ "id": "flier_scout", "pos": Vector2i(16, -2) },
+			{ "id": "bomber_air", "pos": Vector2i(17, 6) },
+			{ "id": "boss_juggernaut", "pos": Vector2i(20, 2) },
+		]
+		for ep: Dictionary in enemy_placements:
+			cs2.enemy_manager.spawn_enemy(w, str(ep["id"]), (Vector2(co + (ep["pos"] as Vector2i)) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE)
+
+	var boss_pos: Vector2 = (Vector2(co + Vector2i(20, 2)) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+	for t: int in range(16):
+		w.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1), boss_pos, true, true)
+		_keep_wave3_factory_alive(w, k1_eid, k4_eid, m1_eid, m8_eid, d7_eid, d6_eid, pipes)
+		w.step_tick()
+		if t == 12 and main_node.vfx_manager != null:
+			main_node.vfx_manager.call("spawn_explosion", boss_pos + Vector2(-24.0, 8.0), 32.0, Color("#E68B3A"))
+			main_node.vfx_manager.call("spawn_spark", boss_pos + Vector2(-16.0, -10.0), Color("#F0C05A"), 8)
+
+	# 09_showcase_turrets_units_boss_1080p.png (1920x1080, zoom 1.0x)
+	var showcase_focus: Vector2 = (Vector2(co) + Vector2(7.5, 1.0)) * SimWorld.TILE_SIZE
+	main_node.camera.set_zoom_index(2) # 1.0x
+	main_node.camera.zoom = Vector2(1.0, 1.0)
+	main_node.camera.focus_world_pos(showcase_focus, true)
+	await _wait_frames(8)
+	_capture_png(out_dir.path_join("09_showcase_turrets_units_boss_1080p.png"))
+
+	# 10_xray_1080p.png (1920x1080, zoom 1.5x, X-Ray Layer 0 pipes + dim Layer 1)
+	var xray_focus: Vector2 = (Vector2(co) + Vector2(3.5, 1.8)) * SimWorld.TILE_SIZE
+	main_node.camera.set_zoom_index(4) # 1.5x
+	main_node.camera.zoom = Vector2(1.5, 1.5)
+	main_node.camera.focus_world_pos(xray_focus, true)
+	main_node.input_ctrl.toggle_xray()
+	await _wait_frames(8)
+	_capture_png(out_dir.path_join("10_xray_1080p.png"))
+	main_node.input_ctrl.toggle_xray()
+	await _wait_frames(3)
+
+	# 11_gameplay_1080p.png (1920x1080, zoom 1.25x)
+	var base_focus: Vector2 = (Vector2(co) + Vector2(4.0, 1.5)) * SimWorld.TILE_SIZE
+	main_node.camera.set_zoom_index(3) # 1.25x
+	main_node.camera.zoom = Vector2(1.25, 1.25)
+	main_node.camera.focus_world_pos(base_focus, true)
+	await _wait_frames(8)
+	_capture_png(out_dir.path_join("11_gameplay_1080p.png"))
+
+	# 12_gameplay_720p.png (1280x720, zoom 1.0x)
+	main_node.camera.set_zoom_index(2) # 1.0x
+	main_node.camera.zoom = Vector2(1.0, 1.0)
+	main_node.camera.focus_world_pos(base_focus, true)
+	_set_resolution(main_node, Vector2i(1280, 720))
+	await _wait_frames(8)
+	_capture_png(out_dir.path_join("12_gameplay_720p.png"))
+
+	# 13_tech_tree_720p.png (1280x720, TechTreePanel open to confirm ED-09b zero horizontal scroll)
+	main_node._toggle_tech_tree()
+	await _wait_frames(8)
+	_capture_png(out_dir.path_join("13_tech_tree_720p.png"))
+	main_node.tech_tree.close_panel()
+	main_node._sync_modal_state()
+	await _wait_frames(3)

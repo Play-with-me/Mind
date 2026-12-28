@@ -1,0 +1,81 @@
+{
+	"height": 720,
+	"initial_png": "step_00.png",
+	"overall_frame_ms_p95": 4.543,
+	"steps": [
+		{
+			"cmd_id": 1,
+			"frame_count": 105,
+			"frame_ms_p95": 4.543,
+			"png": "step_01.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 2,
+			"frame_count": 70,
+			"frame_ms_p95": 5.585,
+			"png": "step_02.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 3,
+			"frame_count": 151,
+			"frame_ms_p95": 4.802,
+			"png": "step_03.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 4,
+			"frame_count": 117,
+			"frame_ms_p95": 4.754,
+			"png": "step_04.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 5,
+			"frame_count": 76,
+			"frame_ms_p95": 4.414,
+			"png": "step_05.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 6,
+			"frame_count": 156,
+			"frame_ms_p95": 4.633,
+			"png": "step_06.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 7,
+			"frame_count": 193,
+			"frame_ms_p95": 4.513,
+			"png": "step_07.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 8,
+			"frame_count": 72,
+			"frame_ms_p95": 4.435,
+			"png": "step_08.png",
+			"quitting": false,
+			"screenshots": []
+		},
+		{
+			"cmd_id": 9,
+			"frame_count": 0,
+			"frame_ms_p95": 0.0,
+			"png": "",
+			"quitting": true,
+			"screenshots": []
+		}
+	],
+	"trace": "C:\\MInd\\qa-reports\\playtest\\traces\\trace_persona_a.json",
+	"width": 1280
+}

@@ -1,8 +1,9 @@
 {
-  "schema_version": "1.2.0",
-  "source_of_truth": "DESIGN.md v1.2 + data/biomes.json + data/resources.json + data/buildings.json",
-  "base_tile_px": 32,
+  "schema_version": "2.0.0",
+  "source_of_truth": "DESIGN.md v5.1 + data/biomes.json + data/resources.json + data/buildings.json + data/combat.json + data/robots.json",
+  "base_tile_px": 64,
   "texture_filter": "nearest",
+  "palette_colors": 57,
   "summary": {
     "biome_count": 6,
     "resource_count": 54,
@@ -20,8 +21,8 @@
       "name_en": "Plains & Forest",
       "milestone": "M1",
       "size_px": [
-        32,
-        32
+        64,
+        64
       ],
       "palette_hex": {
         "ground_a": "#4A5943",
@@ -31,7 +32,10 @@
       "tiles": {
         "ground_a": "assets/tiles/biome_plains_forest_a.png",
         "ground_b": "assets/tiles/biome_plains_forest_b.png",
-        "gravel_road": "assets/tiles/gravel_road.png"
+        "ground_c": "assets/tiles/biome_plains_forest_c.png",
+        "ground_d": "assets/tiles/biome_plains_forest_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
       }
     },
     {
@@ -41,8 +45,8 @@
       "name_en": "Rocky Hills & Deep Mines",
       "milestone": "M1",
       "size_px": [
-        32,
-        32
+        64,
+        64
       ],
       "palette_hex": {
         "ground_a": "#4C515A",
@@ -52,7 +56,10 @@
       "tiles": {
         "ground_a": "assets/tiles/biome_rocky_hills_a.png",
         "ground_b": "assets/tiles/biome_rocky_hills_b.png",
-        "gravel_road": "assets/tiles/gravel_road.png"
+        "ground_c": "assets/tiles/biome_rocky_hills_c.png",
+        "ground_d": "assets/tiles/biome_rocky_hills_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
       }
     },
     {
@@ -62,8 +69,8 @@
       "name_en": "Desert & Salt Flats",
       "milestone": "M2",
       "size_px": [
-        32,
-        32
+        64,
+        64
       ],
       "palette_hex": {
         "ground_a": "#7D6B52",
@@ -73,7 +80,10 @@
       "tiles": {
         "ground_a": "assets/tiles/biome_desert_salt_flats_a.png",
         "ground_b": "assets/tiles/biome_desert_salt_flats_b.png",
-        "gravel_road": "assets/tiles/gravel_road.png"
+        "ground_c": "assets/tiles/biome_desert_salt_flats_c.png",
+        "ground_d": "assets/tiles/biome_desert_salt_flats_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
       }
     },
     {
@@ -83,8 +93,8 @@
       "name_en": "Swamp & Wetlands",
       "milestone": "M2",
       "size_px": [
-        32,
-        32
+        64,
+        64
       ],
       "palette_hex": {
         "ground_a": "#374B45",
@@ -94,7 +104,10 @@
       "tiles": {
         "ground_a": "assets/tiles/biome_swamp_wetlands_a.png",
         "ground_b": "assets/tiles/biome_swamp_wetlands_b.png",
-        "gravel_road": "assets/tiles/gravel_road.png"
+        "ground_c": "assets/tiles/biome_swamp_wetlands_c.png",
+        "ground_d": "assets/tiles/biome_swamp_wetlands_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
       }
     },
     {
@@ -104,8 +117,8 @@
       "name_en": "Volcanic Belt",
       "milestone": "M2",
       "size_px": [
-        32,
-        32
+        64,
+        64
       ],
       "palette_hex": {
         "ground_a": "#2E2A2D",
@@ -115,7 +128,10 @@
       "tiles": {
         "ground_a": "assets/tiles/biome_volcanic_belt_a.png",
         "ground_b": "assets/tiles/biome_volcanic_belt_b.png",
-        "gravel_road": "assets/tiles/gravel_road.png"
+        "ground_c": "assets/tiles/biome_volcanic_belt_c.png",
+        "ground_d": "assets/tiles/biome_volcanic_belt_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
       }
     },
     {
@@ -125,8 +141,8 @@
       "name_en": "Polar Tundra",
       "milestone": "M2",
       "size_px": [
-        32,
-        32
+        64,
+        64
       ],
       "palette_hex": {
         "ground_a": "#6C7E8C",
@@ -136,10 +152,63 @@
       "tiles": {
         "ground_a": "assets/tiles/biome_polar_tundra_a.png",
         "ground_b": "assets/tiles/biome_polar_tundra_b.png",
-        "gravel_road": "assets/tiles/gravel_road.png"
+        "ground_c": "assets/tiles/biome_polar_tundra_c.png",
+        "ground_d": "assets/tiles/biome_polar_tundra_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
       }
     }
   ],
+  "world_tiles": {
+    "water": [
+      "assets/tiles/water_deep.png",
+      "assets/tiles/water_shore_n.png",
+      "assets/tiles/water_shore_e.png",
+      "assets/tiles/water_shore_s.png",
+      "assets/tiles/water_shore_w.png"
+    ],
+    "lava": [
+      "assets/tiles/lava_deep.png",
+      "assets/tiles/lava_shore_n.png",
+      "assets/tiles/lava_shore_e.png",
+      "assets/tiles/lava_shore_s.png",
+      "assets/tiles/lava_shore_w.png"
+    ],
+    "gravel": [
+      "assets/tiles/gravel_road.png",
+      "assets/tiles/gravel_road_atlas.png"
+    ],
+    "props": [
+      "assets/tiles/prop_tree_a.png",
+      "assets/tiles/prop_tree_b.png",
+      "assets/tiles/prop_rock_a.png",
+      "assets/tiles/prop_cactus_a.png",
+      "assets/tiles/prop_swamp_moss_a.png",
+      "assets/tiles/prop_volcanic_vent_a.png",
+      "assets/tiles/prop_ice_crystal_a.png"
+    ],
+    "deposits": [
+      "assets/tiles/deposit_algae.png",
+      "assets/tiles/deposit_clay.png",
+      "assets/tiles/deposit_coal.png",
+      "assets/tiles/deposit_copper_ore.png",
+      "assets/tiles/deposit_crude_oil.png",
+      "assets/tiles/deposit_ice.png",
+      "assets/tiles/deposit_iron_ore.png",
+      "assets/tiles/deposit_lead_ore.png",
+      "assets/tiles/deposit_limestone.png",
+      "assets/tiles/deposit_natural_gas.png",
+      "assets/tiles/deposit_plant_fiber.png",
+      "assets/tiles/deposit_resin.png",
+      "assets/tiles/deposit_salt.png",
+      "assets/tiles/deposit_sand.png",
+      "assets/tiles/deposit_seeds.png",
+      "assets/tiles/deposit_stone.png",
+      "assets/tiles/deposit_sulfur.png",
+      "assets/tiles/deposit_tin_ore.png",
+      "assets/tiles/deposit_wood.png"
+    ]
+  },
   "resources": [
     {
       "id": "stone",
@@ -154,15 +223,16 @@
       "silhouette": "rough_pentagon_boulder",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/stone_belt.png",
-      "ui_icon_path": "assets/icons/resources/stone.png"
+      "ui_icon_path": "assets/icons/resources/stone.png",
+      "deposit_path": "assets/tiles/deposit_stone.png"
     },
     {
       "id": "clay",
@@ -177,15 +247,16 @@
       "silhouette": "rounded_clay_mound_ribbed",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/clay_belt.png",
-      "ui_icon_path": "assets/icons/resources/clay.png"
+      "ui_icon_path": "assets/icons/resources/clay.png",
+      "deposit_path": "assets/tiles/deposit_clay.png"
     },
     {
       "id": "sand",
@@ -200,15 +271,16 @@
       "silhouette": "curved_dune_pile_3dots",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/sand_belt.png",
-      "ui_icon_path": "assets/icons/resources/sand.png"
+      "ui_icon_path": "assets/icons/resources/sand.png",
+      "deposit_path": "assets/tiles/deposit_sand.png"
     },
     {
       "id": "limestone",
@@ -223,15 +295,16 @@
       "silhouette": "two_flat_layered_slabs",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/limestone_belt.png",
-      "ui_icon_path": "assets/icons/resources/limestone.png"
+      "ui_icon_path": "assets/icons/resources/limestone.png",
+      "deposit_path": "assets/tiles/deposit_limestone.png"
     },
     {
       "id": "coal",
@@ -246,15 +319,16 @@
       "silhouette": "sharp_diamond_chunk_specular",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/coal_belt.png",
-      "ui_icon_path": "assets/icons/resources/coal.png"
+      "ui_icon_path": "assets/icons/resources/coal.png",
+      "deposit_path": "assets/tiles/deposit_coal.png"
     },
     {
       "id": "iron_ore",
@@ -269,15 +343,16 @@
       "silhouette": "v_shaped_twin_ore_shards",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/iron_ore_belt.png",
-      "ui_icon_path": "assets/icons/resources/iron_ore.png"
+      "ui_icon_path": "assets/icons/resources/iron_ore.png",
+      "deposit_path": "assets/tiles/deposit_iron_ore.png"
     },
     {
       "id": "copper_ore",
@@ -292,15 +367,16 @@
       "silhouette": "y_branched_crystal_patina",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/copper_ore_belt.png",
-      "ui_icon_path": "assets/icons/resources/copper_ore.png"
+      "ui_icon_path": "assets/icons/resources/copper_ore.png",
+      "deposit_path": "assets/tiles/deposit_copper_ore.png"
     },
     {
       "id": "tin_ore",
@@ -315,15 +391,16 @@
       "silhouette": "three_clustered_round_pebbles",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/tin_ore_belt.png",
-      "ui_icon_path": "assets/icons/resources/tin_ore.png"
+      "ui_icon_path": "assets/icons/resources/tin_ore.png",
+      "deposit_path": "assets/tiles/deposit_tin_ore.png"
     },
     {
       "id": "lead_ore",
@@ -338,15 +415,16 @@
       "silhouette": "heavy_beveled_cube",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/lead_ore_belt.png",
-      "ui_icon_path": "assets/icons/resources/lead_ore.png"
+      "ui_icon_path": "assets/icons/resources/lead_ore.png",
+      "deposit_path": "assets/tiles/deposit_lead_ore.png"
     },
     {
       "id": "salt",
@@ -361,15 +439,16 @@
       "silhouette": "two_tilted_translucent_rhombi",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/salt_belt.png",
-      "ui_icon_path": "assets/icons/resources/salt.png"
+      "ui_icon_path": "assets/icons/resources/salt.png",
+      "deposit_path": "assets/tiles/deposit_salt.png"
     },
     {
       "id": "sulfur",
@@ -384,15 +463,16 @@
       "silhouette": "three_spiked_crown_cluster",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/sulfur_belt.png",
-      "ui_icon_path": "assets/icons/resources/sulfur.png"
+      "ui_icon_path": "assets/icons/resources/sulfur.png",
+      "deposit_path": "assets/tiles/deposit_sulfur.png"
     },
     {
       "id": "wood",
@@ -407,15 +487,16 @@
       "silhouette": "horizontal_log_with_rings",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/wood_belt.png",
-      "ui_icon_path": "assets/icons/resources/wood.png"
+      "ui_icon_path": "assets/icons/resources/wood.png",
+      "deposit_path": "assets/tiles/deposit_wood.png"
     },
     {
       "id": "plant_fiber",
@@ -430,15 +511,16 @@
       "silhouette": "tied_three_leaf_sheaf",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/plant_fiber_belt.png",
-      "ui_icon_path": "assets/icons/resources/plant_fiber.png"
+      "ui_icon_path": "assets/icons/resources/plant_fiber.png",
+      "deposit_path": "assets/tiles/deposit_plant_fiber.png"
     },
     {
       "id": "resin",
@@ -453,15 +535,16 @@
       "silhouette": "flat_bottom_amber_drop",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/resin_belt.png",
-      "ui_icon_path": "assets/icons/resources/resin.png"
+      "ui_icon_path": "assets/icons/resources/resin.png",
+      "deposit_path": "assets/tiles/deposit_resin.png"
     },
     {
       "id": "seeds",
@@ -476,15 +559,16 @@
       "silhouette": "twin_oval_sprouting_seeds",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/seeds_belt.png",
-      "ui_icon_path": "assets/icons/resources/seeds.png"
+      "ui_icon_path": "assets/icons/resources/seeds.png",
+      "deposit_path": "assets/tiles/deposit_seeds.png"
     },
     {
       "id": "algae",
@@ -499,15 +583,16 @@
       "silhouette": "three_lobed_organic_frond",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/algae_belt.png",
-      "ui_icon_path": "assets/icons/resources/algae.png"
+      "ui_icon_path": "assets/icons/resources/algae.png",
+      "deposit_path": "assets/tiles/deposit_algae.png"
     },
     {
       "id": "water",
@@ -522,12 +607,12 @@
       "silhouette": "classic_smooth_droplet",
       "pipe_pattern": "soft_waves",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/water_belt.png",
       "ui_icon_path": "assets/icons/resources/water.png"
@@ -545,15 +630,16 @@
       "silhouette": "hexagonal_prism_diagonal_glint",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/ice_belt.png",
-      "ui_icon_path": "assets/icons/resources/ice.png"
+      "ui_icon_path": "assets/icons/resources/ice.png",
+      "deposit_path": "assets/tiles/deposit_ice.png"
     },
     {
       "id": "crude_oil",
@@ -568,15 +654,16 @@
       "silhouette": "heavy_twin_base_tar_blob",
       "pipe_pattern": "slow_heavy_dots",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/crude_oil_belt.png",
-      "ui_icon_path": "assets/icons/resources/crude_oil.png"
+      "ui_icon_path": "assets/icons/resources/crude_oil.png",
+      "deposit_path": "assets/tiles/deposit_crude_oil.png"
     },
     {
       "id": "natural_gas",
@@ -591,15 +678,16 @@
       "silhouette": "three_rising_s_wisps",
       "pipe_pattern": "floating_bubbles",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/natural_gas_belt.png",
-      "ui_icon_path": "assets/icons/resources/natural_gas.png"
+      "ui_icon_path": "assets/icons/resources/natural_gas.png",
+      "deposit_path": "assets/tiles/deposit_natural_gas.png"
     },
     {
       "id": "lava",
@@ -614,12 +702,12 @@
       "silhouette": "boiling_magma_wave_2sparks",
       "pipe_pattern": "pulsing_ember_glow",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/lava_belt.png",
       "ui_icon_path": "assets/icons/resources/lava.png"
@@ -637,12 +725,12 @@
       "silhouette": "four_angular_pebble_cluster",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/gravel_belt.png",
       "ui_icon_path": "assets/icons/resources/gravel.png"
@@ -660,12 +748,12 @@
       "silhouette": "perforated_rectangular_brick",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/brick_belt.png",
       "ui_icon_path": "assets/icons/resources/brick.png"
@@ -683,12 +771,12 @@
       "silhouette": "square_pane_two_diagonal_streaks",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/glass_belt.png",
       "ui_icon_path": "assets/icons/resources/glass.png"
@@ -706,12 +794,12 @@
       "silhouette": "tied_square_sack",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/cement_belt.png",
       "ui_icon_path": "assets/icons/resources/cement.png"
@@ -729,12 +817,12 @@
       "silhouette": "flat_trapezoid_bar",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/iron_ingot_belt.png",
       "ui_icon_path": "assets/icons/resources/iron_ingot.png"
@@ -752,12 +840,12 @@
       "silhouette": "trapezoid_bar_warm_sheen",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/copper_ingot_belt.png",
       "ui_icon_path": "assets/icons/resources/copper_ingot.png"
@@ -775,12 +863,12 @@
       "silhouette": "slim_paired_thin_bars",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/tin_ingot_belt.png",
       "ui_icon_path": "assets/icons/resources/tin_ingot.png"
@@ -798,12 +886,12 @@
       "silhouette": "notched_heavy_brick_bar",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/lead_ingot_belt.png",
       "ui_icon_path": "assets/icons/resources/lead_ingot.png"
@@ -821,12 +909,12 @@
       "silhouette": "charred_cylinder_ember_tip",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/charcoal_belt.png",
       "ui_icon_path": "assets/icons/resources/charcoal.png"
@@ -844,12 +932,12 @@
       "silhouette": "hollow_spooled_wire_coil",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/copper_wire_belt.png",
       "ui_icon_path": "assets/icons/resources/copper_wire.png"
@@ -867,12 +955,12 @@
       "silhouette": "cross_woven_cloth_roll",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/fabric_belt.png",
       "ui_icon_path": "assets/icons/resources/fabric.png"
@@ -890,12 +978,12 @@
       "silhouette": "thick_raw_rubber_sheet_roll",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/natural_rubber_belt.png",
       "ui_icon_path": "assets/icons/resources/natural_rubber.png"
@@ -913,12 +1001,12 @@
       "silhouette": "strapped_compressed_bale",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/biomass_belt.png",
       "ui_icon_path": "assets/icons/resources/biomass.png"
@@ -936,12 +1024,12 @@
       "silhouette": "toothed_alloy_gear_ingot",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/bronze_belt.png",
       "ui_icon_path": "assets/icons/resources/bronze.png"
@@ -959,12 +1047,12 @@
       "silhouette": "i_beam_structural_girder",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/steel_belt.png",
       "ui_icon_path": "assets/icons/resources/steel.png"
@@ -982,12 +1070,12 @@
       "silhouette": "chamfered_block_2rebar_pins",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/concrete_belt.png",
       "ui_icon_path": "assets/icons/resources/concrete.png"
@@ -1005,12 +1093,12 @@
       "silhouette": "six_point_snowflake_hexagon",
       "pipe_pattern": "fast_ice_chevrons",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/coolant_belt.png",
       "ui_icon_path": "assets/icons/resources/coolant.png"
@@ -1028,12 +1116,12 @@
       "silhouette": "hazard_triangle_corrosive_drop",
       "pipe_pattern": "corrosive_bubbles",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/acid_belt.png",
       "ui_icon_path": "assets/icons/resources/acid.png"
@@ -1051,12 +1139,12 @@
       "silhouette": "glowing_ion_diamond_plus",
       "pipe_pattern": "electric_ion_sparks",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/electrolyte_belt.png",
       "ui_icon_path": "assets/icons/resources/electrolyte.png"
@@ -1074,12 +1162,12 @@
       "silhouette": "upright_cell_twin_terminals",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/battery_belt.png",
       "ui_icon_path": "assets/icons/resources/battery.png"
@@ -1097,12 +1185,12 @@
       "silhouette": "circular_wafer_grid_glint",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/silicon_belt.png",
       "ui_icon_path": "assets/icons/resources/silicon.png"
@@ -1120,12 +1208,12 @@
       "silhouette": "flame_shaped_fuel_drop",
       "pipe_pattern": "fast_stream_streaks",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/liquid_fuel_belt.png",
       "ui_icon_path": "assets/icons/resources/liquid_fuel.png"
@@ -1143,12 +1231,12 @@
       "silhouette": "droplet_inside_gear_ring",
       "pipe_pattern": "diagonal_oil_sheen",
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/lubricant_belt.png",
       "ui_icon_path": "assets/icons/resources/lubricant.png"
@@ -1166,12 +1254,12 @@
       "silhouette": "three_smooth_polymer_pellets",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/plastic_belt.png",
       "ui_icon_path": "assets/icons/resources/plastic.png"
@@ -1189,12 +1277,12 @@
       "silhouette": "thick_vulcanized_tire_ring",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/synthetic_rubber_belt.png",
       "ui_icon_path": "assets/icons/resources/synthetic_rubber.png"
@@ -1212,12 +1300,12 @@
       "silhouette": "hexagonal_crosshatch_plate",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/composite_belt.png",
       "ui_icon_path": "assets/icons/resources/composite.png"
@@ -1235,12 +1323,12 @@
       "silhouette": "square_pcb_gold_traces",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/circuit_board_belt.png",
       "ui_icon_path": "assets/icons/resources/circuit_board.png"
@@ -1258,12 +1346,12 @@
       "silhouette": "granular_dark_powder_cone",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/gunpowder_belt.png",
       "ui_icon_path": "assets/icons/resources/gunpowder.png"
@@ -1281,12 +1369,12 @@
       "silhouette": "red_cylinder_black_strap",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/explosive_belt.png",
       "ui_icon_path": "assets/icons/resources/explosive.png"
@@ -1304,12 +1392,12 @@
       "silhouette": "eight_pin_gold_ic_package",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/microchip_belt.png",
       "ui_icon_path": "assets/icons/resources/microchip.png"
@@ -1327,12 +1415,12 @@
       "silhouette": "reinforced_x_truss_frame",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/super_frame_belt.png",
       "ui_icon_path": "assets/icons/resources/super_frame.png"
@@ -1350,12 +1438,12 @@
       "silhouette": "energy_sphere_containment_ring",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/power_core_belt.png",
       "ui_icon_path": "assets/icons/resources/power_core.png"
@@ -1373,12 +1461,12 @@
       "silhouette": "angled_45deg_armor_piercing_shell",
       "pipe_pattern": null,
       "belt_size_px": [
-        12,
-        12
+        28,
+        28
       ],
       "icon_size_px": [
-        24,
-        24
+        64,
+        64
       ],
       "belt_sprite_path": "assets/icons/resources/heavy_ammo_belt.png",
       "ui_icon_path": "assets/icons/resources/heavy_ammo.png"
@@ -1393,22 +1481,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 5,
-      "canvas_px": 160,
+      "canvas_px": 320,
       "size_px": [
+        320,
+        320
+      ],
+      "pivot_px": [
         160,
         160
       ],
-      "pivot_px": [
-        80,
-        80
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/C1.png",
       "layers": {
         "idle": "assets/sprites/buildings/C1_idle.png",
-        "active": "assets/sprites/buildings/C1_active.png",
-        "arrow": "assets/sprites/buildings/C1_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/C1_top.png",
-        "emissive": "assets/sprites/buildings/C1_emissive.png"
+        "emissive": "assets/sprites/buildings/C1_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1419,21 +1510,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K1.png",
       "layers": {
         "idle": "assets/sprites/buildings/K1_idle.png",
-        "active": "assets/sprites/buildings/K1_active.png",
-        "arrow": "assets/sprites/buildings/K1_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "top": "assets/sprites/buildings/K1_top.png"
+        "top": "assets/sprites/buildings/K1_top.png",
+        "emissive": "assets/sprites/buildings/K1_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1444,24 +1539,28 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K2.png",
+      "fill_gauge_count": 2,
       "layers": {
         "idle": "assets/sprites/buildings/K2_idle.png",
-        "active": "assets/sprites/buildings/K2_active.png",
-        "arrow": "assets/sprites/buildings/K2_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "top": "assets/sprites/buildings/K2_top.png",
+        "emissive": "assets/sprites/buildings/K2_emissive.png",
         "fill_gauge": "assets/sprites/buildings/K2_fill_gauge.png",
-        "top": "assets/sprites/buildings/K2_top.png"
-      },
-      "fill_gauge_count": 2
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "K3",
@@ -1471,21 +1570,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K3.png",
       "layers": {
         "idle": "assets/sprites/buildings/K3_idle.png",
-        "active": "assets/sprites/buildings/K3_active.png",
-        "arrow": "assets/sprites/buildings/K3_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "top": "assets/sprites/buildings/K3_top.png"
+        "top": "assets/sprites/buildings/K3_top.png",
+        "emissive": "assets/sprites/buildings/K3_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1496,22 +1599,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K4.png",
       "layers": {
         "idle": "assets/sprites/buildings/K4_idle.png",
-        "active": "assets/sprites/buildings/K4_active.png",
-        "arrow": "assets/sprites/buildings/K4_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/K4_top.png",
-        "emissive": "assets/sprites/buildings/K4_emissive.png"
+        "emissive": "assets/sprites/buildings/K4_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1522,22 +1628,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K5.png",
       "layers": {
         "idle": "assets/sprites/buildings/K5_idle.png",
-        "active": "assets/sprites/buildings/K5_active.png",
-        "arrow": "assets/sprites/buildings/K5_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/K5_top.png",
-        "emissive": "assets/sprites/buildings/K5_emissive.png"
+        "emissive": "assets/sprites/buildings/K5_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1548,21 +1657,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K6.png",
       "layers": {
         "idle": "assets/sprites/buildings/K6_idle.png",
-        "active": "assets/sprites/buildings/K6_active.png",
-        "arrow": "assets/sprites/buildings/K6_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "top": "assets/sprites/buildings/K6_top.png"
+        "top": "assets/sprites/buildings/K6_top.png",
+        "emissive": "assets/sprites/buildings/K6_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1573,22 +1686,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K7.png",
       "layers": {
         "idle": "assets/sprites/buildings/K7_idle.png",
-        "active": "assets/sprites/buildings/K7_active.png",
-        "arrow": "assets/sprites/buildings/K7_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/K7_top.png",
-        "emissive": "assets/sprites/buildings/K7_emissive.png"
+        "emissive": "assets/sprites/buildings/K7_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1599,22 +1715,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K8.png",
       "layers": {
         "idle": "assets/sprites/buildings/K8_idle.png",
-        "active": "assets/sprites/buildings/K8_active.png",
-        "arrow": "assets/sprites/buildings/K8_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/K8_top.png",
-        "emissive": "assets/sprites/buildings/K8_emissive.png"
+        "emissive": "assets/sprites/buildings/K8_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1625,22 +1744,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/K9.png",
       "layers": {
         "idle": "assets/sprites/buildings/K9_idle.png",
-        "active": "assets/sprites/buildings/K9_active.png",
-        "arrow": "assets/sprites/buildings/K9_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/K9_top.png",
-        "emissive": "assets/sprites/buildings/K9_emissive.png"
+        "emissive": "assets/sprites/buildings/K9_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -1651,20 +1773,41 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V1.png",
       "layers": {
         "idle": "assets/sprites/buildings/V1_idle.png",
-        "active": "assets/sprites/buildings/V1_active.png",
-        "arrow": "assets/sprites/buildings/V1_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png"
+        "emissive": "assets/sprites/buildings/V1_emissive.png",
+        "dock": "assets/sprites/buildings/V1_dock.png",
+        "tread": "assets/sprites/buildings/V1_tread.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "shapes": {
+          "bend_l": "assets/sprites/buildings/V1_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V1_bend_r.png",
+          "t_l": "assets/sprites/buildings/V1_t_l.png",
+          "t_r": "assets/sprites/buildings/V1_t_r.png",
+          "cross": "assets/sprites/buildings/V1_cross.png"
+        },
+        "tread_shapes": {
+          "straight": "assets/sprites/buildings/V1_tread_straight.png",
+          "bend_l": "assets/sprites/buildings/V1_tread_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V1_tread_bend_r.png",
+          "t_l": "assets/sprites/buildings/V1_tread_t_l.png",
+          "t_r": "assets/sprites/buildings/V1_tread_t_r.png",
+          "cross": "assets/sprites/buildings/V1_tread_cross.png"
+        }
       }
     },
     {
@@ -1675,19 +1818,23 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V2.png",
       "layers": {
         "idle": "assets/sprites/buildings/V2_idle.png",
-        "active": "assets/sprites/buildings/V2_active.png",
-        "arrow": "assets/sprites/buildings/V2_arrow.png",
+        "emissive": "assets/sprites/buildings/V2_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -1699,20 +1846,41 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V3.png",
       "layers": {
         "idle": "assets/sprites/buildings/V3_idle.png",
-        "active": "assets/sprites/buildings/V3_active.png",
-        "arrow": "assets/sprites/buildings/V3_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png"
+        "emissive": "assets/sprites/buildings/V3_emissive.png",
+        "dock": "assets/sprites/buildings/V3_dock.png",
+        "tread": "assets/sprites/buildings/V3_tread.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "shapes": {
+          "bend_l": "assets/sprites/buildings/V3_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V3_bend_r.png",
+          "t_l": "assets/sprites/buildings/V3_t_l.png",
+          "t_r": "assets/sprites/buildings/V3_t_r.png",
+          "cross": "assets/sprites/buildings/V3_cross.png"
+        },
+        "tread_shapes": {
+          "straight": "assets/sprites/buildings/V3_tread_straight.png",
+          "bend_l": "assets/sprites/buildings/V3_tread_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V3_tread_bend_r.png",
+          "t_l": "assets/sprites/buildings/V3_tread_t_l.png",
+          "t_r": "assets/sprites/buildings/V3_tread_t_r.png",
+          "cross": "assets/sprites/buildings/V3_tread_cross.png"
+        }
       }
     },
     {
@@ -1723,19 +1891,23 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V4.png",
       "layers": {
         "idle": "assets/sprites/buildings/V4_idle.png",
-        "active": "assets/sprites/buildings/V4_active.png",
-        "arrow": "assets/sprites/buildings/V4_arrow.png",
+        "emissive": "assets/sprites/buildings/V4_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -1747,19 +1919,23 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V5.png",
       "layers": {
         "idle": "assets/sprites/buildings/V5_idle.png",
-        "active": "assets/sprites/buildings/V5_active.png",
-        "arrow": "assets/sprites/buildings/V5_arrow.png",
+        "emissive": "assets/sprites/buildings/V5_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -1771,19 +1947,23 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V6.png",
       "layers": {
         "idle": "assets/sprites/buildings/V6_idle.png",
-        "active": "assets/sprites/buildings/V6_active.png",
-        "arrow": "assets/sprites/buildings/V6_arrow.png",
+        "emissive": "assets/sprites/buildings/V6_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -1795,19 +1975,23 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V7.png",
       "layers": {
         "idle": "assets/sprites/buildings/V7_idle.png",
-        "active": "assets/sprites/buildings/V7_active.png",
-        "arrow": "assets/sprites/buildings/V7_arrow.png",
+        "emissive": "assets/sprites/buildings/V7_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -1819,20 +2003,31 @@
       "milestone": "M1",
       "layer": 0,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V8a.png",
       "layers": {
         "idle": "assets/sprites/buildings/V8a_idle.png",
-        "active": "assets/sprites/buildings/V8a_active.png",
-        "arrow": "assets/sprites/buildings/V8a_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png"
+        "emissive": "assets/sprites/buildings/V8a_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "shapes": {
+          "bend_l": "assets/sprites/buildings/V8a_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V8a_bend_r.png",
+          "t_l": "assets/sprites/buildings/V8a_t_l.png",
+          "t_r": "assets/sprites/buildings/V8a_t_r.png",
+          "cross": "assets/sprites/buildings/V8a_cross.png"
+        }
       }
     },
     {
@@ -1843,20 +2038,30 @@
       "milestone": "M1",
       "layer": 0,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V8b.png",
       "layers": {
         "idle": "assets/sprites/buildings/V8b_idle.png",
-        "active": "assets/sprites/buildings/V8b_active.png",
-        "arrow": "assets/sprites/buildings/V8b_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png"
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "shapes": {
+          "bend_l": "assets/sprites/buildings/V8b_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V8b_bend_r.png",
+          "t_l": "assets/sprites/buildings/V8b_t_l.png",
+          "t_r": "assets/sprites/buildings/V8b_t_r.png",
+          "cross": "assets/sprites/buildings/V8b_cross.png"
+        }
       }
     },
     {
@@ -1867,19 +2072,23 @@
       "milestone": "M1",
       "layer": 0,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V9.png",
       "layers": {
         "idle": "assets/sprites/buildings/V9_idle.png",
-        "active": "assets/sprites/buildings/V9_active.png",
-        "arrow": "assets/sprites/buildings/V9_arrow.png",
+        "emissive": "assets/sprites/buildings/V9_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -1891,19 +2100,23 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V10.png",
       "layers": {
         "idle": "assets/sprites/buildings/V10_idle.png",
-        "active": "assets/sprites/buildings/V10_active.png",
-        "arrow": "assets/sprites/buildings/V10_arrow.png",
+        "emissive": "assets/sprites/buildings/V10_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -1915,19 +2128,24 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V11.png",
       "layers": {
         "idle": "assets/sprites/buildings/V11_idle.png",
         "active": "assets/sprites/buildings/V11_active.png",
-        "arrow": "assets/sprites/buildings/V11_arrow.png",
+        "emissive": "assets/sprites/buildings/V11_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -1939,20 +2157,41 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V12.png",
       "layers": {
         "idle": "assets/sprites/buildings/V12_idle.png",
-        "active": "assets/sprites/buildings/V12_active.png",
-        "arrow": "assets/sprites/buildings/V12_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png"
+        "emissive": "assets/sprites/buildings/V12_emissive.png",
+        "dock": "assets/sprites/buildings/V12_dock.png",
+        "tread": "assets/sprites/buildings/V12_tread.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "shapes": {
+          "bend_l": "assets/sprites/buildings/V12_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V12_bend_r.png",
+          "t_l": "assets/sprites/buildings/V12_t_l.png",
+          "t_r": "assets/sprites/buildings/V12_t_r.png",
+          "cross": "assets/sprites/buildings/V12_cross.png"
+        },
+        "tread_shapes": {
+          "straight": "assets/sprites/buildings/V12_tread_straight.png",
+          "bend_l": "assets/sprites/buildings/V12_tread_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V12_tread_bend_r.png",
+          "t_l": "assets/sprites/buildings/V12_tread_t_l.png",
+          "t_r": "assets/sprites/buildings/V12_tread_t_r.png",
+          "cross": "assets/sprites/buildings/V12_tread_cross.png"
+        }
       }
     },
     {
@@ -1963,20 +2202,31 @@
       "milestone": "M2",
       "layer": 0,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V13.png",
       "layers": {
         "idle": "assets/sprites/buildings/V13_idle.png",
-        "active": "assets/sprites/buildings/V13_active.png",
-        "arrow": "assets/sprites/buildings/V13_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png"
+        "emissive": "assets/sprites/buildings/V13_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "shapes": {
+          "bend_l": "assets/sprites/buildings/V13_bend_l.png",
+          "bend_r": "assets/sprites/buildings/V13_bend_r.png",
+          "t_l": "assets/sprites/buildings/V13_t_l.png",
+          "t_r": "assets/sprites/buildings/V13_t_r.png",
+          "cross": "assets/sprites/buildings/V13_cross.png"
+        }
       }
     },
     {
@@ -1987,19 +2237,23 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/V14.png",
       "layers": {
         "idle": "assets/sprites/buildings/V14_idle.png",
-        "active": "assets/sprites/buildings/V14_active.png",
-        "arrow": "assets/sprites/buildings/V14_arrow.png",
+        "emissive": "assets/sprites/buildings/V14_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2011,21 +2265,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M1.png",
       "layers": {
         "idle": "assets/sprites/buildings/M1_idle.png",
         "active": "assets/sprites/buildings/M1_active.png",
-        "arrow": "assets/sprites/buildings/M1_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M1_emissive.png"
+        "emissive": "assets/sprites/buildings/M1_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2036,21 +2294,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M2.png",
       "layers": {
         "idle": "assets/sprites/buildings/M2_idle.png",
-        "active": "assets/sprites/buildings/M2_active.png",
-        "arrow": "assets/sprites/buildings/M2_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M2_emissive.png"
+        "top": "assets/sprites/buildings/M2_top.png",
+        "emissive": "assets/sprites/buildings/M2_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2061,21 +2323,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M3.png",
       "layers": {
         "idle": "assets/sprites/buildings/M3_idle.png",
         "active": "assets/sprites/buildings/M3_active.png",
-        "arrow": "assets/sprites/buildings/M3_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M3_emissive.png"
+        "emissive": "assets/sprites/buildings/M3_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2086,21 +2352,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M4.png",
       "layers": {
         "idle": "assets/sprites/buildings/M4_idle.png",
-        "active": "assets/sprites/buildings/M4_active.png",
-        "arrow": "assets/sprites/buildings/M4_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M4_emissive.png"
+        "top": "assets/sprites/buildings/M4_top.png",
+        "emissive": "assets/sprites/buildings/M4_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2111,21 +2381,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M5.png",
       "layers": {
         "idle": "assets/sprites/buildings/M5_idle.png",
         "active": "assets/sprites/buildings/M5_active.png",
-        "arrow": "assets/sprites/buildings/M5_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M5_emissive.png"
+        "emissive": "assets/sprites/buildings/M5_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2136,21 +2410,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M6.png",
       "layers": {
         "idle": "assets/sprites/buildings/M6_idle.png",
-        "active": "assets/sprites/buildings/M6_active.png",
-        "arrow": "assets/sprites/buildings/M6_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M6_emissive.png"
+        "top": "assets/sprites/buildings/M6_top.png",
+        "emissive": "assets/sprites/buildings/M6_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2161,21 +2439,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M7.png",
       "layers": {
         "idle": "assets/sprites/buildings/M7_idle.png",
         "active": "assets/sprites/buildings/M7_active.png",
-        "arrow": "assets/sprites/buildings/M7_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M7_emissive.png"
+        "emissive": "assets/sprites/buildings/M7_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2186,24 +2468,28 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M8.png",
+      "fill_gauge_count": 3,
       "layers": {
         "idle": "assets/sprites/buildings/M8_idle.png",
         "active": "assets/sprites/buildings/M8_active.png",
-        "arrow": "assets/sprites/buildings/M8_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/M8_emissive.png",
         "fill_gauge": "assets/sprites/buildings/M8_fill_gauge.png",
-        "emissive": "assets/sprites/buildings/M8_emissive.png"
-      },
-      "fill_gauge_count": 3
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "M9",
@@ -2213,21 +2499,24 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M9.png",
       "layers": {
         "idle": "assets/sprites/buildings/M9_idle.png",
-        "active": "assets/sprites/buildings/M9_active.png",
-        "arrow": "assets/sprites/buildings/M9_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M9_emissive.png"
+        "emissive": "assets/sprites/buildings/M9_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2238,21 +2527,24 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M10.png",
       "layers": {
         "idle": "assets/sprites/buildings/M10_idle.png",
-        "active": "assets/sprites/buildings/M10_active.png",
-        "arrow": "assets/sprites/buildings/M10_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M10_emissive.png"
+        "emissive": "assets/sprites/buildings/M10_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2263,21 +2555,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M11.png",
       "layers": {
         "idle": "assets/sprites/buildings/M11_idle.png",
-        "active": "assets/sprites/buildings/M11_active.png",
-        "arrow": "assets/sprites/buildings/M11_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M11_emissive.png"
+        "top": "assets/sprites/buildings/M11_top.png",
+        "emissive": "assets/sprites/buildings/M11_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2288,21 +2584,26 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M12.png",
       "layers": {
         "idle": "assets/sprites/buildings/M12_idle.png",
         "active": "assets/sprites/buildings/M12_active.png",
-        "arrow": "assets/sprites/buildings/M12_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M12_emissive.png"
+        "top": "assets/sprites/buildings/M12_top.png",
+        "emissive": "assets/sprites/buildings/M12_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2313,21 +2614,25 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M13.png",
       "layers": {
         "idle": "assets/sprites/buildings/M13_idle.png",
         "active": "assets/sprites/buildings/M13_active.png",
-        "arrow": "assets/sprites/buildings/M13_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M13_emissive.png"
+        "emissive": "assets/sprites/buildings/M13_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2338,21 +2643,25 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M14.png",
       "layers": {
         "idle": "assets/sprites/buildings/M14_idle.png",
         "active": "assets/sprites/buildings/M14_active.png",
-        "arrow": "assets/sprites/buildings/M14_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M14_emissive.png"
+        "emissive": "assets/sprites/buildings/M14_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2363,21 +2672,26 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M15.png",
       "layers": {
         "idle": "assets/sprites/buildings/M15_idle.png",
         "active": "assets/sprites/buildings/M15_active.png",
-        "arrow": "assets/sprites/buildings/M15_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M15_emissive.png"
+        "top": "assets/sprites/buildings/M15_top.png",
+        "emissive": "assets/sprites/buildings/M15_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2388,21 +2702,25 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/M16.png",
       "layers": {
         "idle": "assets/sprites/buildings/M16_idle.png",
         "active": "assets/sprites/buildings/M16_active.png",
-        "arrow": "assets/sprites/buildings/M16_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/M16_emissive.png"
+        "emissive": "assets/sprites/buildings/M16_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2413,22 +2731,26 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/D1.png",
       "layers": {
         "idle": "assets/sprites/buildings/D1_idle.png",
         "active": "assets/sprites/buildings/D1_active.png",
-        "arrow": "assets/sprites/buildings/D1_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/D1_top.png",
-        "emissive": "assets/sprites/buildings/D1_emissive.png"
+        "emissive": "assets/sprites/buildings/D1_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2439,21 +2761,24 @@
       "milestone": "M1",
       "layer": 2,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/D2a.png",
       "layers": {
         "idle": "assets/sprites/buildings/D2a_idle.png",
-        "active": "assets/sprites/buildings/D2a_active.png",
-        "arrow": "assets/sprites/buildings/D2a_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/D2a_emissive.png"
+        "emissive": "assets/sprites/buildings/D2a_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2464,21 +2789,24 @@
       "milestone": "M1",
       "layer": 2,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/D2b.png",
       "layers": {
         "idle": "assets/sprites/buildings/D2b_idle.png",
-        "active": "assets/sprites/buildings/D2b_active.png",
-        "arrow": "assets/sprites/buildings/D2b_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/D2b_emissive.png"
+        "emissive": "assets/sprites/buildings/D2b_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2489,21 +2817,24 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/D3.png",
       "layers": {
         "idle": "assets/sprites/buildings/D3_idle.png",
-        "active": "assets/sprites/buildings/D3_active.png",
-        "arrow": "assets/sprites/buildings/D3_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/D3_emissive.png"
+        "emissive": "assets/sprites/buildings/D3_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2514,21 +2845,24 @@
       "milestone": "M1",
       "layer": 2,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/D4.png",
       "layers": {
         "idle": "assets/sprites/buildings/D4_idle.png",
-        "active": "assets/sprites/buildings/D4_active.png",
-        "arrow": "assets/sprites/buildings/D4_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/D4_emissive.png"
+        "emissive": "assets/sprites/buildings/D4_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2539,21 +2873,26 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/D5.png",
       "layers": {
         "idle": "assets/sprites/buildings/D5_idle.png",
         "active": "assets/sprites/buildings/D5_active.png",
-        "arrow": "assets/sprites/buildings/D5_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/D5_emissive.png"
+        "top": "assets/sprites/buildings/D5_top.png",
+        "emissive": "assets/sprites/buildings/D5_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2564,25 +2903,29 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/D6.png",
+      "fill_gauge_count": 1,
       "layers": {
         "idle": "assets/sprites/buildings/D6_idle.png",
         "active": "assets/sprites/buildings/D6_active.png",
-        "arrow": "assets/sprites/buildings/D6_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "fill_gauge": "assets/sprites/buildings/D6_fill_gauge.png",
         "top": "assets/sprites/buildings/D6_top.png",
-        "emissive": "assets/sprites/buildings/D6_emissive.png"
-      },
-      "fill_gauge_count": 1
+        "emissive": "assets/sprites/buildings/D6_emissive.png",
+        "fill_gauge": "assets/sprites/buildings/D6_fill_gauge.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "D7",
@@ -2592,21 +2935,26 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/D7.png",
       "layers": {
         "idle": "assets/sprites/buildings/D7_idle.png",
         "active": "assets/sprites/buildings/D7_active.png",
-        "arrow": "assets/sprites/buildings/D7_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/D7_emissive.png"
+        "top": "assets/sprites/buildings/D7_top.png",
+        "emissive": "assets/sprites/buildings/D7_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2617,22 +2965,26 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 4,
-      "canvas_px": 128,
+      "canvas_px": 256,
       "size_px": [
+        256,
+        256
+      ],
+      "pivot_px": [
         128,
         128
       ],
-      "pivot_px": [
+      "icon_size_px": [
         64,
         64
       ],
+      "ui_icon_path": "assets/icons/buildings/D8.png",
       "layers": {
         "idle": "assets/sprites/buildings/D8_idle.png",
         "active": "assets/sprites/buildings/D8_active.png",
-        "arrow": "assets/sprites/buildings/D8_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/D8_top.png",
-        "emissive": "assets/sprites/buildings/D8_emissive.png"
+        "emissive": "assets/sprites/buildings/D8_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2643,19 +2995,24 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T1a.png",
       "layers": {
         "idle": "assets/sprites/buildings/T1a_idle.png",
-        "active": "assets/sprites/buildings/T1a_active.png",
-        "arrow": "assets/sprites/buildings/T1a_arrow.png",
+        "emissive": "assets/sprites/buildings/T1a_emissive.png",
+        "atlas": "assets/sprites/buildings/T1a_atlas.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2667,19 +3024,24 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T1b.png",
       "layers": {
         "idle": "assets/sprites/buildings/T1b_idle.png",
-        "active": "assets/sprites/buildings/T1b_active.png",
-        "arrow": "assets/sprites/buildings/T1b_arrow.png",
+        "emissive": "assets/sprites/buildings/T1b_emissive.png",
+        "atlas": "assets/sprites/buildings/T1b_atlas.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2691,19 +3053,24 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T2.png",
       "layers": {
         "idle": "assets/sprites/buildings/T2_idle.png",
-        "active": "assets/sprites/buildings/T2_active.png",
-        "arrow": "assets/sprites/buildings/T2_arrow.png",
+        "emissive": "assets/sprites/buildings/T2_emissive.png",
+        "atlas": "assets/sprites/buildings/T2_atlas.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2715,19 +3082,24 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T3.png",
       "layers": {
         "idle": "assets/sprites/buildings/T3_idle.png",
-        "active": "assets/sprites/buildings/T3_active.png",
-        "arrow": "assets/sprites/buildings/T3_arrow.png",
+        "emissive": "assets/sprites/buildings/T3_emissive.png",
+        "atlas": "assets/sprites/buildings/T3_atlas.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2739,19 +3111,23 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T4a.png",
       "layers": {
         "idle": "assets/sprites/buildings/T4a_idle.png",
-        "active": "assets/sprites/buildings/T4a_active.png",
-        "arrow": "assets/sprites/buildings/T4a_arrow.png",
+        "emissive": "assets/sprites/buildings/T4a_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2763,21 +3139,24 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T4b.png",
       "layers": {
         "idle": "assets/sprites/buildings/T4b_idle.png",
-        "active": "assets/sprites/buildings/T4b_active.png",
-        "arrow": "assets/sprites/buildings/T4b_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/T4b_emissive.png"
+        "emissive": "assets/sprites/buildings/T4b_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2788,22 +3167,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T5.png",
       "layers": {
         "idle": "assets/sprites/buildings/T5_idle.png",
-        "active": "assets/sprites/buildings/T5_active.png",
-        "arrow": "assets/sprites/buildings/T5_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
         "top": "assets/sprites/buildings/T5_top.png",
-        "emissive": "assets/sprites/buildings/T5_emissive.png"
+        "emissive": "assets/sprites/buildings/T5_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2814,19 +3196,24 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T6a.png",
       "layers": {
         "idle": "assets/sprites/buildings/T6a_idle.png",
-        "active": "assets/sprites/buildings/T6a_active.png",
-        "arrow": "assets/sprites/buildings/T6a_arrow.png",
+        "emissive": "assets/sprites/buildings/T6a_emissive.png",
+        "atlas": "assets/sprites/buildings/T6a_atlas.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2838,19 +3225,23 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T6b.png",
       "layers": {
         "idle": "assets/sprites/buildings/T6b_idle.png",
-        "active": "assets/sprites/buildings/T6b_active.png",
-        "arrow": "assets/sprites/buildings/T6b_arrow.png",
+        "emissive": "assets/sprites/buildings/T6b_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2862,19 +3253,24 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T7a.png",
       "layers": {
         "idle": "assets/sprites/buildings/T7a_idle.png",
-        "active": "assets/sprites/buildings/T7a_active.png",
-        "arrow": "assets/sprites/buildings/T7a_arrow.png",
+        "emissive": "assets/sprites/buildings/T7a_emissive.png",
+        "atlas": "assets/sprites/buildings/T7a_atlas.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2886,21 +3282,24 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T7b.png",
       "layers": {
         "idle": "assets/sprites/buildings/T7b_idle.png",
-        "active": "assets/sprites/buildings/T7b_active.png",
-        "arrow": "assets/sprites/buildings/T7b_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/T7b_emissive.png"
+        "emissive": "assets/sprites/buildings/T7b_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2911,19 +3310,23 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T8.png",
       "layers": {
         "idle": "assets/sprites/buildings/T8_idle.png",
-        "active": "assets/sprites/buildings/T8_active.png",
-        "arrow": "assets/sprites/buildings/T8_arrow.png",
+        "emissive": "assets/sprites/buildings/T8_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
@@ -2935,21 +3338,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T9.png",
       "layers": {
         "idle": "assets/sprites/buildings/T9_idle.png",
-        "active": "assets/sprites/buildings/T9_active.png",
-        "arrow": "assets/sprites/buildings/T9_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/T9_emissive.png"
+        "top": "assets/sprites/buildings/T9_top.png",
+        "emissive": "assets/sprites/buildings/T9_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2960,21 +3367,25 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T10a.png",
       "layers": {
         "idle": "assets/sprites/buildings/T10a_idle.png",
-        "active": "assets/sprites/buildings/T10a_active.png",
-        "arrow": "assets/sprites/buildings/T10a_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/T10a_emissive.png"
+        "emissive": "assets/sprites/buildings/T10a_emissive.png",
+        "atlas": "assets/sprites/buildings/T10a_atlas.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -2985,21 +3396,24 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T10b.png",
       "layers": {
         "idle": "assets/sprites/buildings/T10b_idle.png",
-        "active": "assets/sprites/buildings/T10b_active.png",
-        "arrow": "assets/sprites/buildings/T10b_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/T10b_emissive.png"
+        "emissive": "assets/sprites/buildings/T10b_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -3010,21 +3424,25 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/T11.png",
       "layers": {
         "idle": "assets/sprites/buildings/T11_idle.png",
         "active": "assets/sprites/buildings/T11_active.png",
-        "arrow": "assets/sprites/buildings/T11_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/T11_emissive.png"
+        "emissive": "assets/sprites/buildings/T11_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -3035,27 +3453,30 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W1.png",
+      "turret_size_px": [
+        40,
+        40
       ],
       "layers": {
         "idle": "assets/sprites/buildings/W1_idle.png",
-        "active": "assets/sprites/buildings/W1_active.png",
-        "arrow": "assets/sprites/buildings/W1_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/W1_emissive.png",
         "turret": "assets/sprites/buildings/W1_turret.png",
-        "emissive": "assets/sprites/buildings/W1_emissive.png"
-      },
-      "turret_size_px": [
-        20,
-        20
-      ]
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "W2",
@@ -3065,27 +3486,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 1,
-      "canvas_px": 32,
+      "canvas_px": 64,
       "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
         32,
         32
       ],
-      "pivot_px": [
-        16,
-        16
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/W2.png",
       "layers": {
         "idle": "assets/sprites/buildings/W2_idle.png",
-        "active": "assets/sprites/buildings/W2_active.png",
-        "arrow": "assets/sprites/buildings/W2_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "turret": "assets/sprites/buildings/W2_turret.png",
-        "emissive": "assets/sprites/buildings/W2_emissive.png"
-      },
-      "turret_size_px": [
-        20,
-        20
-      ]
+        "emissive": "assets/sprites/buildings/W2_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "W3",
@@ -3095,27 +3514,30 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W3.png",
+      "turret_size_px": [
+        72,
+        72
       ],
       "layers": {
         "idle": "assets/sprites/buildings/W3_idle.png",
-        "active": "assets/sprites/buildings/W3_active.png",
-        "arrow": "assets/sprites/buildings/W3_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/W3_emissive.png",
         "turret": "assets/sprites/buildings/W3_turret.png",
-        "emissive": "assets/sprites/buildings/W3_emissive.png"
-      },
-      "turret_size_px": [
-        36,
-        36
-      ]
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "W4",
@@ -3125,27 +3547,30 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W4.png",
+      "turret_size_px": [
+        72,
+        72
       ],
       "layers": {
         "idle": "assets/sprites/buildings/W4_idle.png",
-        "active": "assets/sprites/buildings/W4_active.png",
-        "arrow": "assets/sprites/buildings/W4_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/W4_emissive.png",
         "turret": "assets/sprites/buildings/W4_turret.png",
-        "emissive": "assets/sprites/buildings/W4_emissive.png"
-      },
-      "turret_size_px": [
-        36,
-        36
-      ]
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "W5",
@@ -3155,27 +3580,30 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W5.png",
+      "turret_size_px": [
+        72,
+        72
       ],
       "layers": {
         "idle": "assets/sprites/buildings/W5_idle.png",
-        "active": "assets/sprites/buildings/W5_active.png",
-        "arrow": "assets/sprites/buildings/W5_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/W5_emissive.png",
         "turret": "assets/sprites/buildings/W5_turret.png",
-        "emissive": "assets/sprites/buildings/W5_emissive.png"
-      },
-      "turret_size_px": [
-        36,
-        36
-      ]
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "W6",
@@ -3185,27 +3613,30 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W6.png",
+      "turret_size_px": [
+        72,
+        72
       ],
       "layers": {
         "idle": "assets/sprites/buildings/W6_idle.png",
-        "active": "assets/sprites/buildings/W6_active.png",
-        "arrow": "assets/sprites/buildings/W6_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/W6_emissive.png",
         "turret": "assets/sprites/buildings/W6_turret.png",
-        "emissive": "assets/sprites/buildings/W6_emissive.png"
-      },
-      "turret_size_px": [
-        36,
-        36
-      ]
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "W7",
@@ -3215,27 +3646,30 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W7.png",
+      "turret_size_px": [
+        72,
+        72
       ],
       "layers": {
         "idle": "assets/sprites/buildings/W7_idle.png",
-        "active": "assets/sprites/buildings/W7_active.png",
-        "arrow": "assets/sprites/buildings/W7_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/W7_emissive.png",
         "turret": "assets/sprites/buildings/W7_turret.png",
-        "emissive": "assets/sprites/buildings/W7_emissive.png"
-      },
-      "turret_size_px": [
-        36,
-        36
-      ]
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "W8",
@@ -3245,27 +3679,30 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W8.png",
+      "turret_size_px": [
+        72,
+        72
       ],
       "layers": {
         "idle": "assets/sprites/buildings/W8_idle.png",
-        "active": "assets/sprites/buildings/W8_active.png",
-        "arrow": "assets/sprites/buildings/W8_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/W8_emissive.png",
         "turret": "assets/sprites/buildings/W8_turret.png",
-        "emissive": "assets/sprites/buildings/W8_emissive.png"
-      },
-      "turret_size_px": [
-        36,
-        36
-      ]
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "W9",
@@ -3275,27 +3712,30 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W9.png",
+      "turret_size_px": [
+        112,
+        112
       ],
       "layers": {
         "idle": "assets/sprites/buildings/W9_idle.png",
-        "active": "assets/sprites/buildings/W9_active.png",
-        "arrow": "assets/sprites/buildings/W9_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "emissive": "assets/sprites/buildings/W9_emissive.png",
         "turret": "assets/sprites/buildings/W9_turret.png",
-        "emissive": "assets/sprites/buildings/W9_emissive.png"
-      },
-      "turret_size_px": [
-        56,
-        56
-      ]
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
     },
     {
       "building_id": "R1",
@@ -3305,21 +3745,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/R1.png",
       "layers": {
         "idle": "assets/sprites/buildings/R1_idle.png",
         "active": "assets/sprites/buildings/R1_active.png",
-        "arrow": "assets/sprites/buildings/R1_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/R1_emissive.png"
+        "emissive": "assets/sprites/buildings/R1_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -3330,21 +3774,25 @@
       "milestone": "M1",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/R2.png",
       "layers": {
         "idle": "assets/sprites/buildings/R2_idle.png",
         "active": "assets/sprites/buildings/R2_active.png",
-        "arrow": "assets/sprites/buildings/R2_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/R2_emissive.png"
+        "emissive": "assets/sprites/buildings/R2_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -3355,21 +3803,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/R3.png",
       "layers": {
         "idle": "assets/sprites/buildings/R3_idle.png",
         "active": "assets/sprites/buildings/R3_active.png",
-        "arrow": "assets/sprites/buildings/R3_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/R3_emissive.png"
+        "emissive": "assets/sprites/buildings/R3_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -3380,21 +3832,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 3,
-      "canvas_px": 96,
+      "canvas_px": 192,
       "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
         96,
         96
       ],
-      "pivot_px": [
-        48,
-        48
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/R4.png",
       "layers": {
         "idle": "assets/sprites/buildings/R4_idle.png",
         "active": "assets/sprites/buildings/R4_active.png",
-        "arrow": "assets/sprites/buildings/R4_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/R4_emissive.png"
+        "emissive": "assets/sprites/buildings/R4_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -3405,21 +3861,25 @@
       "milestone": "M2",
       "layer": 1,
       "size_tiles": 2,
-      "canvas_px": 64,
+      "canvas_px": 128,
       "size_px": [
+        128,
+        128
+      ],
+      "pivot_px": [
         64,
         64
       ],
-      "pivot_px": [
-        32,
-        32
+      "icon_size_px": [
+        64,
+        64
       ],
+      "ui_icon_path": "assets/icons/buildings/R5.png",
       "layers": {
         "idle": "assets/sprites/buildings/R5_idle.png",
         "active": "assets/sprites/buildings/R5_active.png",
-        "arrow": "assets/sprites/buildings/R5_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/R5_emissive.png"
+        "emissive": "assets/sprites/buildings/R5_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     },
     {
@@ -3430,21 +3890,25 @@
       "milestone": "M3",
       "layer": 1,
       "size_tiles": 4,
-      "canvas_px": 128,
+      "canvas_px": 256,
       "size_px": [
+        256,
+        256
+      ],
+      "pivot_px": [
         128,
         128
       ],
-      "pivot_px": [
+      "icon_size_px": [
         64,
         64
       ],
+      "ui_icon_path": "assets/icons/buildings/R6.png",
       "layers": {
         "idle": "assets/sprites/buildings/R6_idle.png",
         "active": "assets/sprites/buildings/R6_active.png",
-        "arrow": "assets/sprites/buildings/R6_arrow.png",
-        "warning": "assets/sprites/buildings/warning_overlay.png",
-        "emissive": "assets/sprites/buildings/R6_emissive.png"
+        "emissive": "assets/sprites/buildings/R6_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
       }
     }
   ],
@@ -3455,14 +3919,22 @@
       "milestone": "M1",
       "layer": 2,
       "size_px": [
+        44,
+        44
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/player_drone.png",
+      "silhouette": "rounded_scout_fuselage_dual_beam_clamps_no_barrel",
+      "notes": "GDD v1.1 CAN_ATTACK=true: light pulse cannon + mining & construction/deconstruction beams.",
+      "emissive_path": "assets/sprites/units/player_drone_emissive.png",
+      "logical_size_px": [
         22,
         22
       ],
-      "has_weapon": false,
-      "sprite_path": "assets/sprites/units/player_drone.png",
-      "silhouette": "rounded_scout_fuselage_dual_beam_clamps_no_barrel",
-      "notes": "NO weapon barrel; mining & construction/deconstruction beam only (#56CCF2 core).",
-      "emissive_path": "assets/sprites/units/player_drone_emissive.png"
+      "layers": {
+        "idle": "assets/sprites/units/player_drone.png",
+        "emissive": "assets/sprites/units/player_drone_emissive.png"
+      }
     },
     {
       "unit_id": "drone_miner",
@@ -3470,14 +3942,22 @@
       "milestone": "M1",
       "layer": 2,
       "size_px": [
-        18,
-        18
+        36,
+        36
       ],
       "has_weapon": false,
       "source_building": "R1",
       "sprite_path": "assets/sprites/units/drone_miner.png",
       "silhouette": "compact_square_drone_amber_hazard_stripes_drill_prong",
-      "emissive_path": "assets/sprites/units/drone_miner_emissive.png"
+      "emissive_path": "assets/sprites/units/drone_miner_emissive.png",
+      "logical_size_px": [
+        18,
+        18
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/drone_miner.png",
+        "emissive": "assets/sprites/units/drone_miner_emissive.png"
+      }
     },
     {
       "unit_id": "drone_builder",
@@ -3485,14 +3965,22 @@
       "milestone": "M1",
       "layer": 2,
       "size_px": [
-        18,
-        18
+        36,
+        36
       ],
       "has_weapon": false,
       "source_building": "R1",
       "sprite_path": "assets/sprites/units/drone_builder.png",
       "silhouette": "compact_square_drone_cyan_weld_arm",
-      "emissive_path": "assets/sprites/units/drone_builder_emissive.png"
+      "emissive_path": "assets/sprites/units/drone_builder_emissive.png",
+      "logical_size_px": [
+        18,
+        18
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/drone_builder.png",
+        "emissive": "assets/sprites/units/drone_builder_emissive.png"
+      }
     },
     {
       "unit_id": "bot_gunner",
@@ -3500,14 +3988,22 @@
       "milestone": "M2",
       "layer": 1,
       "size_px": [
-        20,
-        20
+        40,
+        40
       ],
       "has_weapon": true,
       "source_building": "R3",
       "sprite_path": "assets/sprites/units/bot_gunner.png",
       "silhouette": "tracked_light_chassis_single_front_rifle",
-      "emissive_path": "assets/sprites/units/bot_gunner_emissive.png"
+      "emissive_path": "assets/sprites/units/bot_gunner_emissive.png",
+      "logical_size_px": [
+        20,
+        20
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/bot_gunner.png",
+        "emissive": "assets/sprites/units/bot_gunner_emissive.png"
+      }
     },
     {
       "unit_id": "bot_vanguard",
@@ -3515,14 +4011,22 @@
       "milestone": "M2",
       "layer": 1,
       "size_px": [
-        20,
-        20
+        40,
+        40
       ],
       "has_weapon": true,
       "source_building": "R3",
       "sprite_path": "assets/sprites/units/bot_vanguard.png",
       "silhouette": "bipedal_heavy_front_riot_shield_short_blade",
-      "emissive_path": "assets/sprites/units/bot_vanguard_emissive.png"
+      "emissive_path": "assets/sprites/units/bot_vanguard_emissive.png",
+      "logical_size_px": [
+        20,
+        20
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/bot_vanguard.png",
+        "emissive": "assets/sprites/units/bot_vanguard_emissive.png"
+      }
     },
     {
       "unit_id": "drone_fighter",
@@ -3530,14 +4034,22 @@
       "milestone": "M2",
       "layer": 2,
       "size_px": [
-        20,
-        20
+        40,
+        40
       ],
       "has_weapon": true,
       "source_building": "R4",
       "sprite_path": "assets/sprites/units/drone_fighter.png",
       "silhouette": "delta_wing_quad_rotor_crimson_gun_pod",
-      "emissive_path": "assets/sprites/units/drone_fighter_emissive.png"
+      "emissive_path": "assets/sprites/units/drone_fighter_emissive.png",
+      "logical_size_px": [
+        20,
+        20
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/drone_fighter.png",
+        "emissive": "assets/sprites/units/drone_fighter_emissive.png"
+      }
     },
     {
       "unit_id": "drone_cargo",
@@ -3545,14 +4057,22 @@
       "milestone": "M2",
       "layer": 2,
       "size_px": [
-        24,
-        24
+        48,
+        48
       ],
       "has_weapon": false,
       "source_building": "R4",
       "sprite_path": "assets/sprites/units/drone_cargo.png",
       "silhouette": "wide_quad_rotor_belly_crate_bay",
-      "emissive_path": "assets/sprites/units/drone_cargo_emissive.png"
+      "emissive_path": "assets/sprites/units/drone_cargo_emissive.png",
+      "logical_size_px": [
+        24,
+        24
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/drone_cargo.png",
+        "emissive": "assets/sprites/units/drone_cargo_emissive.png"
+      }
     },
     {
       "unit_id": "tank_t2",
@@ -3560,14 +4080,22 @@
       "milestone": "M3",
       "layer": 1,
       "size_px": [
-        40,
-        40
+        80,
+        80
       ],
       "has_weapon": true,
       "source_building": "R6",
       "sprite_path": "assets/sprites/units/tank_t2.png",
       "silhouette": "wide_armored_tread_hull_twin_siege_cannon",
-      "emissive_path": "assets/sprites/units/tank_t2_emissive.png"
+      "emissive_path": "assets/sprites/units/tank_t2_emissive.png",
+      "logical_size_px": [
+        40,
+        40
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/tank_t2.png",
+        "emissive": "assets/sprites/units/tank_t2_emissive.png"
+      }
     },
     {
       "unit_id": "gunship_t3",
@@ -3575,14 +4103,22 @@
       "milestone": "M3",
       "layer": 2,
       "size_px": [
-        40,
-        40
+        80,
+        80
       ],
       "has_weapon": true,
       "source_building": "R6",
       "sprite_path": "assets/sprites/units/gunship_t3.png",
       "silhouette": "heavy_swept_wing_gunship_cyan_thrusters_missile_pods",
-      "emissive_path": "assets/sprites/units/gunship_t3_emissive.png"
+      "emissive_path": "assets/sprites/units/gunship_t3_emissive.png",
+      "logical_size_px": [
+        40,
+        40
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/gunship_t3.png",
+        "emissive": "assets/sprites/units/gunship_t3_emissive.png"
+      }
     },
     {
       "unit_id": "swarmer_ground",
@@ -3590,13 +4126,21 @@
       "milestone": "M1",
       "layer": 1,
       "size_px": [
-        16,
-        16
+        32,
+        32
       ],
       "has_weapon": true,
       "sprite_path": "assets/sprites/units/swarmer_ground.png",
       "silhouette": "small_crimson_chitin_crawler_4legs",
-      "emissive_path": "assets/sprites/units/swarmer_ground_emissive.png"
+      "emissive_path": "assets/sprites/units/swarmer_ground_emissive.png",
+      "logical_size_px": [
+        16,
+        16
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/swarmer_ground.png",
+        "emissive": "assets/sprites/units/swarmer_ground_emissive.png"
+      }
     },
     {
       "unit_id": "bruiser_ground",
@@ -3604,13 +4148,21 @@
       "milestone": "M1",
       "layer": 1,
       "size_px": [
-        22,
-        22
+        44,
+        44
       ],
       "has_weapon": true,
       "sprite_path": "assets/sprites/units/bruiser_ground.png",
       "silhouette": "broad_armored_battering_ram_beetle",
-      "emissive_path": "assets/sprites/units/bruiser_ground_emissive.png"
+      "emissive_path": "assets/sprites/units/bruiser_ground_emissive.png",
+      "logical_size_px": [
+        22,
+        22
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/bruiser_ground.png",
+        "emissive": "assets/sprites/units/bruiser_ground_emissive.png"
+      }
     },
     {
       "unit_id": "ranger_ground",
@@ -3618,13 +4170,21 @@
       "milestone": "M1",
       "layer": 1,
       "size_px": [
-        20,
-        20
+        36,
+        36
       ],
       "has_weapon": true,
       "sprite_path": "assets/sprites/units/ranger_ground.png",
       "silhouette": "spined_legged_walker_amber_plasma_stinger",
-      "emissive_path": "assets/sprites/units/ranger_ground_emissive.png"
+      "emissive_path": "assets/sprites/units/ranger_ground_emissive.png",
+      "logical_size_px": [
+        18,
+        18
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/ranger_ground.png",
+        "emissive": "assets/sprites/units/ranger_ground_emissive.png"
+      }
     },
     {
       "unit_id": "flier_scout",
@@ -3632,13 +4192,21 @@
       "milestone": "M1",
       "layer": 2,
       "size_px": [
-        18,
-        18
+        40,
+        40
       ],
       "has_weapon": true,
       "sprite_path": "assets/sprites/units/flier_scout.png",
       "silhouette": "sharp_crescent_wing_crimson_wasp",
-      "emissive_path": "assets/sprites/units/flier_scout_emissive.png"
+      "emissive_path": "assets/sprites/units/flier_scout_emissive.png",
+      "logical_size_px": [
+        20,
+        20
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/flier_scout.png",
+        "emissive": "assets/sprites/units/flier_scout_emissive.png"
+      }
     },
     {
       "unit_id": "artillery_ground",
@@ -3646,13 +4214,21 @@
       "milestone": "M2",
       "layer": 1,
       "size_px": [
-        26,
-        26
+        52,
+        52
       ],
       "has_weapon": true,
       "sprite_path": "assets/sprites/units/artillery_ground.png",
       "silhouette": "hex_crawler_dorsal_mortar_tube",
-      "emissive_path": "assets/sprites/units/artillery_ground_emissive.png"
+      "emissive_path": "assets/sprites/units/artillery_ground_emissive.png",
+      "logical_size_px": [
+        26,
+        26
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/artillery_ground.png",
+        "emissive": "assets/sprites/units/artillery_ground_emissive.png"
+      }
     },
     {
       "unit_id": "heavy_tank_ground",
@@ -3660,13 +4236,21 @@
       "milestone": "M2",
       "layer": 1,
       "size_px": [
-        32,
-        32
+        64,
+        64
       ],
       "has_weapon": true,
       "sprite_path": "assets/sprites/units/heavy_tank_ground.png",
       "silhouette": "fortified_crimson_siege_crawler_twin_horns",
-      "emissive_path": "assets/sprites/units/heavy_tank_ground_emissive.png"
+      "emissive_path": "assets/sprites/units/heavy_tank_ground_emissive.png",
+      "logical_size_px": [
+        32,
+        32
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/heavy_tank_ground.png",
+        "emissive": "assets/sprites/units/heavy_tank_ground_emissive.png"
+      }
     },
     {
       "unit_id": "bomber_air",
@@ -3674,13 +4258,21 @@
       "milestone": "M2",
       "layer": 2,
       "size_px": [
-        26,
-        26
+        56,
+        56
       ],
       "has_weapon": true,
       "sprite_path": "assets/sprites/units/bomber_air.png",
       "silhouette": "heavy_winged_mantis_flyer_glowing_bomb_sac",
-      "emissive_path": "assets/sprites/units/bomber_air_emissive.png"
+      "emissive_path": "assets/sprites/units/bomber_air_emissive.png",
+      "logical_size_px": [
+        28,
+        28
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/bomber_air.png",
+        "emissive": "assets/sprites/units/bomber_air_emissive.png"
+      }
     },
     {
       "unit_id": "boss_juggernaut",
@@ -3688,13 +4280,21 @@
       "milestone": "M3",
       "layer": 1,
       "size_px": [
-        80,
-        80
+        144,
+        144
       ],
       "has_weapon": true,
       "sprite_path": "assets/sprites/units/boss_juggernaut.png",
       "silhouette": "colossal_segmented_carapace_glowing_orange_core_4cannons",
-      "emissive_path": "assets/sprites/units/boss_juggernaut_emissive.png"
+      "emissive_path": "assets/sprites/units/boss_juggernaut_emissive.png",
+      "logical_size_px": [
+        72,
+        72
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/boss_juggernaut.png",
+        "emissive": "assets/sprites/units/boss_juggernaut_emissive.png"
+      }
     }
   ],
   "audio": {
@@ -3713,6 +4313,146 @@
     },
     "sfx": [
       {
+        "id": "drone_mine_loop",
+        "path": "assets/audio/sfx/drone_mine_loop.ogg",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "player_drone",
+        "cooldown_ms": 0,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 900,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.0,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "drone_weld_loop",
+        "path": "assets/audio/sfx/drone_weld_loop.ogg",
+        "milestone": "M1",
+        "bus": "SFX",
+        "category": "player_drone",
+        "cooldown_ms": 0,
+        "max_polyphony": 1,
+        "distance_attenuation_px": 900,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.0,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "belt_hum_loop",
+        "path": "assets/audio/sfx/belt_hum_loop.ogg",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 700,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.2,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "pipe_flow_loop",
+        "path": "assets/audio/sfx/pipe_flow_loop.ogg",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 650,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.2,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "drill_hum_loop",
+        "path": "assets/audio/sfx/drill_hum_loop.ogg",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 950,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.0,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "crafter_kiln_loop",
+        "path": "assets/audio/sfx/crafter_kiln_loop.ogg",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 950,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.5,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "crafter_heavy_loop",
+        "path": "assets/audio/sfx/crafter_heavy_loop.ogg",
+        "milestone": "M2",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 3,
+        "distance_attenuation_px": 1050,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.6,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "generator_steam_loop",
+        "path": "assets/audio/sfx/generator_steam_loop.ogg",
+        "milestone": "M1",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 1000,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.2,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "generator_turbine_loop",
+        "path": "assets/audio/sfx/generator_turbine_loop.ogg",
+        "milestone": "M2",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 1100,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 3.0,
+        "license": "Original/Self-Authored"
+      },
+      {
+        "id": "reactor_core_loop",
+        "path": "assets/audio/sfx/reactor_core_loop.ogg",
+        "milestone": "M3",
+        "bus": "Ambience",
+        "category": "machinery_loop",
+        "cooldown_ms": 0,
+        "max_polyphony": 2,
+        "distance_attenuation_px": 1300,
+        "loop": true,
+        "format": "ogg_vorbis",
+        "duration_s": 4.0,
+        "license": "Original/Self-Authored"
+      },
+      {
         "id": "build_place",
         "path": "assets/audio/sfx/build_place.wav",
         "milestone": "M1",
@@ -3721,7 +4461,10 @@
         "cooldown_ms": 45,
         "max_polyphony": 4,
         "distance_attenuation_px": 1400,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.278,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "build_complete",
@@ -3732,7 +4475,10 @@
         "cooldown_ms": 60,
         "max_polyphony": 4,
         "distance_attenuation_px": 1400,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.272,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "deconstruct_start",
@@ -3743,7 +4489,10 @@
         "cooldown_ms": 50,
         "max_polyphony": 4,
         "distance_attenuation_px": 1400,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.18,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "deconstruct_refund",
@@ -3754,117 +4503,10 @@
         "cooldown_ms": 60,
         "max_polyphony": 3,
         "distance_attenuation_px": 1400,
-        "loop": false
-      },
-      {
-        "id": "drone_mine_loop",
-        "path": "assets/audio/sfx/drone_mine_loop.wav",
-        "milestone": "M1",
-        "bus": "SFX",
-        "category": "player_drone",
-        "cooldown_ms": 0,
-        "max_polyphony": 1,
-        "distance_attenuation_px": 900,
-        "loop": true
-      },
-      {
-        "id": "drone_weld_loop",
-        "path": "assets/audio/sfx/drone_weld_loop.wav",
-        "milestone": "M1",
-        "bus": "SFX",
-        "category": "player_drone",
-        "cooldown_ms": 0,
-        "max_polyphony": 1,
-        "distance_attenuation_px": 900,
-        "loop": true
-      },
-      {
-        "id": "belt_hum_loop",
-        "path": "assets/audio/sfx/belt_hum_loop.wav",
-        "milestone": "M1",
-        "bus": "Ambience",
-        "category": "machinery_loop",
-        "cooldown_ms": 0,
-        "max_polyphony": 2,
-        "distance_attenuation_px": 700,
-        "loop": true
-      },
-      {
-        "id": "pipe_flow_loop",
-        "path": "assets/audio/sfx/pipe_flow_loop.wav",
-        "milestone": "M1",
-        "bus": "Ambience",
-        "category": "machinery_loop",
-        "cooldown_ms": 0,
-        "max_polyphony": 2,
-        "distance_attenuation_px": 650,
-        "loop": true
-      },
-      {
-        "id": "drill_hum_loop",
-        "path": "assets/audio/sfx/drill_hum_loop.wav",
-        "milestone": "M1",
-        "bus": "Ambience",
-        "category": "machinery_loop",
-        "cooldown_ms": 0,
-        "max_polyphony": 3,
-        "distance_attenuation_px": 950,
-        "loop": true
-      },
-      {
-        "id": "crafter_kiln_loop",
-        "path": "assets/audio/sfx/crafter_kiln_loop.wav",
-        "milestone": "M1",
-        "bus": "Ambience",
-        "category": "machinery_loop",
-        "cooldown_ms": 0,
-        "max_polyphony": 3,
-        "distance_attenuation_px": 950,
-        "loop": true
-      },
-      {
-        "id": "crafter_heavy_loop",
-        "path": "assets/audio/sfx/crafter_heavy_loop.wav",
-        "milestone": "M2",
-        "bus": "Ambience",
-        "category": "machinery_loop",
-        "cooldown_ms": 0,
-        "max_polyphony": 3,
-        "distance_attenuation_px": 1050,
-        "loop": true
-      },
-      {
-        "id": "generator_steam_loop",
-        "path": "assets/audio/sfx/generator_steam_loop.wav",
-        "milestone": "M1",
-        "bus": "Ambience",
-        "category": "machinery_loop",
-        "cooldown_ms": 0,
-        "max_polyphony": 2,
-        "distance_attenuation_px": 1000,
-        "loop": true
-      },
-      {
-        "id": "generator_turbine_loop",
-        "path": "assets/audio/sfx/generator_turbine_loop.wav",
-        "milestone": "M2",
-        "bus": "Ambience",
-        "category": "machinery_loop",
-        "cooldown_ms": 0,
-        "max_polyphony": 2,
-        "distance_attenuation_px": 1100,
-        "loop": true
-      },
-      {
-        "id": "reactor_core_loop",
-        "path": "assets/audio/sfx/reactor_core_loop.wav",
-        "milestone": "M3",
-        "bus": "Ambience",
-        "category": "machinery_loop",
-        "cooldown_ms": 0,
-        "max_polyphony": 2,
-        "distance_attenuation_px": 1300,
-        "loop": true
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.22,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "alarm_brownout",
@@ -3875,7 +4517,10 @@
         "cooldown_ms": 4000,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.38,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "alarm_no_power",
@@ -3886,7 +4531,10 @@
         "cooldown_ms": 3500,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.28,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "alarm_no_water",
@@ -3897,7 +4545,10 @@
         "cooldown_ms": 3500,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.22,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "alarm_no_fuel",
@@ -3908,7 +4559,10 @@
         "cooldown_ms": 3500,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.24,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "alarm_output_full",
@@ -3919,7 +4573,10 @@
         "cooldown_ms": 4000,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.2,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "alarm_overheat",
@@ -3930,7 +4587,10 @@
         "cooldown_ms": 1000,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.32,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "alarm_acid_damage",
@@ -3941,7 +4601,10 @@
         "cooldown_ms": 2500,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.24,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "reactor_meltdown_explosion",
@@ -3952,7 +4615,10 @@
         "cooldown_ms": 500,
         "max_polyphony": 2,
         "distance_attenuation_px": 2400,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 1.388,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w1_fire",
@@ -3963,7 +4629,10 @@
         "cooldown_ms": 90,
         "max_polyphony": 4,
         "distance_attenuation_px": 1200,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.228,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w2_relay",
@@ -3974,7 +4643,10 @@
         "cooldown_ms": 120,
         "max_polyphony": 2,
         "distance_attenuation_px": 800,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.052,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w3_fire",
@@ -3985,7 +4657,10 @@
         "cooldown_ms": 75,
         "max_polyphony": 4,
         "distance_attenuation_px": 1250,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.125,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w4_fire",
@@ -3996,7 +4671,10 @@
         "cooldown_ms": 110,
         "max_polyphony": 4,
         "distance_attenuation_px": 1400,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.248,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w5_fire",
@@ -4007,7 +4685,10 @@
         "cooldown_ms": 140,
         "max_polyphony": 3,
         "distance_attenuation_px": 1200,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.24,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w6_fire",
@@ -4018,7 +4699,10 @@
         "cooldown_ms": 160,
         "max_polyphony": 4,
         "distance_attenuation_px": 1600,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.348,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w7_fire",
@@ -4029,7 +4713,10 @@
         "cooldown_ms": 110,
         "max_polyphony": 4,
         "distance_attenuation_px": 1400,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.189,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w8_fire",
@@ -4040,7 +4727,10 @@
         "cooldown_ms": 140,
         "max_polyphony": 3,
         "distance_attenuation_px": 1500,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.231,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "turret_w9_fire",
@@ -4051,7 +4741,10 @@
         "cooldown_ms": 250,
         "max_polyphony": 3,
         "distance_attenuation_px": 2000,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.458,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "enemy_hit",
@@ -4062,7 +4755,10 @@
         "cooldown_ms": 65,
         "max_polyphony": 5,
         "distance_attenuation_px": 1200,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.07,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "enemy_death_small",
@@ -4073,7 +4769,10 @@
         "cooldown_ms": 70,
         "max_polyphony": 5,
         "distance_attenuation_px": 1300,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.398,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "enemy_death_heavy",
@@ -4084,7 +4783,10 @@
         "cooldown_ms": 120,
         "max_polyphony": 4,
         "distance_attenuation_px": 1600,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.518,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "boss_spawn_roar",
@@ -4095,7 +4797,10 @@
         "cooldown_ms": 1000,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 1.37,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "boss_death_explosion",
@@ -4106,7 +4811,10 @@
         "cooldown_ms": 1000,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 1.538,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "landmine_explode",
@@ -4117,7 +4825,10 @@
         "cooldown_ms": 90,
         "max_polyphony": 4,
         "distance_attenuation_px": 1400,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.288,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "shield_absorb",
@@ -4128,7 +4839,10 @@
         "cooldown_ms": 80,
         "max_polyphony": 4,
         "distance_attenuation_px": 1400,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.178,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "building_destroyed",
@@ -4139,7 +4853,10 @@
         "cooldown_ms": 120,
         "max_polyphony": 4,
         "distance_attenuation_px": 1500,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.378,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "wave_warning_horn",
@@ -4150,7 +4867,10 @@
         "cooldown_ms": 3000,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.75,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "rts_select",
@@ -4161,7 +4881,10 @@
         "cooldown_ms": 60,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.085,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "rts_order_move",
@@ -4172,7 +4895,10 @@
         "cooldown_ms": 80,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.105,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "rts_order_attack",
@@ -4183,7 +4909,10 @@
         "cooldown_ms": 80,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.12,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "rts_order_hold",
@@ -4194,7 +4923,10 @@
         "cooldown_ms": 80,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.105,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "ui_click",
@@ -4205,7 +4937,10 @@
         "cooldown_ms": 40,
         "max_polyphony": 3,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.056,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "ui_hover",
@@ -4216,7 +4951,10 @@
         "cooldown_ms": 50,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.035,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "ui_rotate_toggle",
@@ -4227,7 +4965,10 @@
         "cooldown_ms": 40,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.055,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "ui_xray_toggle",
@@ -4238,7 +4979,10 @@
         "cooldown_ms": 80,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.115,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "ui_error",
@@ -4249,7 +4993,10 @@
         "cooldown_ms": 150,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.165,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "tech_reveal_ping",
@@ -4260,7 +5007,10 @@
         "cooldown_ms": 250,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.3,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "tech_unlock_chime",
@@ -4271,7 +5021,10 @@
         "cooldown_ms": 250,
         "max_polyphony": 2,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 0.572,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "victory_fanfare",
@@ -4282,7 +5035,10 @@
         "cooldown_ms": 1000,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 1.86,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "defeat_stinger",
@@ -4293,7 +5049,10 @@
         "cooldown_ms": 1000,
         "max_polyphony": 1,
         "distance_attenuation_px": 0,
-        "loop": false
+        "loop": false,
+        "format": "wav_pcm_s16le",
+        "duration_s": 1.73,
+        "license": "Original/Self-Authored"
       }
     ],
     "bgm": [
@@ -4304,7 +5063,10 @@
         "bus": "Ambience",
         "loop": true,
         "bpm": 88,
-        "format": "ogg_vorbis"
+        "key": "D Dorian",
+        "format": "ogg_vorbis",
+        "duration_s": 60.0,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "bgm_industrial_calm",
@@ -4313,31 +5075,46 @@
         "bus": "Ambience",
         "loop": true,
         "bpm": 96,
-        "format": "ogg_vorbis"
+        "key": "D Dorian",
+        "format": "ogg_vorbis",
+        "duration_s": 60.0,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "bgm_expansion_frontier",
-        "path": "assets/audio/bgm/bgm_expansion_frontier.wav",
+        "path": "assets/audio/bgm/bgm_expansion_frontier.ogg",
         "milestone": "M2",
         "bus": "Ambience",
         "loop": true,
-        "bpm": 106
+        "bpm": 106,
+        "key": "E Dorian",
+        "format": "ogg_vorbis",
+        "duration_s": 63.3962,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "bgm_combat_wave",
-        "path": "assets/audio/bgm/bgm_combat_wave.wav",
+        "path": "assets/audio/bgm/bgm_combat_wave.ogg",
         "milestone": "M1",
         "bus": "Ambience",
         "loop": true,
-        "bpm": 124
+        "bpm": 124,
+        "key": "D Minor",
+        "format": "ogg_vorbis",
+        "duration_s": 61.9355,
+        "license": "Original/Self-Authored"
       },
       {
         "id": "bgm_boss_siege",
-        "path": "assets/audio/bgm/bgm_boss_siege.wav",
+        "path": "assets/audio/bgm/bgm_boss_siege.ogg",
         "milestone": "M3",
         "bus": "Ambience",
         "loop": true,
-        "bpm": 136
+        "bpm": 136,
+        "key": "D Phrygian",
+        "format": "ogg_vorbis",
+        "duration_s": 63.5294,
+        "license": "Original/Self-Authored"
       }
     ]
   },

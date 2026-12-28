@@ -267,7 +267,7 @@ func _ensure_built() -> void:
 
 	# Clean flat S0 #15191E container (no stretched 9-slice Bayer stripes)
 	_graph_container = PanelContainer.new()
-	_graph_container.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 14, 12))
+	_graph_container.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 10, 10))
 	_graph_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_graph_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tech_scroll.add_child(_graph_container)
@@ -278,7 +278,7 @@ func _ensure_built() -> void:
 	_graph_container.add_child(_connectors_layer)
 
 	_tier_columns_hb = HBoxContainer.new()
-	_tier_columns_hb.add_theme_constant_override("separation", 36)
+	_tier_columns_hb.add_theme_constant_override("separation", 28)
 	_tier_columns_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tier_columns_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_graph_container.add_child(_tier_columns_hb)
@@ -457,7 +457,7 @@ func _refresh_tech_tree() -> void:
 
 		var col_vb := VBoxContainer.new()
 		col_vb.add_theme_constant_override("separation", 10)
-		col_vb.custom_minimum_size = Vector2(226, 0)
+		col_vb.custom_minimum_size = Vector2(216, 0)
 		col_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_tier_columns_hb.add_child(col_vb)
 
@@ -547,7 +547,7 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 				break
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(226, 102)
+	card.custom_minimum_size = Vector2(216, 102)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var tier: int = clampi(int(node.get("tier", 0)), 0, 3)
