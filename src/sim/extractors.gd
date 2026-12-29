@@ -16,19 +16,13 @@ func on_entity_removed(_eid: int) -> void:
 
 
 func step_tick(world: SimWorld, dt: float) -> void:
-	for eid_var: Variant in world.entities.keys():
-		var eid: int = int(eid_var)
+	for eid: int in world.extractor_eids:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
-		if not bid.begins_with("K"):
-			continue
 
-		# K5 runs via SimCrafters recipe execution (k5_wood, k5_plant_fiber, k5_biomass)
-		if bid == "K5":
-			continue
-		elif bid == "K2":
+		if bid == "K2":
 			_step_harvester(world, eid, ent, dt)
 		elif bid == "K3":
 			_step_water_pump(world, eid, ent, dt, false)
@@ -295,7 +289,7 @@ func _check_power_and_fluids(world: SimWorld, eid: int, ent: Dictionary, def: Di
 	if def.has("required_fluid_input") and def["required_fluid_input"] is Dictionary:
 		var rfi: Dictionary = def["required_fluid_input"] as Dictionary
 		var fid: String = str(rfi.get("resource_id", ""))
-		var need: float = float(rfi.get("rate_per_s", 0.0)) * dt * (water_mult if (fid == "water" or fid == "coolant") else 1.0)
+		var need: float = float(rfi.get("rate_per_s", 0.0)) * dt * (water_mult if fid == "water" else 1.0)
 		if not fid.is_empty() and need > 0.0:
 			var avail: float = float(in_buf.get(fid, 0.0))
 			if avail < need:
@@ -310,14 +304,14 @@ func _check_power_and_fluids(world: SimWorld, eid: int, ent: Dictionary, def: Di
 		for rf_var: Variant in req_list:
 			var rf: Dictionary = rf_var as Dictionary
 			var fid: String = str(rf.get("resource_id", ""))
-			var need: float = float(rf.get("rate_per_s", 0.0)) * dt * (water_mult if (fid == "water" or fid == "coolant") else 1.0)
+			var need: float = float(rf.get("rate_per_s", 0.0)) * dt * (water_mult if fid == "water" else 1.0)
 			if float(in_buf.get(fid, 0.0)) < need:
 				world.set_building_warning(eid, "NO_WATER", true)
 				return 0.0
 		for rf_var: Variant in req_list:
 			var rf: Dictionary = rf_var as Dictionary
 			var fid: String = str(rf.get("resource_id", ""))
-			var need: float = float(rf.get("rate_per_s", 0.0)) * dt * (water_mult if (fid == "water" or fid == "coolant") else 1.0)
+			var need: float = float(rf.get("rate_per_s", 0.0)) * dt * (water_mult if fid == "water" else 1.0)
 			in_buf[fid] = float(in_buf.get(fid, 0.0)) - need
 		ent["input_buffer"] = in_buf
 
@@ -329,7 +323,7 @@ func _check_power_and_fluids(world: SimWorld, eid: int, ent: Dictionary, def: Di
 	for bf_var: Variant in boost_list:
 		var bf: Dictionary = bf_var as Dictionary
 		var fid: String = str(bf.get("resource_id", ""))
-		var need: float = float(bf.get("rate_per_s", 0.0)) * dt * (water_mult if (fid == "water" or fid == "coolant") else 1.0)
+		var need: float = float(bf.get("rate_per_s", 0.0)) * dt * (water_mult if fid == "water" else 1.0)
 		var avail: float = float(in_buf.get(fid, 0.0))
 		if avail >= need and need > 0.0:
 			var mult: float = float(bf.get("speed_mult", 1.0))
@@ -340,7 +334,7 @@ func _check_power_and_fluids(world: SimWorld, eid: int, ent: Dictionary, def: Di
 			var bf: Dictionary = bf_var as Dictionary
 			if is_equal_approx(float(bf.get("speed_mult", 1.0)), best_boost):
 				var fid: String = str(bf.get("resource_id", ""))
-				var need: float = float(bf.get("rate_per_s", 0.0)) * dt * (water_mult if (fid == "water" or fid == "coolant") else 1.0)
+				var need: float = float(bf.get("rate_per_s", 0.0)) * dt * (water_mult if fid == "water" else 1.0)
 				in_buf[fid] = maxf(0.0, float(in_buf.get(fid, 0.0)) - need)
 				ent["input_buffer"] = in_buf
 				break

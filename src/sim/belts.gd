@@ -53,10 +53,26 @@ func get_belt_speed(world: SimWorld, eid: int) -> float:
 	var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
 	var base_speed: float = float(def.get("belt_speed_items_per_s", DEFAULT_BELT_SPEEDS.get(bid, 1.8)))
 	if bid == "V12":
+		var power_eff: float = world.get_entity_power_efficiency(eid)
+		if power_eff <= 0.0001:
+			world.set_building_warning(eid, "NO_POWER", true)
+			return 0.0
+		world.set_building_warning(eid, "NO_POWER", false)
+		base_speed *= power_eff
 		var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
-		if float(in_buf.get("lubricant", 0.0)) > 0.0:
+		if float(in_buf.get("lubricant", 0.0)) > 0.0001:
 			base_speed *= 1.35
 	return base_speed
+
+
+func _get_v12_lubricant_rate(world: SimWorld) -> float:
+	var def: Dictionary = world.buildings_by_id.get("V12", {}) as Dictionary
+	var boosts: Array = def.get("optional_boost_fluids", []) as Array
+	for bf_var: Variant in boosts:
+		var bf: Dictionary = bf_var as Dictionary
+		if str(bf.get("resource_id", "")) == "lubricant":
+			return float(bf.get("rate_per_s", 0.2))
+	return 0.2
 
 
 func try_insert_solid(world: SimWorld, target_eid: int, resource_id: String, move_dir: int) -> bool:
@@ -135,20 +151,16 @@ func try_insert_solid(world: SimWorld, target_eid: int, resource_id: String, mov
 
 func step_tick(world: SimWorld, dt: float) -> void:
 	var tick: int = world.tick_count
-	var eids: Array = world.entities.keys()
 
 	# 1. V7 Unloaders pull from adjacent Core / V2 / V14 when slot is free
-	for eid_var: Variant in eids:
-		var eid: int = int(eid_var)
+	for eid: int in world.unloader_eids:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
-		if str(ent.get("building_id", "")) == "V7":
-			_step_unloader(world, eid, ent, tick)
+		_step_unloader(world, eid, ent, tick)
 
 	# 2. Push any solid output_buffer items from machines along Directional-Out ports
-	for eid_var: Variant in eids:
-		var eid: int = int(eid_var)
+	for eid: int in world.machine_output_eids:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
@@ -165,7 +177,19 @@ func step_tick(world: SimWorld, dt: float) -> void:
 		var p: float = float(item.get("progress", 0.0))
 		if p < 1.0:
 			var speed: float = get_belt_speed(world, eid)
-			item["progress"] = minf(1.0, p + speed * dt)
+			if speed > 0.0:
+				item["progress"] = minf(1.0, p + speed * dt)
+				var ent_b: Dictionary = world.entities[eid] as Dictionary
+				if str(ent_b.get("building_id", "")) == "V12":
+					var in_buf: Dictionary = ent_b.get("input_buffer", {}) as Dictionary
+					var lub: float = float(in_buf.get("lubricant", 0.0))
+					if lub > 0.0001:
+						var rem: float = maxf(0.0, lub - _get_v12_lubricant_rate(world) * dt)
+						if rem <= 0.0001:
+							in_buf.erase("lubricant")
+						else:
+							in_buf["lubricant"] = rem
+						ent_b["input_buffer"] = in_buf
 
 	for eid_var: Variant in junction_slots.keys():
 		var eid: int = int(eid_var)
@@ -190,8 +214,7 @@ func step_tick(world: SimWorld, dt: float) -> void:
 
 	# 4. Transfer ready items downstream with chain-push & cycle guard
 	var visited: Dictionary = {}
-	for eid_var: Variant in eids:
-		var eid: int = int(eid_var)
+	for eid: int in world.belt_eids:
 		if slots.has(eid):
 			visited.clear()
 			_try_push_single_slot(world, eid, tick, visited)

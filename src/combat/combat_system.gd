@@ -444,14 +444,29 @@ func destroy_entity(world: SimWorld, entity_id: int) -> void:
 	var layer: int = int(ent.get("layer", SimWorld.Layer.LAYER_GROUND))
 
 	world.grid.clear_entity_rect(origin, size, layer, entity_id)
-	if world.belts != null:
+	if world.belts != null and world.belts.has_method("on_entity_removed"):
 		world.belts.on_entity_removed(entity_id)
-	if world.fluids != null:
+	if world.fluids != null and world.fluids.has_method("on_entity_removed"):
 		world.fluids.on_entity_removed(entity_id)
+	if world.extractors != null and world.extractors.has_method("on_entity_removed"):
+		world.extractors.on_entity_removed(entity_id)
+	if world.crafters != null and world.crafters.has_method("on_entity_removed"):
+		world.crafters.on_entity_removed(entity_id)
+	if world.generators != null and world.generators.has_method("on_entity_removed"):
+		world.generators.on_entity_removed(entity_id)
+	if world.power_grid != null:
+		if world.power_grid.has_method("on_entity_removed"):
+			world.power_grid.on_entity_removed(entity_id)
+		if world.power_grid.has_method("mark_dirty"):
+			world.power_grid.mark_dirty()
 	world.entities.erase(entity_id)
 	world.building_warnings.erase(entity_id)
 	defense_blocks.extinguish_entity(entity_id)
 	defense_blocks.shields.erase(entity_id)
+	defense_blocks.repair_towers.erase(entity_id)
+	defense_blocks.radars.erase(entity_id)
+	if world.has_method("mark_fog_dirty"):
+		world.mark_fog_dirty()
 
 	# No 70% refund when destroyed by enemy combat!
 	if bid == "V14" and world.has_method("_recompute_core_capacity"):

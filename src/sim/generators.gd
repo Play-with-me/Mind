@@ -16,14 +16,11 @@ func on_entity_removed(_eid: int) -> void:
 
 
 func step_tick(world: SimWorld, dt: float) -> void:
-	for eid_var: Variant in world.entities.keys():
-		var eid: int = int(eid_var)
+	for eid: int in world.generator_eids:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
-		if not bid.begins_with("D"):
-			continue
 
 		match bid:
 			"D1":
@@ -88,17 +85,24 @@ func _step_d6_geothermal(world: SimWorld, eid: int, ent: Dictionary, dt: float) 
 	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
 	var size: Vector2i = ent.get("size", Vector2i(3, 3)) as Vector2i
 
-	# Verify adjacent lava
-	var has_lava: bool = false
+	# Verify adjacent lava tile OR piped lava fluid (via V13)
+	var has_lava_tile: bool = false
 	var perim: Array[Dictionary] = SimPorts.get_perimeter_tiles(origin, size)
 	for entry: Dictionary in perim:
 		if world.grid.is_lava_tile(entry["outside"] as Vector2i):
-			has_lava = true
+			has_lava_tile = true
 			break
-	if not has_lava:
-		ent["active_power_kw"] = 0.0
-		ent["is_generating"] = false
-		return
+
+	var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
+	var lava_need: float = 4.0 * dt
+	var using_piped_lava: bool = false
+	if not has_lava_tile:
+		var lava_avail: float = float(in_buf.get("lava", 0.0))
+		if lava_avail + 0.0001 < lava_need:
+			ent["active_power_kw"] = 0.0
+			ent["is_generating"] = false
+			return
+		using_piped_lava = true
 
 	var out_buf: Dictionary = ent.get("output_buffer", {}) as Dictionary
 	var stone_amt: int = int(out_buf.get("stone", 0))
@@ -110,7 +114,6 @@ func _step_d6_geothermal(world: SimWorld, eid: int, ent: Dictionary, dt: float) 
 		return
 	world.set_building_warning(eid, "OUTPUT_FULL", false)
 
-	var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
 	var water_mult: float = world.get_water_consumption_multiplier(ent)
 	var rfi: Dictionary = def.get("required_fluid_input", { "resource_id": "water", "rate_per_s": 5.0 }) as Dictionary
 	var water_need: float = float(rfi.get("rate_per_s", 5.0)) * dt * water_mult
@@ -124,6 +127,8 @@ func _step_d6_geothermal(world: SimWorld, eid: int, ent: Dictionary, dt: float) 
 	world.set_building_warning(eid, "NO_WATER", false)
 
 	in_buf["water"] = maxf(0.0, water_avail - water_need)
+	if using_piped_lava:
+		in_buf["lava"] = maxf(0.0, float(in_buf.get("lava", 0.0)) - lava_need)
 	ent["input_buffer"] = in_buf
 
 	# Produce stone byproduct

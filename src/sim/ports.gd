@@ -146,11 +146,13 @@ static func can_accept_item(world: SimWorld, target_eid: int, resource_id: Strin
 	var ent_layer: int = int(ent.get("layer", SimWorld.Layer.LAYER_GROUND))
 	var ent_dir: int = posmod(int(ent.get("dir", 0)), 4)
 
-	# Never mix states: solid logistics reject fluids, fluid pipes reject solids
+	# Never mix states: solid logistics reject fluids (except V12 lubricant boost), fluid pipes reject solids
 	if is_fluid:
-		if bid in ["V1", "V3", "V12", "V2", "V14", "V5", "V7", "C1", "W2"]:
+		if bid == "V12":
+			return resource_id == "lubricant"
+		if bid in ["V1", "V3", "V2", "V14", "V7", "C1", "W2"]:
 			return false
-		if bid == "V4" or bid == "V6" or bid == "T8":
+		if bid == "V4" or bid == "V5" or bid == "V6" or bid == "T8":
 			if ent_layer != SimWorld.Layer.LAYER_FLUID:
 				return false
 	else:
@@ -165,7 +167,7 @@ static func can_accept_item(world: SimWorld, target_eid: int, resource_id: Strin
 
 	# Layer 0 Pipes: accept from back or sides, never from front output face
 	if bid in ["V8a", "V8b", "V13"]:
-		if bid == "V8a" and (is_fluid_corrosive(world, resource_id) or requires_pressure_pipe(world, resource_id)):
+		if bid == "V8a" and (is_fluid_corrosive(world, resource_id) or requires_pressure_pipe(world, resource_id) or requires_glass_or_pressure_pipe(world, resource_id)):
 			return false
 		if bid == "V8b" and requires_pressure_pipe(world, resource_id):
 			return false
@@ -194,6 +196,12 @@ static func can_accept_item(world: SimWorld, target_eid: int, resource_id: Strin
 
 	# V5 Splitter / Overflow / Filter: accept from back/sides (never from front output face)
 	if bid == "V5":
+		if is_fluid:
+			if ent_layer != SimWorld.Layer.LAYER_FLUID:
+				return false
+			var locked_v5: String = str(ent.get("fluid_id", ""))
+			if not locked_v5.is_empty() and locked_v5 != resource_id:
+				return false
 		return move_dir != opposite_dir(ent_dir)
 
 	# V6 Bridge: accept from back/sides (or any side except front unless bridged)
@@ -301,6 +309,10 @@ static func get_accepted_inputs(world: SimWorld, eid: int) -> Dictionary:
 			fluids[aid] = true
 		else:
 			solids[aid] = true
+
+	# 7. D6 Geothermal Generator accepts piped lava fluid (via V13) in addition to adjacent lava tiles
+	if bid == "D6":
+		fluids["lava"] = true
 
 	return { "solids": solids, "fluids": fluids }
 

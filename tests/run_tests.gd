@@ -19,6 +19,7 @@ func _initialize() -> void:
 	await _run_jx128_topology_tests()
 	_run_v6_3b_canyon_rock_tests()
 	await _run_v61_progressive_disclosure_tests()
+	_run_v7_wave0_regression_tests()
 	print("=== Summary: %d passed, 0 failed ===" % _passed if _failed == 0 else "=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -728,10 +729,11 @@ func _run_combat_tests(_w: SimWorld) -> void:
 	_place_or_fail(rw, "D2b", r_origin + Vector2i(4, 0), SimWorld.Direction.EAST)
 	var r2_eid: int = _place_or_fail(rw, "R2", r_origin + Vector2i(6, 0), SimWorld.Direction.EAST)
 	var r1_eid: int = _place_or_fail(rw, "R1", r_origin + Vector2i(6, 3), SimWorld.Direction.EAST)
-	rw.core_try_insert("iron_ingot", 100)
-	rw.core_try_insert("bronze", 100)
-	rw.core_try_insert("copper_wire", 100)
-	rw.core_try_insert("battery", 20)
+	var r1_in: Dictionary = rw.get_entity(r1_eid)["input_buffer"] as Dictionary
+	r1_in["iron_ingot"] = 100
+	r1_in["bronze"] = 100
+	r1_in["copper_wire"] = 100
+	r1_in["battery"] = 20
 
 	_assert(r2_eid > 0 and r1_eid > 0 and int(rcs.get_unit_cap_summary()["cap"]) == 10, "R2 adds +6 unit cap (base 4 + 6 = 10)")
 	for _t: int in range(820):
@@ -2532,12 +2534,14 @@ func _run_v6_3b_canyon_rock_tests() -> void:
 		clampi(int(floor(resolved_rp.y / SimWorld.TILE_SIZE)), 0, w9.grid.height - 1)
 	)
 
-	w9.core_try_insert("steel", 40)
-	w9.core_try_insert("circuit_board", 20)
-	w9.core_try_insert("copper_wire", 40)
-	w9.core_try_insert("super_frame", 20)
-	w9.core_try_insert("microchip", 20)
-	w9.core_try_insert("heavy_ammo", 20)
+	var r3_in9: Dictionary = w9.get_entity(r3_eid9)["input_buffer"] as Dictionary
+	r3_in9["steel"] = 40
+	r3_in9["circuit_board"] = 20
+	r3_in9["copper_wire"] = 40
+	var r6_in9: Dictionary = w9.get_entity(r6_eid9)["input_buffer"] as Dictionary
+	r6_in9["super_frame"] = 20
+	r6_in9["microchip"] = 20
+	r6_in9["heavy_ammo"] = 20
 
 	var van_uid9: int = cs9.robot_manager.spawn_unit(w9, "bot_vanguard", Vector2(10.0, 52.0) * SimWorld.TILE_SIZE, cs9.robot_stations)
 	cs9.issue_rts_command([van_uid9], "hold", Vector2(10.0, 52.0) * SimWorld.TILE_SIZE)
@@ -2843,3 +2847,144 @@ func _run_v61_progressive_disclosure_tests() -> void:
 
 	get_root().remove_child(main_node)
 	main_node.free()
+
+
+# ---------------------------------------------------------------------------
+# v7.0 Wave 0 Regression Tests (8 core bug fixes + fluid split + lava pipe)
+# ---------------------------------------------------------------------------
+
+func _run_v7_wave0_regression_tests() -> void:
+	print("--- v7.0 Wave 0 Core Bug-Fix Regression Tests ---")
+	var w: SimWorld = _make_clean_world(7001, Vector2i(128, 128), true, true)
+	var cs: CombatSystem = w.combat_system as CombatSystem
+	var base: Vector2i = w.core_origin + Vector2i(-22, -20)
+	_clear_terrain_rect(w, base - Vector2i(2, 2), Vector2i(36, 36))
+
+	# W0-01: M15 idle empty does NOT overheat; crafting without coolant DOES overheat
+	var m15_gen: int = _place_or_fail(w, "D7", base, SimWorld.Direction.EAST)
+	(w.get_entity(m15_gen)["input_buffer"] as Dictionary)["water"] = 200.0
+	(w.get_entity(m15_gen)["input_buffer"] as Dictionary)["liquid_fuel"] = 200.0
+	_place_or_fail(w, "D2b", base + Vector2i(4, 0), SimWorld.Direction.EAST)
+	var m15_eid: int = _place_or_fail(w, "M15", base + Vector2i(4, 3), SimWorld.Direction.EAST)
+	for _t: int in range(60):
+		w.step_tick()
+	var m15_idle_oh: float = float(w.get_entity(m15_eid).get("overheat_timer", 0.0))
+	(w.get_entity(m15_eid)["input_buffer"] as Dictionary)["battery"] = 5
+	for _t: int in range(60):
+		w.step_tick()
+	var m15_active_oh: float = float(w.get_entity(m15_eid).get("overheat_timer", 0.0))
+	_assert(m15_idle_oh <= 0.001 and m15_active_oh > 0.2, "W0-01 M15 idle empty does not overheat (%.2f); missing coolant with inputs/active overheats (%.2f)" % [m15_idle_oh, m15_active_oh])
+
+	# W0-02: V12 requires power & accepts/consumes lubricant for 1.35x boost
+	var v12_unpow_pos: Vector2i = base + Vector2i(-18, -18)
+	_clear_terrain_rect(w, v12_unpow_pos - Vector2i(1, 1), Vector2i(3, 3))
+	var v12_unpow: int = _place_or_fail(w, "V12", v12_unpow_pos, SimWorld.Direction.EAST)
+	w.power_grid.step_tick(w, w.SIM_DT)
+	var spd_unpow: float = w.belts.get_belt_speed(w, v12_unpow)
+	var v12_pow: int = _place_or_fail(w, "V12", base + Vector2i(7, 0), SimWorld.Direction.EAST)
+	w.power_grid.step_tick(w, w.SIM_DT)
+	var lub_ok: bool = SimPorts.can_accept_item(w, v12_pow, "lubricant", SimWorld.Direction.NORTH, true)
+	var spd_base: float = w.belts.get_belt_speed(w, v12_pow)
+	(w.get_entity(v12_pow)["input_buffer"] as Dictionary)["lubricant"] = 5.0
+	var spd_boost: float = w.belts.get_belt_speed(w, v12_pow)
+	_assert(v12_unpow > 0 and spd_unpow <= 0.001 and lub_ok and spd_boost > spd_base * 1.25, "W0-02 V12 unpowered=0 (%.2f), accepts lubricant, boost %.2f -> %.2f" % [spd_unpow, spd_base, spd_boost])
+
+	# W0-03 & W0-04: V8a rejects crude_oil/liquid_fuel/lubricant & breaks on acid
+	var v8a_eid: int = _place_or_fail(w, "V8a", base + Vector2i(14, 4), SimWorld.Direction.EAST)
+	var oil_acc: float = w.fluids.try_insert_fluid(w, v8a_eid, "crude_oil", 5.0, SimWorld.Direction.EAST)
+	var fuel_acc: float = w.fluids.try_insert_fluid(w, v8a_eid, "liquid_fuel", 5.0, SimWorld.Direction.EAST)
+	_assert(oil_acc == 0.0 and fuel_acc == 0.0, "W0-03 V8a rejects crude_oil & liquid_fuel via requires_glass_or_pressure_pipe()")
+
+	var v8a_acid: int = _place_or_fail(w, "V8a", base + Vector2i(14, 6), SimWorld.Direction.EAST)
+	var v8a_hp: float = float(w.get_entity(v8a_acid).get("hp", 50.0))
+	for _t: int in range(int(ceil(v8a_hp / 10.0 * 60.0)) + 20):
+		if not w.entities.has(v8a_acid):
+			break
+		w.fluids.try_insert_fluid(w, v8a_acid, "acid", 2.0, SimWorld.Direction.EAST)
+	_assert(not w.entities.has(v8a_acid), "W0-04 V8a acid corrosion destroys pipe at 0 HP (no 1 HP clamp)")
+
+	# W0-05: M12 cooling aura active for water
+	var m12_eid: int = _place_or_fail(w, "M12", base + Vector2i(8, 3), SimWorld.Direction.EAST)
+	(w.get_entity(m12_eid)["input_buffer"] as Dictionary)["water"] = 50.0
+	w.step_tick()
+	var w_mult: float = w.crafters.get_water_consumption_multiplier(w.get_entity(m15_eid))
+	_assert(w_mult < 0.7, "W0-05 M12 cooling aura active for water (mult=%.2f)" % w_mult)
+
+	# W0-06: V5 fluid splitter on Layer 0 distributes evenly to 2 branches
+	var v5_f: int = w.execute_build_plan("V5", base + Vector2i(16, 12), SimWorld.Direction.EAST, SimWorld.Layer.LAYER_FLUID)
+	var v8b_e: int = _place_or_fail(w, "V8b", base + Vector2i(17, 12), SimWorld.Direction.EAST)
+	var v8b_s: int = _place_or_fail(w, "V8b", base + Vector2i(16, 13), SimWorld.Direction.SOUTH)
+	var v5_ent: Dictionary = w.get_entity(v5_f)
+	w.fluids.try_insert_fluid(w, v5_f, "water", 10.0, SimWorld.Direction.EAST)
+	for _t: int in range(30):
+		w.step_tick()
+	var e_amt: float = float(w.fluids.get_fluid_state(v8b_e).get("amount", 0.0))
+	var s_amt: float = float(w.fluids.get_fluid_state(v8b_s).get("amount", 0.0))
+	_assert(int(v5_ent.get("layer", -1)) == SimWorld.Layer.LAYER_FLUID and e_amt > 0.5 and s_amt > 0.5, "W0-06 V5 Layer 0 fluid splitter routes water to multiple branches (E=%.2f, S=%.2f)" % [e_amt, s_amt])
+
+	# W0-07: D6 Geothermal accepts piped lava without adjacent ground lava
+	var d6_pos: Vector2i = base + Vector2i(20, 4)
+	w.grid.set_deposit(d6_pos + Vector2i(3, 0), "lava")
+	var d6_eid: int = _place_or_fail(w, "D6", d6_pos, SimWorld.Direction.EAST)
+	w.grid.set_deposit(d6_pos + Vector2i(3, 0), "")
+	(w.get_entity(d6_eid)["input_buffer"] as Dictionary)["water"] = 50.0
+	(w.get_entity(d6_eid)["input_buffer"] as Dictionary)["lava"] = 50.0
+	w.step_tick()
+	_assert(d6_eid > 0 and bool(w.get_entity(d6_eid).get("is_generating", false)) and float(w.get_entity(d6_eid).get("active_power_kw", 0.0)) >= 400.0, "W0-07 D6 Geothermal runs from piped lava input_buffer without adjacent lava tile")
+
+	# W0-08: R1 drone_builder completes prepaid build_queue[0] without BLUEPRINT_OCCUPIED
+	var bw: SimWorld = _make_clean_world(7002, Vector2i(128, 128), false, true)
+	var bcs: CombatSystem = bw.combat_system as CombatSystem
+	var b_pos: Vector2i = bw.core_origin + Vector2i(8, 0)
+	_clear_terrain_rect(bw, b_pos - Vector2i(2, 2), Vector2i(8, 8))
+	bw.drone.position = Vector2(float(bw.core_origin.x + 2), float(bw.core_origin.y + 2)) * SimWorld.TILE_SIZE
+	bw.core_try_insert("stone", 20)
+	var stone_before: int = int(bw.core_inventory.get("stone", 0))
+	var plan_ok: bool = bw.queue_build("T1b", b_pos, SimWorld.Direction.EAST)
+	bcs.robot_manager.spawn_unit(bw, "drone_builder", (Vector2(b_pos) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE, bcs.robot_stations)
+	for _t: int in range(180):
+		if bw.grid.get_entity_at(b_pos, SimWorld.Layer.LAYER_GROUND) != -1:
+			break
+		bw.step_tick()
+	var placed_eid: int = bw.grid.get_entity_at(b_pos, SimWorld.Layer.LAYER_GROUND)
+	var stone_after: int = int(bw.core_inventory.get("stone", 0))
+	_assert(plan_ok and placed_eid != -1 and (stone_before - stone_after) == 5, "W0-08 R1 drone_builder completes prepaid blueprint once (cost=%d)" % (stone_before - stone_after))
+
+	# W0-09: combat_system.destroy_entity() marks power_grid dirty & fog dirty
+	var t5_eid: int = _place_or_fail(w, "T5", base + Vector2i(10, 12), SimWorld.Direction.EAST)
+	w.power_grid.step_tick(w, w.SIM_DT)
+	cs.destroy_entity(w, t5_eid)
+	_assert(bool(w.power_grid._dirty) and bool(w._fog_static_dirty), "W0-09 combat_system.destroy_entity marks power_grid & fog dirty")
+
+	# W0-10: T9 repairs damaged building & extinguishes fire when powered
+	var t9_eid: int = _place_or_fail(w, "T9", base + Vector2i(12, 3), SimWorld.Direction.EAST)
+	var adj_wall: int = _place_or_fail(w, "T1a", base + Vector2i(14, 3), SimWorld.Direction.EAST)
+	w.get_entity(adj_wall)["hp"] = 50.0
+	cs.defense_blocks.ignite_entity(w, adj_wall, 5.0)
+	for _t: int in range(60):
+		w.step_tick()
+	_assert(float(w.get_entity(adj_wall).get("hp", 0.0)) > 50.0 and not cs.defense_blocks.burning_entities.has(adj_wall), "W0-10 T9 repairs damaged building and extinguishes fire when powered (t9=%d)" % t9_eid)
+
+	# W0-11: T5 radar & T11 shield enforce power
+	var off_pos: Vector2i = base + Vector2i(-12, -12)
+	_clear_terrain_rect(w, off_pos - Vector2i(1, 1), Vector2i(12, 8))
+	var t5_unpow: int = _place_or_fail(w, "T5", off_pos, SimWorld.Direction.EAST)
+	w.power_grid.step_tick(w, w.SIM_DT)
+	var radar_on: bool = cs.defense_blocks.has_active_radar(w)
+	var t11_unpow: int = _place_or_fail(w, "T11", off_pos + Vector2i(4, 0), SimWorld.Direction.EAST)
+	w.power_grid.step_tick(w, w.SIM_DT)
+	cs.defense_blocks.step_m2_m3_defenses(w, 0.1)
+	var t11_active: bool = bool((cs.defense_blocks.shields.get(t11_unpow, {}) as Dictionary).get("active", false))
+	_assert(t5_unpow > 0 and t11_unpow > 0 and not radar_on and not t11_active, "W0-11 Unpowered T5 radar (on=%s, eid=%d) & T11 shield (active=%s) stay disabled" % [str(radar_on), t5_unpow, str(t11_active)])
+
+	# W0-12: robot_stations does NOT pull unit costs from Core
+	var r1_no_belt: int = _place_or_fail(w, "R1", base + Vector2i(6, 7), SimWorld.Direction.EAST)
+	w.core_try_insert("iron_ingot", 100)
+	w.core_try_insert("bronze", 100)
+	w.core_try_insert("copper_wire", 100)
+	w.core_try_insert("battery", 20)
+	var count_before: int = cs.robot_manager.get_unit_count()
+	for _t: int in range(300):
+		w.step_tick()
+	var count_after: int = cs.robot_manager.get_unit_count()
+	_assert(count_after == count_before, "W0-12 R1 factory ignores Core inventory when input_buffer empty (r1=%d)" % r1_no_belt)

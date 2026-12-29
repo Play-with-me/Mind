@@ -45,6 +45,8 @@ func spawn_projectile(params: Dictionary) -> int:
 		"slow_duration_s": float(params.get("slow_duration_s", DEFAULT_SLOW_DURATION_S)),
 		"burn_dps": float(params.get("burn_dps", 0.0)),
 		"burn_duration_s": float(params.get("burn_duration_s", DEFAULT_BURN_DURATION_S)),
+		"ammo_id": str(params.get("ammo_id", "")),
+		"is_fire": bool(params.get("is_fire", false)) or float(params.get("burn_dps", 0.0)) > 0.0 or str(params.get("ammo_id", "")) in ["crude_oil", "liquid_fuel"],
 		"interceptable": bool(params.get("interceptable", false)),
 		"hp": float(params.get("hp", 25.0)),
 	})
@@ -242,7 +244,8 @@ func _apply_impact(
 		var target_eid: int = int(p.get("target_eid", -1))
 		if target_eid != -1 and world != null and world.entities.has(target_eid):
 			if combat_sys != null and combat_sys.has_method("damage_entity"):
-				combat_sys.call("damage_entity", world, target_eid, dmg, pierce, splash_px > 0.0, false)
+				var is_fire: bool = bool(p.get("is_fire", false)) or float(p.get("burn_dps", 0.0)) > 0.0 or str(p.get("ammo_id", "")) in ["crude_oil", "liquid_fuel"]
+				combat_sys.call("damage_entity", world, target_eid, dmg, pierce, splash_px > 0.0, is_fire)
 		return
 
 	# Friendly projectile impact on enemy / AoE splash

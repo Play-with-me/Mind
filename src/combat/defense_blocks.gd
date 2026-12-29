@@ -10,7 +10,11 @@ const FIRE_DEFAULT_DURATION_S: float = 6.0
 
 var defs_by_id: Dictionary = {}
 var burning_entities: Dictionary = {} # entity_id -> { "timer": float, "spread_cd": float }
-var shields: Dictionary = {}          # entity_id -> { "hp": float, "max_hp": float, "radius_px": float }
+var shields: Dictionary = {}          # entity_id -> { "hp": float, "max_hp": float, "radius_px": float, "active": bool }
+var repair_towers: Dictionary = {}    # entity_id -> true (T9)
+var radars: Dictionary = {}           # entity_id -> true (T5)
+var _last_radar_sync_ver: int = -1
+var _last_radar_sync_count: int = -1
 
 
 func load_from_combat_data(combat_json: Dictionary) -> void:
@@ -26,6 +30,10 @@ func load_from_combat_data(combat_json: Dictionary) -> void:
 func reset() -> void:
 	burning_entities.clear()
 	shields.clear()
+	repair_towers.clear()
+	radars.clear()
+	_last_radar_sync_ver = -1
+	_last_radar_sync_count = -1
 
 
 func get_def(building_id: String) -> Dictionary:
@@ -90,29 +98,52 @@ func sync_entity_combat_stats(world: SimWorld, ent: Dictionary) -> void:
 	ent["flammable"] = is_flammable(world, ent)
 	ent["_combat_stats_synced"] = true
 
-	# Register T11 shield stub if built
-	if bid == "T11":
-		var eid: int = int(ent.get("entity_id", -1))
+	# Register T11 shield, T9 repair tower, T5 radar
+	var eid: int = int(ent.get("entity_id", -1))
+	if bid == "T11" and eid != -1:
 		var max_shield: float = float(cdef.get("shield_max_hp", bdef.get("shield_hp", 3500.0)))
 		var rad_tiles: float = float(cdef.get("shield_radius_tiles", bdef.get("shield_radius_tiles", 10.0)))
 		shields[eid] = {
 			"hp": max_shield,
 			"max_hp": max_shield,
 			"radius_px": rad_tiles * SimWorld.TILE_SIZE,
+			"active": false,
 		}
+	elif bid == "T9" and eid != -1:
+		repair_towers[eid] = true
+	elif bid == "T5" and eid != -1:
+		radars[eid] = true
 
 
 func has_active_radar(world: SimWorld) -> bool:
 	if world == null:
 		return false
-	for eid_var: Variant in world.entities.keys():
+	if world.grid != null:
+		var cur_ver: int = world.grid.grid_obstacle_version
+		var cur_count: int = world.entities.size()
+		if cur_ver != _last_radar_sync_ver or cur_count != _last_radar_sync_count:
+			_last_radar_sync_ver = cur_ver
+			_last_radar_sync_count = cur_count
+			radars.clear()
+			for eid_var: Variant in world.entities.keys():
+				var eid: int = int(eid_var)
+				var ent: Dictionary = world.entities[eid] as Dictionary
+				if str(ent.get("building_id", "")) == "T5":
+					radars[eid] = true
+	var any_active: bool = false
+	var stale_r: Array[int] = []
+	for eid_var: Variant in radars.keys():
 		var eid: int = int(eid_var)
-		var ent: Dictionary = world.entities[eid] as Dictionary
-		if str(ent.get("building_id", "")) == "T5":
-			var warnings: Array[String] = world.get_building_warnings(eid)
-			if not warnings.has("NO_POWER"):
-				return true
-	return false
+		if not world.entities.has(eid):
+			stale_r.append(eid)
+			continue
+		var powered: bool = world.get_entity_power_efficiency(eid) > 0.001
+		world.set_building_warning(eid, "NO_POWER", not powered)
+		if powered:
+			any_active = true
+	for eid: int in stale_r:
+		radars.erase(eid)
+	return any_active
 
 
 func ignite_entity(world: SimWorld, entity_id: int, duration_s: float = FIRE_DEFAULT_DURATION_S) -> void:
@@ -236,21 +267,142 @@ func step_burning_entities(world: SimWorld, dt: float, combat_sys: RefCounted) -
 
 
 func step_m2_m3_defenses(world: SimWorld, dt: float) -> void:
-	# Clean hooks for M2 T9 (Repair & Fire Suppression) and M3 T11 (Energy Shield)
 	if world == null:
 		return
-	for eid_var: Variant in shields.keys():
-		var eid: int = int(eid_var)
-		if not world.entities.has(eid):
+
+	# M2 T9: Repair & Fire Suppression Tower
+	if not repair_towers.is_empty():
+		var t9_def: Dictionary = get_def("T9")
+		var repair_radius_tiles: float = float(t9_def.get("repair_radius_tiles", t9_def.get("radius_tiles", 7.0)))
+		var repair_rad_px: float = repair_radius_tiles * SimWorld.TILE_SIZE
+		var repair_rad_sq: float = repair_rad_px * repair_rad_px
+		var repair_hp_per_s: float = float(t9_def.get("repair_hp_per_s", 25.0))
+		var water_boost_mult: float = float(t9_def.get("water_boost_mult", 1.5))
+		var water_rate_per_s: float = 2.0
+		var stale_t9: Array[int] = []
+
+		for eid_var: Variant in repair_towers.keys():
+			var eid: int = int(eid_var)
+			if not world.entities.has(eid):
+				stale_t9.append(eid)
+				continue
+			var eff: float = world.get_entity_power_efficiency(eid)
+			if eff <= 0.001:
+				world.set_building_warning(eid, "NO_POWER", true)
+				continue
+			world.set_building_warning(eid, "NO_POWER", false)
+
+			var ent: Dictionary = world.entities[eid] as Dictionary
+			var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+			var size: Vector2i = ent.get("size", Vector2i(2, 2)) as Vector2i
+			var center_px := Vector2(
+				(float(origin.x) + float(size.x) * 0.5) * SimWorld.TILE_SIZE,
+				(float(origin.y) + float(size.y) * 0.5) * SimWorld.TILE_SIZE
+			)
+
+			var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
+			var water_avail: float = float(in_buf.get("water", 0.0))
+			var has_water_boost: bool = water_avail >= water_rate_per_s * dt and water_avail > 0.001
+			var boost_mult: float = water_boost_mult if has_water_boost else 1.0
+			var did_work: bool = false
+
+			# Extinguish burning friendly buildings in range
+			if not burning_entities.is_empty():
+				var extinguished: Array[int] = []
+				for b_eid_var: Variant in burning_entities.keys():
+					var b_eid: int = int(b_eid_var)
+					if not world.entities.has(b_eid):
+						continue
+					var b_ent: Dictionary = world.entities[b_eid] as Dictionary
+					var b_orig: Vector2i = b_ent.get("origin", Vector2i.ZERO) as Vector2i
+					var b_size: Vector2i = b_ent.get("size", Vector2i.ONE) as Vector2i
+					var b_center := Vector2(
+						(float(b_orig.x) + float(b_size.x) * 0.5) * SimWorld.TILE_SIZE,
+						(float(b_orig.y) + float(b_size.y) * 0.5) * SimWorld.TILE_SIZE
+					)
+					if center_px.distance_squared_to(b_center) <= repair_rad_sq:
+						extinguished.append(b_eid)
+				for b_eid: int in extinguished:
+					burning_entities.erase(b_eid)
+					did_work = true
+
+			# Repair damaged friendly buildings in range
+			var heal_amt: float = repair_hp_per_s * eff * boost_mult * dt
+			if heal_amt > 0.0:
+				for t_eid_var: Variant in world.entities.keys():
+					var t_eid: int = int(t_eid_var)
+					var t_ent: Dictionary = world.entities[t_eid] as Dictionary
+					var cur_hp: float = float(t_ent.get("hp", 0.0))
+					var max_hp: float = float(t_ent.get("max_hp", 0.0))
+					if cur_hp <= 0.0 or cur_hp >= max_hp - 0.01:
+						continue
+					var t_orig: Vector2i = t_ent.get("origin", Vector2i.ZERO) as Vector2i
+					var t_size: Vector2i = t_ent.get("size", Vector2i.ONE) as Vector2i
+					var t_center := Vector2(
+						(float(t_orig.x) + float(t_size.x) * 0.5) * SimWorld.TILE_SIZE,
+						(float(t_orig.y) + float(t_size.y) * 0.5) * SimWorld.TILE_SIZE
+					)
+					if center_px.distance_squared_to(t_center) <= repair_rad_sq:
+						t_ent["hp"] = minf(max_hp, cur_hp + heal_amt)
+						did_work = true
+
+			if did_work and has_water_boost:
+				var rem_w: float = water_avail - water_rate_per_s * dt
+				if rem_w <= 0.0001:
+					in_buf.erase("water")
+				else:
+					in_buf["water"] = rem_w
+				ent["input_buffer"] = in_buf
+
+		for eid: int in stale_t9:
+			repair_towers.erase(eid)
+
+	# M3 T11: Energy Shield Projector (requires power + mandatory coolant)
+	if not shields.is_empty():
+		var t11_cdef: Dictionary = get_def("T11")
+		var t11_bdef: Dictionary = world.buildings_by_id.get("T11", {}) as Dictionary
+		var regen: float = float(t11_cdef.get("shield_regen_per_s", 45.0))
+		var needs_coolant: bool = bool(t11_bdef.get("requires_coolant_mandatory", false))
+		var coolant_rate_per_s: float = float(t11_cdef.get("coolant_rate_per_s", 1.0))
+		var stale_t11: Array[int] = []
+
+		for eid_var: Variant in shields.keys():
+			var eid: int = int(eid_var)
+			if not world.entities.has(eid):
+				stale_t11.append(eid)
+				continue
+			var s: Dictionary = shields[eid] as Dictionary
+			var eff: float = world.get_entity_power_efficiency(eid)
+			var has_power: bool = eff > 0.001
+			world.set_building_warning(eid, "NO_POWER", not has_power)
+
+			var ent: Dictionary = world.entities[eid] as Dictionary
+			var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
+			var coolant_avail: float = float(in_buf.get("coolant", 0.0))
+			var has_coolant: bool = (not needs_coolant) or (coolant_avail >= coolant_rate_per_s * dt and coolant_avail > 0.001)
+			if needs_coolant:
+				world.set_building_warning(eid, "NO_WATER", not has_coolant)
+
+			var active: bool = has_power and has_coolant
+			s["active"] = active
+			if not active:
+				continue
+
+			if needs_coolant:
+				var rem_c: float = coolant_avail - coolant_rate_per_s * dt
+				if rem_c <= 0.0001:
+					in_buf.erase("coolant")
+				else:
+					in_buf["coolant"] = rem_c
+				ent["input_buffer"] = in_buf
+
+			s["hp"] = minf(float(s["max_hp"]), float(s["hp"]) + regen * eff * dt)
+
+		for eid: int in stale_t11:
 			shields.erase(eid)
-			continue
-		var s: Dictionary = shields[eid] as Dictionary
-		var regen: float = float(get_def("T11").get("shield_regen_per_s", 45.0))
-		s["hp"] = minf(float(s["max_hp"]), float(s["hp"]) + regen * dt)
 
 
 func try_absorb_shield_damage(world: SimWorld, hit_pos: Vector2, damage: float) -> float:
-	# Returns remaining unabsorbed damage (ready for M3 T11 integration)
 	if shields.is_empty():
 		return damage
 	for eid_var: Variant in shields.keys():
@@ -258,6 +410,10 @@ func try_absorb_shield_damage(world: SimWorld, hit_pos: Vector2, damage: float) 
 		if not world.entities.has(eid):
 			continue
 		var s: Dictionary = shields[eid] as Dictionary
+		if not bool(s.get("active", false)):
+			continue
+		if world.get_entity_power_efficiency(eid) <= 0.001:
+			continue
 		var shp: float = float(s.get("hp", 0.0))
 		if shp <= 0.0:
 			continue

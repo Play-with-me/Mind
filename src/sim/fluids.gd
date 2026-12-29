@@ -8,6 +8,7 @@ const DEFAULT_FLUID_RATES: Dictionary = {
 	"V13": 60.0,
 	"V10": 30.0,
 	"V4": 22.0,
+	"V5": 22.0,
 	"T8": 22.0,
 	"V6": 22.0,
 }
@@ -19,6 +20,7 @@ const DEFAULT_CAPACITIES: Dictionary = {
 	"V13": 60.0,
 	"V10": 600.0,
 	"V4": 22.0,
+	"V5": 22.0,
 	"T8": 22.0,
 	"V6": 22.0,
 }
@@ -31,16 +33,20 @@ const MAX_BRIDGE_SPAN: int = 4
 var pipes: Dictionary = {}
 # eid -> { origin: Vector2i, horiz: { fluid_id, amount, capacity, dir }, vert: { fluid_id, amount, capacity, dir } }
 var junction_pipes: Dictionary = {}
+# Round-robin counters for V5 fluid splitters / V10 multi-tile tank output faces
+var splitter_rr: Dictionary = {}
 
 
 func reset() -> void:
 	pipes.clear()
 	junction_pipes.clear()
+	splitter_rr.clear()
 
 
 func on_entity_removed(eid: int) -> void:
 	pipes.erase(eid)
 	junction_pipes.erase(eid)
+	splitter_rr.erase(eid)
 
 
 func get_fluid_state(eid: int) -> Dictionary:
@@ -66,7 +72,7 @@ func try_insert_fluid(world: SimWorld, target_eid: int, fluid_id: String, amount
 			world.set_building_warning(target_eid, "ACID_DAMAGE", true)
 			_apply_acid_damage(world, target_eid, ent, world.SIM_DT)
 			return 0.0
-		if SimPorts.requires_pressure_pipe(world, fluid_id):
+		if SimPorts.requires_pressure_pipe(world, fluid_id) or SimPorts.requires_glass_or_pressure_pipe(world, fluid_id):
 			return 0.0
 
 	if bid == "V8b" and SimPorts.requires_pressure_pipe(world, fluid_id):
@@ -103,9 +109,9 @@ func try_insert_fluid(world: SimWorld, target_eid: int, fluid_id: String, amount
 		junction_pipes[target_eid] = j_state
 		return accepted
 
-	# Pipes, V9 Valve, V10 Tank, V6 Bridge (L0)
-	if bid in ["V8a", "V8b", "V9", "V13", "V10", "V6"]:
-		if bid == "V6" and int(ent.get("layer", SimWorld.Layer.LAYER_GROUND)) != SimWorld.Layer.LAYER_FLUID:
+	# Pipes, V9 Valve, V10 Tank, V5 Splitter (L0), V6 Bridge (L0)
+	if bid in ["V8a", "V8b", "V9", "V13", "V10", "V6", "V5"]:
+		if (bid == "V6" or bid == "V5") and int(ent.get("layer", SimWorld.Layer.LAYER_GROUND)) != SimWorld.Layer.LAYER_FLUID:
 			return 0.0
 		var state: Dictionary = _ensure_pipe_state(world, target_eid, ent)
 		var locked: String = str(state.get("fluid_id", ""))
@@ -158,11 +164,8 @@ func try_extract_fluid(world: SimWorld, source_eid: int, fluid_id: String, max_a
 
 
 func step_tick(world: SimWorld, dt: float) -> void:
-	var eids: Array = world.entities.keys()
-
 	# 1. Push any fluid output_buffer entries from machines into L0 output ports
-	for eid_var: Variant in eids:
-		var eid: int = int(eid_var)
+	for eid: int in world.machine_output_eids:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
@@ -170,9 +173,8 @@ func step_tick(world: SimWorld, dt: float) -> void:
 		if not out_buf.is_empty():
 			_push_machine_fluid_outputs(world, eid, ent, dt)
 
-	# 2. Ensure all active pipes / tanks are tracked and step directional flow
-	for eid_var: Variant in eids:
-		var eid: int = int(eid_var)
+	# 2. Ensure all active pipes / tanks / splitters / bridges / junctions are tracked and step directional flow
+	for eid: int in world.fluid_eids:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
@@ -181,6 +183,8 @@ func step_tick(world: SimWorld, dt: float) -> void:
 
 		if bid in ["V8a", "V8b", "V9", "V13", "V10"]:
 			_step_pipe_or_tank(world, eid, ent, dt)
+		elif bid == "V5" and ent_layer == SimWorld.Layer.LAYER_FLUID:
+			_step_fluid_splitter(world, eid, ent, dt)
 		elif bid == "V6" and ent_layer == SimWorld.Layer.LAYER_FLUID:
 			_step_fluid_bridge(world, eid, ent, dt)
 		elif (bid == "V4" or bid == "T8") and ent_layer == SimWorld.Layer.LAYER_FLUID:
@@ -206,10 +210,49 @@ func _step_pipe_or_tank(world: SimWorld, eid: int, ent: Dictionary, dt: float) -
 	var ent_dir: int = posmod(int(ent.get("dir", 0)), 4)
 
 	var side_tiles: Array[Dictionary] = SimPorts.get_side_tiles(origin, size, ent_dir)
+	var valid_targets: Array[Vector2i] = []
 	for entry: Dictionary in side_tiles:
 		var dst_tile: Vector2i = entry["outside"] as Vector2i
 		if not world.grid.in_bounds(dst_tile):
 			continue
+		if bid == "V10":
+			var l0_eid: int = world.grid.get_entity_at(dst_tile, SimWorld.Layer.LAYER_FLUID)
+			var l1_eid: int = world.grid.get_entity_at(dst_tile, SimWorld.Layer.LAYER_GROUND)
+			if (l0_eid != -1 and l0_eid != eid) or (l1_eid != -1 and l1_eid != eid):
+				valid_targets.append(dst_tile)
+		else:
+			valid_targets.append(dst_tile)
+
+	if valid_targets.is_empty():
+		return
+
+	if bid == "V10" and valid_targets.size() > 1:
+		var count: int = valid_targets.size()
+		var rr: int = int(splitter_rr.get(eid, 0)) % count
+		var per_target: float = max_push / float(count)
+		var total_pushed: float = 0.0
+		for k: int in range(count):
+			var dst_tile: Vector2i = valid_targets[(rr + k) % count]
+			var pushed: float = _deliver_fluid_to_tile(world, eid, dst_tile, fluid_id, minf(per_target, max_push - total_pushed), ent_dir)
+			total_pushed += pushed
+		# Second pass: push any unaccepted remainder to tiles with spare capacity
+		var rem_push: float = max_push - total_pushed
+		if rem_push > 0.0001:
+			for k: int in range(count):
+				var dst_tile: Vector2i = valid_targets[(rr + k) % count]
+				var pushed: float = _deliver_fluid_to_tile(world, eid, dst_tile, fluid_id, rem_push, ent_dir)
+				total_pushed += pushed
+				rem_push -= pushed
+				if rem_push <= 0.0001:
+					break
+		if total_pushed > 0.0:
+			splitter_rr[eid] = (rr + 1) % count
+			state["amount"] = maxf(0.0, amount - total_pushed)
+			pipes[eid] = state
+			ent["fluid_amount"] = state["amount"]
+		return
+
+	for dst_tile: Vector2i in valid_targets:
 		var pushed: float = _deliver_fluid_to_tile(world, eid, dst_tile, fluid_id, max_push, ent_dir)
 		if pushed > 0.0:
 			amount -= pushed
@@ -219,6 +262,62 @@ func _step_pipe_or_tank(world: SimWorld, eid: int, ent: Dictionary, dt: float) -
 			ent["fluid_amount"] = amount
 			if max_push <= 0.0001 or amount <= 0.0001:
 				break
+
+
+func _step_fluid_splitter(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> void:
+	var state: Dictionary = _ensure_pipe_state(world, eid, ent)
+	var fluid_id: String = str(state.get("fluid_id", ""))
+	var amount: float = float(state.get("amount", 0.0))
+	if fluid_id.is_empty() or amount <= 0.0001:
+		return
+
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var ent_dir: int = posmod(int(ent.get("dir", 0)), 4)
+	var max_push: float = minf(amount, float(DEFAULT_FLUID_RATES.get("V5", 22.0)) * dt)
+	if max_push <= 0.0001:
+		return
+
+	var dirs: Array[int] = [ent_dir, SimPorts.left_dir(ent_dir), SimPorts.right_dir(ent_dir)]
+	var valid_dirs: Array[int] = []
+	for d: int in dirs:
+		var dst_tile: Vector2i = origin + SimPorts.dir_to_vec(d)
+		if not world.grid.in_bounds(dst_tile):
+			continue
+		var l0_eid: int = world.grid.get_entity_at(dst_tile, SimWorld.Layer.LAYER_FLUID)
+		var l1_eid: int = world.grid.get_entity_at(dst_tile, SimWorld.Layer.LAYER_GROUND)
+		if (l0_eid != -1 and l0_eid != eid) or (l1_eid != -1 and l1_eid != eid):
+			valid_dirs.append(d)
+
+	if valid_dirs.is_empty():
+		return
+
+	var count: int = valid_dirs.size()
+	var rr: int = int(splitter_rr.get(eid, 0)) % count
+	var share: float = max_push / float(count)
+	var total_pushed: float = 0.0
+	for k: int in range(count):
+		var out_d: int = valid_dirs[(rr + k) % count]
+		var dst_tile: Vector2i = origin + SimPorts.dir_to_vec(out_d)
+		var pushed: float = _deliver_fluid_to_tile(world, eid, dst_tile, fluid_id, minf(share, max_push - total_pushed), out_d)
+		total_pushed += pushed
+
+	# Forward any unaccepted remainder across remaining valid outputs
+	var rem_push: float = max_push - total_pushed
+	if rem_push > 0.0001:
+		for k: int in range(count):
+			var out_d: int = valid_dirs[(rr + k) % count]
+			var dst_tile: Vector2i = origin + SimPorts.dir_to_vec(out_d)
+			var pushed: float = _deliver_fluid_to_tile(world, eid, dst_tile, fluid_id, rem_push, out_d)
+			total_pushed += pushed
+			rem_push -= pushed
+			if rem_push <= 0.0001:
+				break
+
+	if total_pushed > 0.0:
+		splitter_rr[eid] = (rr + 1) % count
+		state["amount"] = maxf(0.0, amount - total_pushed)
+		pipes[eid] = state
+		ent["fluid_amount"] = state["amount"]
 
 
 func _step_fluid_bridge(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> void:
@@ -380,8 +479,10 @@ func _ensure_junction_state(eid: int, ent: Dictionary) -> Dictionary:
 
 func _apply_acid_damage(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> void:
 	var hp: float = float(ent.get("hp", 50.0))
-	hp = maxf(1.0, hp - ACID_DAMAGE_PER_SEC * dt)
+	hp = maxf(0.0, hp - ACID_DAMAGE_PER_SEC * dt)
 	ent["hp"] = hp
+	if hp <= 0.0:
+		world.destroy_entity(eid)
 
 
 func get_fluid_snapshot() -> Dictionary:

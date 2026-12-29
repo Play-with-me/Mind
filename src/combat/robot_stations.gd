@@ -453,7 +453,7 @@ func _step_r6_upgrade_bay(
 		_upgrade_progress.erase(eid)
 
 
-func _can_afford_unit_cost(world: SimWorld, ent: Dictionary, cost_list: Array) -> bool:
+func _can_afford_unit_cost(_world: SimWorld, ent: Dictionary, cost_list: Array) -> bool:
 	var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
 	for c_var: Variant in cost_list:
 		var c: Dictionary = c_var as Dictionary
@@ -462,13 +462,12 @@ func _can_afford_unit_cost(world: SimWorld, ent: Dictionary, cost_list: Array) -
 		if rid.is_empty() or needed <= 0:
 			continue
 		var in_factory: int = int(in_buf.get(rid, 0))
-		var in_core: int = int(world.core_inventory.get(rid, 0))
-		if (in_factory + in_core) < needed:
+		if in_factory < needed:
 			return false
 	return true
 
 
-func _consume_unit_cost(world: SimWorld, ent: Dictionary, cost_list: Array) -> void:
+func _consume_unit_cost(_world: SimWorld, ent: Dictionary, cost_list: Array) -> void:
 	var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
 	for c_var: Variant in cost_list:
 		var c: Dictionary = c_var as Dictionary
@@ -484,9 +483,6 @@ func _consume_unit_cost(world: SimWorld, ent: Dictionary, cost_list: Array) -> v
 				in_buf.erase(rid)
 			else:
 				in_buf[rid] = rem
-		var from_core: int = needed - from_factory
-		if from_core > 0:
-			world.core_consume_item(rid, from_core)
 	ent["input_buffer"] = in_buf
 
 

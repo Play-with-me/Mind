@@ -57,6 +57,17 @@ var _next_entity_id: int = 1
 var entities: Dictionary = {}
 var building_warnings: Dictionary = {}
 
+# Cached entity-id arrays per category (maintained on place/remove/import for fast step_tick)
+var extractor_eids: Array[int] = []
+var crafter_eids: Array[int] = []
+var cooler_eids: Array[int] = []
+var generator_eids: Array[int] = []
+var belt_eids: Array[int] = []
+var fluid_eids: Array[int] = []
+var unloader_eids: Array[int] = []
+var machine_output_eids: Array[int] = []
+var radar_eids: Array[int] = []
+
 # Tech Tree A+B (Reveal on resource discovery + Unlock by spending Core resources)
 var sandbox_mode: bool = false
 var discovered_resources: Dictionary = {}
@@ -176,6 +187,7 @@ func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> voi
 	_next_entity_id = 1
 	entities.clear()
 	building_warnings.clear()
+	clear_entity_caches()
 	core_inventory.clear()
 	core_capacity = BASE_CORE_CAPACITY
 	discovered_resources.clear()
@@ -609,6 +621,7 @@ func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
 	power_grid.on_entity_removed(eid)
 	entities.erase(eid)
 	building_warnings.erase(eid)
+	_unindex_entity(eid)
 
 	# Refund exact floor(cost * 0.70) per GDD v1.1
 	for res_id_var: Variant in cost.keys():
@@ -638,6 +651,7 @@ func destroy_entity(eid: int) -> bool:
 	power_grid.on_entity_removed(eid)
 	entities.erase(eid)
 	building_warnings.erase(eid)
+	_unindex_entity(eid)
 	_recompute_core_capacity()
 	_fog_static_dirty = true
 	return true
@@ -1071,7 +1085,7 @@ func _resolve_building_layer(def: Dictionary, layer_override: int) -> int:
 	if layer_override == base_layer:
 		return layer_override
 	var bid: String = str(def.get("building_id", ""))
-	if bid in ["V4", "V6", "V11"] and layer_override in [Layer.LAYER_FLUID, Layer.LAYER_GROUND]:
+	if bid in ["V4", "V5", "V6", "V11"] and layer_override in [Layer.LAYER_FLUID, Layer.LAYER_GROUND]:
 		return layer_override
 	var allowed: Array = def.get("allowed_layers", []) as Array
 	if allowed.has(layer_override):
@@ -1123,10 +1137,74 @@ func _create_entity(building_id: String, origin: Vector2i, dir: int, layer_overr
 		"output_buffer": {},
 	}
 	building_warnings[eid] = [] as Array[String]
+	_index_entity(eid, building_id, layer)
 	grid.set_entity_rect(origin, size, layer, eid)
 	power_grid.mark_dirty()
 	_fog_static_dirty = true
 	return eid
+
+
+func clear_entity_caches() -> void:
+	extractor_eids.clear()
+	crafter_eids.clear()
+	cooler_eids.clear()
+	generator_eids.clear()
+	belt_eids.clear()
+	fluid_eids.clear()
+	unloader_eids.clear()
+	machine_output_eids.clear()
+	radar_eids.clear()
+
+
+func rebuild_entity_caches() -> void:
+	clear_entity_caches()
+	for eid_var: Variant in entities.keys():
+		var eid: int = int(eid_var)
+		var ent: Dictionary = entities[eid] as Dictionary
+		_index_entity(eid, str(ent.get("building_id", "")), int(ent.get("layer", Layer.LAYER_GROUND)))
+
+
+func _index_entity(eid: int, bid: String, layer: int) -> void:
+	if bid.begins_with("K"):
+		if bid == "K5":
+			crafter_eids.append(eid)
+		else:
+			extractor_eids.append(eid)
+		machine_output_eids.append(eid)
+	elif bid.begins_with("M"):
+		if bid == "M12":
+			cooler_eids.append(eid)
+		else:
+			crafter_eids.append(eid)
+		machine_output_eids.append(eid)
+	elif bid.begins_with("D"):
+		generator_eids.append(eid)
+		if bid == "D6":
+			machine_output_eids.append(eid)
+	elif bid == "T5":
+		radar_eids.append(eid)
+
+	if bid in ["V1", "V3", "V12", "V4", "V5", "V6", "V7", "W2", "T8"]:
+		if layer == Layer.LAYER_GROUND:
+			belt_eids.append(eid)
+			if bid == "V7":
+				unloader_eids.append(eid)
+	if bid in ["V8a", "V8b", "V9", "V13", "V10"]:
+		fluid_eids.append(eid)
+	elif layer == Layer.LAYER_FLUID and bid in ["V4", "V5", "V6", "T8"]:
+		fluid_eids.append(eid)
+
+
+func _unindex_entity(eid: int) -> void:
+	extractor_eids.erase(eid)
+	crafter_eids.erase(eid)
+	cooler_eids.erase(eid)
+	generator_eids.erase(eid)
+	belt_eids.erase(eid)
+	fluid_eids.erase(eid)
+	unloader_eids.erase(eid)
+	machine_output_eids.erase(eid)
+	radar_eids.erase(eid)
 
 
 func _recompute_core_capacity() -> void:
@@ -1162,10 +1240,8 @@ func _refresh_fog() -> void:
 					dynamic_sources.append(s_var as Dictionary)
 
 	var radar_sig: int = 0
-	for ent_var: Variant in entities.values():
-		var ent: Dictionary = ent_var as Dictionary
-		if str(ent.get("building_id", "")) == "T5":
-			var eid: int = int(ent.get("entity_id", -1))
+	for eid: int in radar_eids:
+		if entities.has(eid):
 			var powered: bool = get_entity_power_efficiency(eid) > 0.01
 			radar_sig = (radar_sig * 31 + (eid * 2 + (1 if powered else 0))) & 0x7FFFFFFF
 

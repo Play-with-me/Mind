@@ -7,14 +7,17 @@ extends RefCounted
 
 const ENEMY_PROJECTILE_SPEED_PX: float = 360.0
 const MELEE_RANGE_THRESHOLD_TILES: float = 2.0
+const BUCKET_SIZE_PX: float = 256.0 # 8 tiles * 32 px
 
 var enemy_defs: Dictionary = {}
 var enemies: Array[Dictionary] = []
 var _next_enemy_uid: int = 1
 
 var _cached_targets_version: int = -1
+var _cached_targets_entity_count: int = -1
 var _cached_targets: Array[Dictionary] = []
 var _cached_non_wall_targets: Array[Dictionary] = []
+var _non_wall_buckets: Dictionary = {} # Vector2i -> Array[Dictionary]
 
 
 func load_from_combat_data(combat_json: Dictionary) -> void:
@@ -31,8 +34,10 @@ func reset() -> void:
 	enemies.clear()
 	_next_enemy_uid = 1
 	_cached_targets_version = -1
+	_cached_targets_entity_count = -1
 	_cached_targets.clear()
 	_cached_non_wall_targets.clear()
+	_non_wall_buckets.clear()
 
 
 func get_active_count() -> int:
@@ -85,8 +90,9 @@ func spawn_enemy(world: SimWorld, enemy_id: String, pos_px: Vector2) -> int:
 		"projectile_interceptable": bool(def.get("projectile_interceptable", false)),
 		"slow_factor": 0.0,
 		"slow_timer": 0.0,
-		"burn_dps": 0.0,
+		"burn_dps": float(def.get("burn_dps", 0.0)),
 		"burn_timer": 0.0,
+		"is_fire": bool(def.get("is_fire", false)) or float(def.get("burn_dps", 0.0)) > 0.0,
 		"target_eid": -1,
 	})
 	return uid
@@ -283,11 +289,14 @@ func step(
 
 func _ensure_target_cache(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 	var ver: int = world.grid.grid_obstacle_version
-	if ver == _cached_targets_version and not _cached_targets.is_empty():
+	var ent_count: int = world.entities.size()
+	if ver == _cached_targets_version and ent_count == _cached_targets_entity_count:
 		return
 	_cached_targets_version = ver
+	_cached_targets_entity_count = ent_count
 	_cached_targets.clear()
 	_cached_non_wall_targets.clear()
+	_non_wall_buckets.clear()
 
 	for eid_var: Variant in world.entities.keys():
 		var eid: int = int(eid_var)
@@ -308,6 +317,17 @@ func _ensure_target_cache(world: SimWorld, defense_blocks: DefenseBlocks) -> voi
 		_cached_targets.append(rec)
 		if not bool(rec["is_wall"]):
 			_cached_non_wall_targets.append(rec)
+			var bx0: int = int(floor(rect_px.position.x / BUCKET_SIZE_PX))
+			var bx1: int = int(floor(rect_px.end.x / BUCKET_SIZE_PX))
+			var by0: int = int(floor(rect_px.position.y / BUCKET_SIZE_PX))
+			var by1: int = int(floor(rect_px.end.y / BUCKET_SIZE_PX))
+			for by: int in range(by0, by1 + 1):
+				for bx: int in range(bx0, bx1 + 1):
+					var key := Vector2i(bx, by)
+					if not _non_wall_buckets.has(key):
+						_non_wall_buckets[key] = [rec]
+					else:
+						(_non_wall_buckets[key] as Array).append(rec)
 
 
 func _find_blocking_entity_on_flow(
@@ -430,14 +450,27 @@ func _try_step_or_attack_l1(
 
 
 func _find_nearest_non_wall_in_range(pos_px: Vector2, range_px: float) -> int:
+	if _non_wall_buckets.is_empty():
+		return -1
+	var search_r: float = range_px + 4.0
+	var bx0: int = int(floor((pos_px.x - search_r) / BUCKET_SIZE_PX))
+	var bx1: int = int(floor((pos_px.x + search_r) / BUCKET_SIZE_PX))
+	var by0: int = int(floor((pos_px.y - search_r) / BUCKET_SIZE_PX))
+	var by1: int = int(floor((pos_px.y + search_r) / BUCKET_SIZE_PX))
 	var best_eid: int = -1
-	var best_dist: float = range_px + 4.0
-	for rec: Dictionary in _cached_non_wall_targets:
-		var rect_px: Rect2 = rec["rect_px"] as Rect2
-		var d: float = _dist_point_to_rect(pos_px, rect_px)
-		if d <= best_dist:
-			best_dist = d
-			best_eid = int(rec["eid"])
+	var best_dist: float = search_r
+	for by: int in range(by0, by1 + 1):
+		for bx: int in range(bx0, bx1 + 1):
+			var key := Vector2i(bx, by)
+			if not _non_wall_buckets.has(key):
+				continue
+			for rec_var: Variant in (_non_wall_buckets[key] as Array):
+				var rec: Dictionary = rec_var as Dictionary
+				var rect_px: Rect2 = rec["rect_px"] as Rect2
+				var d: float = _dist_point_to_rect(pos_px, rect_px)
+				if d <= best_dist:
+					best_dist = d
+					best_eid = int(rec["eid"])
 	return best_eid
 
 
@@ -452,9 +485,11 @@ func _perform_attack_on_entity(
 		return
 	var dmg: float = float(enemy["attack_damage"])
 	var range_tiles: float = float(enemy["attack_range_tiles"])
+	var burn_dps: float = float(enemy.get("burn_dps", 0.0))
+	var is_fire: bool = bool(enemy.get("is_fire", false)) or burn_dps > 0.0 or str(enemy.get("ammo_id", "")) in ["crude_oil", "liquid_fuel"]
 	if range_tiles <= MELEE_RANGE_THRESHOLD_TILES:
 		if combat_sys != null and combat_sys.has_method("damage_entity"):
-			combat_sys.call("damage_entity", world, target_eid, dmg, 0.0, false, false)
+			combat_sys.call("damage_entity", world, target_eid, dmg, 0.0, false, is_fire)
 	else:
 		var ent: Dictionary = world.entities[target_eid] as Dictionary
 		var target_pos: Vector2 = _entity_rect_px(ent).get_center()
@@ -467,6 +502,8 @@ func _perform_attack_on_entity(
 			"damage": dmg,
 			"armor_pierce": 0.0,
 			"splash_radius_px": 0.0,
+			"burn_dps": burn_dps,
+			"is_fire": is_fire,
 			"interceptable": bool(enemy["projectile_interceptable"]),
 			"hp": 25.0,
 		})

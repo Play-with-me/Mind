@@ -53,6 +53,13 @@ var _legend_row: HBoxContainer = null
 var _map_image: Image = null
 var _map_tex: ImageTexture = null
 var _cached_size: Vector2i = Vector2i.ZERO
+var _pixel_buf: PackedByteArray = PackedByteArray()
+var _base_visible_buf: PackedByteArray = PackedByteArray()
+var _base_explored_buf: PackedByteArray = PackedByteArray()
+var _terrain_dirty: bool = true
+var _map_dirty: bool = true
+var _cached_world_id: int = 0
+var _last_visible: bool = false
 
 
 func _ready() -> void:
@@ -68,8 +75,17 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not visible:
+		_last_visible = false
 		return
-	if world != null:
+	if not _last_visible:
+		_last_visible = true
+		_map_dirty = true
+	if world == null:
+		return
+	if _map_dirty:
+		_refresh_acc = 0.0
+		_rebuild_map_image()
+	else:
 		_refresh_acc += delta
 		if _refresh_acc >= REFRESH_INTERVAL_S:
 			_refresh_acc = 0.0
@@ -94,9 +110,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func set_world(p_world: SimWorld) -> void:
 	world = p_world
+	_cached_world_id = p_world.get_instance_id() if p_world != null else 0
+	_terrain_dirty = true
+	_map_dirty = true
 	_ensure_built()
 	_refresh_acc = 0.0
-	_rebuild_map_image()
+	if visible and world != null:
+		_rebuild_map_image()
 
 
 func set_camera(p_camera: GameCamera) -> void:
@@ -117,7 +137,9 @@ func set_expanded(exp: bool) -> void:
 		return
 	_expanded = exp
 	_apply_mode_layout(_get_vp_size())
-	_rebuild_map_image()
+	_map_dirty = true
+	if visible and world != null:
+		_rebuild_map_image()
 	expand_toggled.emit(_expanded)
 
 
@@ -351,35 +373,22 @@ func _on_canvas_pan(world_pos: Vector2) -> void:
 		camera.focus_world_pos(world_pos, true)
 
 
-func _rebuild_map_image() -> void:
-	if world == null or world.grid == null or _canvas == null:
-		return
-	var w: int = world.grid.width
-	var h: int = world.grid.height
-	if w <= 0 or h <= 0:
-		return
+func _rebuild_terrain_cache(w: int, h: int) -> void:
+	var byte_count: int = w * h * 4
+	if _base_visible_buf.size() != byte_count:
+		_base_visible_buf.resize(byte_count)
+	if _base_explored_buf.size() != byte_count:
+		_base_explored_buf.resize(byte_count)
 
-	if _map_image == null or _cached_size != Vector2i(w, h):
-		_cached_size = Vector2i(w, h)
-		_map_image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
-		_map_tex = ImageTexture.create_from_image(_map_image)
-
-	var fog_grid: PackedByteArray = world.get_fog_grid()
-	var has_fog: bool = fog_grid.size() == w * h
-
-	# 1. Base Biome + Terrain + Fog pass
+	var default_biome_col := Color("#5B7369")
 	for y: int in range(h):
 		var row_off: int = y * w
 		for x: int in range(w):
-			var idx: int = row_off + x
-			var fog_state: int = int(fog_grid[idx]) if has_fog else SimWorld.FogState.VISIBLE
-			if fog_state == SimWorld.FogState.UNEXPLORED:
-				_map_image.set_pixel(x, y, COL_FOG_UNEXPLORED)
-				continue
-
+			var off: int = (row_off + x) * 4
 			var t := Vector2i(x, y)
+			var is_rock: bool = world.grid.is_rock_wall_tile(t)
 			var col: Color
-			if world.grid.is_rock_wall_tile(t):
+			if is_rock:
 				col = COL_ROCK_WALL
 			elif world.grid.is_water_tile(t):
 				col = COL_WATER
@@ -387,48 +396,158 @@ func _rebuild_map_image() -> void:
 				col = COL_LAVA
 			else:
 				var bid: String = world.grid.get_biome_id(t)
-				col = BIOME_COLORS.get(bid, Color("#5B7369")) as Color
+				col = BIOME_COLORS.get(bid, default_biome_col) as Color
 				var dep: String = world.grid.get_deposit(t)
 				if not dep.is_empty():
 					col = col.lightened(0.14)
 
-			if fog_state == SimWorld.FogState.EXPLORED:
-				col = col.lerp(COL_FOG_EXPLORED_TINT, 0.48 if world.grid.is_rock_wall_tile(t) else 0.58)
-			_map_image.set_pixel(x, y, col)
+			_base_visible_buf[off] = col.r8
+			_base_visible_buf[off + 1] = col.g8
+			_base_visible_buf[off + 2] = col.b8
+			_base_visible_buf[off + 3] = col.a8
+
+			var exp_col: Color = col.lerp(COL_FOG_EXPLORED_TINT, 0.48 if is_rock else 0.58)
+			_base_explored_buf[off] = exp_col.r8
+			_base_explored_buf[off + 1] = exp_col.g8
+			_base_explored_buf[off + 2] = exp_col.b8
+			_base_explored_buf[off + 3] = exp_col.a8
+
+	_terrain_dirty = false
+
+
+func _rebuild_map_image() -> void:
+	if not visible or world == null or world.grid == null or _canvas == null:
+		return
+	var w: int = world.grid.width
+	var h: int = world.grid.height
+	if w <= 0 or h <= 0:
+		return
+
+	var byte_count: int = w * h * 4
+	var size_changed: bool = _map_image == null or _cached_size != Vector2i(w, h)
+	if size_changed:
+		_cached_size = Vector2i(w, h)
+		_pixel_buf.resize(byte_count)
+		_terrain_dirty = true
+
+	var cur_world_id: int = world.get_instance_id()
+	if cur_world_id != _cached_world_id:
+		_cached_world_id = cur_world_id
+		_terrain_dirty = true
+
+	if _terrain_dirty:
+		_rebuild_terrain_cache(w, h)
+
+	var fog_grid: PackedByteArray = world.get_fog_grid()
+	var total_tiles: int = w * h
+	var has_fog: bool = fog_grid.size() == total_tiles
+
+	# 1. Base Biome + Terrain + Fog pass (sequential RGBA8 buffer write)
+	if has_fog:
+		var fog_r: int = COL_FOG_UNEXPLORED.r8
+		var fog_g: int = COL_FOG_UNEXPLORED.g8
+		var fog_b: int = COL_FOG_UNEXPLORED.b8
+		var fog_a: int = COL_FOG_UNEXPLORED.a8
+		var off: int = 0
+		for idx: int in range(total_tiles):
+			var fog_state: int = int(fog_grid[idx])
+			if fog_state == SimWorld.FogState.UNEXPLORED:
+				_pixel_buf[off] = fog_r
+				_pixel_buf[off + 1] = fog_g
+				_pixel_buf[off + 2] = fog_b
+				_pixel_buf[off + 3] = fog_a
+			elif fog_state == SimWorld.FogState.EXPLORED:
+				_pixel_buf[off] = _base_explored_buf[off]
+				_pixel_buf[off + 1] = _base_explored_buf[off + 1]
+				_pixel_buf[off + 2] = _base_explored_buf[off + 2]
+				_pixel_buf[off + 3] = _base_explored_buf[off + 3]
+			else:
+				_pixel_buf[off] = _base_visible_buf[off]
+				_pixel_buf[off + 1] = _base_visible_buf[off + 1]
+				_pixel_buf[off + 2] = _base_visible_buf[off + 2]
+				_pixel_buf[off + 3] = _base_visible_buf[off + 3]
+			off += 4
+	else:
+		_pixel_buf = _base_visible_buf.duplicate()
+
+	# Precompute overlay RGBA8 channels
+	var core_r: int = COL_CORE.r8
+	var core_g: int = COL_CORE.g8
+	var core_b: int = COL_CORE.b8
+	var core_a: int = COL_CORE.a8
+	var core_exp: Color = COL_CORE.lerp(COL_FOG_EXPLORED_TINT, 0.45)
+	var core_er: int = core_exp.r8
+	var core_eg: int = core_exp.g8
+	var core_eb: int = core_exp.b8
+	var core_ea: int = core_exp.a8
+
+	var bld_r: int = COL_BUILDING.r8
+	var bld_g: int = COL_BUILDING.g8
+	var bld_b: int = COL_BUILDING.b8
+	var bld_a: int = COL_BUILDING.a8
+	var bld_exp: Color = COL_BUILDING.lerp(COL_FOG_EXPLORED_TINT, 0.45)
+	var bld_er: int = bld_exp.r8
+	var bld_eg: int = bld_exp.g8
+	var bld_eb: int = bld_exp.b8
+	var bld_ea: int = bld_exp.a8
 
 	# 2. Player Buildings
 	for ent_var: Variant in world.entities.values():
 		var ent: Dictionary = ent_var as Dictionary
-		var bid: String = str(ent.get("building_id", ""))
+		var is_core: bool = str(ent.get("building_id", "")) == "C1"
 		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
 		var bsize: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
-		var bcol: Color = COL_CORE if bid == "C1" else COL_BUILDING
 		for dy: int in range(bsize.y):
+			var ty: int = origin.y + dy
+			if ty < 0 or ty >= h:
+				continue
+			var row_off: int = ty * w
 			for dx: int in range(bsize.x):
 				var tx: int = origin.x + dx
-				var ty: int = origin.y + dy
-				if tx < 0 or ty < 0 or tx >= w or ty >= h:
+				if tx < 0 or tx >= w:
 					continue
-				var fog_s: int = int(fog_grid[ty * w + tx]) if has_fog else SimWorld.FogState.VISIBLE
+				var tidx: int = row_off + tx
+				var fog_s: int = int(fog_grid[tidx]) if has_fog else SimWorld.FogState.VISIBLE
 				if fog_s != SimWorld.FogState.UNEXPLORED:
-					var draw_c: Color = bcol if fog_s == SimWorld.FogState.VISIBLE else bcol.lerp(COL_FOG_EXPLORED_TINT, 0.45)
-					_map_image.set_pixel(tx, ty, draw_c)
+					var po: int = tidx * 4
+					if fog_s == SimWorld.FogState.VISIBLE:
+						_pixel_buf[po] = core_r if is_core else bld_r
+						_pixel_buf[po + 1] = core_g if is_core else bld_g
+						_pixel_buf[po + 2] = core_b if is_core else bld_b
+						_pixel_buf[po + 3] = core_a if is_core else bld_a
+					else:
+						_pixel_buf[po] = core_er if is_core else bld_er
+						_pixel_buf[po + 1] = core_eg if is_core else bld_eg
+						_pixel_buf[po + 2] = core_eb if is_core else bld_eb
+						_pixel_buf[po + 3] = core_ea if is_core else bld_ea
 
 	# 3. Friendly Units + Visible Enemies + PlayerDrone
 	if world.combat_system != null:
 		if world.combat_system.has_method("get_units_snapshot"):
 			var units_var: Variant = world.combat_system.call("get_units_snapshot")
 			if units_var is Array:
+				var ally_r: int = COL_ALLY_UNIT.r8
+				var ally_g: int = COL_ALLY_UNIT.g8
+				var ally_b: int = COL_ALLY_UNIT.b8
+				var ally_a: int = COL_ALLY_UNIT.a8
 				for u_var: Variant in units_var as Array:
 					var u: Dictionary = u_var as Dictionary
 					var upos: Vector2 = u.get("position", Vector2.ZERO) as Vector2
 					var utx: int = clampi(int(floor(upos.x / SimWorld.TILE_SIZE)), 0, w - 1)
 					var uty: int = clampi(int(floor(upos.y / SimWorld.TILE_SIZE)), 0, h - 1)
-					_map_image.set_pixel(utx, uty, COL_ALLY_UNIT)
+					var uo: int = (uty * w + utx) * 4
+					_pixel_buf[uo] = ally_r
+					_pixel_buf[uo + 1] = ally_g
+					_pixel_buf[uo + 2] = ally_b
+					_pixel_buf[uo + 3] = ally_a
 
 		if world.combat_system.has_method("get_enemies_snapshot"):
 			var enemies_var: Variant = world.combat_system.call("get_enemies_snapshot")
 			if enemies_var is Array:
+				var en_r: int = COL_ENEMY.r8
+				var en_g: int = COL_ENEMY.g8
+				var en_b: int = COL_ENEMY.b8
+				var en_a: int = COL_ENEMY.a8
 				for e_var: Variant in enemies_var as Array:
 					var e: Dictionary = e_var as Dictionary
 					var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
@@ -436,16 +555,32 @@ func _rebuild_map_image() -> void:
 					var ety: int = int(floor(epos.y / SimWorld.TILE_SIZE))
 					if etx < 0 or ety < 0 or etx >= w or ety >= h:
 						continue
-					var efog: int = int(fog_grid[ety * w + etx]) if has_fog else SimWorld.FogState.VISIBLE
+					var eidx: int = ety * w + etx
+					var efog: int = int(fog_grid[eidx]) if has_fog else SimWorld.FogState.VISIBLE
 					if efog == SimWorld.FogState.VISIBLE:
-						_map_image.set_pixel(etx, ety, COL_ENEMY)
+						var eo: int = eidx * 4
+						_pixel_buf[eo] = en_r
+						_pixel_buf[eo + 1] = en_g
+						_pixel_buf[eo + 2] = en_b
+						_pixel_buf[eo + 3] = en_a
 
 	if world.drone != null and world.drone.alive:
 		var dtile: Vector2i = world.drone.get_tile()
 		if dtile.x >= 0 and dtile.y >= 0 and dtile.x < w and dtile.y < h:
-			_map_image.set_pixel(dtile.x, dtile.y, COL_DRONE)
+			var doff: int = (dtile.y * w + dtile.x) * 4
+			_pixel_buf[doff] = COL_DRONE.r8
+			_pixel_buf[doff + 1] = COL_DRONE.g8
+			_pixel_buf[doff + 2] = COL_DRONE.b8
+			_pixel_buf[doff + 3] = COL_DRONE.a8
 
-	_map_tex.update(_map_image)
+	if size_changed:
+		_map_image = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, _pixel_buf)
+		_map_tex = ImageTexture.create_from_image(_map_image)
+	else:
+		_map_image.set_data(w, h, false, Image.FORMAT_RGBA8, _pixel_buf)
+		_map_tex.update(_map_image)
+
+	_map_dirty = false
 	_canvas.map_tex = _map_tex
 	_canvas.world = world
 	_canvas.camera = camera

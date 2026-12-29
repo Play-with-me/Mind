@@ -326,24 +326,28 @@ func _step_support_builder(world: SimWorld, stations: RobotStations, u: Dictiona
 	if world.drone != null and not world.drone.build_queue.is_empty():
 		var plan: Dictionary = world.drone.build_queue[0]
 		var target_tile: Vector2i = plan.get("origin", plan.get("tile", Vector2i(-1, -1))) as Vector2i
+		var plan_size: Vector2i = plan.get("size", Vector2i.ONE) as Vector2i
 		if world.grid.in_bounds(target_tile):
-			var target_px := Vector2((float(target_tile.x) + 0.5) * SimWorld.TILE_SIZE, (float(target_tile.y) + 0.5) * SimWorld.TILE_SIZE)
+			var target_px: Vector2 = (Vector2(target_tile) + Vector2(plan_size) * 0.5) * SimWorld.TILE_SIZE
 			if pos.distance_to(target_px) > 3.0 * SimWorld.TILE_SIZE:
 				_move_unit_toward(world, u, target_px, null, dt)
 				_drain_battery(u, dt)
 			else:
-				var bt: float = float(u.get("build_timer", 0.0)) + dt * float(u.get("build_speed_mult", 1.25))
-				if bt >= 0.2:
-					bt = 0.0
-					var action: String = str(plan.get("action", ""))
-					var handled: bool = false
+				var action: String = str(plan.get("action", ""))
+				var total_t: float = maxf(0.01, float(plan.get("total_time_s", 0.25)))
+				var prog: float = float(plan.get("progress", 0.0)) + dt * float(u.get("build_speed_mult", 1.25))
+				plan["progress"] = prog
+				if prog >= total_t:
+					world.drone.build_queue.remove_at(0)
 					if action == "build":
-						handled = world.execute_build_plan(str(plan["building_id"]), plan["origin"] as Vector2i, int(plan["dir"])) != -1
+						world._commit_prepaid_build_plan(plan)
 					elif action == "deconstruct":
-						handled = world.execute_deconstruct_plan(plan["tile"] as Vector2i, int(plan["layer"]))
-					if handled and not world.drone.build_queue.is_empty() and int(world.drone.build_queue[0].get("plan_id", -1)) == int(plan.get("plan_id", -2)):
-						world.drone.build_queue.remove_at(0)
-				u["build_timer"] = bt
+						var d_tile: Vector2i = plan.get("tile", target_tile) as Vector2i
+						var d_layer: int = int(plan.get("layer", SimWorld.Layer.LAYER_GROUND))
+						var target_eid: int = world.grid.get_entity_at(d_tile, d_layer)
+						if target_eid != -1 and target_eid != world.core_entity_id:
+							world.execute_deconstruct_plan(d_tile, d_layer)
+					u["build_timer"] = 0.0
 				_drain_battery(u, dt)
 			return
 

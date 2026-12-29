@@ -36,16 +36,11 @@ func get_water_consumption_multiplier(ent: Dictionary) -> float:
 func step_tick(world: SimWorld, dt: float) -> void:
 	_update_active_coolers(world, dt)
 
-	for eid_var: Variant in world.entities.keys():
-		var eid: int = int(eid_var)
+	for eid: int in world.crafter_eids:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
-		if bid == "M12":
-			continue
-		if not (bid.begins_with("M") or bid == "K5"):
-			continue
 		_step_crafter(world, eid, ent, bid, dt)
 
 
@@ -56,13 +51,10 @@ func _update_active_coolers(world: SimWorld, dt: float) -> void:
 	var radius: float = float(effect.get("radius_tiles", M12_DEFAULT_RADIUS))
 	var reduction: float = float(effect.get("water_consumption_reduction_ratio", M12_DEFAULT_REDUCTION))
 
-	for eid_var: Variant in world.entities.keys():
-		var eid: int = int(eid_var)
+	for eid: int in world.cooler_eids:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
-		if str(ent.get("building_id", "")) != "M12":
-			continue
 		var eff: float = world.get_entity_power_efficiency(eid)
 		if eff <= 0.0001:
 			world.set_building_warning(eid, "NO_POWER", true)
@@ -137,13 +129,21 @@ func _step_crafter(world: SimWorld, eid: int, ent: Dictionary, bid: String, dt: 
 	var inputs: Array = rec.get("inputs", []) as Array
 	var is_crafting: bool = bool(ent.get("is_crafting", false))
 
-	# Track mandatory coolant overheat (M15 etc.)
+	# Track mandatory coolant overheat (M15 etc.): only overheat when actively running or holding pending inputs without coolant
 	var overheat_limit: float = float(def.get("overheat_explode_s", 0.0))
 	if bool(def.get("requires_coolant_mandatory", false)):
-		var has_coolant_avail: bool = float(in_buf.get("coolant", 0.0)) > 0.05 or is_crafting
-		if not has_coolant_avail and overheat_limit > 0.0:
+		var has_coolant_avail: bool = float(in_buf.get("coolant", 0.0)) > 0.05
+		var has_pending_work: bool = is_crafting
+		if not has_pending_work:
+			for inp_var: Variant in inputs:
+				var inp_rid: String = str((inp_var as Dictionary).get("resource_id", ""))
+				if inp_rid != "coolant" and float(in_buf.get(inp_rid, 0.0)) > 0.0001:
+					has_pending_work = true
+					break
+		if has_pending_work and not has_coolant_avail and overheat_limit > 0.0:
 			var oh: float = float(ent.get("overheat_timer", 0.0)) + dt
 			ent["overheat_timer"] = oh
+			ent["overheat_countdown"] = maxf(0.0, overheat_limit - oh)
 			if oh >= overheat_limit * 0.5:
 				world.set_building_warning(eid, "OVERHEAT", true)
 			if oh >= overheat_limit:
@@ -153,8 +153,11 @@ func _step_crafter(world: SimWorld, eid: int, ent: Dictionary, bid: String, dt: 
 					world.destroy_entity(eid)
 					return
 		else:
-			ent["overheat_timer"] = maxf(0.0, float(ent.get("overheat_timer", 0.0)) - dt)
-			if float(ent["overheat_timer"]) <= 0.01:
+			var oh_dec: float = maxf(0.0, float(ent.get("overheat_timer", 0.0)) - dt)
+			ent["overheat_timer"] = oh_dec
+			if overheat_limit > 0.0:
+				ent["overheat_countdown"] = maxf(0.0, overheat_limit - oh_dec)
+			if oh_dec <= 0.01:
 				world.set_building_warning(eid, "OVERHEAT", false)
 
 	# Start new craft cycle if idle
@@ -167,7 +170,7 @@ func _step_crafter(world: SimWorld, eid: int, ent: Dictionary, bid: String, dt: 
 			var is_fluid: bool = SimPorts.is_resource_fluid(world, rid)
 			if is_fluid:
 				var need_f: float = float(inp.get("amount", 1.0))
-				if rid == "water" or rid == "coolant":
+				if rid == "water":
 					need_f *= water_mult
 				if float(in_buf.get(rid, 0.0)) + 0.0001 < need_f:
 					has_all_inputs = false
@@ -191,7 +194,7 @@ func _step_crafter(world: SimWorld, eid: int, ent: Dictionary, bid: String, dt: 
 			var rid: String = str(inp.get("resource_id", ""))
 			if SimPorts.is_resource_fluid(world, rid):
 				var need_f: float = float(inp.get("amount", 1.0))
-				if rid == "water" or rid == "coolant":
+				if rid == "water":
 					need_f *= water_mult
 				var rem_f: float = maxf(0.0, float(in_buf.get(rid, 0.0)) - need_f)
 				if rem_f <= 0.0001:
@@ -341,7 +344,7 @@ func _consume_optional_boost_fluid(ent: Dictionary, def: Dictionary, water_mult:
 	for bf_var: Variant in boost_list:
 		var bf: Dictionary = bf_var as Dictionary
 		var fid: String = str(bf.get("resource_id", ""))
-		var need: float = float(bf.get("rate_per_s", 0.0)) * dt * (water_mult if (fid == "water" or fid == "coolant") else 1.0)
+		var need: float = float(bf.get("rate_per_s", 0.0)) * dt * (water_mult if fid == "water" else 1.0)
 		var avail: float = float(in_buf.get(fid, 0.0))
 		if need > 0.0 and avail >= need:
 			var mult: float = float(bf.get("speed_mult", 1.0))

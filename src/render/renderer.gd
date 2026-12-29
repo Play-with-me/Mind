@@ -13,6 +13,7 @@ const WALL_ATLAS_BUILDINGS: Array[String] = ["T1a", "T1b", "T2", "T3", "T6a", "T
 const POWER_POLE_IDS: Array[String] = ["D2a", "D2b", "D4"]
 const COL_PIPE_CONFLICT := Color("#C85E54")
 const CHUNK_TILES: int = 64
+const PROP_CHUNK_TILES: int = 16
 const MAX_DYNAMIC_LIGHTS: int = 12
 const MAX_HIT_FLASH_SPRITES: int = 16
 
@@ -186,6 +187,7 @@ var _terrain_data_tex: ImageTexture = null
 var _biome_atlas_tex: ImageTexture = null
 var _deposit_atlas_tex: ImageTexture = null
 var _terrain_props: Array[Dictionary] = []
+var _terrain_props_by_chunk: Dictionary = {}
 var _terrain_lava_clusters: Array[Vector2] = []
 var _terrain_dirty: bool = true
 var _lights_root: Node2D = null
@@ -197,6 +199,8 @@ var _fog_image: Image = null
 var _fog_tex: ImageTexture = null
 var _fog_size: Vector2i = Vector2i.ZERO
 var _fog_shader_mat: ShaderMaterial = null
+var _fog_dirty: bool = true
+var _last_fog_bytes: PackedByteArray = PackedByteArray()
 
 var _texture_cache: Dictionary = {}
 var _missing_texture_cache: Dictionary = {}
@@ -237,6 +241,8 @@ func set_world(p_world: SimWorld) -> void:
 	world = p_world
 	_ensure_layers_created()
 	_terrain_dirty = true
+	_fog_dirty = true
+	_last_fog_bytes.clear()
 	_cached_power_entity_count = -1
 	_hit_flash_entities.clear()
 	_hit_flash_enemies.clear()
@@ -726,6 +732,7 @@ func rebuild_terrain_cache() -> void:
 			sp.queue_free()
 	_terrain_chunks.clear()
 	_terrain_props.clear()
+	_terrain_props_by_chunk.clear()
 	_terrain_lava_clusters.clear()
 
 	if world == null or world.grid == null or world.grid.width <= 0 or world.grid.height <= 0:
@@ -858,7 +865,12 @@ func rebuild_terrain_cache() -> void:
 						var biome_prop_paths: Array = props_by_biome[bid] as Array
 						var chosen_path: String = str(biome_prop_paths[(h / 100) % biome_prop_paths.size()])
 						var flip_x: bool = ((h / 997) & 1) == 1
-						_terrain_props.append({ "tile": tile, "path": chosen_path, "flip_x": flip_x })
+						var prop_entry: Dictionary = { "tile": tile, "path": chosen_path, "flip_x": flip_x }
+						_terrain_props.append(prop_entry)
+						var prop_chunk_key := Vector2i(tx >> 4, ty >> 4)
+						if not _terrain_props_by_chunk.has(prop_chunk_key):
+							_terrain_props_by_chunk[prop_chunk_key] = []
+						(_terrain_props_by_chunk[prop_chunk_key] as Array).append(prop_entry)
 
 			var noise_4bit: int = ((tx * 37 + ty * 17 + world.seed_val * 13) >> 2) & 0x0F
 			var b_val: int = shore_mask | (noise_4bit << 4)
@@ -1032,24 +1044,42 @@ func _load_tile_image(path: String, alpha_scale: float = 1.0, target_px: int = T
 func _draw_terrain_waves_and_lava_fx(canvas: CanvasItem) -> void:
 	# Water ripples, shoreline foam & flowing lava veins now run on GPU in terrain_splat.gdshader.
 	# This Z=02 pass draws only culled crisp terrain props (0 chunk VRAM, full HD resolution).
-	if world == null or _terrain_props.is_empty():
+	if world == null or _terrain_props_by_chunk.is_empty():
 		return
 	var cull: Rect2 = _get_cull_rect()
 	var prop_tint := Color(1.0, 1.0, 1.0, 0.85)
 	var prop_shadow_off := Vector2(2.5, 4.0)
 	var visible_props: Array[Dictionary] = []
-	for p_item: Dictionary in _terrain_props:
-		var tile: Vector2i = p_item["tile"] as Vector2i
-		if world.grid != null and world.grid.is_rock_wall_tile(tile):
-			continue
-		var rect := Rect2(Vector2(tile) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
-		if not rect.intersects(cull):
-			continue
-		if not _is_tile_explored_or_visible(tile):
-			continue
-		var p_tex: Texture2D = _load_optional_texture(str(p_item["path"]))
-		if p_tex != null:
-			visible_props.append({ "rect": rect, "tex": p_tex, "flip_x": bool(p_item.get("flip_x", false)) })
+	var min_tx: int = maxi(0, int(floor(cull.position.x / TILE_SIZE)))
+	var min_ty: int = maxi(0, int(floor(cull.position.y / TILE_SIZE)))
+	var max_tx: int = int(floor(cull.end.x / TILE_SIZE))
+	var max_ty: int = int(floor(cull.end.y / TILE_SIZE))
+	if world.grid != null:
+		max_tx = mini(world.grid.width - 1, max_tx)
+		max_ty = mini(world.grid.height - 1, max_ty)
+	var min_cx: int = min_tx / PROP_CHUNK_TILES
+	var min_cy: int = min_ty / PROP_CHUNK_TILES
+	var max_cx: int = max_tx / PROP_CHUNK_TILES
+	var max_cy: int = max_ty / PROP_CHUNK_TILES
+	for cy: int in range(min_cy, max_cy + 1):
+		for cx: int in range(min_cx, max_cx + 1):
+			var chunk_key := Vector2i(cx, cy)
+			if not _terrain_props_by_chunk.has(chunk_key):
+				continue
+			var bucket: Array = _terrain_props_by_chunk[chunk_key] as Array
+			for p_var: Variant in bucket:
+				var p_item: Dictionary = p_var as Dictionary
+				var tile: Vector2i = p_item["tile"] as Vector2i
+				if world.grid != null and world.grid.is_rock_wall_tile(tile):
+					continue
+				var rect := Rect2(Vector2(tile) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
+				if not rect.intersects(cull):
+					continue
+				if not _is_tile_explored_or_visible(tile):
+					continue
+				var p_tex: Texture2D = _load_optional_texture(str(p_item["path"]))
+				if p_tex != null:
+					visible_props.append({ "rect": rect, "tex": p_tex, "flip_x": bool(p_item.get("flip_x", false)) })
 	for vp: Dictionary in visible_props:
 		var s_rect: Rect2 = vp["rect"] as Rect2
 		var p_tex: Texture2D = vp["tex"] as Texture2D
@@ -1262,9 +1292,13 @@ func _update_fog_texture() -> void:
 		_fog_tex = ImageTexture.create_from_image(_fog_image)
 		_fog_sprite.texture = _fog_tex
 		_fog_shader_mat.set_shader_parameter("map_size_tiles", Vector2(float(gw), float(gh)))
-	else:
+		_last_fog_bytes = fog_bytes.duplicate()
+		_fog_dirty = false
+	elif _fog_dirty or fog_bytes != _last_fog_bytes:
 		_fog_image.set_data(gw, gh, false, Image.FORMAT_L8, fog_bytes)
 		_fog_tex.update(_fog_image)
+		_last_fog_bytes = fog_bytes.duplicate()
+		_fog_dirty = false
 
 
 # ==============================================================================

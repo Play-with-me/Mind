@@ -400,6 +400,7 @@ static func import_state(world: SimWorld, state: Dictionary) -> Error:
 					fj[lk] = lane
 			world.fluids.junction_pipes[eid] = fj
 
+	world.rebuild_entity_caches()
 	world._recompute_core_capacity()
 	world.power_grid.mark_dirty()
 	world.power_grid.step_tick(world, 0.0)
