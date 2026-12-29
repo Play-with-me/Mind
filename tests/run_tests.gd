@@ -18,6 +18,7 @@ func _initialize() -> void:
 	await _run_visual_overhaul_tests()
 	await _run_jx128_topology_tests()
 	_run_v6_3b_canyon_rock_tests()
+	await _run_v61_progressive_disclosure_tests()
 	print("=== Summary: %d passed, 0 failed ===" % _passed if _failed == 0 else "=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -1276,8 +1277,24 @@ func _run_phase2_ui_ux_tests() -> void:
 	main_node._main_menu._seed_spin.value = 314
 	_assert(main_node._main_menu.get_seed_value() == 314, "P2 MainMenu seed selector updates seed_val=314")
 
-	# Standalone Core Database when world == null
+	# Standalone Core Database when world == null:
+	# 1) MainMenu T0-baseline Core DB (sandbox_override == false)
 	main_node._main_menu.open_database_requested.emit()
+	await process_frame
+	var t0_b_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_BUILDINGS, "").size()
+	var t0_r_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_RESOURCES, "").size()
+	var t0_rec_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_RECIPES, "").size()
+	var t0_bio_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_BIOMES, "").size()
+	var t0_unit_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_UNITS, "").size()
+	_assert(
+		main_node.tech_tree.visible and main_node.tech_tree._active_tab == TechTreePanel.TAB_DATABASE
+		and t0_b_count == 10 and t0_r_count == 8 and t0_rec_count > 0 and t0_rec_count < 40 and t0_bio_count == 1 and t0_unit_count == 1,
+		"P2 MainMenu T0-baseline Core Database gates to starter entries (10 bldgs, 8 res, %d recipes, 1 biome, 1 unit)" % t0_rec_count
+	)
+
+	# 2) Full Encyclopedia with sandbox_override = true (81/54/40/6/17)
+	main_node.tech_tree.sandbox_override = true
+	main_node.tech_tree.refresh()
 	await process_frame
 	var db_b_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_BUILDINGS, "").size()
 	var db_r_count: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_RESOURCES, "").size()
@@ -1293,8 +1310,9 @@ func _run_phase2_ui_ux_tests() -> void:
 	_assert(
 		main_node.tech_tree.visible and main_node.tech_tree._active_tab == TechTreePanel.TAB_DATABASE
 		and db_b_count == 81 and db_r_count == 54 and db_rec_count == 40 and db_bio_count == 6 and db_unit_count == 17 and db_search_m8 >= 1 and db_search_m8 < db_b_count,
-		"P2 standalone Core Database works with world==null (81 bldgs, 54 res, 40 recipes, 6 biomes, %d units/enemies, search 'M8'=%d)" % [db_unit_count, db_search_m8]
+		"P2 standalone Core Database works with sandbox_override=true (81 bldgs, 54 res, 40 recipes, 6 biomes, %d units/enemies, search 'M8'=%d)" % [db_unit_count, db_search_m8]
 	)
+	main_node.tech_tree.sandbox_override = false
 	main_node.tech_tree.close_panel()
 	await process_frame
 
@@ -1327,9 +1345,24 @@ func _run_phase2_ui_ux_tests() -> void:
 	_assert(
 		not main_node._main_menu.visible and main_node.hud.visible and main_node.build_bar.visible and main_node.minimap.visible
 		and main_node.world != null and main_node.world.seed_val == 314
-		and not main_node.input_ctrl.modal_open and not main_node.camera.input_blocked,
-		"P2 MainMenu Campaign transition activates HUD/BuildBar/Minimap and unlocks input"
+		and not main_node.input_ctrl.modal_open and not main_node.camera.input_blocked
+		and not main_node.tech_tree.sandbox_override,
+		"P2 MainMenu Campaign transition activates HUD/BuildBar/Minimap, unlocks input, and resets sandbox_override=false"
 	)
+
+	# Campaign-gated Core Database check (filters by unlocked/discovered items, never leaks 81/54)
+	main_node.tech_tree.open_database()
+	await process_frame
+	var camp_db_b: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_BUILDINGS, "").size()
+	var camp_db_r: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_RESOURCES, "").size()
+	var camp_db_rec: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_RECIPES, "").size()
+	var camp_db_u: int = main_node.tech_tree._collect_db_entries(TechTreePanel.DB_CAT_UNITS, "").size()
+	_assert(
+		camp_db_b == 10 and camp_db_r < 54 and camp_db_rec < 40 and camp_db_u == 1,
+		"P2 Campaign Core Database filters to discovered/unlocked entries (b=%d, r=%d, rec=%d, u=%d)" % [camp_db_b, camp_db_r, camp_db_rec, camp_db_u]
+	)
+	main_node.tech_tree.close_panel()
+	await process_frame
 
 	# 2. Logical Viewport Layout & Zero-Overlap Assertions at 1280x720, 1920x1080, 2560x1080
 	var prev_root_size: Vector2i = get_root().size
@@ -2536,3 +2569,277 @@ func _run_v6_3b_canyon_rock_tests() -> void:
 		and r6_upgraded_safe,
 		"3B-T9 AStarGrid2D routes bot_gunner around rock via T3 gate, drone_cargo flies over, R3/R6 & R2 rally avoid rock walls"
 	)
+
+
+# ---------------------------------------------------------------------------
+# v6.1 Progressive Disclosure Tests (T0 -> T1 -> T2 -> T3, ST-08)
+# ---------------------------------------------------------------------------
+
+func _find_first_texture_rect(node: Node) -> TextureRect:
+	for ch: Node in node.get_children():
+		if ch is TextureRect:
+			return ch as TextureRect
+		var nested: TextureRect = _find_first_texture_rect(ch)
+		if nested != null:
+			return nested
+	return null
+
+
+func _run_v61_progressive_disclosure_tests() -> void:
+	print("--- v6.1 Progressive Disclosure Tests (T0 -> T1 -> T2 -> T3) ---")
+
+	var packed_scene: PackedScene = load("res://src/ui/main.tscn") as PackedScene
+	if packed_scene == null:
+		_assert(false, "V61 loaded res://src/ui/main.tscn")
+		return
+
+	var main_node: MainGame = packed_scene.instantiate() as MainGame
+	get_root().add_child(main_node)
+	await process_frame
+	main_node.start_new_game(false, 42)
+	main_node.call("_relayout_ui")
+	await process_frame
+	await process_frame
+
+	var w: SimWorld = main_node.world
+	var bb: BuildBar = main_node.build_bar
+	var hud: GameHUD = main_node.hud
+	var tt: TechTreePanel = main_node.tech_tree
+	var insp: BuildingInspector = main_node.inspector
+	var ic: InputController = main_node.input_ctrl
+
+	# 1. BuildBar Campaign hides empty tabs (D, R, C), keeps K/V/M/T/W, and hides locked buildings
+	bb._select_group("K")
+	var k_bids: Array[String] = []
+	for e: Dictionary in bb._slot_entries:
+		k_bids.append(str(e.get("bid", "")))
+	bb._select_group("V")
+	var v_bids: Array[String] = []
+	for e: Dictionary in bb._slot_entries:
+		v_bids.append(str(e.get("bid", "")))
+	_assert(
+		not (bb._tab_buttons["D"] as Button).visible
+		and not (bb._tab_buttons["R"] as Button).visible
+		and not (bb._tab_buttons["C"] as Button).visible
+		and (bb._tab_buttons["K"] as Button).visible
+		and k_bids == ["K1", "K2"]
+		and v_bids == ["V1", "V2"],
+		"V61-PD01 BuildBar Campaign hides D/R/C tabs & locked buildings (K=%s, V=%s)" % [str(k_bids), str(v_bids)]
+	)
+
+	# 2. BuildBar hides Rải Sỏi before gravel, hides _btn_flip on K1/T1b while keeping _orient_lbl updated, shows flip on K2
+	bb._select_group("K")
+	bb.select_quick_slot(0) # K1 (non-flippable)
+	ic.placement_dir = 0
+	ic.placement_flipped = false
+	ic._handle_key_press(_make_key_event(KEY_R))
+	ic._handle_key_press(_make_key_event(KEY_F))
+	main_node.call("_sync_build_bar_orientation")
+	var flip_hidden_k1: bool = not bb._btn_flip.visible
+	var orient_updated_hidden: bool = bb._orient_lbl.text.find("Nam") != -1 and bb._orient_lbl.text.find("Bật") != -1
+	bb.select_quick_slot(1) # K2 (flippable)
+	var flip_visible_k2: bool = bb._btn_flip.visible
+	var gravel_hidden_t0: bool = not bb._btn_gravel.visible
+	w.notify_resource_discovered("gravel")
+	bb._rebuild_items()
+	var gravel_shown_after: bool = bb._btn_gravel.visible
+	_assert(
+		gravel_hidden_t0 and gravel_shown_after and flip_hidden_k1 and orient_updated_hidden and flip_visible_k2,
+		"V61-PD02 BuildBar gates Rải Sỏi on gravel & _btn_flip on flippable buildings while keeping _orient_lbl updated"
+	)
+
+	# 3. BuildBar G13 zero overlap of hk_lbl / st_lbl over icon_wrap
+	await process_frame
+	var card_no_overlap: bool = false
+	if bb._items_box != null and bb._items_box.get_child_count() > 0:
+		var first_card: Control = bb._items_box.get_child(0) as Control
+		var card_vb: Control = first_card.get_child(0) as Control
+		var mid_hb: Control = card_vb.get_child(1) as Control
+		if mid_hb != null and mid_hb.get_child_count() >= 3:
+			var hk_lbl: Control = mid_hb.get_child(0) as Control
+			var icon_wrap: Control = mid_hb.get_child(1) as Control
+			var st_lbl: Control = mid_hb.get_child(2) as Control
+			card_no_overlap = (
+				_rects_disjoint(hk_lbl.get_global_rect(), icon_wrap.get_global_rect())
+				and _rects_disjoint(st_lbl.get_global_rect(), icon_wrap.get_global_rect())
+				and bb.get_global_rect().size.y <= 100.0
+			)
+	_assert(card_no_overlap, "V61-PD03 BuildBar hk_lbl & st_lbl have 0px overlap over icon_wrap and BuildBar <= 100px")
+
+	# 4. HUD Campaign T0 hides undiscovered resources, "54", Power/sep1, _btn_xray (while child_count==5), /15 wave
+	hud.refresh_all()
+	var t0_xray_in_grid: bool = hud._right_grid.get_child_count() == 5 and not hud._btn_xray.visible
+	var t0_power_hidden: bool = not hud._power_label.visible and not hud._brownout_pill.visible and not hud._center_sep1.visible
+	var t0_no_54_text: bool = hud._core_popup_title.text.find("54") == -1 and hud._expand_btn.tooltip_text.find("54") == -1
+	var t0_wave_no_15: bool = hud._wave_label.text.find("/15") == -1
+	_assert(
+		t0_xray_in_grid and t0_power_hidden and t0_no_54_text and t0_wave_no_15,
+		"V61-PD04 HUD Campaign T0 hides Power/sep1, _btn_xray (child_count=5), '54', and '/15' wave"
+	)
+
+	# 5. TechTreePanel Campaign hides T2/T3 at T0, Frontier ??? hides real icon & secret resource tooltip
+	tt.open_panel()
+	await process_frame
+	var t1_pw_card: PanelContainer = tt._node_cards.get("t1_power_water", null) as PanelContainer
+	var t1_pw_tr: TextureRect = _find_first_texture_rect(t1_pw_card) if t1_pw_card != null else null
+	var frontier_icon_hidden: bool = (t1_pw_tr == null) or (not t1_pw_tr.visible and t1_pw_tr.texture == null)
+	var no_secret_leak: bool = (
+		t1_pw_card != null
+		and t1_pw_card.tooltip_text.find("brick") == -1
+		and t1_pw_card.tooltip_text.find("iron_ingot") == -1
+		and t1_pw_card.tooltip_text.find("copper_wire") == -1
+	)
+	var t2_t3_hidden: bool = not tt._node_cards.has("t2_petrochem") and not tt._node_cards.has("t3_microchip")
+	_assert(
+		t1_pw_card != null and frontier_icon_hidden and no_secret_leak and t2_t3_hidden,
+		"V61-PD05 TechTreePanel hides T2/T3 at T0 and Frontier ??? hides icon & secret resource names"
+	)
+	tt.close_panel()
+
+	# 6. Strict AND reveal gating & HUD [T] ready badge + T0->T1->T2->T3 cascade
+	w.notify_resource_discovered("ice")
+	_assert(not w.revealed_techs.has("t2_cryo_coolant"), "V61-PD06 discovering ice at T0 does NOT reveal t2_cryo_coolant")
+	w.core_try_insert("brick", 30)
+	w.core_try_insert("iron_ingot", 40)
+	w.core_try_insert("copper_wire", 40)
+	hud.refresh_all()
+	_assert(
+		w.revealed_techs.has("t1_power_water") and hud._tech_badge_lbl.visible and int(hud._tech_badge_lbl.text) >= 1,
+		"V61-PD07 revealing affordable t1_power_water updates HUD [T] ready badge (%s)" % hud._tech_badge_lbl.text
+	)
+
+	# Unlock T1 Power/Water -> Power cluster, X-Ray button, D tab, and T2/T3 progression
+	var unlocked_pw: bool = w.unlock_tech_node("t1_power_water")
+	hud.refresh_all()
+	bb._rebuild_items()
+	_assert(
+		unlocked_pw and hud._power_label.visible and hud._center_sep1.visible and hud._btn_xray.visible and (bb._tab_buttons["D"] as Button).visible,
+		"V61-PD08 unlocking t1_power_water reveals Power cluster, _btn_xray, and BuildBar D tab"
+	)
+
+	# 7. Inspector filters recipes by tier/inputs (never output!) & filters pickers/ammo by discovered_resources
+	var co: Vector2i = w.core_origin
+	var insp_area: Vector2i = co + Vector2i(-8, -8)
+	_clear_terrain_rect(w, insp_area - Vector2i(1, 1), Vector2i(10, 10))
+	w.core_try_insert("clay", 20)
+	w.core_try_insert("wood", 40)
+	w.core_try_insert("stone", 40)
+	var m1_eid: int = w.execute_build_plan("M1", insp_area, SimWorld.Direction.EAST)
+	var v2_eid: int = w.execute_build_plan("V2", insp_area + Vector2i(3, 0), SimWorld.Direction.EAST)
+	var w1_eid: int = w.execute_build_plan("W1", insp_area + Vector2i(6, 0), SimWorld.Direction.EAST)
+	w.discovered_resources.erase("iron_ingot")
+	w.core_inventory["iron_ingot"] = 0
+	w.discovered_resources.erase("limestone")
+	w.discovered_resources.erase("super_frame")
+	w.discovered_resources.erase("heavy_ammo")
+
+	insp.inspect_entity(m1_eid)
+	var m1_btn_texts: Array[String] = []
+	for ch: Node in insp._controls_box.get_children():
+		if ch is Button:
+			m1_btn_texts.append((ch as Button).text)
+	var has_t0_iron_ingot: bool = false
+	var has_t1_cement_locked: bool = false
+	for bt: String in m1_btn_texts:
+		if bt.find("Sắt thỏi") != -1:
+			has_t0_iron_ingot = true
+		if bt.find("Xi măng") != -1:
+			has_t1_cement_locked = true
+	w.notify_resource_discovered("limestone")
+	insp.inspect_entity(m1_eid)
+	var has_t1_cement_after: bool = false
+	for ch: Node in insp._controls_box.get_children():
+		if ch is Button and (ch as Button).text.find("Xi măng") != -1:
+			has_t1_cement_after = true
+
+	insp.inspect_entity(v2_eid)
+	var v2_has_super_frame: bool = false
+	if insp._storage_picker != null:
+		for pi: int in range(insp._storage_picker.item_count):
+			if str(insp._storage_picker.get_item_metadata(pi)) == "super_frame":
+				v2_has_super_frame = true
+				break
+	insp.inspect_entity(w1_eid)
+	var w1_has_heavy_ammo: bool = insp._core_count_labels.has("heavy_ammo")
+	insp.close_inspector()
+	_assert(
+		has_t0_iron_ingot and not has_t1_cement_locked and has_t1_cement_after and not v2_has_super_frame and not w1_has_heavy_ammo,
+		"V61-PD09 Inspector filters recipes by tier/inputs (never output) and filters V2/W1 pickers by discovered_resources"
+	)
+
+	# 8. InputController blocks Tab X-Ray before pipes & disables auto-V4 when V4 is locked
+	var fresh_w: SimWorld = _make_clean_world(555, Vector2i(64, 64), false, false)
+	var old_w: SimWorld = main_node.world
+	ic.world = fresh_w
+	ic.xray_active = false
+	ic._handle_key_press(_make_key_event(KEY_TAB))
+	var tab_blocked_t0: bool = not ic.xray_active
+
+	var cross_t: Vector2i = fresh_w.core_origin + Vector2i(7, 0)
+	_clear_terrain_rect(fresh_w, cross_t - Vector2i(2, 2), Vector2i(5, 5))
+	fresh_w.execute_build_plan("V1", cross_t, SimWorld.Direction.EAST)
+	ic.active_building_id = "V1"
+	ic.placement_dir = SimWorld.Direction.SOUTH
+	ic._drag_start_tile = cross_t + Vector2i(0, -1)
+	ic._rebuild_drag_path_preview(cross_t + Vector2i(0, 1))
+	var auto_v4_when_locked: bool = false
+	for pl: Dictionary in ic._drag_preview_plans:
+		if str(pl.get("building_id", "")) == "V4" or bool(pl.get("is_auto_junction", false)):
+			auto_v4_when_locked = true
+			break
+	fresh_w.unlocked_techs["t1_logistics"] = true
+	fresh_w.core_try_insert("iron_ingot", 10)
+	fresh_w.core_try_insert("bronze", 10)
+	ic._rebuild_drag_path_preview(cross_t + Vector2i(0, 1))
+	var auto_v4_when_unlocked: bool = false
+	for pl: Dictionary in ic._drag_preview_plans:
+		if str(pl.get("building_id", "")) == "V4" and bool(pl.get("is_auto_junction", false)):
+			auto_v4_when_unlocked = true
+			break
+	ic._drag_preview_plans.clear()
+	ic.active_building_id = ""
+	ic.world = old_w
+	_assert(
+		tab_blocked_t0 and not auto_v4_when_locked and auto_v4_when_unlocked,
+		"V61-PD10 InputController blocks Tab X-Ray before pipe unlock & disables auto-V4 when V4 is locked"
+	)
+
+	# 9. V6 Bridge smooth transit snapshot spans intermediate tiles
+	var bw: SimWorld = _make_clean_world(556, Vector2i(64, 64), true, false)
+	var b0 := Vector2i(20, 20)
+	_clear_terrain_rect(bw, b0 - Vector2i(1, 1), Vector2i(6, 3))
+	var br_src: int = _place_or_fail(bw, "V6", b0, SimWorld.Direction.EAST)
+	var br_dst: int = _place_or_fail(bw, "V6", b0 + Vector2i(3, 0), SimWorld.Direction.EAST)
+	bw.belts.try_insert_solid(bw, br_src, "iron_ore", SimWorld.Direction.EAST)
+	var saw_smooth_transit: bool = false
+	for _t: int in range(60):
+		bw.step_tick()
+		var bsnap: Dictionary = bw.get_belt_items_snapshot()
+		if bsnap.has("bridge_transits"):
+			var tr_arr: Array = bsnap["bridge_transits"] as Array
+			if not tr_arr.is_empty():
+				var tr0: Dictionary = tr_arr[0] as Dictionary
+				var bp: float = float(tr0.get("bridge_progress", 0.0))
+				if bp > 0.0 and bp < 1.0 and (tr0.get("bridge_from_tile") as Vector2i) == b0 and (tr0.get("bridge_to_tile") as Vector2i) == (b0 + Vector2i(3, 0)):
+					saw_smooth_transit = true
+					break
+	_assert(br_src > 0 and br_dst > 0 and saw_smooth_transit, "V61-PD11 V6 bridge snapshot exposes smooth bridge_progress in (0,1) across span")
+
+	# 10. Sandbox mode preserves 100% unlocked UI & full 81/54/40/6/17 Core DB
+	main_node.start_new_game(true, 42)
+	await process_frame
+	var all_8_tabs_vis: bool = true
+	for g_dict: Dictionary in BuildBar.GROUPS:
+		var gid: String = str(g_dict["id"])
+		if not (bb._tab_buttons[gid] as Button).visible:
+			all_8_tabs_vis = false
+			break
+	var sb_db_b: int = tt._collect_db_entries(TechTreePanel.DB_CAT_BUILDINGS, "").size()
+	var sb_db_r: int = tt._collect_db_entries(TechTreePanel.DB_CAT_RESOURCES, "").size()
+	_assert(
+		all_8_tabs_vis and bb._btn_gravel.visible and hud._btn_xray.visible and hud._power_label.visible and sb_db_b == 81 and sb_db_r == 54,
+		"V61-PD12 Sandbox preserves 100% unlocked BuildBar (8 tabs), HUD Power/X-Ray, and full 81/54 Core DB"
+	)
+
+	get_root().remove_child(main_node)
+	main_node.free()

@@ -110,6 +110,14 @@ func start_rally_targeting(r2_eid: int) -> void:
 
 
 func toggle_xray() -> void:
+	if world != null and not world.sandbox_mode and not _has_unlocked_pipes():
+		if xray_active:
+			xray_active = false
+			if renderer != null:
+				renderer.set_tab_xray(false)
+			if hud != null:
+				hud.set_xray_state(false)
+		return
 	xray_active = not xray_active
 	if renderer != null:
 		renderer.set_tab_xray(xray_active)
@@ -118,6 +126,23 @@ func toggle_xray() -> void:
 	if audio != null:
 		audio.play_sfx("ui_xray_toggle")
 	xray_state_changed.emit(xray_active)
+
+
+func _has_unlocked_pipes() -> bool:
+	if world == null:
+		return false
+	if world.sandbox_mode:
+		return true
+	if world.unlocked_techs.has("t1_power_water"):
+		return true
+	for pipe_bid: String in ["V8a", "V8b", "V9", "V13"]:
+		if _is_building_unlocked(pipe_bid):
+			return true
+	for ent_var: Variant in world.entities.values():
+		var bid: String = str((ent_var as Dictionary).get("building_id", ""))
+		if bid in ["V8a", "V8b", "V9", "V13"]:
+			return true
+	return false
 
 
 func _is_gameplay_input_blocked() -> bool:
@@ -294,6 +319,8 @@ func _handle_key_press(kev: InputEventKey) -> bool:
 		return true
 
 	if kev.keycode == KEY_TAB or (InputMap.has_action("toggle_layer_xray") and kev.is_action_pressed("toggle_layer_xray")):
+		if world != null and not world.sandbox_mode and not _has_unlocked_pipes():
+			return false
 		toggle_xray()
 		return true
 
@@ -637,15 +664,15 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 			})
 			continue
 
-		if perp_found:
-			var v4_unlocked: bool = world.sandbox_mode or _is_building_unlocked("V4")
+		var v4_unlocked: bool = world.sandbox_mode or _is_building_unlocked("V4")
+		if perp_found and v4_unlocked:
 			var v4_check: Dictionary = world.can_place_building("V4", tile, seg_dir, target_layer)
 			var v4_reason: String = str(v4_check.get("reason", ""))
-			var v4_place_ok: bool = bool(v4_check.get("ok", false)) or (v4_unlocked and v4_reason in ["TILE_OCCUPIED", "BLUEPRINT_OCCUPIED"] and world.grid.in_bounds(tile) and not world.grid.is_water_tile(tile) and not world.grid.is_lava_tile(tile))
+			var v4_place_ok: bool = bool(v4_check.get("ok", false)) or (v4_reason in ["TILE_OCCUPIED", "BLUEPRINT_OCCUPIED"] and world.grid.in_bounds(tile) and not world.grid.is_water_tile(tile) and not world.grid.is_lava_tile(tile))
 			var v4_cost: Dictionary = _get_building_cost("V4")
 			var v4_affordable: bool = world.sandbox_mode or _can_afford_from_budget(v4_cost, budget)
 
-			if v4_unlocked and v4_place_ok and v4_affordable:
+			if v4_place_ok and v4_affordable:
 				if not world.sandbox_mode:
 					_deduct_from_budget(v4_cost, budget)
 				_add_to_cost(v4_cost, total_cost)
@@ -669,7 +696,7 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 					"dir": seg_dir,
 					"layer": target_layer,
 					"valid": false,
-					"reason": "TECH_LOCKED" if not v4_unlocked else "INSUFFICIENT_RESOURCES",
+					"reason": "INSUFFICIENT_RESOURCES",
 					"is_auto_junction": false,
 					"replace_eid": -1,
 					"replace_plan_id": -1,

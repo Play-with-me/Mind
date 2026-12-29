@@ -1,10 +1,11 @@
 """
-Upgrades c:/MInd/assets/MANIFEST.json to schema_version "3.0.0" (DESIGN.md v6.0 — Nordic Slate & Copper Clockwork).
+Upgrades c:/MInd/assets/MANIFEST.json to schema_version "3.1.0" (DESIGN.md v6.0 — Nordic Slate & Copper Clockwork).
 
 - Preserves 100% of existing audio (53 SFX + 5 BGM = 58/58), fonts (4), buildings (81), units (17), and resources (54).
 - Updates:
-    * schema_version = "3.0.0"
+    * schema_version = "3.1.0"
     * source_of_truth = "DESIGN.md v6.0 + data/biomes.json + data/resources.json + data/buildings.json + data/combat.json + data/robots.json"
+    * resources[*].belt_size_px = [32, 32] (2:1 integer scale at 16.0 world px)
     * base_tile_px = 64
     * texture_filter = "nearest"
     * palette_spec = "nordic_palette.py"
@@ -93,8 +94,14 @@ def upgrade_manifest() -> dict:
         "font_count": len(m["fonts"]["items"]),
     })
 
+    resources = []
+    for r in m["resources"]:
+        rc = dict(r)
+        rc["belt_size_px"] = [32, 32]
+        resources.append(rc)
+
     out = {
-        "schema_version": "3.0.0",
+        "schema_version": "3.1.0",
         "source_of_truth": "DESIGN.md v6.0 + data/biomes.json + data/resources.json + data/buildings.json + data/combat.json + data/robots.json",
         "base_tile_px": 64,
         "texture_filter": "nearest",
@@ -105,7 +112,7 @@ def upgrade_manifest() -> dict:
         "biomes": biomes,
         "world_tiles": world_tiles,
         "ui": ui_block,
-        "resources": m["resources"],
+        "resources": resources,
         "buildings": m["buildings"],
         "units": m["units"],
         "audio": m["audio"],
@@ -114,7 +121,7 @@ def upgrade_manifest() -> dict:
 
     MANIFEST_PATH.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(
-        f"[MANIFEST v3.0.0] Updated {MANIFEST_PATH} | palette={out['palette_colors']} | "
+        f"[MANIFEST v3.1.0] Updated {MANIFEST_PATH} | palette={out['palette_colors']} | "
         f"bldgs={summary['building_count']} units={summary['unit_count']} "
         f"res={summary['resource_count']} props={summary['prop_count']} "
         f"audio={summary['sfx_count']}+{summary['bgm_count']}"

@@ -22,18 +22,27 @@ var slots: Dictionary = {}
 var junction_slots: Dictionary = {}
 # Splitter / Overflow round-robin counters: eid -> int
 var splitter_rr: Dictionary = {}
+# Active V6 bridge transits: Array[{ src_eid, dst_eid, resource_id, dir, from_dir, bridge_from_x, bridge_from_y, bridge_to_x, bridge_to_y, bridge_progress, span, moved_tick }]
+var bridge_transits: Array[Dictionary] = []
 
 
 func reset() -> void:
 	slots.clear()
 	junction_slots.clear()
 	splitter_rr.clear()
+	bridge_transits.clear()
 
 
 func on_entity_removed(eid: int) -> void:
 	slots.erase(eid)
 	junction_slots.erase(eid)
 	splitter_rr.erase(eid)
+	var idx: int = bridge_transits.size() - 1
+	while idx >= 0:
+		var tr: Dictionary = bridge_transits[idx]
+		if int(tr.get("src_eid", -1)) == eid or int(tr.get("dst_eid", -1)) == eid:
+			bridge_transits.remove_at(idx)
+		idx -= 1
 
 
 func get_belt_speed(world: SimWorld, eid: int) -> float:
@@ -147,7 +156,7 @@ func step_tick(world: SimWorld, dt: float) -> void:
 		if not out_buf.is_empty():
 			_push_machine_solid_outputs(world, eid, ent)
 
-	# 3. Advance progress on all occupied belt & junction slots
+	# 3. Advance progress on all occupied belt, junction & bridge transit slots
 	for eid_var: Variant in slots.keys():
 		var eid: int = int(eid_var)
 		if not world.entities.has(eid):
@@ -171,6 +180,14 @@ func step_tick(world: SimWorld, dt: float) -> void:
 				if p < 1.0:
 					lane["progress"] = minf(1.0, p + speed * dt)
 
+	for tr: Dictionary in bridge_transits:
+		var bp: float = float(tr.get("bridge_progress", 0.0))
+		if bp < 1.0:
+			var src_eid: int = int(tr.get("src_eid", -1))
+			var speed: float = get_belt_speed(world, src_eid) if world.entities.has(src_eid) else float(DEFAULT_BELT_SPEEDS.get("V6", 4.5))
+			var span: float = float(maxi(1, int(tr.get("span", 1))))
+			tr["bridge_progress"] = minf(1.0, bp + (speed / span) * dt)
+
 	# 4. Transfer ready items downstream with chain-push & cycle guard
 	var visited: Dictionary = {}
 	for eid_var: Variant in eids:
@@ -183,6 +200,25 @@ func step_tick(world: SimWorld, dt: float) -> void:
 			_try_push_junction(world, eid, "horiz", tick, visited)
 			visited.clear()
 			_try_push_junction(world, eid, "vert", tick, visited)
+
+	# Complete V6 bridge transits that have reached their receiver
+	var tr_idx: int = 0
+	while tr_idx < bridge_transits.size():
+		var tr: Dictionary = bridge_transits[tr_idx]
+		if float(tr.get("bridge_progress", 0.0)) >= 1.0 and int(tr.get("moved_tick", -1)) != tick:
+			var dst_eid: int = int(tr.get("dst_eid", -1))
+			if not world.entities.has(dst_eid):
+				bridge_transits.remove_at(tr_idx)
+				continue
+			var dst_dir: int = posmod(int(tr.get("dir", 0)), 4)
+			var res_id: String = str(tr.get("resource_id", ""))
+			if slots.has(dst_eid):
+				visited.clear()
+				_try_push_single_slot(world, dst_eid, tick, visited)
+			if try_insert_solid(world, dst_eid, res_id, dst_dir):
+				bridge_transits.remove_at(tr_idx)
+				continue
+		tr_idx += 1
 
 
 func _try_push_single_slot(world: SimWorld, eid: int, tick: int, visited: Dictionary) -> bool:
@@ -352,9 +388,34 @@ func _push_bridge(
 			continue
 		var t_ent: Dictionary = world.entities[target_eid] as Dictionary
 		if str(t_ent.get("building_id", "")) == "V6" and posmod(int(t_ent.get("dir", 0)), 4) == ent_dir:
-			if _attempt_deliver_to_entity(world, eid, "", target_eid, res_id, ent_dir, tick, visited):
-				return true
-			return false
+			if not SimPorts.can_accept_item(world, target_eid, res_id, ent_dir, false):
+				return false
+			var in_flight: int = 0
+			var stalled: bool = false
+			for tr: Dictionary in bridge_transits:
+				if int(tr.get("dst_eid", -1)) == target_eid:
+					in_flight += 1
+					if float(tr.get("bridge_progress", 0.0)) >= 0.99:
+						stalled = true
+			if stalled or in_flight >= step_d:
+				return false
+			var dst_origin: Vector2i = t_ent.get("origin", check_tile) as Vector2i
+			bridge_transits.append({
+				"src_eid": eid,
+				"dst_eid": target_eid,
+				"resource_id": res_id,
+				"dir": ent_dir,
+				"from_dir": ent_dir,
+				"bridge_from_x": origin.x,
+				"bridge_from_y": origin.y,
+				"bridge_to_x": dst_origin.x,
+				"bridge_to_y": dst_origin.y,
+				"bridge_progress": 0.0,
+				"span": step_d,
+				"moved_tick": tick,
+			})
+			slots.erase(eid)
+			return true
 
 	# Fallback when no matching receiver V6 exists ahead: act as 1-tile directional output
 	return _attempt_deliver_to_tile(world, eid, "", adj_tile, res_id, ent_dir, tick, visited)
@@ -620,5 +681,33 @@ func get_belt_items_snapshot(world: SimWorld = null) -> Dictionary:
 				"from_dir": int(first["from_dir"]),
 				"lanes": lanes,
 			}
+
+	if not bridge_transits.is_empty():
+		var transits_out: Array[Dictionary] = []
+		for tr: Dictionary in bridge_transits:
+			var from_x: int = int(tr.get("bridge_from_x", 0))
+			var from_y: int = int(tr.get("bridge_from_y", 0))
+			var to_x: int = int(tr.get("bridge_to_x", 0))
+			var to_y: int = int(tr.get("bridge_to_y", 0))
+			var b_prog: float = clampf(float(tr.get("bridge_progress", 0.0)), 0.0, 1.0)
+			var b_dir: int = posmod(int(tr.get("dir", 0)), 4)
+			var b_from_dir: int = posmod(int(tr.get("from_dir", b_dir)), 4)
+			transits_out.append({
+				"entity_id": int(tr.get("src_eid", -1)),
+				"dst_entity_id": int(tr.get("dst_eid", -1)),
+				"resource_id": str(tr.get("resource_id", "")),
+				"dir": b_dir,
+				"from_dir": b_from_dir,
+				"bridge_from_x": from_x,
+				"bridge_from_y": from_y,
+				"bridge_to_x": to_x,
+				"bridge_to_y": to_y,
+				"bridge_from_tile": Vector2i(from_x, from_y),
+				"bridge_to_tile": Vector2i(to_x, to_y),
+				"bridge_progress": b_prog,
+				"progress": b_prog,
+				"span": int(tr.get("span", 1)),
+			})
+		snap["bridge_transits"] = transits_out
 
 	return snap

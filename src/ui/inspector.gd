@@ -65,6 +65,9 @@ func _ready() -> void:
 
 
 func set_world(p_world: SimWorld) -> void:
+	if world != null and world != p_world:
+		if world.core_inventory_changed.is_connected(_on_core_inventory_changed):
+			world.core_inventory_changed.disconnect(_on_core_inventory_changed)
 	world = p_world
 	_ensure_built()
 	if world != null and not world.core_inventory_changed.is_connected(_on_core_inventory_changed):
@@ -322,8 +325,13 @@ func _rebuild_static_controls() -> void:
 	_btn_deconstruct.visible = (inspected_eid != world.core_entity_id)
 
 	# 1. Multi-recipe lock selector (M1, M2, M3, M5, M9, K5, etc.)
-	var recipes: Array[Dictionary] = world.get_recipes_for_building(bid)
-	if recipes.size() > 1 or bool(def.get("supports_recipe_lock", false)):
+	var all_recipes: Array[Dictionary] = world.get_recipes_for_building(bid)
+	var recipes: Array[Dictionary] = []
+	var is_campaign: bool = not world.sandbox_mode
+	for rec: Dictionary in all_recipes:
+		if not is_campaign or int(rec.get("tier", 0)) <= tier or _all_inputs_discovered(rec):
+			recipes.append(rec)
+	if recipes.size() > 1 or (bool(def.get("supports_recipe_lock", false)) and not recipes.is_empty()):
 		var r_hdr := Label.new()
 		r_hdr.text = "Chọn & Khóa Công thức:"
 		r_hdr.add_theme_font_size_override("font_size", 12)
@@ -496,6 +504,8 @@ func _rebuild_transfer_controls() -> void:
 			var r_def: Dictionary = world.resources_by_id[rid] as Dictionary
 			if str(r_def.get("state", "solid")) != "solid":
 				continue
+			if not _is_resource_known(rid):
+				continue
 			var have: int = int(inv.get(rid, 0))
 			_storage_picker.add_item("%s (Core: %d)" % [str(r_def.get("name_vi", rid)), have], idx)
 			_storage_picker.set_item_metadata(idx, rid)
@@ -573,6 +583,28 @@ func _rebuild_transfer_controls() -> void:
 		row.add_child(b5)
 
 
+func _is_resource_known(rid: String) -> bool:
+	if world == null or world.sandbox_mode:
+		return true
+	return world.discovered_resources.has(rid) or int(world.core_inventory.get(rid, 0)) > 0
+
+
+func _all_inputs_discovered(rec: Dictionary) -> bool:
+	if world == null or world.sandbox_mode:
+		return true
+	var inputs: Array = rec.get("inputs", []) as Array
+	if inputs.is_empty():
+		return true
+	var inv: Dictionary = world.get_core_inventory()
+	for iv: Variant in inputs:
+		var rid: String = str((iv as Dictionary).get("resource_id", ""))
+		if rid.is_empty():
+			continue
+		if not world.discovered_resources.has(rid) and int(inv.get(rid, 0)) <= 0:
+			return false
+	return true
+
+
 func _get_transfer_input_candidates(ent: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var seen: Dictionary = {}
@@ -582,7 +614,7 @@ func _get_transfer_input_candidates(ent: Dictionary) -> Array[String]:
 
 	for f_var: Variant in (def.get("fuel_types", []) as Array):
 		var fid: String = str(f_var)
-		if not fid.is_empty() and not seen.has(fid) and not SimPorts.is_resource_fluid(world, fid):
+		if not fid.is_empty() and not seen.has(fid) and not SimPorts.is_resource_fluid(world, fid) and _is_resource_known(fid):
 			seen[fid] = true
 			out.append(fid)
 
@@ -591,13 +623,13 @@ func _get_transfer_input_candidates(ent: Dictionary) -> Array[String]:
 		var rec: Dictionary = world.recipes_by_id[rec_id] as Dictionary
 		for iv: Variant in (rec.get("inputs", []) as Array):
 			var rid: String = str((iv as Dictionary).get("resource_id", ""))
-			if not rid.is_empty() and not seen.has(rid) and not SimPorts.is_resource_fluid(world, rid):
+			if not rid.is_empty() and not seen.has(rid) and not SimPorts.is_resource_fluid(world, rid) and _is_resource_known(rid):
 				seen[rid] = true
 				out.append(rid)
 
 	if bid.begins_with("W"):
 		for aid: String in CANDIDATE_AMMO_IDS:
-			if not seen.has(aid) and SimPorts.can_accept_item(world, inspected_eid, aid, ent_dir, false):
+			if not seen.has(aid) and _is_resource_known(aid) and SimPorts.can_accept_item(world, inspected_eid, aid, ent_dir, false):
 				seen[aid] = true
 				out.append(aid)
 
@@ -681,6 +713,8 @@ func _add_resource_picker(label_txt: String, current_res: String, on_selected: C
 		var r_def: Dictionary = world.resources_by_id[rid] as Dictionary
 		if str(r_def.get("state", "solid")) != "solid":
 			continue
+		if rid != current_res and not _is_resource_known(rid):
+			continue
 		opt.add_item("%s (%s)" % [str(r_def.get("name_vi", rid)), rid], idx)
 		opt.set_item_metadata(idx, rid)
 		if rid == current_res:
@@ -728,7 +762,7 @@ func _refresh_live_stats() -> void:
 			pill.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, border_col, 1, 8, 4))
 			var w_lbl := Label.new()
 			w_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			w_lbl.text = str(WARNING_LABELS.get(w_code, w_code))
+			w_lbl.text = _format_warning_label(w_code, bid)
 			w_lbl.add_theme_font_size_override("font_size", 11)
 			w_lbl.add_theme_color_override("font_color", text_col)
 			pill.add_child(w_lbl)
@@ -943,6 +977,39 @@ func _add_buffer_slot_section(title_txt: String, buf: Dictionary, accent_col: Co
 		v_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 		UITheme.apply_mono_font(v_lbl)
 		ch_hb.add_child(v_lbl)
+
+
+func _format_warning_label(w_code: String, bid: String) -> String:
+	if world == null or world.sandbox_mode:
+		return str(WARNING_LABELS.get(w_code, w_code))
+	match w_code:
+		"NO_POWER":
+			if not world.unlocked_techs.has("t1_power_water"):
+				return "[ĐIỆN] Thiếu nguồn điện kết nối"
+			return "[ĐIỆN] Thiếu điện (Kiểm tra cột điện D2 / công suất)"
+		"NO_WATER":
+			var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+			if not world.unlocked_techs.has("t2_cryo_coolant") and not bool(def.get("requires_coolant_mandatory", false)):
+				return "[NƯỚC] Thiếu nguồn Nước cấp"
+			return "[NƯỚC] Thiếu Nước / Làm mát"
+		"NO_FUEL":
+			if not world.discovered_resources.has("liquid_fuel"):
+				if world.discovered_resources.has("coal") or world.discovered_resources.has("charcoal"):
+					return "[NHIỆT] Thiếu nhiên liệu đốt (Gỗ / Than)"
+				return "[NHIỆT] Thiếu nhiên liệu đốt (Gỗ)"
+			return "[NHIỆT] Thiếu nhiên liệu đốt (Gỗ / Than / Nhiên liệu lỏng)"
+		"OUTPUT_FULL":
+			if not world.unlocked_techs.has("t1_power_water"):
+				return "[ĐẦY] Đầu ra đầy — tắc băng chuyền"
+			return "[ĐẦY] Đầu ra đầy — tắc băng chuyền / ống"
+		"ACID_DAMAGE":
+			if not world.unlocked_techs.has("t2_petrochem"):
+				if world.unlocked_techs.has("t1_fluids_chem"):
+					return "[AXIT] Ăn mòn ống — nâng lên ống thủy tinh V8b"
+				return "[AXIT] Chất ăn mòn làm hỏng ống gốm"
+			return "[AXIT] Ăn mòn ống V8a — nâng lên V8b / V13"
+		_:
+			return str(WARNING_LABELS.get(w_code, w_code))
 
 
 func _buf_signature(buf: Dictionary) -> String:

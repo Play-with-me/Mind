@@ -1,5 +1,5 @@
 {
-  "schema_version": "3.0.0",
+  "schema_version": "3.1.0",
   "source_of_truth": "DESIGN.md v6.0 + data/biomes.json + data/resources.json + data/buildings.json + data/combat.json + data/robots.json",
   "base_tile_px": 64,
   "texture_filter": "nearest",
@@ -267,8 +267,8 @@
       "silhouette": "rough_pentagon_boulder",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -291,8 +291,8 @@
       "silhouette": "rounded_clay_mound_ribbed",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -315,8 +315,8 @@
       "silhouette": "curved_dune_pile_3dots",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -339,8 +339,8 @@
       "silhouette": "two_flat_layered_slabs",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -363,8 +363,8 @@
       "silhouette": "sharp_diamond_chunk_specular",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -387,8 +387,8 @@
       "silhouette": "v_shaped_twin_ore_shards",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -411,8 +411,8 @@
       "silhouette": "y_branched_crystal_patina",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -435,8 +435,8 @@
       "silhouette": "three_clustered_round_pebbles",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -459,8 +459,8 @@
       "silhouette": "heavy_beveled_cube",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -483,8 +483,8 @@
       "silhouette": "two_tilted_translucent_rhombi",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -507,8 +507,8 @@
       "silhouette": "three_spiked_crown_cluster",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -531,8 +531,8 @@
       "silhouette": "horizontal_log_with_rings",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -555,8 +555,8 @@
       "silhouette": "tied_three_leaf_sheaf",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -579,8 +579,8 @@
       "silhouette": "flat_bottom_amber_drop",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -603,8 +603,8 @@
       "silhouette": "twin_oval_sprouting_seeds",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -627,8 +627,8 @@
       "silhouette": "three_lobed_organic_frond",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -651,8 +651,8 @@
       "silhouette": "classic_smooth_droplet",
       "pipe_pattern": "soft_waves",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -674,8 +674,8 @@
       "silhouette": "hexagonal_prism_diagonal_glint",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -698,8 +698,8 @@
       "silhouette": "heavy_twin_base_tar_blob",
       "pipe_pattern": "slow_heavy_dots",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -722,8 +722,8 @@
       "silhouette": "three_rising_s_wisps",
       "pipe_pattern": "floating_bubbles",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -746,8 +746,8 @@
       "silhouette": "boiling_magma_wave_2sparks",
       "pipe_pattern": "pulsing_ember_glow",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -769,8 +769,8 @@
       "silhouette": "four_angular_pebble_cluster",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -792,8 +792,8 @@
       "silhouette": "perforated_rectangular_brick",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -815,8 +815,8 @@
       "silhouette": "square_pane_two_diagonal_streaks",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -838,8 +838,8 @@
       "silhouette": "tied_square_sack",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -861,8 +861,8 @@
       "silhouette": "flat_trapezoid_bar",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -884,8 +884,8 @@
       "silhouette": "trapezoid_bar_warm_sheen",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -907,8 +907,8 @@
       "silhouette": "slim_paired_thin_bars",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -930,8 +930,8 @@
       "silhouette": "notched_heavy_brick_bar",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -953,8 +953,8 @@
       "silhouette": "charred_cylinder_ember_tip",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -976,8 +976,8 @@
       "silhouette": "hollow_spooled_wire_coil",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -999,8 +999,8 @@
       "silhouette": "cross_woven_cloth_roll",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1022,8 +1022,8 @@
       "silhouette": "thick_raw_rubber_sheet_roll",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1045,8 +1045,8 @@
       "silhouette": "strapped_compressed_bale",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1068,8 +1068,8 @@
       "silhouette": "toothed_alloy_gear_ingot",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1091,8 +1091,8 @@
       "silhouette": "i_beam_structural_girder",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1114,8 +1114,8 @@
       "silhouette": "chamfered_block_2rebar_pins",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1137,8 +1137,8 @@
       "silhouette": "six_point_snowflake_hexagon",
       "pipe_pattern": "fast_ice_chevrons",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1160,8 +1160,8 @@
       "silhouette": "hazard_triangle_corrosive_drop",
       "pipe_pattern": "corrosive_bubbles",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1183,8 +1183,8 @@
       "silhouette": "glowing_ion_diamond_plus",
       "pipe_pattern": "electric_ion_sparks",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1206,8 +1206,8 @@
       "silhouette": "upright_cell_twin_terminals",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1229,8 +1229,8 @@
       "silhouette": "circular_wafer_grid_glint",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1252,8 +1252,8 @@
       "silhouette": "flame_shaped_fuel_drop",
       "pipe_pattern": "fast_stream_streaks",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1275,8 +1275,8 @@
       "silhouette": "droplet_inside_gear_ring",
       "pipe_pattern": "diagonal_oil_sheen",
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1298,8 +1298,8 @@
       "silhouette": "three_smooth_polymer_pellets",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1321,8 +1321,8 @@
       "silhouette": "thick_vulcanized_tire_ring",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1344,8 +1344,8 @@
       "silhouette": "hexagonal_crosshatch_plate",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1367,8 +1367,8 @@
       "silhouette": "square_pcb_gold_traces",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1390,8 +1390,8 @@
       "silhouette": "granular_dark_powder_cone",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1413,8 +1413,8 @@
       "silhouette": "red_cylinder_black_strap",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1436,8 +1436,8 @@
       "silhouette": "eight_pin_gold_ic_package",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1459,8 +1459,8 @@
       "silhouette": "reinforced_x_truss_frame",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1482,8 +1482,8 @@
       "silhouette": "energy_sphere_containment_ring",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,
@@ -1505,8 +1505,8 @@
       "silhouette": "angled_45deg_armor_piercing_shell",
       "pipe_pattern": null,
       "belt_size_px": [
-        28,
-        28
+        32,
+        32
       ],
       "icon_size_px": [
         64,

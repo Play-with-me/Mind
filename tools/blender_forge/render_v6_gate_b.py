@@ -17,7 +17,7 @@ with pixel_shaper_v6.py (0% Bayer, 4 brightness tiers >= 36 L, 1px #1A2129 outli
       W1, W3 (_idle, _turret, _emissive)
       R2 (_idle, _active, _emissive)
   - player_drone (44x44 + _emissive)
-  - 8 Gate B Resource Icons (64x64 + 28x28 _belt):
+  - 8 Gate B Resource Icons (64x64 + 32x32 _belt):
       stone, iron_ore, copper_ore, coal, wood, water, iron_ingot, copper_ingot
   - Contact Sheet: c:/MInd/qa-reports/previews/v6_gate_b_sheet.png
 
@@ -198,6 +198,25 @@ def _build_nordic_resource_icon(res_id: str, pal: dict, col) -> None:
         cp.add_box("Res_CuHi", (0.44, 0.18, 0.06), (-0.02, 0.02, 0.21), pal["copper_hi"], bevel=0.01, rot_euler=(0, 0, 0.25), col=col)
 
 
+def _v_neutral_pal(pal: dict) -> dict:
+    p = dict(pal)
+    p["anodized_V"] = pal["blue_glass"]
+    p["anodized_T"] = pal["blue_glass"]
+    return p
+
+
+def _v1_pal_override(pal: dict) -> dict:
+    p = dict(pal)
+    p["carbon_hex"] = pal["slate_1"]
+    p["armor_slate"] = pal["slate_2"]
+    p["gunmetal_dark"] = pal["slate_1"]
+    p["anodized_V"] = pal["slate_3"]
+    p["machined_chrome"] = pal["slate_3"]
+    p["tread_base"] = pal["slate_1"]
+    p["tread_rib"] = pal["slate_2"]
+    return p
+
+
 def render_all(*, resume: bool = True, only_set: set[str] | None = None) -> float:
     _ensure_cache_gdignore()
     t_total = time.perf_counter()
@@ -264,16 +283,16 @@ def render_all(*, resume: bool = True, only_set: set[str] | None = None) -> floa
 
     # 2. Logistics (V1, V4, V5, V6, V8b, V9)
     for sh in SHAPES:
-        job(V1_SHAPE_FILE[sh], 192, 1.0, lambda p, c, s=sh: nc.build_v1_nordic(s, p, c), samples=32, emissive=True, light_scale=0.8)
+        job(V1_SHAPE_FILE[sh], 192, 1.0, lambda p, c, s=sh: nc.build_v1_nordic(s, _v1_pal_override(p), c), samples=32, emissive=True, light_scale=0.8)
         for fr in range(8):
-            job(f"V1_tread_{sh}_f{fr}", 192, 1.0, lambda p, c, s=sh, f=fr: nk.build_v1_tread_frame(s, f, p, c), samples=20, light_scale=0.8)
-    job("V1_dock", 192, 1.0, nk.build_v1_dock, samples=32, emissive=True, light_scale=0.8)
+            job(f"V1_tread_{sh}_f{fr}", 192, 1.0, lambda p, c, s=sh, f=fr: nk.build_v1_tread_frame(s, f, _v1_pal_override(p), c), samples=20, light_scale=0.8)
+    job("V1_dock", 192, 1.0, lambda p, c: nk.build_v1_dock(_v1_pal_override(p), c), samples=32, emissive=True, light_scale=0.8)
     job("V4_idle", 192, 1.0, nk.build_v4_bridge_cross, samples=36, emissive=True, light_scale=0.8)
-    job("V5_idle", 192, 1.0, nk.build_v5_distributor, samples=36, emissive=True, light_scale=0.8)
+    job("V5_idle", 192, 1.0, lambda p, c: nk.build_v5_distributor(_v_neutral_pal(p), c), samples=36, emissive=True, light_scale=0.8)
     job("V6_idle", 192, 1.0, nk.build_v6_bridge, samples=36, emissive=True, light_scale=0.8)
     for sh in SHAPES:
         job(V8B_SHAPE_FILE[sh], 192, 1.0, lambda p, c, s=sh: nc.build_v8b_sightglass(s, p, c), samples=36, light_scale=0.8)
-    job("V9_idle", 192, 1.0, nk.build_v9_valve, samples=36, emissive=True, light_scale=0.8)
+    job("V9_idle", 192, 1.0, lambda p, c: nk.build_v9_valve(_v_neutral_pal(p), c), samples=36, emissive=True, light_scale=0.8)
 
     # 3. Processing & Power (M1, M2, D1, D2a)
     job("M1_idle", 384, 2.0, lambda p, c: nc.build_m1(p, c, active=False), samples=40, light_scale=1.0)
@@ -324,7 +343,7 @@ def render_all(*, resume: bool = True, only_set: set[str] | None = None) -> floa
         "R2": (2.10, lambda p, c: nc.build_r2(p, c, active=True)),
     }
     for bid, (oscale, bfn) in icon_jobs.items():
-        job(f"icon_bldg_{bid}", 192, oscale, bfn, samples=32, tilted=True, light_scale=1.1 if oscale > 1.5 else 0.85)
+        job(f"icon_bldg_{bid}", 192, oscale, bfn, samples=32, tilted=False, light_scale=1.1 if oscale > 1.5 else 0.85)
 
     # 7. 8 Gate B Resource Icons
     for rid in GATE_B_RESOURCES:
@@ -341,6 +360,28 @@ def postprocess_all() -> list[Path]:
     def load(name: str) -> Image.Image:
         return Image.open(CACHE_DIR / f"{name}.png").convert("RGBA")
 
+    # Per-asset tone overrides so #C8D4DC <= 22% while preserving 4-tier Nordic Slate contrast
+    tone_ov: dict[str, tuple[float, float]] = {
+        "C1_idle": (0.88, 1.06),
+        "C1_top": (0.80, 1.10),
+        "K1_top": (0.84, 1.08),
+        "K2_idle": (0.88, 1.06),
+        "K2_top": (0.88, 1.06),
+        "K3_idle": (0.88, 1.06),
+        "K3_top": (0.92, 1.04),
+        "K6_idle": (0.84, 1.08),
+        "M1_idle": (0.84, 1.08),
+        "M1_active": (0.84, 1.08),
+        "M2_idle": (0.84, 1.08),
+        "D2a_idle": (0.92, 1.04),
+        "W1_idle": (0.86, 1.06),
+        "W1_turret": (0.84, 1.08),
+        "W3_idle": (0.86, 1.06),
+        "R2_idle": (0.84, 1.08),
+        "R2_active": (0.86, 1.06),
+        "player_drone": (0.84, 1.08),
+    }
+
     def proc(
         raw_name: str,
         dst_path: Path,
@@ -352,14 +393,17 @@ def postprocess_all() -> list[Path]:
         em_dst: Path | None = None,
         em_extra: Path | None = None,
         em_tint: str | None = None,
-        contrast: float = 1.18,
-        brightness: float = 1.18,
-        gamma: float = 0.80,
+        contrast: float = 1.10,
+        brightness: float | None = None,
+        gamma: float | None = None,
     ) -> Image.Image:
+        b_def, g_def = tone_ov.get(raw_name, (1.02, 0.96))
+        b_val = b_def if brightness is None else brightness
+        g_val = g_def if gamma is None else gamma
         im = ps6.quantize_nordic_pixel_art(
             load(raw_name), size,
             outline=outline, nw_bevel=nw_bevel,
-            contrast=contrast, brightness=brightness, gamma=gamma,
+            contrast=contrast, brightness=b_val, gamma=g_val,
         )
         written.append(ps6.save_pixel_png(im, dst_path))
         if em_name and em_dst and (CACHE_DIR / f"{em_name}.png").exists():
@@ -380,9 +424,9 @@ def postprocess_all() -> list[Path]:
     for sh in SHAPES:
         fn = V1_SHAPE_FILE[sh]
         extra = (BLDG_DIR / "V1_emissive.png") if sh == "straight" else None
-        proc(fn, BLDG_DIR / f"{fn}.png", (64, 64), outline=False, nw_bevel=False, em_name=f"{fn}_emissive", em_dst=BLDG_DIR / f"{fn}_emissive.png", em_extra=extra, em_tint="#83C2BA", brightness=1.14, gamma=0.84)
+        proc(fn, BLDG_DIR / f"{fn}.png", (64, 64), outline=False, nw_bevel=False, em_name=f"{fn}_emissive", em_dst=BLDG_DIR / f"{fn}_emissive.png", em_extra=extra, em_tint="#86C3DE", contrast=1.10, brightness=1.02, gamma=0.96)
         frames = [
-            ps6.quantize_nordic_pixel_art(load(f"V1_tread_{sh}_f{fr}"), (64, 64), outline=False, nw_bevel=False, brightness=1.14, gamma=0.84)
+            ps6.quantize_nordic_pixel_art(load(f"V1_tread_{sh}_f{fr}"), (64, 64), outline=False, nw_bevel=False, contrast=1.10, brightness=1.02, gamma=0.96)
             for fr in range(8)
         ]
         written.append(ps6.save_pixel_png(ps6.build_strip_8f(frames, 64), BLDG_DIR / f"V1_tread_{sh}.png"))
@@ -395,7 +439,7 @@ def postprocess_all() -> list[Path]:
 
     for sh in SHAPES:
         fn = V8B_SHAPE_FILE[sh]
-        proc(fn, BLDG_DIR / f"{fn}.png", (64, 64), outline=False, nw_bevel=False, brightness=1.10, gamma=0.88)
+        proc(fn, BLDG_DIR / f"{fn}.png", (64, 64), outline=False, nw_bevel=False, contrast=1.10, brightness=1.02, gamma=0.96)
 
     # 3. Processing & Power (M1, M2, D1, D2a)
     proc("M1_idle", BLDG_DIR / "M1_idle.png", (128, 128))
@@ -411,7 +455,7 @@ def postprocess_all() -> list[Path]:
     for wid, em_hex in (("T1b", "#83C2BA"), ("T2", "#EB9C49")):
         proc(f"{wid}_idle", BLDG_DIR / f"{wid}_idle.png", (64, 64), outline=True, nw_bevel=True, em_name=f"{wid}_idle_emissive", em_dst=BLDG_DIR / f"{wid}_emissive.png", em_tint=em_hex)
         tiles = [
-            ps6.quantize_nordic_pixel_art(load(f"{wid}_mask_{m}"), (64, 64), outline=False, nw_bevel=False, brightness=1.10, gamma=0.88)
+            ps6.quantize_nordic_pixel_art(load(f"{wid}_mask_{m}"), (64, 64), outline=False, nw_bevel=False, contrast=1.10, brightness=1.02, gamma=0.96)
             for m in range(16)
         ]
         written.append(ps6.save_pixel_png(ps6.build_atlas_4x4(tiles, 64), BLDG_DIR / f"{wid}_atlas.png"))
@@ -425,14 +469,26 @@ def postprocess_all() -> list[Path]:
     proc("R2_active", BLDG_DIR / "R2_active.png", (128, 128), em_name="R2_active_emissive", em_dst=BLDG_DIR / "R2_emissive.png", em_tint="#83C2BA")
     proc("player_drone", UNITS_DIR / "player_drone.png", (44, 44), em_name="player_drone_emissive", em_dst=UNITS_DIR / "player_drone_emissive.png", em_tint="#86C3DE")
 
-    # 6. 20 Building Icons (64x64)
+    # 6. 20 Building Icons (64x64, 0-deg Top-Down matching _idle.png 1:1)
     for bid in GATE_B_BUILDINGS:
-        proc(f"icon_bldg_{bid}", ICON_BLDG_DIR / f"{bid}.png", (64, 64), contrast=1.20)
+        layers = [load(f"{bid}_idle")]
+        if (CACHE_DIR / f"{bid}_top.png").exists():
+            layers.append(load(f"{bid}_top"))
+        if (CACHE_DIR / f"{bid}_turret.png").exists():
+            layers.append(load(f"{bid}_turret"))
+        if bid == "V1":
+            layers.append(load("V1_tread_straight_f0"))
+        b_ic, g_ic = tone_ov.get(f"{bid}_idle", (1.02, 0.96))
+        ic_im = ps6.quantize_topdown_icon_64(layers, contrast=1.12, brightness=b_ic, gamma=g_ic)
+        written.append(ps6.save_pixel_png(ic_im, ICON_BLDG_DIR / f"{bid}.png"))
 
-    # 7. 8 Resource Icons (64x64 + 28x28 _belt)
+    # 7. 8 Resource Icons (64x64 + 32x32 _belt)
+    pale_belt_b = {"stone": (0.90, 1.02), "iron_ingot": (0.80, 1.08)}
     for rid in GATE_B_RESOURCES:
-        proc(f"icon_res_{rid}", ICON_RES_DIR / f"{rid}.png", (64, 64), contrast=1.20)
-        proc(f"icon_res_{rid}", ICON_RES_DIR / f"{rid}_belt.png", (28, 28), contrast=1.22)
+        proc(f"icon_res_{rid}", ICON_RES_DIR / f"{rid}.png", (64, 64), contrast=1.12)
+        bb, gg = pale_belt_b.get(rid, (1.02, 0.96))
+        belt_im = ps6.quantize_belt_item_32(load(f"icon_res_{rid}"), contrast=1.12, brightness=bb, gamma=gg)
+        written.append(ps6.save_pixel_png(belt_im, ICON_RES_DIR / f"{rid}_belt.png"))
 
     # 8. Re-quantize shared overlays (warning_overlay.png & K2_fill_gauge.png) strictly to Nordic palette
     legacy_remap = {

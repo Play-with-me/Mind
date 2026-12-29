@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, deque
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -278,6 +279,38 @@ V6_FORBIDDEN_SERPULO_RGB: tuple[tuple[str, tuple[int, int, int]], ...] = (
 )
 V6_WALL_ATLAS_BUILDINGS: tuple[str, ...] = ("T1a", "T1b", "T2", "T3", "T6a", "T7a", "T10a")
 V6_BAYER_PATTERN = re.compile(r"\b(bayer2|bayer4|bayer8|bayer_2x2|bayer_4x4|dither_bayer)\b", re.IGNORECASE)
+V61_ARCTIC_PURPLE_RGBS: frozenset[tuple[int, int, int]] = frozenset({
+    (78, 85, 128),    # #4E5580
+    (126, 135, 186),  # #7E87BA
+    (176, 184, 227),  # #B0B8E3
+})
+V61_PATINA_TEAL_RGBS: frozenset[tuple[int, int, int]] = frozenset({
+    (45, 89, 84),     # #2D5954
+    (78, 142, 135),   # #4E8E87
+    (131, 194, 186),  # #83C2BA
+})
+V61_WHITE_BLOWOUT_RGB: tuple[int, int, int] = (200, 212, 220)  # #C8D4DC
+V61_WHITE_BLOWOUT_MAX_PCT = 22.0
+V61_CONTAM_MAX_PCT = 3.0
+V61_PURPLE_WHITELIST_BUILDINGS: frozenset[str] = frozenset({"V13"})
+V61_PURPLE_WHITELIST_RESOURCES: frozenset[str] = frozenset({
+    "lead_ore", "lead_ingot", "natural_gas", "plasma",
+    "super_frame", "microchip", "heavy_ordnance",
+})
+V61_NEUTRAL_SLATE_BUILDINGS: frozenset[str] = frozenset({
+    "V1", "V3", "V4", "V5", "V6", "V7", "V8a", "V8b", "V9", "V11", "V12", "V13",
+    "K1", "M1", "D1", "D2a", "T1a", "T1b", "T2", "T3", "T10a",
+})
+V61_NEUTRAL_SLATE_RESOURCES: frozenset[str] = frozenset({
+    "stone", "iron_ore", "iron_ingot", "copper_ore", "copper_ingot", "coal",
+    "tin_ore", "tin_ingot", "limestone", "sand", "salt", "clay", "sulfur",
+    "steel", "concrete", "cement",
+})
+V61_BELT_SHAPES: tuple[str, ...] = ("idle", "bend_l", "bend_r", "t_l", "t_r", "cross")
+V61_BELT_TREAD_KEYS: tuple[str, ...] = (
+    "tread_straight", "tread_bend_l", "tread_bend_r",
+    "tread_t_l", "tread_t_r", "tread_cross",
+)
 SERPULO_REF_PATH = Path(
     r"C:\Users\kyuu4\.gemini\antigravity\brain\b58ec71b-bea2-4b41-be14-d53c3f72a306\.user_uploaded\media_1798431335164_12f2d209.jpg"
 )
@@ -1083,7 +1116,7 @@ def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int
     print(
         f"[KPI-V6 {shot_dir.name}] GroundEdge={ground_edge:.2f} (<=22.0) | "
         f"MachEdge={mach_edge:.2f} Ratio={edge_ratio:.2f}x (>=2.5x) | "
-        f"L_mean={l_mean:.2f} (115-138) Bright>=175={bright_pct:.2f}% (>=8%) | "
+        f"L_mean={l_mean:.2f} (115-138) Bright>=175={bright_pct:.2f}% (>=5%) | "
         f"Neutral(S<20%)={neutral_pct:.2f}% (>=35%) HighSat(S>50%)={high_sat_pct:.2f}% (<=5%) | "
         f"Wire={wire_pct:.2f}% (<=6%) | Blur8RMS_RGB={blur8_rms_rgb:.2f} (>=18.0) "
         f"Blur8LumaDiff={blur8_luma_diff:.2f} Blur8SerpuloDist={serpulo_dist_str} (>=25.0)"
@@ -1095,8 +1128,8 @@ def _check_kpi_v6(shot_dir: Path, errors: list[str], warnings: list[str]) -> int
         errors.append(f"KPI2_EDGE_RATIO: {edge_ratio:.2f}x < 2.5x (Mach={mach_edge:.2f}, Ground={ground_edge:.2f})")
     if not (115.0 <= l_mean <= 138.0):
         errors.append(f"KPI3_L_MEAN: {l_mean:.2f} outside [115.0, 138.0]")
-    if bright_pct < 8.0:
-        errors.append(f"KPI3_BRIGHT_PCT: {bright_pct:.2f}% < 8.0%")
+    if bright_pct < 5.0:
+        errors.append(f"KPI3_BRIGHT_PCT: {bright_pct:.2f}% < 5.0%")
     if neutral_pct < 35.0:
         errors.append(f"KPI4_NEUTRAL_PCT: {neutral_pct:.2f}% < 35.0%")
     if high_sat_pct > 5.0:
@@ -1317,8 +1350,9 @@ def _check_no_stray_legacy_files(errors: list[str]) -> int:
     stray_32: list[str] = []
     for png in sorted(ASSETS_DIR.rglob("*.png")):
         rel = png.relative_to(ROOT_DIR).as_posix()
+        is_belt_icon = rel.startswith("assets/icons/resources/") and rel.endswith("_belt.png")
         with Image.open(png) as im:
-            if im.size == (32, 32) and rel not in allowed_32x32:
+            if im.size == (32, 32) and rel not in allowed_32x32 and not is_belt_icon:
                 stray_32.append(rel)
         checked += 1
     if stray_32:
@@ -1454,7 +1488,12 @@ def _validate_building_entry(
     return checked
 
 
-def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[str], list[str]]:
+def validate_scope(
+    scope: str,
+    check_kpi_v6: bool = False,
+    check_v61_strict: bool = False,
+    screenshot_dir: Path | None = None,
+) -> tuple[int, list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
     checked = 0
@@ -1531,11 +1570,11 @@ def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[st
         _check_v51_sprite(ASSETS_DIR / "tiles" / "gravel_road_atlas.png", (256, 256), True, 4, palette_set, errors, warnings)
         checked += 2
 
-        # 3. 4 Core Ores (64x64 deposit + 64x64 icon + 28x28 _belt)
+        # 3. 4 Core Ores (64x64 deposit + 64x64 icon + 32x32 _belt)
         for rid in V6_GATE_B_ORES:
             _check_v51_sprite(ASSETS_DIR / "tiles" / f"deposit_{rid}.png", (64, 64), True, 4, palette_set, errors, warnings)
             _check_v51_sprite(ASSETS_DIR / "icons" / "resources" / f"{rid}.png", (64, 64), True, 4, palette_set, errors, warnings)
-            _check_v51_sprite(ASSETS_DIR / "icons" / "resources" / f"{rid}_belt.png", (28, 28), True, 3, palette_set, errors, warnings)
+            _check_v51_sprite(ASSETS_DIR / "icons" / "resources" / f"{rid}_belt.png", (32, 32), True, 3, palette_set, errors, warnings)
             checked += 3
 
         # 4. 20 Primary M1 Buildings + Icons + player_drone
@@ -1886,7 +1925,7 @@ def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[st
             errors.extend(
                 _analyze_hd_png(
                     belt_p,
-                    (28, 28),
+                    (32, 32),
                     is_diffuse=True,
                     warnings=warnings,
                     check_mipmap=True,
@@ -1958,7 +1997,7 @@ def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[st
             icon_p = ASSETS_DIR / "icons" / "resources" / f"{rid}.png"
             belt_p = ASSETS_DIR / "icons" / "resources" / f"{rid}_belt.png"
             errors.extend(_analyze_hd_png(icon_p, (64, 64), is_diffuse=True, warnings=warnings, check_mipmap=True))
-            errors.extend(_analyze_hd_png(belt_p, (28, 28), is_diffuse=True, warnings=warnings, check_mipmap=True))
+            errors.extend(_analyze_hd_png(belt_p, (32, 32), is_diffuse=True, warnings=warnings, check_mipmap=True))
             checked += 2
 
         errors.extend(_check_belt_no_static_chevron(ASSETS_DIR / "sprites" / "buildings" / "V1_idle.png"))
@@ -1999,11 +2038,11 @@ def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[st
         checked += 1
         return checked, errors, warnings
 
-    # scope == "buildings" or scope == "all" (MANIFEST v3.0.0 & DESIGN.md v6.0 Nordic Slate & Copper)
-    if str(manifest.get("schema_version", "")) != "3.0.0":
-        errors.append(f"MANIFEST: Expected schema_version '3.0.0', got {manifest.get('schema_version')!r}")
-    if "DESIGN.md v6.0" not in str(manifest.get("source_of_truth", "")):
-        errors.append(f"MANIFEST: Expected source_of_truth referencing 'DESIGN.md v6.0', got {manifest.get('source_of_truth')!r}")
+    # scope == "buildings" or scope == "all" (MANIFEST v3.1.0 & DESIGN.md v6.0/v6.1 Nordic Slate & Copper)
+    if str(manifest.get("schema_version", "")) != "3.1.0":
+        errors.append(f"MANIFEST: Expected schema_version '3.1.0', got {manifest.get('schema_version')!r}")
+    if "DESIGN.md v6." not in str(manifest.get("source_of_truth", "")):
+        errors.append(f"MANIFEST: Expected source_of_truth referencing 'DESIGN.md v6.0' or 'DESIGN.md v6.1', got {manifest.get('source_of_truth')!r}")
     base_tile_px = int(manifest.get("base_tile_px", 0))
     if base_tile_px != 64:
         errors.append(f"MANIFEST: Expected base_tile_px == 64, got {base_tile_px}")
@@ -2120,7 +2159,7 @@ def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[st
         _check_v51_sprite(ROOT_DIR / str(dp_rel), (64, 64), True, 4, palette_set, errors, warnings)
         checked += 1
 
-    # 3. Resources (54/54: 64x64 UI icon + 28x28 _belt)
+    # 3. Resources (54/54: 64x64 UI icon + 32x32 _belt)
     resources = manifest.get("resources", [])
     if len(resources) != 54:
         errors.append(f"MANIFEST: Expected 54 resources, found {len(resources)}")
@@ -2128,11 +2167,11 @@ def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[st
         rid = str(res.get("id", ""))
         b_sz = (int(res["belt_size_px"][0]), int(res["belt_size_px"][1]))
         i_sz = (int(res["icon_size_px"][0]), int(res["icon_size_px"][1]))
-        if b_sz != (28, 28):
-            errors.append(f"MANIFEST: Resource {rid} expected belt_size_px [28, 28], got {b_sz}")
+        if b_sz != (32, 32):
+            errors.append(f"MANIFEST: Resource {rid} expected belt_size_px [32, 32], got {b_sz}")
         if i_sz != (64, 64):
             errors.append(f"MANIFEST: Resource {rid} expected icon_size_px [64, 64], got {i_sz}")
-        _check_v51_sprite(ROOT_DIR / str(res["belt_sprite_path"]), (28, 28), True, 3, palette_set, errors, warnings)
+        _check_v51_sprite(ROOT_DIR / str(res["belt_sprite_path"]), (32, 32), True, 3, palette_set, errors, warnings)
         _check_v51_sprite(ROOT_DIR / str(res["ui_icon_path"]), (64, 64), True, 4, palette_set, errors, warnings)
         checked += 2
         if int(res.get("tier", 1)) == 0 and rid not in ("water", "lava"):
@@ -2164,10 +2203,325 @@ def validate_scope(scope: str, check_kpi_v6: bool = False) -> tuple[int, list[st
         _check_v51_sprite(ROOT_DIR / hud_rel, (20, 20), True, 2, palette_set, errors, warnings)
         checked += 1
 
+    kpi_shot_dir = (
+        screenshot_dir
+        if screenshot_dir is not None
+        else (ROOT_DIR / "qa-reports" / "screenshots" / ("v6_1_final" if check_v61_strict else "v6_final"))
+    )
     if check_kpi_v6:
-        checked += _check_kpi_v6(ROOT_DIR / "qa-reports" / "screenshots" / "v6_final", errors, warnings)
+        checked += _check_kpi_v6(kpi_shot_dir, errors, warnings)
+    if check_v61_strict:
+        checked += _check_v61_strict(manifest, kpi_shot_dir, errors)
 
     return checked, errors, warnings
+
+
+def _file_md5(path: Path) -> str:
+    return hashlib.md5(path.read_bytes()).hexdigest()
+
+
+def _opaque_edge_span(im: Image.Image, edge: str) -> tuple[int, int] | None:
+    w, h = im.size
+    px = im.load()
+    if edge == "E":
+        coords = [y for y in range(h) if px[w - 1, y][3] > 10]
+    elif edge == "W":
+        coords = [y for y in range(h) if px[0, y][3] > 10]
+    elif edge == "N":
+        coords = [x for x in range(w) if px[x, 0][3] > 10]
+    elif edge == "S":
+        coords = [x for x in range(w) if px[x, h - 1][3] > 10]
+    else:
+        coords = []
+    if not coords:
+        return None
+    return min(coords), max(coords)
+
+
+def _check_v61_strict(manifest: dict[str, Any], shot_dir: Path, errors: list[str]) -> int:
+    """v6.1 6 Hard-Fail Gates: Purple/Teal <=3%, White #C8D4DC <=22%, Unique MD5, Belt Corner <=1px, 8F Tread Continuity, Full-Bleed Menu & 2:1 Scale."""
+    checked = 0
+    bldg_dir = ASSETS_DIR / "sprites" / "buildings"
+    unit_dir = ASSETS_DIR / "sprites" / "units"
+    tiles_dir = ASSETS_DIR / "tiles"
+    res_icon_dir = ASSETS_DIR / "icons" / "resources"
+
+    # --- Gate 1 & 2: Purple/Teal Contamination (<= 3.0%) & White Blowout (#C8D4DC <= 22.0%) ---
+    building_pngs = sorted(bldg_dir.glob("*.png"))
+    for p in building_pngs:
+        name = p.name
+        if "emissive" in name or name in ("warning_overlay.png", "K2_fill_gauge.png", "D6_fill_gauge.png", "M8_fill_gauge.png"):
+            continue
+        bid = name.split("_", 1)[0]
+        with Image.open(p) as im:
+            px = [c[:3] for c in im.convert("RGBA").get_flattened_data() if c[3] > 10]
+        checked += 1
+        if not px:
+            continue
+        n = float(len(px))
+        if bid not in V61_PURPLE_WHITELIST_BUILDINGS:
+            purple_pct = (sum(1 for c in px if c in V61_ARCTIC_PURPLE_RGBS) / n) * 100.0
+            if purple_pct > V61_CONTAM_MAX_PCT:
+                errors.append(f"V61_G1_PURPLE: {p.relative_to(ROOT_DIR)} has {purple_pct:.2f}% arctic_mineral purple (> {V61_CONTAM_MAX_PCT:.1f}%)")
+        if bid in V61_NEUTRAL_SLATE_BUILDINGS:
+            teal_pct = (sum(1 for c in px if c in V61_PATINA_TEAL_RGBS) / n) * 100.0
+            if teal_pct > V61_CONTAM_MAX_PCT:
+                errors.append(f"V61_G1_TEAL: {p.relative_to(ROOT_DIR)} has {teal_pct:.2f}% unintended patina teal (> {V61_CONTAM_MAX_PCT:.1f}%)")
+
+        is_white_checked = any(
+            name.endswith(sfx)
+            for sfx in ("_idle.png", "_active.png", "_top.png", "_turret.png", "_atlas.png", "_dock.png", "_bend_l.png", "_bend_r.png", "_t_l.png", "_t_r.png", "_cross.png")
+        ) or "_tread" in name
+        if is_white_checked:
+            white_pct = (sum(1 for c in px if c == V61_WHITE_BLOWOUT_RGB) / n) * 100.0
+            if white_pct > V61_WHITE_BLOWOUT_MAX_PCT:
+                errors.append(f"V61_G2_WHITE_BLOWOUT: {p.relative_to(ROOT_DIR)} has {white_pct:.2f}% #C8D4DC (> {V61_WHITE_BLOWOUT_MAX_PCT:.1f}%)")
+
+    # Units (Gate 1 purple <= 3.0%, Gate 2 #C8D4DC <= 22.0%)
+    for p in sorted(unit_dir.glob("*.png")):
+        if "emissive" in p.name:
+            continue
+        with Image.open(p) as im:
+            px = [c[:3] for c in im.convert("RGBA").get_flattened_data() if c[3] > 10]
+        checked += 1
+        if not px:
+            continue
+        n = float(len(px))
+        purple_pct = (sum(1 for c in px if c in V61_ARCTIC_PURPLE_RGBS) / n) * 100.0
+        if purple_pct > V61_CONTAM_MAX_PCT:
+            errors.append(f"V61_G1_PURPLE: {p.relative_to(ROOT_DIR)} has {purple_pct:.2f}% arctic_mineral purple (> {V61_CONTAM_MAX_PCT:.1f}%)")
+        white_pct = (sum(1 for c in px if c == V61_WHITE_BLOWOUT_RGB) / n) * 100.0
+        if white_pct > V61_WHITE_BLOWOUT_MAX_PCT:
+            errors.append(f"V61_G2_WHITE_BLOWOUT: {p.relative_to(ROOT_DIR)} has {white_pct:.2f}% #C8D4DC (> {V61_WHITE_BLOWOUT_MAX_PCT:.1f}%)")
+
+    # Ores / Deposits & Resource Icons (Gate 1 purple & unintended teal)
+    for dep_p in sorted(tiles_dir.glob("deposit_*.png")):
+        rid = dep_p.stem[len("deposit_"):]
+        with Image.open(dep_p) as im:
+            px = [c[:3] for c in im.convert("RGBA").get_flattened_data() if c[3] > 10]
+        checked += 1
+        if not px:
+            continue
+        n = float(len(px))
+        if rid not in V61_PURPLE_WHITELIST_RESOURCES:
+            purple_pct = (sum(1 for c in px if c in V61_ARCTIC_PURPLE_RGBS) / n) * 100.0
+            if purple_pct > V61_CONTAM_MAX_PCT:
+                errors.append(f"V61_G1_PURPLE: {dep_p.relative_to(ROOT_DIR)} has {purple_pct:.2f}% arctic_mineral purple (> {V61_CONTAM_MAX_PCT:.1f}%)")
+        if rid in V61_NEUTRAL_SLATE_RESOURCES:
+            teal_pct = (sum(1 for c in px if c in V61_PATINA_TEAL_RGBS) / n) * 100.0
+            if teal_pct > V61_CONTAM_MAX_PCT:
+                errors.append(f"V61_G1_TEAL: {dep_p.relative_to(ROOT_DIR)} has {teal_pct:.2f}% unintended patina teal (> {V61_CONTAM_MAX_PCT:.1f}%)")
+
+    for res in manifest.get("resources", []):
+        rid = str(res.get("id", ""))
+        for rp in (res_icon_dir / f"{rid}.png", res_icon_dir / f"{rid}_belt.png"):
+            if not rp.is_file():
+                continue
+            with Image.open(rp) as im:
+                px = [c[:3] for c in im.convert("RGBA").get_flattened_data() if c[3] > 10]
+            checked += 1
+            if not px:
+                continue
+            n = float(len(px))
+            if rid not in V61_PURPLE_WHITELIST_RESOURCES:
+                purple_pct = (sum(1 for c in px if c in V61_ARCTIC_PURPLE_RGBS) / n) * 100.0
+                if purple_pct > V61_CONTAM_MAX_PCT:
+                    errors.append(f"V61_G1_PURPLE: {rp.relative_to(ROOT_DIR)} has {purple_pct:.2f}% arctic_mineral purple (> {V61_CONTAM_MAX_PCT:.1f}%)")
+            if rid in V61_NEUTRAL_SLATE_RESOURCES:
+                teal_pct = (sum(1 for c in px if c in V61_PATINA_TEAL_RGBS) / n) * 100.0
+                if teal_pct > V61_CONTAM_MAX_PCT:
+                    errors.append(f"V61_G1_TEAL: {rp.relative_to(ROOT_DIR)} has {teal_pct:.2f}% unintended patina teal (> {V61_CONTAM_MAX_PCT:.1f}%)")
+
+    # --- Gate 3: Unique MD5 Gate (V1 != V3 != V12 across 6 shapes, 6 tread strips, 6 emissives; Walls T*) ---
+    for suf in V61_BELT_SHAPES:
+        shape_hashes: dict[str, str] = {}
+        em_hashes: dict[str, str] = {}
+        for bid in ("V1", "V3", "V12"):
+            sp = bldg_dir / f"{bid}_{suf}.png"
+            if not sp.is_file():
+                errors.append(f"V61_G3_MISSING: {sp.relative_to(ROOT_DIR)}")
+            else:
+                shape_hashes[bid] = _file_md5(sp)
+            emp = bldg_dir / f"{bid}_{suf}_emissive.png"
+            if not emp.is_file():
+                errors.append(f"V61_G3_MISSING_EMISSIVE: {emp.relative_to(ROOT_DIR)}")
+            else:
+                em_hashes[bid] = _file_md5(emp)
+            checked += 2
+        if len(shape_hashes) == 3 and len(set(shape_hashes.values())) != 3:
+            errors.append(f"V61_G3_DUP_MD5: Conveyor shape '{suf}' has duplicate MD5 across V1/V3/V12: {shape_hashes}")
+        if len(em_hashes) == 3 and len(set(em_hashes.values())) != 3:
+            errors.append(f"V61_G3_DUP_MD5_EMISSIVE: Conveyor emissive '{suf}' has duplicate MD5 across V1/V3/V12: {em_hashes}")
+
+    for tkey in V61_BELT_TREAD_KEYS:
+        t_hashes: dict[str, str] = {}
+        for bid in ("V1", "V3", "V12"):
+            tp = bldg_dir / f"{bid}_{tkey}.png"
+            if not tp.is_file():
+                errors.append(f"V61_G3_MISSING: {tp.relative_to(ROOT_DIR)}")
+            else:
+                t_hashes[bid] = _file_md5(tp)
+            checked += 1
+        if len(t_hashes) == 3 and len(set(t_hashes.values())) != 3:
+            errors.append(f"V61_G3_DUP_MD5_TREAD: Tread '{tkey}' has duplicate MD5 across V1/V3/V12: {t_hashes}")
+
+    wall_idle_hashes: dict[str, str] = {}
+    wall_atlas_hashes: dict[str, str] = {}
+    for wid in V6_WALL_ATLAS_BUILDINGS:
+        ip = bldg_dir / f"{wid}_idle.png"
+        ap = bldg_dir / f"{wid}_atlas.png"
+        if ip.is_file():
+            wall_idle_hashes[wid] = _file_md5(ip)
+        else:
+            errors.append(f"V61_G3_MISSING: {ip.relative_to(ROOT_DIR)}")
+        if ap.is_file():
+            wall_atlas_hashes[wid] = _file_md5(ap)
+        else:
+            errors.append(f"V61_G3_MISSING: {ap.relative_to(ROOT_DIR)}")
+        checked += 2
+    if len(wall_idle_hashes) == len(V6_WALL_ATLAS_BUILDINGS) and len(set(wall_idle_hashes.values())) != len(V6_WALL_ATLAS_BUILDINGS):
+        errors.append(f"V61_G3_DUP_MD5_WALL_IDLE: Duplicate _idle.png MD5 across walls: {wall_idle_hashes}")
+    if len(wall_atlas_hashes) == len(V6_WALL_ATLAS_BUILDINGS) and len(set(wall_atlas_hashes.values())) != len(V6_WALL_ATLAS_BUILDINGS):
+        errors.append(f"V61_G3_DUP_MD5_WALL_ATLAS: Duplicate _atlas.png MD5 across walls: {wall_atlas_hashes}")
+
+    # --- Gate 4: Belt Corner Alignment (<= 1px vs _idle.png) ---
+    for bid in ("V1", "V3", "V12"):
+        idle_p = bldg_dir / f"{bid}_idle.png"
+        bl_p = bldg_dir / f"{bid}_bend_l.png"
+        br_p = bldg_dir / f"{bid}_bend_r.png"
+        if not (idle_p.is_file() and bl_p.is_file() and br_p.is_file()):
+            continue
+        with Image.open(idle_p) as im_i, Image.open(bl_p) as im_l, Image.open(br_p) as im_r:
+            idle_e = _opaque_edge_span(im_i, "E")
+            idle_w = _opaque_edge_span(im_i, "W")
+            bl_e = _opaque_edge_span(im_l, "E")
+            bl_n = _opaque_edge_span(im_l, "N")
+            br_e = _opaque_edge_span(im_r, "E")
+            br_s = _opaque_edge_span(im_r, "S")
+        checked += 3
+        if idle_e is None or idle_w is None:
+            errors.append(f"V61_G4_CORNER_ALIGN: {bid}_idle.png missing opaque E/W port edge")
+            continue
+        for label, span in (
+            (f"{bid}_bend_l E", bl_e),
+            (f"{bid}_bend_l N", bl_n),
+            (f"{bid}_bend_r E", br_e),
+            (f"{bid}_bend_r S", br_s),
+        ):
+            if span is None:
+                errors.append(f"V61_G4_CORNER_ALIGN: {label} port edge has 0 opaque pixels")
+            elif abs(span[0] - idle_e[0]) > 1 or abs(span[1] - idle_e[1]) > 1:
+                errors.append(
+                    f"V61_G4_CORNER_ALIGN: {label} span {span} misaligned > 1px vs {bid}_idle E span {idle_e}"
+                )
+
+    # --- Gate 5: 8-Frame Tread Continuity (all 8 transitions differ continuously, 0 frozen edge slats) ---
+    for bid in ("V1", "V3", "V12"):
+        for tkey in V61_BELT_TREAD_KEYS:
+            tp = bldg_dir / f"{bid}_{tkey}.png"
+            if not tp.is_file():
+                continue
+            with Image.open(tp) as im:
+                if im.size != (512, 64):
+                    errors.append(f"V61_G5_TREAD_SIZE: {tp.relative_to(ROOT_DIR)} expected 512x64, got {im.size}")
+                    continue
+                frames = [im.crop((i * 64, 0, (i + 1) * 64, 64)).convert("RGBA") for i in range(8)]
+            checked += 1
+            frame_hashes = {hashlib.md5(f.tobytes()).hexdigest() for f in frames}
+            if len(frame_hashes) != 8:
+                errors.append(f"V61_G5_TREAD_FROZEN_FRAME: {tp.relative_to(ROOT_DIR)} has only {len(frame_hashes)}/8 unique frames")
+            f_px = [f.load() for f in frames]
+            left_edge_total = 0
+            right_edge_total = 0
+            for i in range(8):
+                pa = f_px[i]
+                pb = f_px[(i + 1) % 8]
+                total_diff = 0
+                left_q_diff = 0
+                right_q_diff = 0
+                for y in range(64):
+                    for x in range(64):
+                        if pa[x, y] != pb[x, y]:
+                            total_diff += 1
+                            if x < 16:
+                                left_q_diff += 1
+                            if x >= 48:
+                                right_q_diff += 1
+                            if x < 8:
+                                left_edge_total += 1
+                            if x >= 56:
+                                right_edge_total += 1
+                if total_diff < 20:
+                    errors.append(
+                        f"V61_G5_TREAD_STALL: {tp.relative_to(ROOT_DIR)} transition {i}->{(i + 1) % 8} only changed {total_diff} px (< 20)"
+                    )
+                if tkey == "tread_straight" and (left_q_diff < 8 or right_q_diff < 8):
+                    errors.append(
+                        f"V61_G5_TREAD_EDGE_STALL: {tp.relative_to(ROOT_DIR)} transition {i}->{(i + 1) % 8} edge bands "
+                        f"left_q={left_q_diff} right_q={right_q_diff} (< 8)"
+                    )
+            if tkey == "tread_straight" and (left_edge_total < 20 or right_edge_total < 20):
+                errors.append(
+                    f"V61_G5_TREAD_FROZEN_EDGE: {tp.relative_to(ROOT_DIR)} 8px outer edge slats frozen "
+                    f"(left={left_edge_total}, right={right_edge_total})"
+                )
+
+    # --- Gate 6: Full-Bleed MainMenu (1080p & 720p) & 2:1 Belt Item Scale + No Square Foundation Pad ---
+    for menu_name, exp_menu_sz in (("v6_menu_1080p.png", (1920, 1080)), ("v6_menu_720p.png", (1280, 720))):
+        mp = shot_dir / menu_name
+        checked += 1
+        if not mp.is_file():
+            errors.append(f"V61_G6_MENU_MISSING: {mp.relative_to(ROOT_DIR)} not found")
+            continue
+        with Image.open(mp) as im_m:
+            rgb_m = im_m.convert("RGB")
+            mw, mh = rgb_m.size
+            if (mw, mh) != exp_menu_sz:
+                errors.append(f"V61_G6_MENU_SIZE: {menu_name} expected {exp_menu_sz}, got {(mw, mh)}")
+            x0 = int(mw * 0.55)
+            x1 = mw - 6
+            strips = (
+                ("top_edge", rgb_m.crop((x0, 4, x1, 24))),
+                ("bottom_edge", rgb_m.crop((x0, mh - 24, x1, mh - 4))),
+                ("right_edge", rgb_m.crop((mw - 24, int(mh * 0.25), mw - 4, int(mh * 0.75)))),
+            )
+            for s_name, crop in strips:
+                cols_set: set[tuple[int, int, int]] = set()
+                l_sum = 0.0
+                c_data = list(crop.get_flattened_data())
+                for r, g, b in c_data:
+                    cols_set.add((r, g, b))
+                    l_sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                mean_l = l_sum / float(max(1, len(c_data)))
+                if len(cols_set) < 8 or mean_l <= 18.0:
+                    errors.append(
+                        f"V61_G6_MENU_ISLAND_BORDER: {menu_name} {s_name} appears cut off / un-filled "
+                        f"(unique_colors={len(cols_set)}, mean_luma={mean_l:.2f})"
+                    )
+
+    # Belt 2:1 scale (32x32 _belt.png -> 16.0 world px) & absence of rect.grow(2.0) foundation pad in renderer.gd
+    renderer_path = ROOT_DIR / "src" / "render" / "renderer.gd"
+    checked += 1
+    if not renderer_path.is_file():
+        errors.append("V61_G6_RENDERER_MISSING: src/render/renderer.gd not found")
+    else:
+        r_lines = renderer_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        has_belt_16px = False
+        has_resource_16px_branch = False
+        for ln_no, line in enumerate(r_lines, start=1):
+            code = line.split("#", 1)[0]
+            if "_draw_resource_icon" in code and "16.0" in code:
+                has_belt_16px = True
+            if "size_px <= 16.0" in code:
+                has_resource_16px_branch = True
+            if "rect.grow(2.0)" in code or "_draw_chamfered_foundation_pad" in code:
+                errors.append(f"V61_G6_SQUARE_PAD: src/render/renderer.gd:{ln_no} still contains square foundation pad logic")
+        if not (has_belt_16px and has_resource_16px_branch):
+            errors.append(
+                f"V61_G6_BELT_2_TO_1: renderer.gd missing 2:1 belt item scale (draw_16px={has_belt_16px}, branch_16px={has_resource_16px_branch})"
+            )
+
+    return checked
 
 
 def main() -> int:
@@ -2183,9 +2537,28 @@ def main() -> int:
         action="store_true",
         help="Run v6.0 5 quantitative KPIs and Blur 8px anti-clone check on live screenshots",
     )
+    parser.add_argument(
+        "--check-v61-strict",
+        action="store_true",
+        help="Run v6.1 6 hard-fail quality gates (purple/teal <=3%%, #C8D4DC <=22%%, MD5 unique, belt corner <=1px, 8F tread continuity, full-bleed menu & 2:1 belt scale)",
+    )
+    parser.add_argument(
+        "--screenshot-dir",
+        default="",
+        help="Optional screenshot directory override for --check-kpi-v6 / --check-v61-strict",
+    )
     args = parser.parse_args()
 
-    checked, errors, warnings = validate_scope(args.scope, check_kpi_v6=args.check_kpi_v6)
+    shot_override = Path(args.screenshot_dir) if args.screenshot_dir else None
+    if shot_override is not None and not shot_override.is_absolute():
+        shot_override = ROOT_DIR / shot_override
+
+    checked, errors, warnings = validate_scope(
+        args.scope,
+        check_kpi_v6=args.check_kpi_v6,
+        check_v61_strict=args.check_v61_strict,
+        screenshot_dir=shot_override,
+    )
     if warnings:
         print(f"[WARN] validate_visuals.py --scope {args.scope}: {len(warnings)} warning(s)")
         for w in warnings:

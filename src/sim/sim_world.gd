@@ -228,6 +228,7 @@ func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> voi
 	)
 	drone.setup(spawn_px)
 	_refresh_fog()
+	_refresh_eligible_reveals()
 
 
 func step_tick() -> void:
@@ -879,16 +880,35 @@ func mark_fog_dirty() -> void:
 
 
 func _on_resource_discovered(resource_id: String) -> void:
-	if discovered_resources.has(resource_id):
+	if resource_id.is_empty() or discovered_resources.has(resource_id):
 		return
 	discovered_resources[resource_id] = true
+	_refresh_eligible_reveals()
+
+
+func _refresh_eligible_reveals() -> void:
 	for tid_var: Variant in tech_nodes_by_id.keys():
 		var tid: String = str(tid_var)
-		if revealed_techs.has(tid):
+		if revealed_techs.has(tid) or unlocked_techs.has(tid):
 			continue
 		var node: Dictionary = tech_nodes_by_id[tid] as Dictionary
+		var req_nodes: Array = node.get("requires_nodes", node.get("requires", [])) as Array
+		var all_reqs_unlocked: bool = true
+		for r_var: Variant in req_nodes:
+			if not unlocked_techs.has(str(r_var)):
+				all_reqs_unlocked = false
+				break
+		if not all_reqs_unlocked:
+			continue
+
 		var triggers: Array = node.get("reveal_on_resources", node.get("reveal_resources", [])) as Array
-		if triggers.has(resource_id):
+		var trigger_met: bool = triggers.is_empty()
+		if not trigger_met:
+			for trig_var: Variant in triggers:
+				if discovered_resources.has(str(trig_var)):
+					trigger_met = true
+					break
+		if trigger_met:
 			revealed_techs[tid] = true
 			tech_node_revealed.emit(tid)
 
@@ -918,6 +938,7 @@ func unlock_tech_node(node_id: String) -> bool:
 
 	unlocked_techs[node_id] = true
 	tech_node_unlocked.emit(node_id)
+	_refresh_eligible_reveals()
 	return true
 
 
@@ -1172,6 +1193,11 @@ func _refresh_fog() -> void:
 		_fog_static_dirty = false
 	else:
 		fog.update_dynamic_only(dynamic_sources)
+
+	for new_tile: Vector2i in fog.newly_visible_tiles:
+		var dep: String = grid.get_deposit(new_tile)
+		if not dep.is_empty():
+			notify_resource_discovered(dep)
 
 
 func _parse_size(raw_size: Variant) -> Vector2i:

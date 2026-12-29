@@ -59,6 +59,10 @@ var _top_stage: Control = null
 var _cluster_left: PanelContainer = null
 var _res_grid: GridContainer = null
 var _res_slots: Array[Control] = []
+var _res_slot_icons: Array[TextureRect] = []
+var _res_slot_labels: Array[Label] = []
+var _active_strip_resources: Array[String] = []
+var _last_discovered_count: int = -1
 var _res_labels: Dictionary = {} # res_id -> Label
 var _cap_label: Label = null
 var _expand_btn: Button = null
@@ -67,6 +71,7 @@ var _cluster_center: PanelContainer = null
 var _center_grid: GridContainer = null
 var _power_label: Label = null
 var _brownout_pill: PanelContainer = null
+var _center_sep1: ColorRect = null
 var _wave_label: Label = null
 var _wave_dir_label: Label = null
 var _center_dot_sep: Label = null
@@ -79,6 +84,7 @@ var _last_power_summary: Dictionary = {}
 var _cluster_right: PanelContainer = null
 var _right_grid: GridContainer = null
 var _btn_tech: Button = null
+var _tech_badge_lbl: Label = null
 var _btn_xray: Button = null
 var _btn_map: Button = null
 var _btn_pause: Button = null
@@ -91,6 +97,7 @@ var _btn_settings: Button = null
 var _btn_menu: Button = null
 
 var _core_popup: PanelContainer = null
+var _core_popup_title: Label = null
 var _core_popup_scroll: ScrollContainer = null
 var _core_popup_grid: GridContainer = null
 
@@ -148,7 +155,20 @@ func close_popups() -> void:
 
 
 func set_world(p_world: SimWorld) -> void:
+	if world != null and world != p_world:
+		if world.core_inventory_changed.is_connected(_on_core_changed):
+			world.core_inventory_changed.disconnect(_on_core_changed)
+		if world.power_grid_changed.is_connected(_on_power_changed):
+			world.power_grid_changed.disconnect(_on_power_changed)
+		if world.wave_state_changed.is_connected(_on_wave_changed):
+			world.wave_state_changed.disconnect(_on_wave_changed)
+		if world.tech_node_revealed.is_connected(_on_tech_changed):
+			world.tech_node_revealed.disconnect(_on_tech_changed)
+		if world.tech_node_unlocked.is_connected(_on_tech_changed):
+			world.tech_node_unlocked.disconnect(_on_tech_changed)
 	world = p_world
+	_last_discovered_count = -1
+	_active_strip_resources.clear()
 	_ensure_built()
 	if world != null:
 		if not world.core_inventory_changed.is_connected(_on_core_changed):
@@ -230,13 +250,22 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	_last_vp_size = vp
 
 	var show_mats: int = 4 if vp.x <= 1360.0 else (6 if vp.x < 2200.0 else 8)
+	var visible_count: int = show_mats
+	if world != null and not world.sandbox_mode:
+		if _active_strip_resources.is_empty():
+			_active_strip_resources = _get_strip_resources(world.get_core_inventory())
+		visible_count = mini(show_mats, _active_strip_resources.size())
+	else:
+		visible_count = mini(show_mats, _res_slots.size())
 	for i: int in range(_res_slots.size()):
-		_res_slots[i].visible = (i < show_mats)
-	_res_grid.columns = show_mats
+		_res_slots[i].visible = (i < visible_count)
+	_res_grid.columns = maxi(1, visible_count)
 	_center_grid.columns = 2
 	_right_grid.columns = 5
 	if not _last_power_summary.is_empty():
 		_format_power_label(_last_power_summary)
+	_sync_power_visibility(_last_power_summary)
+	_sync_xray_visibility()
 
 	_relayout_clusters(vp)
 
@@ -261,6 +290,8 @@ func _process(delta: float) -> void:
 		if _toast_ttl <= 0.0 and _toast_panel != null:
 			_toast_panel.visible = false
 	if world != null:
+		if world.discovered_resources.size() != _last_discovered_count:
+			_refresh_core_display()
 		refresh_dynamic_status()
 
 
@@ -269,8 +300,10 @@ func refresh_all() -> void:
 		return
 	_refresh_core_display()
 	_on_power_changed(world.get_power_summary())
+	_sync_xray_visibility()
 	refresh_dynamic_status()
 	_refresh_tech_badge()
+	update_layout_for_viewport(_last_vp_size)
 
 
 func refresh_dynamic_status() -> void:
@@ -290,7 +323,10 @@ func refresh_dynamic_status() -> void:
 				_wave_label.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
 			else:
 				var secs: int = maxi(0, int(ceil(cd)))
-				_wave_label.text = "Sóng %d/%d · %02d:%02d" % [w_idx + 1, max_w, secs / 60, secs % 60]
+				if w_idx == 0 and not world.sandbox_mode:
+					_wave_label.text = "Sóng %d · %02d:%02d" % [w_idx + 1, secs / 60, secs % 60]
+				else:
+					_wave_label.text = "Sóng %d/%d · %02d:%02d" % [w_idx + 1, max_w, secs / 60, secs % 60]
 				_wave_label.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 
 			var dir_v: Variant = snap.get("next_wave_direction", Vector2i.ZERO)
@@ -375,6 +411,8 @@ func _ensure_built() -> void:
 	left_hb.add_child(_res_grid)
 
 	_res_slots.clear()
+	_res_slot_icons.clear()
+	_res_slot_labels.clear()
 	for rid: String in KEY_RESOURCES:
 		var slot := HBoxContainer.new()
 		slot.add_theme_constant_override("separation", 3)
@@ -397,6 +435,8 @@ func _ensure_built() -> void:
 		UITheme.apply_mono_font(lbl)
 		slot.add_child(lbl)
 		_res_labels[rid] = lbl
+		_res_slot_icons.append(icon_rect)
+		_res_slot_labels.append(lbl)
 		_res_slots.append(slot)
 		_res_grid.add_child(slot)
 
@@ -454,11 +494,11 @@ func _ensure_built() -> void:
 	_brownout_pill.add_child(br_lbl)
 	center_row1.add_child(_brownout_pill)
 
-	var sep1 := ColorRect.new()
-	sep1.color = UITheme.COL_BORDER_TECH
-	sep1.custom_minimum_size = Vector2(1, 14)
-	sep1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	center_row1.add_child(sep1)
+	_center_sep1 = ColorRect.new()
+	_center_sep1.color = UITheme.COL_BORDER_TECH
+	_center_sep1.custom_minimum_size = Vector2(1, 14)
+	_center_sep1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	center_row1.add_child(_center_sep1)
 
 	_wave_label = Label.new()
 	_wave_label.text = "Sóng 1/15 · 01:00"
@@ -537,8 +577,26 @@ func _ensure_built() -> void:
 	_cluster_right.add_child(_right_grid)
 
 	_btn_tech = _make_icon_toolbar_btn("res://assets/ui/icon_hud_tech.png", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER, Vector2(36, 26))
+	_btn_tech.clip_contents = false
 	_btn_tech.pressed.connect(func() -> void: tech_tree_toggled.emit())
 	_right_grid.add_child(_btn_tech)
+
+	_tech_badge_lbl = Label.new()
+	_tech_badge_lbl.text = ""
+	_tech_badge_lbl.visible = false
+	_tech_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tech_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tech_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tech_badge_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_tech_badge_lbl.offset_left = -15.0
+	_tech_badge_lbl.offset_right = 1.0
+	_tech_badge_lbl.offset_top = -2.0
+	_tech_badge_lbl.offset_bottom = 13.0
+	_tech_badge_lbl.add_theme_font_size_override("font_size", 11)
+	_tech_badge_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
+	_tech_badge_lbl.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FOCUS, 1, 2, 0))
+	UITheme.apply_mono_font(_tech_badge_lbl)
+	_btn_tech.add_child(_tech_badge_lbl)
 
 	_btn_xray = _make_icon_toolbar_btn("res://assets/ui/icon_hud_xray.png", "Soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER, Vector2(34, 26))
 	_btn_xray.toggle_mode = true
@@ -649,12 +707,12 @@ func _ensure_built() -> void:
 	_core_popup.add_child(pop_vb)
 
 	var pop_hdr := HBoxContainer.new()
-	var pop_title := Label.new()
-	pop_title.text = "Kho Trung Tâm (C1 Core · 54 Tài nguyên)"
-	pop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pop_title.add_theme_font_size_override("font_size", 14)
-	pop_title.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
-	pop_hdr.add_child(pop_title)
+	_core_popup_title = Label.new()
+	_core_popup_title.text = "Kho Trung Tâm (C1 Core · 54 Tài nguyên)"
+	_core_popup_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_core_popup_title.add_theme_font_size_override("font_size", 14)
+	_core_popup_title.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+	pop_hdr.add_child(_core_popup_title)
 	var pop_close := Button.new()
 	pop_close.text = "Đóng"
 	UITheme.style_button(pop_close, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
@@ -826,18 +884,98 @@ func _close_system_popover() -> void:
 		_set_toolbar_icon_tint(_btn_sys_menu, UITheme.COL_TEXT_PRIMARY)
 
 
+func _get_strip_resources(inv: Dictionary) -> Array[String]:
+	if world == null or world.sandbox_mode:
+		return KEY_RESOURCES.duplicate()
+	var out: Array[String] = []
+	var seen: Dictionary = {}
+	for rid: String in KEY_RESOURCES:
+		if world.discovered_resources.has(rid) or int(inv.get(rid, 0)) > 0:
+			out.append(rid)
+			seen[rid] = true
+	var extras: Array[String] = []
+	for rid_var: Variant in world.resources_by_id.keys():
+		var rid: String = str(rid_var)
+		if seen.has(rid):
+			continue
+		if world.discovered_resources.has(rid) or int(inv.get(rid, 0)) > 0:
+			extras.append(rid)
+	for inv_k_var: Variant in inv.keys():
+		var inv_k: String = str(inv_k_var)
+		if seen.has(inv_k) or inv_k in extras:
+			continue
+		if int(inv.get(inv_k, 0)) > 0:
+			extras.append(inv_k)
+	extras.sort_custom(func(a: String, b: String) -> bool:
+		var ta: int = int((world.resources_by_id.get(a, {}) as Dictionary).get("tier", 0))
+		var tb: int = int((world.resources_by_id.get(b, {}) as Dictionary).get("tier", 0))
+		if ta != tb:
+			return ta < tb
+		return a < b
+	)
+	for ex: String in extras:
+		out.append(ex)
+	return out
+
+
+func _get_filtered_core_keys(inv: Dictionary) -> Array[String]:
+	var all_keys: Array[String] = []
+	var is_campaign: bool = (world != null and not world.sandbox_mode)
+	for rid_var: Variant in world.resources_by_id.keys():
+		var rid: String = str(rid_var)
+		if is_campaign and not world.discovered_resources.has(rid) and int(inv.get(rid, 0)) <= 0:
+			continue
+		all_keys.append(rid)
+	for inv_k_var: Variant in inv.keys():
+		var inv_k: String = str(inv_k_var)
+		if not inv_k in all_keys:
+			if not is_campaign or world.discovered_resources.has(inv_k) or int(inv.get(inv_k, 0)) > 0:
+				all_keys.append(inv_k)
+	return all_keys
+
+
 func _refresh_core_display() -> void:
 	if world == null:
 		return
+	_last_discovered_count = world.discovered_resources.size()
 	var inv: Dictionary = world.get_core_inventory()
 	var cap: int = world.get_core_capacity()
-	for rid: String in KEY_RESOURCES:
-		if _res_labels.has(rid):
+	var prev_strip: Array[String] = _active_strip_resources.duplicate()
+	_active_strip_resources = _get_strip_resources(inv)
+	_res_labels.clear()
+
+	for i: int in range(_res_slots.size()):
+		if i < _active_strip_resources.size():
+			var rid: String = _active_strip_resources[i]
 			var amt: int = int(inv.get(rid, 0))
-			var lbl: Label = _res_labels[rid] as Label
-			lbl.text = str(amt)
-			lbl.add_theme_color_override("font_color", UITheme.COL_WARN if amt >= cap else UITheme.COL_TEXT_PRIMARY)
+			if i < _res_slot_icons.size():
+				_res_slot_icons[i].texture = UITheme.load_icon("res://assets/icons/resources/%s.png" % rid)
+			if i < _res_slot_labels.size():
+				var lbl: Label = _res_slot_labels[i]
+				lbl.text = str(amt)
+				lbl.add_theme_color_override("font_color", UITheme.COL_WARN if amt >= cap else UITheme.COL_TEXT_PRIMARY)
+				_res_labels[rid] = lbl
+			var r_name: String = str((world.resources_by_id.get(rid, {}) as Dictionary).get("name_vi", rid))
+			_res_slots[i].tooltip_text = "%s: %d/%d" % [r_name, amt, cap]
+		else:
+			_res_slots[i].tooltip_text = ""
+
 	_cap_label.text = "/%d" % cap
+
+	if world.sandbox_mode:
+		if _core_popup_title != null:
+			_core_popup_title.text = "Kho Trung Tâm (C1 Core · 54 Tài nguyên)"
+		if _expand_btn != null:
+			_expand_btn.tooltip_text = "Mở kho tổng hợp toàn bộ 54 tài nguyên trong C1 Core"
+	else:
+		var disc_cnt: int = _get_filtered_core_keys(inv).size()
+		if _core_popup_title != null:
+			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Đã Khám Phá)" % disc_cnt
+		if _expand_btn != null:
+			_expand_btn.tooltip_text = "Mở kho tài nguyên đã khám phá (%d) trong C1 Core" % disc_cnt
+
+	if _active_strip_resources != prev_strip:
+		update_layout_for_viewport(_last_vp_size)
 	if _core_popup.visible:
 		_refresh_core_popup()
 
@@ -850,14 +988,12 @@ func _refresh_core_popup() -> void:
 	var inv: Dictionary = world.get_core_inventory()
 	var cap: int = world.get_core_capacity()
 
-	# Show all 54 resources, sorting non-zero items first then alphabetically
-	var all_keys: Array[String] = []
-	for rid_var: Variant in world.resources_by_id.keys():
-		all_keys.append(str(rid_var))
-	for inv_k_var: Variant in inv.keys():
-		var inv_k: String = str(inv_k_var)
-		if not inv_k in all_keys:
-			all_keys.append(inv_k)
+	var all_keys: Array[String] = _get_filtered_core_keys(inv)
+	if _core_popup_title != null:
+		if world.sandbox_mode:
+			_core_popup_title.text = "Kho Trung Tâm (C1 Core · 54 Tài nguyên)"
+		else:
+			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Đã Khám Phá)" % all_keys.size()
 
 	all_keys.sort_custom(func(a: String, b: String) -> bool:
 		var va: int = int(inv.get(a, 0))
@@ -917,11 +1053,64 @@ func _on_power_changed(summary: Dictionary) -> void:
 		return
 	_last_power_summary = summary
 	var prev_brownout: bool = _brownout_pill.visible
+	var prev_power_vis: bool = _power_label.visible
 	var prev_len: int = _power_label.text.length()
-	var brownout: bool = _format_power_label(summary)
-	_brownout_pill.visible = brownout
-	if prev_brownout != brownout or absi(_power_label.text.length() - prev_len) >= 3:
+	_format_power_label(summary)
+	var show_pwr: bool = _sync_power_visibility(summary)
+	if prev_power_vis != show_pwr or prev_brownout != _brownout_pill.visible or (show_pwr and absi(_power_label.text.length() - prev_len) >= 3):
 		_relayout_clusters(_last_vp_size)
+
+
+func _should_show_power_cluster(summary: Dictionary = {}) -> bool:
+	if world == null or world.sandbox_mode:
+		return true
+	if world.unlocked_techs.has("t1_power_water"):
+		return true
+	var s: Dictionary = summary if not summary.is_empty() else _last_power_summary
+	if float(s.get("supply_kw", 0.0)) > 0.0 or float(s.get("demand_kw", 0.0)) > 0.0:
+		return true
+	return false
+
+
+func _sync_power_visibility(summary: Dictionary = {}) -> bool:
+	if not _ui_built:
+		return false
+	var show_pwr: bool = _should_show_power_cluster(summary)
+	var s: Dictionary = summary if not summary.is_empty() else _last_power_summary
+	var brownout: bool = bool(s.get("is_brownout", false))
+	_power_label.visible = show_pwr
+	if _center_sep1 != null:
+		_center_sep1.visible = show_pwr
+	_brownout_pill.visible = show_pwr and brownout
+	return show_pwr
+
+
+func _has_unlocked_pipes() -> bool:
+	if world == null:
+		return false
+	if world.sandbox_mode:
+		return true
+	if world.unlocked_techs.has("t1_power_water"):
+		return true
+	for pipe_bid: String in ["V8a", "V8b", "V9", "V13"]:
+		if world.buildings_by_id.has(pipe_bid):
+			var def: Dictionary = world.buildings_by_id[pipe_bid] as Dictionary
+			var req: String = str(def.get("tech_node_id", def.get("tech_node", "")))
+			if req.is_empty() or world.unlocked_techs.has(req):
+				return true
+	for ent_var: Variant in world.entities.values():
+		var bid: String = str((ent_var as Dictionary).get("building_id", ""))
+		if bid in ["V8a", "V8b", "V9", "V13"]:
+			return true
+	return false
+
+
+func _sync_xray_visibility() -> void:
+	if not _ui_built or _btn_xray == null:
+		return
+	var show_xray: bool = _has_unlocked_pipes()
+	if _btn_xray.visible != show_xray:
+		_btn_xray.visible = show_xray
 
 
 func _format_power_label(summary: Dictionary) -> bool:
@@ -950,6 +1139,12 @@ func _on_wave_changed(_idx: int, _cd: float, _dir: Vector2i) -> void:
 
 func _on_tech_changed(_node_id: String) -> void:
 	_refresh_tech_badge()
+	var prev_pwr: bool = _power_label != null and _power_label.visible
+	var prev_xray: bool = _btn_xray != null and _btn_xray.visible
+	_sync_power_visibility(_last_power_summary)
+	_sync_xray_visibility()
+	if (_power_label != null and _power_label.visible != prev_pwr) or (_btn_xray != null and _btn_xray.visible != prev_xray):
+		_relayout_clusters(_last_vp_size)
 
 
 func _refresh_tech_badge() -> void:
@@ -961,7 +1156,7 @@ func _refresh_tech_badge() -> void:
 		if world.unlocked_techs.has(tid):
 			continue
 		var node: Dictionary = world.tech_nodes_by_id.get(tid, {}) as Dictionary
-		var reqs: Array = node.get("requires", []) as Array
+		var reqs: Array = node.get("requires", node.get("requires_nodes", [])) as Array
 		var req_ok: bool = true
 		for r_var: Variant in reqs:
 			if not world.unlocked_techs.has(str(r_var)):
@@ -969,7 +1164,17 @@ func _refresh_tech_badge() -> void:
 				break
 		if not req_ok:
 			continue
-		var cost: Dictionary = node.get("cost", {}) as Dictionary
+		var raw_cost: Variant = node.get("cost", node.get("unlock_cost", {}))
+		var cost: Dictionary = {}
+		if raw_cost is Dictionary:
+			cost = raw_cost as Dictionary
+		elif raw_cost is Array:
+			for c_var: Variant in raw_cost as Array:
+				if c_var is Dictionary:
+					var cd: Dictionary = c_var as Dictionary
+					var crid: String = str(cd.get("resource_id", cd.get("id", "")))
+					if not crid.is_empty():
+						cost[crid] = int(cost.get(crid, 0)) + int(cd.get("amount", 0))
 		var afford: bool = true
 		for rid_var: Variant in cost.keys():
 			if int(world.core_inventory.get(str(rid_var), 0)) < int(cost[rid_var]):
@@ -981,6 +1186,9 @@ func _refresh_tech_badge() -> void:
 	_ready_tech_count = ready_count
 	_btn_tech.text = ""
 	_btn_tech.tooltip_text = ("Mở Cây Công nghệ [T] — Có %d nhánh sẵn sàng mở khóa!" % ready_count) if ready_count > 0 else "Mở Cây Công nghệ & Cơ sở dữ liệu [T]"
+	if _tech_badge_lbl != null:
+		_tech_badge_lbl.text = str(ready_count)
+		_tech_badge_lbl.visible = (ready_count > 0)
 	_style_toggle_button(_btn_tech, ready_count > 0, UITheme.COL_FOCUS, 3, 2)
 	_set_toolbar_icon_tint(_btn_tech, UITheme.COL_FOCUS_LIGHT if ready_count > 0 else UITheme.COL_TEXT_PRIMARY)
 

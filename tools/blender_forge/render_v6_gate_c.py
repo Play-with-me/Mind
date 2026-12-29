@@ -5,7 +5,7 @@ Renders all remaining v6.0 assets via Blender 4.5.18 LTS Cycles OptiX + pixel_sh
   - NC-08a: K4,K5,K7,K8,K9 | D2b,D3..D8 (+D6_fill_gauge) | V2,V3(6sh+8f),V7,V8a(6sh),V10,V11,V12(6sh+8f),V13(6sh),V14 + icons
   - NC-08b: M3..M16 (+M8_fill_gauge) | T1a,T3,T4a,T4b,T5,T6a,T6b,T7a,T7b,T8,T9,T10a,T10b,T11 (+5 atlases) | W2(no turret),W4..W9 | R1,R3..R6 + icons
   - Contact Sheet #1: qa-reports/previews/v6_buildings_81_sheet.png
-  - NC-09: 16 remaining units (17/17) | 7 cluster deposits (19/19 w/ terrain_v6) | 46 remaining resource icons (54/54)
+  - NC-09: 16 remaining units (17/17) | 7 cluster deposits (19/19 w/ terrain_v6) | 46 remaining resource icons (54/54, 64x64 + 32x32 _belt)
   - Contact Sheet #2: qa-reports/previews/v6_world_units_sheet.png
 
 Usage:
@@ -138,41 +138,49 @@ def _pal_override(pal: dict, overrides: dict[str, str]) -> dict:
     return p
 
 
-def build_belt_nordic(bid: str, shape: str, pal: dict, col) -> None:
-    """Clean Nordic V3 (Copper-Amber Fast) / V12 (Arctic-Titanium Express) conveyor with 0 static chevrons."""
+def _belt_pal_override(bid: str, pal: dict) -> dict:
     if bid == "V3":
-        ov = {"slate_1": "slate_2", "slate_2": "copper", "copper": "copper_hi", "patina": "amber"}
-        trim_mat = pal["amber"]
-        rail_mat = pal["copper_hi"]
-    else:  # V12
-        ov = {"slate_1": "slate_3", "slate_2": "slate_4", "copper": "arctic_violet", "patina": "blue_hi"}
-        trim_mat = pal["blue_hi"]
-        rail_mat = pal["arctic_violet"]
+        ov = {
+            "carbon_hex": "slate_1",
+            "armor_slate": "copper",
+            "gunmetal_dark": "copper_dark",
+            "anodized_V": "amber",
+            "machined_chrome": "copper_hi",
+            "tread_base": "slate_1",
+            "tread_rib": "copper_dark",
+            "emissive_V": "emissive_K",
+        }
+    else:  # V12 (Titanium & North Sea Blue Express)
+        ov = {
+            "carbon_hex": "slate_2",
+            "armor_slate": "slate_3",
+            "gunmetal_dark": "blue_deep",
+            "anodized_V": "blue_glass",
+            "machined_chrome": "blue_hi",
+            "tread_base": "slate_1",
+            "tread_rib": "blue_deep",
+            "emissive_V": "emissive_V",
+        }
+    return _pal_override(pal, ov)
 
-    p_sub = _pal_override(pal, ov)
-    nk.build_v1_shape(shape, p_sub, col)
-    if shape in ("bend_l", "bend_r"):
-        gx = -0.09
-        gy = -0.09 if shape == "bend_l" else 0.09
-        cp.add_box(f"{bid}_{shape}_Elbow", (0.24, 0.24, 0.14), (gx, gy, 0.07), pal["slate_2"], bevel=0.016, rot_euler=(0, 0, math.pi * 0.25), col=col)
-        cp.add_box(f"{bid}_{shape}_ElbowTrim", (0.13, 0.13, 0.05), (gx, gy, 0.15), rail_mat, bevel=0.008, rot_euler=(0, 0, math.pi * 0.25), col=col)
-        ix, iy = 0.43, (0.43 if shape == "bend_l" else -0.43)
-        cp.add_cyl(f"{bid}_{shape}_Pivot", 0.085, 0.075, 0.22, 12, (ix, iy, 0.11), trim_mat, bevel=0.01, col=col)
-        cp.add_cyl(f"{bid}_{shape}_PivotCap", 0.045, 0.045, 0.24, 10, (ix, iy, 0.12), rail_mat, bevel=0.005, col=col)
+
+def build_belt_nordic(bid: str, shape: str, pal: dict, col) -> None:
+    """Clean Nordic V3 (Brushed Copper Fast) / V12 (Titanium-Patina Express) conveyor with aligned bends."""
+    nc.build_v1_nordic(shape, _belt_pal_override(bid, pal), col)
 
 
 def build_belt_tread_nordic(bid: str, shape: str, frame: int, pal: dict, col) -> None:
-    if bid == "V3":
-        ov = {"slate_1": "slate_2", "slate_2": "copper_dark", "copper": "amber", "patina": "copper_hi"}
-    else:
-        ov = {"slate_1": "slate_2", "slate_2": "slate_4", "copper": "blue_hi", "patina": "arctic_violet"}
-    nk.build_v1_tread_frame(shape, frame, _pal_override(pal, ov), col)
+    nk.build_v1_tread_frame(shape, frame, _belt_pal_override(bid, pal), col)
+
+
+def build_belt_dock_nordic(bid: str, pal: dict, col) -> None:
+    nk.build_v1_dock(_belt_pal_override(bid, pal), col)
 
 
 def build_pipe_nordic(bid: str, shape: str, pal: dict, col) -> None:
     """
     Distinct Nordic V8a (Matte Terracotta + Copper Ceramic Pipe) and
-    V13 (Heavy Slate-Titanium + Arctic Mineral Pressurized Pipe).
+    V13 (Heavy Slate-Titanium + Patina/Glass Pressurized Pipe).
     Completely distinct from V8b (North Sea Blue clear sight-glass).
     """
     edges_map = {
@@ -196,8 +204,8 @@ def build_pipe_nordic(bid: str, shape: str, pal: dict, col) -> None:
     else:  # V13
         barrel_mat = pal["slate_3"]
         cradle_mat = pal["slate_1"]
-        flange_mat = pal["arctic_violet"]
-        cap_mat = pal["slate_4"]
+        flange_mat = pal["slate_2"]
+        cap_mat = pal["slate_2"]
         rad = 0.185
 
     for e in edges_map[shape]:
@@ -212,22 +220,13 @@ def build_pipe_nordic(bid: str, shape: str, pal: dict, col) -> None:
         cp.add_cyl(f"{bid}_{shape}_Cap", 0.14, 0.14, 0.08, 10, (0.0, 0.0, 0.33), cap_mat, bevel=0.008, col=col)
     else:
         cp.add_box(f"{bid}_{shape}_ArmoredHub", (0.46, 0.46, 0.32), (0.0, 0.0, 0.18), cap_mat, bevel=0.02, taper_top=0.88, col=col)
-        cp.add_box(f"{bid}_{shape}_Collar", (0.30, 0.30, 0.08), (0.0, 0.0, 0.35), flange_mat, bevel=0.01, col=col)
+        cp.add_box(f"{bid}_{shape}_Collar", (0.24, 0.24, 0.08), (0.0, 0.0, 0.35), pal["blue_deep"], bevel=0.01, col=col)
         cp.add_cyl(f"{bid}_{shape}_Gauge", 0.06, 0.06, 0.05, 8, (0.0, 0.0, 0.40), pal["emissive_V"], bevel=0.0, col=col)
 
 
 def build_t_wall_nordic(bid: str, mask: int, pal: dict, col) -> None:
-    """5 distinct remaining atlased 1x1 Nordic walls (T1a, T3, T6a, T7a, T10a)."""
-    cfg = {
-        "T1a": ("slate_3", "timber", "copper_dark", "emissive_K"),     # Timber-braced stone palisade
-        "T3":  ("copper", "slate_2", "copper_hi", "emissive_K"),       # Brushed copper rib wall
-        "T6a": ("slate_2", "patina", "copper", "emissive_T"),          # Patina-insulated slate wall
-        "T7a": ("slate_3", "arctic_violet", "slate_4", "emissive_V"),  # Composite arctic armor wall
-        "T10a":("slate_4", "amber", "copper_hi", "emissive_M"),        # Heavy reflector bastion
-    }[bid]
-    body_k, cap_k, trim_k, em_k = cfg
-    p_sub = _pal_override(pal, {"slate_2": body_k, "patina": cap_k, "copper": trim_k, "emissive_T": em_k})
-    nc.build_t_wall_mask(bid, mask, p_sub, col)
+    """Delegates directly to interlocking fortress bastion wall builder for T1a, T3, T6a, T7a, T10a."""
+    nc.build_t_wall_mask(bid, mask, pal, col)
 
 
 # ---------------------------------------------------------------------------
@@ -254,15 +253,15 @@ def _all_building_jobs(pal, col) -> dict[str, tuple[int, float, object, int, boo
     for kid, tiles, rpx, osc, ls, kfn in k_specs:
         add(f"{kid}_idle", rpx, osc, lambda p, c, fn=kfn: fn(p, c, True, False), samples=42, em=True, ls=ls)
         add(f"{kid}_top", rpx, osc, lambda p, c, fn=kfn: fn(p, c, False, True), samples=34, em=False, ls=ls)
-        add(f"icon_bldg_{kid}", 192, osc + 0.10, lambda p, c, fn=kfn: fn(p, c, True, True), samples=32, tilted=True, ls=ls)
+        add(f"icon_bldg_{kid}", 192, osc + 0.10, lambda p, c, fn=kfn: fn(p, c, True, True), samples=32, tilted=False, ls=ls)
 
     # --- NC-08a: D2b, D3, D4, D5, D6, D7, D8 ---
     add("D2b_idle", 384, 2.0, ed07a.build_d2b, samples=40, em=True, ls=1.0)
-    add("icon_bldg_D2b", 192, 2.10, ed07a.build_d2b, samples=32, tilted=True, ls=1.0)
+    add("icon_bldg_D2b", 192, 2.10, ed07a.build_d2b, samples=32, tilted=False, ls=1.0)
     add("D3_idle", 384, 2.0, ed07a.build_d3, samples=40, em=True, ls=1.0)
-    add("icon_bldg_D3", 192, 2.10, ed07a.build_d3, samples=32, tilted=True, ls=1.0)
+    add("icon_bldg_D3", 192, 2.10, ed07a.build_d3, samples=32, tilted=False, ls=1.0)
     add("D4_idle", 192, 1.0, ed07a.build_d4, samples=36, em=True, ls=0.8)
-    add("icon_bldg_D4", 192, 1.06, ed07a.build_d4, samples=32, tilted=True, ls=0.85)
+    add("icon_bldg_D4", 192, 1.06, ed07a.build_d4, samples=32, tilted=False, ls=0.85)
 
     for did, tiles, rpx, osc, ls, dfn in (
         ("D5", 2, 384, 2.0, 1.0, ed07a.build_d5),
@@ -273,35 +272,35 @@ def _all_building_jobs(pal, col) -> dict[str, tuple[int, float, object, int, boo
         add(f"{did}_idle", rpx, osc, lambda p, c, fn=dfn: fn(p, c, False, True, False), samples=40, em=False, ls=ls)
         add(f"{did}_active", rpx, osc, lambda p, c, fn=dfn: fn(p, c, True, True, False), samples=44, em=True, ls=ls)
         add(f"{did}_top", rpx, osc, lambda p, c, fn=dfn: fn(p, c, False, False, True), samples=34, em=False, ls=ls)
-        add(f"icon_bldg_{did}", 192, osc + 0.12, lambda p, c, fn=dfn: fn(p, c, True, True, True), samples=32, tilted=True, ls=ls)
+        add(f"icon_bldg_{did}", 192, osc + 0.12, lambda p, c, fn=dfn: fn(p, c, True, True, True), samples=32, tilted=False, ls=ls)
 
     # --- NC-08a: V2, V3, V7, V8a, V10, V11, V12, V13, V14 ---
     add("V2_idle", 384, 2.0, ek.build_v2_storage, samples=40, em=True, ls=1.0)
-    add("icon_bldg_V2", 192, 2.10, ek.build_v2_storage, samples=32, tilted=True, ls=1.0)
-    add("V7_idle", 192, 1.0, nk.build_v7_unloader, samples=36, em=True, ls=0.8)
-    add("icon_bldg_V7", 192, 1.06, nk.build_v7_unloader, samples=32, tilted=True, ls=0.85)
+    add("icon_bldg_V2", 192, 2.10, ek.build_v2_storage, samples=32, tilted=False, ls=1.0)
+    add("V7_idle", 192, 1.0, lambda p, c: nk.build_v7_unloader(gb._v_neutral_pal(p), c), samples=36, em=True, ls=0.8)
+    add("icon_bldg_V7", 192, 1.06, nk.build_v7_unloader, samples=32, tilted=False, ls=0.85)
     add("V10_idle", 384, 2.0, ek.build_v10_fluid_tank, samples=40, em=True, ls=1.0)
-    add("icon_bldg_V10", 192, 2.10, ek.build_v10_fluid_tank, samples=32, tilted=True, ls=1.0)
+    add("icon_bldg_V10", 192, 2.10, ek.build_v10_fluid_tank, samples=32, tilted=False, ls=1.0)
     add("V11_idle", 192, 1.0, lambda p, c: ek.build_v11_incinerator(p, c, False), samples=36, em=False, ls=0.8)
     add("V11_active", 192, 1.0, lambda p, c: ek.build_v11_incinerator(p, c, True), samples=38, em=True, ls=0.8)
-    add("icon_bldg_V11", 192, 1.06, lambda p, c: ek.build_v11_incinerator(p, c, True), samples=32, tilted=True, ls=0.85)
+    add("icon_bldg_V11", 192, 1.06, lambda p, c: ek.build_v11_incinerator(p, c, True), samples=32, tilted=False, ls=0.85)
     add("V14_idle", 576, 3.0, ek.build_v14_warehouse, samples=44, em=True, ls=1.25)
-    add("icon_bldg_V14", 192, 3.12, ek.build_v14_warehouse, samples=32, tilted=True, ls=1.25)
+    add("icon_bldg_V14", 192, 3.12, ek.build_v14_warehouse, samples=32, tilted=False, ls=1.25)
 
     for vbid in ("V3", "V12"):
         for sh in SHAPES:
             suf = SHAPE_SUFFIX[sh]
-            add(f"{vbid}_{suf}", 192, 1.0, lambda p, c, b=vbid, s=sh: build_belt_nordic(b, s, p, c), samples=32, em=(sh == "straight"), ls=0.8)
+            add(f"{vbid}_{suf}", 192, 1.0, lambda p, c, b=vbid, s=sh: build_belt_nordic(b, s, p, c), samples=32, em=True, ls=0.8)
             for fr in range(8):
                 add(f"{vbid}_tread_{sh}_f{fr}", 192, 1.0, lambda p, c, b=vbid, s=sh, f=fr: build_belt_tread_nordic(b, s, f, p, c), samples=20, em=False, ls=0.8)
-        add(f"{vbid}_dock", 192, 1.0, nk.build_v1_dock, samples=32, em=False, ls=0.8)
-        add(f"icon_bldg_{vbid}", 192, 1.06, lambda p, c, b=vbid: build_belt_nordic(b, "straight", p, c), samples=32, tilted=True, ls=0.85)
+        add(f"{vbid}_dock", 192, 1.0, lambda p, c, b=vbid: build_belt_dock_nordic(b, p, c), samples=32, em=False, ls=0.8)
+        add(f"icon_bldg_{vbid}", 192, 1.06, lambda p, c, b=vbid: build_belt_nordic(b, "straight", p, c), samples=32, tilted=False, ls=0.85)
 
     for pbid in ("V8a", "V13"):
         for sh in SHAPES:
             suf = SHAPE_SUFFIX[sh]
             add(f"{pbid}_{suf}", 192, 1.0, lambda p, c, b=pbid, s=sh: build_pipe_nordic(b, s, p, c), samples=34, em=(sh == "straight"), ls=0.8)
-        add(f"icon_bldg_{pbid}", 192, 1.06, lambda p, c, b=pbid: build_pipe_nordic(b, "straight", p, c), samples=32, tilted=True, ls=0.85)
+        add(f"icon_bldg_{pbid}", 192, 1.06, lambda p, c, b=pbid: build_pipe_nordic(b, "straight", p, c), samples=32, tilted=False, ls=0.85)
 
     # --- NC-08b: M3..M16 ---
     m_specs = [
@@ -328,49 +327,49 @@ def _all_building_jobs(pal, col) -> dict[str, tuple[int, float, object, int, boo
             add(f"{mid}_idle", rpx, osc, lambda p, c, fn=mfn: fn(p, c, False, True, False), samples=40, em=False, ls=ls)
             add(f"{mid}_active", rpx, osc, lambda p, c, fn=mfn: fn(p, c, True, True, False), samples=44, em=True, ls=ls)
             add(f"{mid}_top", rpx, osc, lambda p, c, fn=mfn: fn(p, c, False, False, True), samples=34, em=False, ls=ls)
-            add(f"icon_bldg_{mid}", 192, osc + 0.12, lambda p, c, fn=mfn: fn(p, c, True, True, True), samples=32, tilted=True, ls=ls)
+            add(f"icon_bldg_{mid}", 192, osc + 0.12, lambda p, c, fn=mfn: fn(p, c, True, True, True), samples=32, tilted=False, ls=ls)
         elif has_act and not has_top:
             add(f"{mid}_idle", rpx, osc, lambda p, c, fn=mfn: fn(p, c, False), samples=40, em=False, ls=ls)
             add(f"{mid}_active", rpx, osc, lambda p, c, fn=mfn: fn(p, c, True), samples=44, em=True, ls=ls)
-            add(f"icon_bldg_{mid}", 192, osc + 0.12, lambda p, c, fn=mfn: fn(p, c, True), samples=32, tilted=True, ls=ls)
+            add(f"icon_bldg_{mid}", 192, osc + 0.12, lambda p, c, fn=mfn: fn(p, c, True), samples=32, tilted=False, ls=ls)
         elif (not has_act) and has_top:
             add(f"{mid}_idle", rpx, osc, lambda p, c, fn=mfn: fn(p, c, True, False), samples=40, em=True, ls=ls)
             add(f"{mid}_top", rpx, osc, lambda p, c, fn=mfn: fn(p, c, False, True), samples=34, em=False, ls=ls)
-            add(f"icon_bldg_{mid}", 192, osc + 0.12, lambda p, c, fn=mfn: fn(p, c, True, True), samples=32, tilted=True, ls=ls)
+            add(f"icon_bldg_{mid}", 192, osc + 0.12, lambda p, c, fn=mfn: fn(p, c, True, True), samples=32, tilted=False, ls=ls)
         else:
             add(f"{mid}_idle", rpx, osc, mfn, samples=40, em=True, ls=ls)
-            add(f"icon_bldg_{mid}", 192, osc + 0.12, mfn, samples=32, tilted=True, ls=ls)
+            add(f"icon_bldg_{mid}", 192, osc + 0.12, mfn, samples=32, tilted=False, ls=ls)
 
     # --- NC-08b: Walls T1a..T11 ---
     for wid in ("T1a", "T3", "T6a", "T7a", "T10a"):
         add(f"{wid}_idle", 192, 1.0, lambda p, c, b=wid: build_t_wall_nordic(b, 0, p, c), samples=34, em=True, ls=0.8)
         for m in range(16):
             add(f"{wid}_mask_{m}", 192, 1.0, lambda p, c, b=wid, mm=m: build_t_wall_nordic(b, mm, p, c), samples=26, em=False, ls=0.8)
-        add(f"icon_bldg_{wid}", 192, 1.06, lambda p, c, b=wid: build_t_wall_nordic(b, 0, p, c), samples=32, tilted=True, ls=0.85)
+        add(f"icon_bldg_{wid}", 192, 1.06, lambda p, c, b=wid: build_t_wall_nordic(b, 0, p, c), samples=32, tilted=False, ls=0.85)
 
     add("T4a_idle", 192, 1.0, ed07c.build_t4a, samples=36, em=True, ls=0.8)
-    add("icon_bldg_T4a", 192, 1.06, ed07c.build_t4a, samples=32, tilted=True, ls=0.85)
+    add("icon_bldg_T4a", 192, 1.06, ed07c.build_t4a, samples=32, tilted=False, ls=0.85)
     add("T4b_idle", 192, 1.0, ed07c.build_t4b, samples=36, em=True, ls=0.8)
-    add("icon_bldg_T4b", 192, 1.06, ed07c.build_t4b, samples=32, tilted=True, ls=0.85)
+    add("icon_bldg_T4b", 192, 1.06, ed07c.build_t4b, samples=32, tilted=False, ls=0.85)
     add("T8_idle", 192, 1.0, ek.build_t8_passthrough_wall, samples=36, em=True, ls=0.8)
-    add("icon_bldg_T8", 192, 1.06, ek.build_t8_passthrough_wall, samples=32, tilted=True, ls=0.85)
+    add("icon_bldg_T8", 192, 1.06, ek.build_t8_passthrough_wall, samples=32, tilted=False, ls=0.85)
 
     for wid, wfn in (("T5", ed07c.build_t5), ("T9", ed07c.build_t9)):
         add(f"{wid}_idle", 384, 2.0, lambda p, c, fn=wfn: fn(p, c, True, False), samples=40, em=True, ls=1.0)
         add(f"{wid}_top", 384, 2.0, lambda p, c, fn=wfn: fn(p, c, False, True), samples=34, em=False, ls=1.0)
-        add(f"icon_bldg_{wid}", 192, 2.10, lambda p, c, fn=wfn: fn(p, c, True, True), samples=32, tilted=True, ls=1.0)
+        add(f"icon_bldg_{wid}", 192, 2.10, lambda p, c, fn=wfn: fn(p, c, True, True), samples=32, tilted=False, ls=1.0)
 
     for wid in ("T6b", "T7b", "T10b"):
         add(f"{wid}_idle", 384, 2.0, lambda p, c, b=wid: ek.build_wall_2x2(b, p, c), samples=40, em=True, ls=1.0)
-        add(f"icon_bldg_{wid}", 192, 2.10, lambda p, c, b=wid: ek.build_wall_2x2(b, p, c), samples=32, tilted=True, ls=1.0)
+        add(f"icon_bldg_{wid}", 192, 2.10, lambda p, c, b=wid: ek.build_wall_2x2(b, p, c), samples=32, tilted=False, ls=1.0)
 
     add("T11_idle", 576, 3.0, lambda p, c: ed07c.build_t11(p, c, False), samples=42, em=False, ls=1.25)
     add("T11_active", 576, 3.0, lambda p, c: ed07c.build_t11(p, c, True), samples=44, em=True, ls=1.25)
-    add("icon_bldg_T11", 192, 3.12, lambda p, c: ed07c.build_t11(p, c, True), samples=32, tilted=True, ls=1.25)
+    add("icon_bldg_T11", 192, 3.12, lambda p, c: ed07c.build_t11(p, c, True), samples=32, tilted=False, ls=1.25)
 
     # --- NC-08b: Turrets W2, W4..W9 ---
     add("W2_idle", 192, 1.0, ek.build_w2_ammo_relay, samples=36, em=True, ls=0.8)
-    add("icon_bldg_W2", 192, 1.06, ek.build_w2_ammo_relay, samples=32, tilted=True, ls=0.85)
+    add("icon_bldg_W2", 192, 1.06, ek.build_w2_ammo_relay, samples=32, tilted=False, ls=0.85)
     w_turrets = [
         ("W4", 2, 1, 216, 1.15, ed07c.build_w4_turret),
         ("W5", 2, 2, 216, 1.15, ed07c.build_w5_turret),
@@ -385,7 +384,7 @@ def _all_building_jobs(pal, col) -> dict[str, tuple[int, float, object, int, boo
         ls = 1.0 if tiles == 2 else 1.25
         add(f"{wid}_idle", rpx, osc, lambda p, c, b=wid, ts=tiles, tr=tier: ed07c.build_w_base(b, ts, tr, p, c), samples=42, em=True, ls=ls)
         add(f"{wid}_turret", trpx, tosc, tfn, samples=40, em=False, ls=0.9 if tiles == 2 else 1.1)
-        add(f"icon_bldg_{wid}", 192, osc + 0.14, lambda p, c, b=wid, ts=tiles, tr=tier, fn=tfn: (ed07c.build_w_base(b, ts, tr, p, c), fn(p, c)), samples=32, tilted=True, ls=ls)
+        add(f"icon_bldg_{wid}", 192, osc + 0.14, lambda p, c, b=wid, ts=tiles, tr=tier, fn=tfn: (ed07c.build_w_base(b, ts, tr, p, c), fn(p, c)), samples=32, tilted=False, ls=ls)
 
     # --- NC-08b: Command / Robot Bays R1, R3, R4, R5, R6 ---
     r_specs = [
@@ -401,7 +400,7 @@ def _all_building_jobs(pal, col) -> dict[str, tuple[int, float, object, int, boo
         ls = 1.0 if tiles == 2 else (1.25 if tiles == 3 else 1.45)
         add(f"{rid}_idle", rpx, osc, lambda p, c, fn=rfn: fn(p, c, False), samples=40, em=False, ls=ls)
         add(f"{rid}_active", rpx, osc, lambda p, c, fn=rfn: fn(p, c, True), samples=44, em=True, ls=ls)
-        add(f"icon_bldg_{rid}", 192, osc + 0.12, lambda p, c, fn=rfn: fn(p, c, True), samples=32, tilted=True, ls=ls)
+        add(f"icon_bldg_{rid}", 192, osc + 0.12, lambda p, c, fn=rfn: fn(p, c, True), samples=32, tilted=False, ls=ls)
 
     return jobs
 
@@ -433,7 +432,7 @@ def _remaining_resources() -> list[str]:
     return [r["id"] for r in rdata["resources"] if r["id"] not in GATE_B_RESOURCES]
 
 
-def render_batch(batch: str, *, resume: bool = True) -> float:
+def render_batch(batch: str, *, resume: bool = True, only_bids: set[str] | None = None) -> float:
     _ensure_cache_gdignore()
     t_total = time.perf_counter()
 
@@ -478,6 +477,8 @@ def render_batch(batch: str, *, resume: bool = True) -> float:
         print(f"[V6-C RENDER] {name:<30} ({res:3d}px, {backend}) {time.perf_counter() - t0:.2f}s")
 
     bids, do_nc09 = _batch_job_prefixes(batch)
+    if only_bids is not None:
+        bids = bids & only_bids
     if bids:
         all_jobs = _all_building_jobs(pal, build_col)
         for jname, (res, oscale, fn, samples, em, tilted, ls) in all_jobs.items():
@@ -546,6 +547,21 @@ def postprocess_batch(batch: str) -> list[Path]:
     def load(name: str) -> Image.Image:
         return Image.open(CACHE_DIR / f"{name}.png").convert("RGBA")
 
+    # Per-asset tone overrides so #C8D4DC <= 22% while preserving 4-tier Nordic Slate contrast
+    tone_ov: dict[str, tuple[float, float]] = {
+        "K9_top": (0.92, 1.04),
+        "D6_top": (0.92, 1.04),
+        "D8_top": (0.80, 1.10),
+        "M15_top": (0.80, 1.10),
+        "T5_top": (0.84, 1.08),
+        "T10b_idle": (0.84, 1.08),
+        "T11_active": (0.92, 1.04),
+        "V13_t_l": (0.94, 1.02),
+        "V12_dock": (0.94, 1.02),
+        "unit_drone_fighter": (0.84, 1.08),
+        "unit_gunship_t3": (0.86, 1.06),
+    }
+
     def proc(
         raw_name: str,
         dst_path: Path,
@@ -557,14 +573,17 @@ def postprocess_batch(batch: str) -> list[Path]:
         em_dst: Path | None = None,
         em_extra: Path | None = None,
         em_tint: str | None = None,
-        contrast: float = 1.18,
-        brightness: float = 1.18,
-        gamma: float = 0.80,
+        contrast: float = 1.10,
+        brightness: float | None = None,
+        gamma: float | None = None,
     ) -> Image.Image:
+        b_def, g_def = tone_ov.get(raw_name, (1.02, 0.96))
+        b_val = b_def if brightness is None else brightness
+        g_val = g_def if gamma is None else gamma
         im = ps6.quantize_nordic_pixel_art(
             load(raw_name), size,
             outline=outline, nw_bevel=nw_bevel,
-            contrast=contrast, brightness=brightness, gamma=gamma,
+            contrast=contrast, brightness=b_val, gamma=g_val,
         )
         written.append(ps6.save_pixel_png(im, dst_path))
         if em_name and em_dst and (CACHE_DIR / f"{em_name}.png").exists():
@@ -574,57 +593,68 @@ def postprocess_batch(batch: str) -> list[Path]:
                 written.append(ps6.save_pixel_png(em, em_extra))
         return im
 
+    def save_topdown_icon(bid: str, extra_layers: list[str] | None = None) -> None:
+        layers = [load(f"{bid}_idle")]
+        for lname in (extra_layers or []):
+            if (CACHE_DIR / f"{lname}.png").exists():
+                layers.append(load(lname))
+        b_ic, g_ic = tone_ov.get(f"{bid}_idle", (1.02, 0.96))
+        ic_im = ps6.quantize_topdown_icon_64(layers, contrast=1.12, brightness=b_ic, gamma=g_ic)
+        written.append(ps6.save_pixel_png(ic_im, ICON_BLDG_DIR / f"{bid}.png"))
+
     if "K4" in bids:
         # NC-08a
         for kid, tiles, em_hex in (("K4", 2, "#EB9C49"), ("K5", 2, "#83C2BA"), ("K7", 2, "#86C3DE"), ("K8", 3, "#83C2BA"), ("K9", 3, "#F5C270")):
             sz = (tiles * 64, tiles * 64)
             proc(f"{kid}_idle", BLDG_DIR / f"{kid}_idle.png", sz, em_name=f"{kid}_idle_emissive", em_dst=BLDG_DIR / f"{kid}_emissive.png", em_tint=em_hex)
             proc(f"{kid}_top", BLDG_DIR / f"{kid}_top.png", sz)
-            proc(f"icon_bldg_{kid}", ICON_BLDG_DIR / f"{kid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(kid, [f"{kid}_top"])
 
         for did, sz, em_hex in (("D2b", (128, 128), "#EB9C49"), ("D3", (128, 128), "#83C2BA"), ("D4", (64, 64), "#F5C270")):
             proc(f"{did}_idle", BLDG_DIR / f"{did}_idle.png", sz, em_name=f"{did}_idle_emissive", em_dst=BLDG_DIR / f"{did}_emissive.png", em_tint=em_hex)
-            proc(f"icon_bldg_{did}", ICON_BLDG_DIR / f"{did}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(did)
 
         for did, tiles, em_hex in (("D5", 2, "#83C2BA"), ("D6", 3, "#EB9C49"), ("D7", 3, "#86C3DE"), ("D8", 4, "#F5C270")):
             sz = (tiles * 64, tiles * 64)
             proc(f"{did}_idle", BLDG_DIR / f"{did}_idle.png", sz)
             proc(f"{did}_active", BLDG_DIR / f"{did}_active.png", sz, em_name=f"{did}_active_emissive", em_dst=BLDG_DIR / f"{did}_emissive.png", em_tint=em_hex)
             proc(f"{did}_top", BLDG_DIR / f"{did}_top.png", sz)
-            proc(f"icon_bldg_{did}", ICON_BLDG_DIR / f"{did}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(did, [f"{did}_top"])
         p_d6g = _requantize_legacy_overlay(BLDG_DIR / "D6_fill_gauge.png")
         if p_d6g:
             written.append(p_d6g)
 
         for bid, sz, em_hex in (("V2", (128, 128), "#83C2BA"), ("V7", (64, 64), "#E8A080"), ("V10", (128, 128), "#86C3DE"), ("V14", (192, 192), "#EB9C49")):
             proc(f"{bid}_idle", BLDG_DIR / f"{bid}_idle.png", sz, em_name=f"{bid}_idle_emissive", em_dst=BLDG_DIR / f"{bid}_emissive.png", em_tint=em_hex)
-            proc(f"icon_bldg_{bid}", ICON_BLDG_DIR / f"{bid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(bid)
 
         proc("V11_idle", BLDG_DIR / "V11_idle.png", (64, 64))
         proc("V11_active", BLDG_DIR / "V11_active.png", (64, 64), em_name="V11_active_emissive", em_dst=BLDG_DIR / "V11_emissive.png", em_tint="#C85E54")
-        proc("icon_bldg_V11", ICON_BLDG_DIR / "V11.png", (64, 64), contrast=1.20)
+        save_topdown_icon("V11")
 
-        for vbid, em_hex in (("V3", "#EB9C49"), ("V12", "#86C3DE")):
+        for vbid, em_hex in (("V3", "#EB9C49"), ("V12", "#4A8CAD")):
             for sh in SHAPES:
                 suf = SHAPE_SUFFIX[sh]
+                extra = (BLDG_DIR / f"{vbid}_emissive.png") if sh == "straight" else None
                 proc(
                     f"{vbid}_{suf}", BLDG_DIR / f"{vbid}_{suf}.png", (64, 64),
                     outline=False, nw_bevel=False,
-                    em_name=f"{vbid}_{suf}_emissive" if sh == "straight" else None,
-                    em_dst=BLDG_DIR / f"{vbid}_emissive.png" if sh == "straight" else None,
-                    em_tint=em_hex, brightness=1.14, gamma=0.84,
+                    em_name=f"{vbid}_{suf}_emissive",
+                    em_dst=BLDG_DIR / f"{vbid}_{suf}_emissive.png",
+                    em_extra=extra,
+                    em_tint=em_hex, contrast=1.10, brightness=1.02, gamma=0.96,
                 )
                 frames = [
-                    ps6.quantize_nordic_pixel_art(load(f"{vbid}_tread_{sh}_f{fr}"), (64, 64), outline=False, nw_bevel=False, brightness=1.14, gamma=0.84)
+                    ps6.quantize_nordic_pixel_art(load(f"{vbid}_tread_{sh}_f{fr}"), (64, 64), outline=False, nw_bevel=False, contrast=1.10, brightness=1.02, gamma=0.96)
                     for fr in range(8)
                 ]
                 written.append(ps6.save_pixel_png(ps6.build_strip_8f(frames, 64), BLDG_DIR / f"{vbid}_tread_{sh}.png"))
                 if sh == "straight":
                     written.append(ps6.save_pixel_png(frames[0], BLDG_DIR / f"{vbid}_tread.png"))
             proc(f"{vbid}_dock", BLDG_DIR / f"{vbid}_dock.png", (64, 64), outline=False, nw_bevel=False)
-            proc(f"icon_bldg_{vbid}", ICON_BLDG_DIR / f"{vbid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(vbid, [f"{vbid}_tread_straight_f0"])
 
-        for pbid, em_hex in (("V8a", "#E8A080"), ("V13", "#B0B8E3")):
+        for pbid, em_hex in (("V8a", "#E8A080"), ("V13", "#86C3DE")):
             for sh in SHAPES:
                 suf = SHAPE_SUFFIX[sh]
                 proc(
@@ -632,9 +662,9 @@ def postprocess_batch(batch: str) -> list[Path]:
                     outline=False, nw_bevel=False,
                     em_name=f"{pbid}_{suf}_emissive" if sh == "straight" else None,
                     em_dst=BLDG_DIR / f"{pbid}_emissive.png" if sh == "straight" else None,
-                    em_tint=em_hex, brightness=1.12, gamma=0.85,
+                    em_tint=em_hex, contrast=1.10,
                 )
-            proc(f"icon_bldg_{pbid}", ICON_BLDG_DIR / f"{pbid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(pbid)
 
     if "M3" in bids:
         # NC-08b
@@ -656,53 +686,53 @@ def postprocess_batch(batch: str) -> list[Path]:
                 proc(f"{mid}_idle", BLDG_DIR / f"{mid}_idle.png", sz, em_name=f"{mid}_idle_emissive", em_dst=BLDG_DIR / f"{mid}_emissive.png", em_tint=em_hex)
             if has_top:
                 proc(f"{mid}_top", BLDG_DIR / f"{mid}_top.png", sz)
-            proc(f"icon_bldg_{mid}", ICON_BLDG_DIR / f"{mid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(mid, [f"{mid}_top"] if has_top else None)
         p_m8g = _requantize_legacy_overlay(BLDG_DIR / "M8_fill_gauge.png")
         if p_m8g:
             written.append(p_m8g)
 
-        for wid, em_hex in (("T1a", "#EB9C49"), ("T3", "#E8A080"), ("T6a", "#83C2BA"), ("T7a", "#B0B8E3"), ("T10a", "#F5C270")):
+        for wid, em_hex in (("T1a", "#EB9C49"), ("T3", "#E8A080"), ("T6a", "#83C2BA"), ("T7a", "#86C3DE"), ("T10a", "#F5C270")):
             proc(f"{wid}_idle", BLDG_DIR / f"{wid}_idle.png", (64, 64), em_name=f"{wid}_idle_emissive", em_dst=BLDG_DIR / f"{wid}_emissive.png", em_tint=em_hex)
             tiles_a = [
-                ps6.quantize_nordic_pixel_art(load(f"{wid}_mask_{m}"), (64, 64), outline=False, nw_bevel=False, brightness=1.10, gamma=0.88)
+                ps6.quantize_nordic_pixel_art(load(f"{wid}_mask_{m}"), (64, 64), outline=False, nw_bevel=False, contrast=1.10, brightness=1.02, gamma=0.96)
                 for m in range(16)
             ]
             written.append(ps6.save_pixel_png(ps6.build_atlas_4x4(tiles_a, 64), BLDG_DIR / f"{wid}_atlas.png"))
-            proc(f"icon_bldg_{wid}", ICON_BLDG_DIR / f"{wid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(wid)
 
         for wid, em_hex in (("T4a", "#EB9C49"), ("T4b", "#C85E54"), ("T8", "#86C3DE")):
             proc(f"{wid}_idle", BLDG_DIR / f"{wid}_idle.png", (64, 64), em_name=f"{wid}_idle_emissive", em_dst=BLDG_DIR / f"{wid}_emissive.png", em_tint=em_hex)
-            proc(f"icon_bldg_{wid}", ICON_BLDG_DIR / f"{wid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(wid)
 
         for wid, em_hex in (("T5", "#83C2BA"), ("T9", "#B0B8E3")):
             proc(f"{wid}_idle", BLDG_DIR / f"{wid}_idle.png", (128, 128), em_name=f"{wid}_idle_emissive", em_dst=BLDG_DIR / f"{wid}_emissive.png", em_tint=em_hex)
             proc(f"{wid}_top", BLDG_DIR / f"{wid}_top.png", (128, 128))
-            proc(f"icon_bldg_{wid}", ICON_BLDG_DIR / f"{wid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(wid, [f"{wid}_top"])
 
         for wid, em_hex in (("T6b", "#83C2BA"), ("T7b", "#B0B8E3"), ("T10b", "#F5C270")):
             proc(f"{wid}_idle", BLDG_DIR / f"{wid}_idle.png", (128, 128), em_name=f"{wid}_idle_emissive", em_dst=BLDG_DIR / f"{wid}_emissive.png", em_tint=em_hex)
-            proc(f"icon_bldg_{wid}", ICON_BLDG_DIR / f"{wid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(wid)
 
         proc("T11_idle", BLDG_DIR / "T11_idle.png", (192, 192))
         proc("T11_active", BLDG_DIR / "T11_active.png", (192, 192), em_name="T11_active_emissive", em_dst=BLDG_DIR / "T11_emissive.png", em_tint="#83C2BA")
-        proc("icon_bldg_T11", ICON_BLDG_DIR / "T11.png", (64, 64), contrast=1.20)
+        save_topdown_icon("T11")
 
         # W2 (NO turret!) + W4..W9
         proc("W2_idle", BLDG_DIR / "W2_idle.png", (64, 64), em_name="W2_idle_emissive", em_dst=BLDG_DIR / "W2_emissive.png", em_tint="#EB9C49")
-        proc("icon_bldg_W2", ICON_BLDG_DIR / "W2.png", (64, 64), contrast=1.20)
+        save_topdown_icon("W2")
         for stale in (BLDG_DIR / "W2_turret.png", BLDG_DIR / "W2_turret.png.import"):
             stale.unlink(missing_ok=True)
 
         for wid, bsz, tsz in (("W4", 128, 72), ("W5", 128, 72), ("W6", 128, 72), ("W7", 128, 72), ("W8", 128, 72), ("W9", 192, 112)):
             proc(f"{wid}_idle", BLDG_DIR / f"{wid}_idle.png", (bsz, bsz), em_name=f"{wid}_idle_emissive", em_dst=BLDG_DIR / f"{wid}_emissive.png", em_tint="#C85E54")
             proc(f"{wid}_turret", BLDG_DIR / f"{wid}_turret.png", (tsz, tsz))
-            proc(f"icon_bldg_{wid}", ICON_BLDG_DIR / f"{wid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(wid, [f"{wid}_turret"])
 
         for rid, tiles, em_hex in (("R1", 2, "#83C2BA"), ("R3", 3, "#86C3DE"), ("R4", 3, "#EB9C49"), ("R5", 2, "#83C2BA"), ("R6", 4, "#86C3DE")):
             sz = (tiles * 64, tiles * 64)
             proc(f"{rid}_idle", BLDG_DIR / f"{rid}_idle.png", sz)
             proc(f"{rid}_active", BLDG_DIR / f"{rid}_active.png", sz, em_name=f"{rid}_active_emissive", em_dst=BLDG_DIR / f"{rid}_emissive.png", em_tint=em_hex)
-            proc(f"icon_bldg_{rid}", ICON_BLDG_DIR / f"{rid}.png", (64, 64), contrast=1.20)
+            save_topdown_icon(rid)
 
     if do_nc09:
         # 16 remaining units
@@ -712,12 +742,28 @@ def postprocess_batch(batch: str) -> list[Path]:
 
         # 7 cluster deposits
         for did in CLUSTER_DEPOSITS_7:
-            proc(f"deposit_{did}", TILES_DIR / f"deposit_{did}.png", (64, 64), outline=True, nw_bevel=True, contrast=1.18)
+            proc(f"deposit_{did}", TILES_DIR / f"deposit_{did}.png", (64, 64), outline=True, nw_bevel=True, contrast=1.12)
 
-        # 46 remaining resource icons (64x64 + 28x28 _belt)
+        # 46 remaining resource icons (64x64 + 32x32 _belt)
+        pale_belt_tone = {
+            "battery": (0.84, 1.06),
+            "sand": (0.84, 1.06),
+            "salt": (0.84, 1.06),
+            "fabric": (0.84, 1.06),
+            "tin_ore": (0.84, 1.06),
+            "concrete": (0.84, 1.06),
+            "cement": (0.84, 1.06),
+            "tin_ingot": (0.80, 1.08),
+            "limestone": (0.88, 1.04),
+            "plastic": (0.88, 1.04),
+            "liquid_fuel": (0.90, 1.03),
+            "lava": (0.90, 1.03),
+        }
         for rid in _remaining_resources():
-            proc(f"icon_res_{rid}", ICON_RES_DIR / f"{rid}.png", (64, 64), contrast=1.20)
-            proc(f"icon_res_{rid}", ICON_RES_DIR / f"{rid}_belt.png", (28, 28), contrast=1.22)
+            proc(f"icon_res_{rid}", ICON_RES_DIR / f"{rid}.png", (64, 64), contrast=1.12)
+            bb, gg = pale_belt_tone.get(rid, (1.02, 0.96))
+            belt_im = ps6.quantize_belt_item_32(load(f"icon_res_{rid}"), contrast=1.12, brightness=bb, gamma=gg)
+            written.append(ps6.save_pixel_png(belt_im, ICON_RES_DIR / f"{rid}_belt.png"))
 
     return written
 
@@ -905,7 +951,7 @@ def build_world_units_sheet() -> Path:
 
     # Panel 4: 54/54 Resource Icons (64x64 + 28x28 _belt)
     draw.rectangle([16, 734, 1984, 1404], fill=(*panel, 255), outline=(*border, 255), width=2)
-    draw.text((28, 742), "4. ALL 54/54 RESOURCE ICONS (64x64 UI + 28x28 BELT)", fill=(*copper, 255), font=f_lbl)
+    draw.text((28, 742), "4. ALL 54/54 RESOURCE ICONS (64x64 UI + 32x32 BELT)", fill=(*copper, 255), font=f_lbl)
     cols = 14
     for i, rid in enumerate(rids):
         gx, gy = i % cols, i // cols
@@ -927,6 +973,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Nordic v6.0 Gate C Driver")
     parser.add_argument("--batch", choices=("nc08a", "nc08b", "nc09", "all"), default="all")
     parser.add_argument("--all", action="store_true", help="Alias for --batch all")
+    parser.add_argument("--only", type=str, default="", help="Comma-separated building IDs to re-render")
     parser.add_argument("--render-only", action="store_true")
     parser.add_argument("--skip-render", action="store_true")
     parser.add_argument("--no-resume", action="store_true")
@@ -934,6 +981,7 @@ def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     args = parser.parse_args(argv)
     batch = "all" if args.all else args.batch
+    only_bids = {s.strip() for s in args.only.split(",") if s.strip()} if args.only else None
 
     if args.sheets_only:
         build_buildings_81_sheet()
@@ -943,7 +991,7 @@ def main() -> None:
     if not args.skip_render:
         if not HAS_BPY:
             raise RuntimeError("Run render step inside Blender (-b -P render_v6_gate_c.py) or pass --skip-render")
-        render_batch(batch, resume=not args.no_resume)
+        render_batch(batch, resume=not args.no_resume, only_bids=only_bids)
         if args.render_only:
             return
 

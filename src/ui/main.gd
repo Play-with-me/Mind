@@ -242,10 +242,13 @@ func _bind_world_to_subsystems() -> void:
 	tech_tree.close_panel()
 
 	input_ctrl.world = world
+	input_ctrl.xray_active = false
 	input_ctrl.set_active_building("")
 	input_ctrl.set_deconstruct_mode(false)
 	input_ctrl.pending_rally_r2_eid = -1
 	input_ctrl.selected_unit_ids.clear()
+	renderer.set_tab_xray(false)
+	hud.set_xray_state(false)
 	build_bar.set_selected_building("")
 	build_bar.set_deconstruct_active(false)
 	overlay.set_selected_units([])
@@ -599,6 +602,7 @@ func _show_main_menu() -> void:
 	_gameover_menu.visible = false
 	_settings_modal.visible = false
 	tech_tree.close_panel()
+	tech_tree.set_world(null)
 	_main_menu.visible = true
 	_main_menu.refresh_save_state(FileAccess.file_exists(SAVE_PATH))
 	_sync_modal_state()

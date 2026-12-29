@@ -21,6 +21,7 @@ const UI_AUDIT_V5_AFTER_OUT_DIR: String = "res://qa-reports/screenshots/ui_audit
 const EARTHY_FINAL_OUT_DIR: String = "res://qa-reports/screenshots/earthy_final"
 const V6_GATE_B_OUT_DIR: String = "res://qa-reports/screenshots/v6_gate_b"
 const V6_FINAL_OUT_DIR: String = "res://qa-reports/screenshots/v6_final"
+const V6_1_FINAL_OUT_DIR: String = "res://qa-reports/screenshots/v6_1_final"
 
 var _ui_metrics: Dictionary = {}
 
@@ -55,6 +56,8 @@ func _initialize() -> void:
 		target_dir = V6_GATE_B_OUT_DIR
 	elif slice_mode == "v6_final":
 		target_dir = V6_FINAL_OUT_DIR
+	elif slice_mode == "v6_1_final":
+		target_dir = V6_1_FINAL_OUT_DIR
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(target_dir))
 
 	var packed_scene: PackedScene = load("res://src/ui/main.tscn") as PackedScene
@@ -74,13 +77,13 @@ func _initialize() -> void:
 	_set_resolution(main_node, Vector2i(1920, 1080))
 
 	get_root().add_child(main_node)
-	await _wait_frames(12 if slice_mode in ["gate0_cyber", "gate0_sharp", "art_lock_earthy", "ui_audit_v5", "ui_audit_v5_after", "earthy_final", "v6_gate_b", "v6_final"] else 6)
+	await _wait_frames(12 if slice_mode in ["gate0_cyber", "gate0_sharp", "art_lock_earthy", "ui_audit_v5", "ui_audit_v5_after", "earthy_final", "v6_gate_b", "v6_final", "v6_1_final"] else 6)
 
 	if slice_mode == "final":
 		_capture_png(OUT_DIR.path_join("main_menu_1080p.png"))
 	elif slice_mode == "v6_gate_b":
 		_capture_png(target_dir.path_join("v6_menu_1080p.png"))
-	elif slice_mode == "v6_final":
+	elif slice_mode in ["v6_final", "v6_1_final"]:
 		_capture_png(target_dir.path_join("v6_menu_1080p.png"))
 		_set_resolution(main_node, Vector2i(1280, 720))
 		await _wait_frames(8)
@@ -117,6 +120,8 @@ func _initialize() -> void:
 		await _run_v6_gate_b_capture_sequence(main_node, target_dir)
 	elif slice_mode == "v6_final":
 		await _run_v6_final_capture_sequence(main_node, target_dir)
+	elif slice_mode == "v6_1_final":
+		await _run_v6_1_final_capture_sequence(main_node, target_dir)
 	elif slice_mode == "art_lock_earthy":
 		await _run_art_lock_earthy_capture_sequence(main_node, ART_LOCK_EARTHY_OUT_DIR)
 	elif slice_mode in ["ui_audit_v5", "ui_audit_v5_after"]:
@@ -2573,3 +2578,142 @@ func _run_v6_final_capture_sequence(main_node: MainGame, out_dir: String) -> voi
 			main_node.vfx_manager.call("spawn_spark", boss_pos + Vector2(-12.0, -10.0), Color("#FAD987"), 8)
 	await _wait_frames(6)
 	_capture_png(out_dir.path_join("v6_combat_1080p.png"))
+
+
+func _run_v6_1_final_capture_sequence(main_node: MainGame, out_dir: String) -> void:
+	# 1. Campaign T0 Minute-0 (strict Progressive Disclosure: only T0 tabs/buildings, no Power/X-Ray, no /15)
+	main_node.start_new_game(false, 42)
+	if main_node.audio != null:
+		main_node.audio.set_muted(true)
+	main_node.input_ctrl.set_process(false)
+	main_node.camera.set_zoom_index(2)
+	main_node.camera.zoom = Vector2(1.0, 1.0)
+	main_node.hud.refresh_all()
+	main_node.build_bar._rebuild_items()
+	await _wait_frames(10)
+	_capture_png(out_dir.path_join("v6_1_t0_campaign.png"))
+
+	# 2. Campaign Mid-Game (T1 unlocked: Power, Pipes/X-Ray, K3/K4/M3/V3/D1/D2a active)
+	var cw: SimWorld = main_node.world
+	var cco: Vector2i = cw.core_origin
+	cw.core_try_insert("brick", 80)
+	cw.core_try_insert("iron_ingot", 120)
+	cw.core_try_insert("copper_ingot", 80)
+	cw.core_try_insert("copper_wire", 80)
+	cw.core_try_insert("tin_ore", 40)
+	cw.core_try_insert("coal", 60)
+	cw.notify_resource_discovered("water")
+	cw.notify_resource_discovered("bronze")
+	cw.unlock_tech_node("t1_power_water")
+	cw.unlock_tech_node("t1_electric_mining")
+	cw.unlock_tech_node("t1_metallurgy")
+	cw.unlock_tech_node("t1_logistics")
+	for dy: int in range(2):
+		for dx: int in range(2):
+			cw.grid.set_deposit(cco + Vector2i(7 + dx, -2 + dy), "iron_ore")
+	var k1_c: int = cw.execute_build_plan("K1", cco + Vector2i(7, -2), SimWorld.Direction.SOUTH)
+	cw.execute_build_plan("V1", cco + Vector2i(7, 0), SimWorld.Direction.SOUTH)
+	cw.execute_build_plan("V3", cco + Vector2i(7, 1), SimWorld.Direction.WEST)
+	var m1_c: int = cw.execute_build_plan("M1", cco + Vector2i(5, 1), SimWorld.Direction.WEST)
+	if m1_c > 0:
+		cw.set_building_recipe(m1_c, "m1_iron_ingot")
+	var d1_c: int = cw.execute_build_plan("D1", cco + Vector2i(2, -4), SimWorld.Direction.SOUTH)
+	if d1_c > 0:
+		(cw.get_entity(d1_c)["input_buffer"] as Dictionary)["water"] = 30.0
+		(cw.get_entity(d1_c)["input_buffer"] as Dictionary)["coal"] = 20.0
+	cw.execute_build_plan("D2a", cco + Vector2i(5, -3), SimWorld.Direction.EAST)
+	cw.execute_build_plan("V8a", cco + Vector2i(1, -2), SimWorld.Direction.EAST)
+	for _t: int in range(45):
+		_keep_hero_factory_alive(cw, k1_c, m1_c)
+		cw.step_tick()
+	main_node.hud.refresh_all()
+	main_node.build_bar._rebuild_items()
+	main_node.camera.focus_world_pos((Vector2(cco) + Vector2(3.5, 0.8)) * SimWorld.TILE_SIZE, true)
+	await _wait_frames(8)
+	_capture_png(out_dir.path_join("v6_1_midgame.png"))
+
+	# 3. Full Sandbox + KPI triplet + 6 Biomes + Combat
+	main_node.start_new_game(true, 42)
+	if main_node.audio != null:
+		main_node.audio.set_muted(true)
+	main_node.input_ctrl.set_process(false)
+	await _run_v6_final_capture_sequence(main_node, out_dir)
+
+	# 4. v6.1 Targeted Close-Ups on Sandbox Arena (C1 Core, 200% Belt/Bridge/Underpass, X-Ray, Canyon, Walls T*)
+	main_node.start_new_game(true, 42)
+	if main_node.audio != null:
+		main_node.audio.set_muted(true)
+	main_node.input_ctrl.set_process(false)
+	var s_info: Dictionary = _stage_v6_nordic_arena(main_node, true)
+	var w: SimWorld = main_node.world
+	var co: Vector2i = w.core_origin
+	main_node.hud.set_freecam_state(true)
+	main_node.camera.set_free_cam(true)
+
+	# Ensure a live V6 bridge transit & belt items are active on the belt showcase cluster
+	var v6_src_eid: int = w.grid.get_entity_at(co + Vector2i(4, -2), SimWorld.Layer.LAYER_GROUND)
+	if v6_src_eid > 0:
+		w.belts.try_insert_solid(w, v6_src_eid, "iron_ore", SimWorld.Direction.EAST)
+	for _t: int in range(18):
+		_keep_hero_factory_alive(w, int(s_info.get("k1_eid", -1)), int(s_info.get("m1_eid", -1)))
+		w.step_tick()
+
+	# Stage a contiguous showcase strip of all 7 atlas walls (T1a, T1b, T2, T3, T6a, T7a, T10a) at East bastion
+	var wall_types: Array[String] = ["T1a", "T1b", "T2", "T3", "T6a", "T7a", "T10a"]
+	var wall_base: Vector2i = co + Vector2i(13, -7)
+	for wi: int in range(wall_types.size()):
+		for wy: int in range(2):
+			var wt: Vector2i = wall_base + Vector2i(wi * 2, wy)
+			var old_e: int = w.grid.get_entity_at(wt, SimWorld.Layer.LAYER_GROUND)
+			if old_e > 0:
+				w.destroy_entity(old_e)
+			w.execute_build_plan(wall_types[wi], wt, SimWorld.Direction.EAST)
+		var wt_r: Vector2i = wall_base + Vector2i(wi * 2 + 1, 0)
+		var old_r: int = w.grid.get_entity_at(wt_r, SimWorld.Layer.LAYER_GROUND)
+		if old_r > 0:
+			w.destroy_entity(old_r)
+		w.execute_build_plan(wall_types[wi], wt_r, SimWorld.Direction.EAST)
+
+	main_node._tactical_paused = true
+
+	# v6_1_sandbox.png (1.0x full base)
+	var wide_center: Vector2 = (Vector2(co) + Vector2(3.5, 0.8)) * SimWorld.TILE_SIZE
+	main_node.camera.set_zoom_index(2)
+	main_node.camera.zoom = Vector2(1.0, 1.0)
+	main_node.camera.focus_world_pos(wide_center, true)
+	await _wait_frames(8)
+	_capture_png(out_dir.path_join("v6_1_sandbox.png"))
+
+	# v6_1_xray.png (1.5x Tab X-Ray over L0 pipes under L1 belts)
+	main_node.camera.set_zoom_index(4)
+	main_node.camera.zoom = Vector2(1.5, 1.5)
+	main_node.camera.focus_world_pos((Vector2(co) + Vector2(3.0, 2.0)) * SimWorld.TILE_SIZE, true)
+	main_node.input_ctrl.toggle_xray()
+	await _wait_frames(6)
+	_capture_png(out_dir.path_join("v6_1_xray.png"))
+	main_node.input_ctrl.toggle_xray()
+	await _wait_frames(3)
+
+	# v6_1_canyon.png (1.5x NW organic canyon walls + FoW border)
+	main_node.camera.focus_world_pos((Vector2(co) + Vector2(-8.0, -6.0)) * SimWorld.TILE_SIZE, true)
+	await _wait_frames(6)
+	_capture_png(out_dir.path_join("v6_1_canyon.png"))
+
+	# v6_1_belt_closeup_200.png (2.0x close-up on V1/V3/V4/V5/V6 bridge & belt items)
+	main_node.camera.set_zoom_index(5)
+	main_node.camera._target_zoom = 2.0
+	main_node.camera.zoom = Vector2(2.0, 2.0)
+	main_node.camera.focus_world_pos((Vector2(co) + Vector2(6.5, 2.0)) * SimWorld.TILE_SIZE, true)
+	await _wait_frames(8)
+	_capture_png(out_dir.path_join("v6_1_belt_closeup_200.png"))
+
+	# v6_1_c1_core.png (2.0x close-up on C1 Core — 0 square pad protruding)
+	main_node.camera.focus_world_pos((Vector2(co) + Vector2(2.5, 2.5)) * SimWorld.TILE_SIZE, true)
+	await _wait_frames(6)
+	_capture_png(out_dir.path_join("v6_1_c1_core.png"))
+
+	# v6_1_walls.png (2.0x close-up on 7 distinct atlas walls T1a, T1b, T2, T3, T6a, T7a, T10a)
+	main_node.camera.focus_world_pos((Vector2(wall_base) + Vector2(6.5, 0.5)) * SimWorld.TILE_SIZE, true)
+	await _wait_frames(6)
+	_capture_png(out_dir.path_join("v6_1_walls.png"))
+	main_node._tactical_paused = false

@@ -95,7 +95,7 @@ def _straight_points(x0: float, y0: float, x1: float, y1: float, segs: int = 8) 
 
 
 def _sample_polyline_at_s(pts: list[tuple[float, float]], s: float) -> tuple[float, float, float]:
-    """Returns (x, y, heading_rad) at normalized arclength s in [0, 1] along polyline."""
+    """Returns (x, y, heading_rad) at normalized arclength s in [0, 1] along polyline (extrapolates cleanly outside [0, 1])."""
     if len(pts) < 2:
         return (0.0, 0.0, 0.0)
     dists = [0.0]
@@ -106,7 +106,14 @@ def _sample_polyline_at_s(pts: list[tuple[float, float]], s: float) -> tuple[flo
     total = dists[-1]
     if total < 1e-6:
         return (pts[0][0], pts[0][1], 0.0)
-    target = max(0.0, min(1.0, s)) * total
+    target = s * total
+    if target < 0.0:
+        ang = math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0])
+        return (pts[0][0] + math.cos(ang) * target, pts[0][1] + math.sin(ang) * target, ang)
+    if target > total:
+        ang = math.atan2(pts[-1][1] - pts[-2][1], pts[-1][0] - pts[-2][0])
+        overshoot = target - total
+        return (pts[-1][0] + math.cos(ang) * overshoot, pts[-1][1] + math.sin(ang) * overshoot, ang)
     for i in range(1, len(pts)):
         if target <= dists[i] or i == len(pts) - 1:
             seg = max(1e-6, dists[i] - dists[i - 1])
@@ -210,10 +217,10 @@ def build_v1_shape(shape: str, pal: dict[str, bpy.types.Material], col: bpy.type
         gy = -0.34 if shape == "bend_l" else 0.34
         cp.add_box(f"V1_{shape}_CornerBracket", (0.28, 0.28, 0.14), (gx, gy, 0.07), pal["carbon_hex"], bevel=0.018, taper_top=0.82, col=col)
         cp.add_box(f"V1_{shape}_CornerTrim", (0.14, 0.14, 0.05), (gx, gy, 0.155), pal["anodized_V"], bevel=0.008, rot_euler=(0, 0, math.pi * 0.25), col=col)
-        # Inner corner pivot post
-        ix, iy = 0.43, (0.43 if shape == "bend_l" else -0.43)
-        cp.add_cyl(f"V1_{shape}_Pivot", 0.085, 0.075, 0.22, 12, (ix, iy, 0.11), pal["gunmetal_dark"], bevel=0.01, col=col)
-        cp.add_cyl(f"V1_{shape}_PivotCap", 0.045, 0.045, 0.24, 10, (ix, iy, 0.12), pal["machined_chrome"], bevel=0.005, col=col)
+        # Inner corner pivot post kept strictly inside port boundary (<= 0.44 BU)
+        ix, iy = 0.37, (0.37 if shape == "bend_l" else -0.37)
+        cp.add_cyl(f"V1_{shape}_Pivot", 0.068, 0.060, 0.22, 12, (ix, iy, 0.11), pal["gunmetal_dark"], bevel=0.01, col=col)
+        cp.add_cyl(f"V1_{shape}_PivotCap", 0.036, 0.036, 0.24, 10, (ix, iy, 0.12), pal["machined_chrome"], bevel=0.005, col=col)
         return
 
     if shape in ("t_l", "t_r", "cross"):
@@ -265,18 +272,20 @@ def build_v1_shape(shape: str, pal: dict[str, bpy.types.Material], col: bpy.type
 
 
 def _add_single_tread_slat(name: str, x: float, y: float, ang: float, pal: dict[str, bpy.types.Material], col: bpy.types.Collection, scale_len: float = 1.0) -> None:
-    """Single crisp ribbed carbon roller slat + brushed chrome grip + subtle pulse-teal micro chevron pointing +local X."""
+    """Single crisp dark-toned roller slat + recessed grip + subtle accent chevron pointing +local X (0 white stripes)."""
     ca, sa = math.cos(ang), math.sin(ang)
 
     def lpos(lx: float, ly: float, lz: float) -> tuple[float, float, float]:
         return (x + lx * ca - ly * sa, y + lx * sa + ly * ca, lz)
 
-    cp.add_box(f"{name}_S", (0.105, 0.42 * scale_len, 0.042), lpos(0.0, 0.0, 0.046), pal["gunmetal_dark"], bevel=0.007, taper_top=0.82, rot_euler=(0, 0, ang), col=col)
-    cp.add_box(f"{name}_G", (0.034, 0.34 * scale_len, 0.024), lpos(-0.014, 0.0, 0.072), pal["armor_slate"], bevel=0.004, rot_euler=(0, 0, ang), col=col)
+    slat_mat = pal.get("tread_base", pal["slate_1"])
+    rib_mat = pal.get("tread_rib", pal["slate_2"])
+    cp.add_box(f"{name}_S", (0.105, 0.42 * scale_len, 0.042), lpos(0.0, 0.0, 0.046), slat_mat, bevel=0.007, taper_top=0.82, rot_euler=(0, 0, ang), col=col)
+    cp.add_box(f"{name}_G", (0.036, 0.34 * scale_len, 0.024), lpos(-0.014, 0.0, 0.072), rib_mat, bevel=0.004, rot_euler=(0, 0, ang), col=col)
     for sgn in (-1, 1):
         cp.add_box(
             f"{name}_C_{sgn}",
-            (0.064, 0.017, 0.017),
+            (0.062, 0.016, 0.016),
             lpos(0.022, sgn * 0.088 * scale_len, 0.076),
             pal["emissive_V"],
             bevel=0.0,
@@ -287,38 +296,38 @@ def _add_single_tread_slat(name: str, x: float, y: float, ang: float, pal: dict[
 
 def build_v1_tread_frame(shape: str, frame: int, pal: dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     """
-    Renders ONE animation frame (frame in 0..7) of the transparent scrolling mag-lev slats.
-    Slats advance by exactly `1/8` slat pitch per frame along the exact curved/branched centerline!
+    Renders ONE animation frame (frame in 0..7) of the transparent scrolling slats.
+    Uses S = 4 slats per 1.0 BU tile (0.25 BU slat pitch), advancing smoothly by 1/8 pitch
+    per frame with zero endpoint clamping (0 frozen edge slats).
     """
     phase = (frame % 8) / 8.0
 
-    def place_along(pts: list[tuple[float, float]], prefix: str, count: int = 4, scale_len: float = 1.0) -> None:
-        # Place periodic slats from s = -1/count .. 1 + 1/count for seamless wrap
+    def place_along(pts: list[tuple[float, float]], prefix: str, count: int = 4, scale_len: float = 1.0, clip_box: float = 0.54) -> None:
         step = 1.0 / float(count)
-        for i in range(-1, count + 1):
+        for i in range(-1, count + 2):
             s = (i + phase) * step
-            if -0.08 <= s <= 1.08:
-                px, py, ang = _sample_polyline_at_s(pts, s)
+            px, py, ang = _sample_polyline_at_s(pts, s)
+            if abs(px) <= clip_box and abs(py) <= clip_box:
                 _add_single_tread_slat(f"{prefix}_{i}", px, py, ang, pal, col, scale_len=scale_len)
 
     if shape == "straight":
         place_along(_straight_points(-0.5, 0.0, 0.5, 0.0, 8), "VT_S", count=4)
     elif shape == "bend_l":
         pts = _arc_points(0.5, 0.5, 0.5, math.pi, 1.5 * math.pi, segs=24)
-        place_along(pts, "VT_BL", count=3, scale_len=0.92)
+        place_along(pts, "VT_BL", count=4, scale_len=0.90)
     elif shape == "bend_r":
         pts = _arc_points(0.5, -0.5, 0.5, math.pi, 0.5 * math.pi, segs=24)
-        place_along(pts, "VT_BR", count=3, scale_len=0.92)
+        place_along(pts, "VT_BR", count=4, scale_len=0.90)
     elif shape == "t_l":
         place_along(_straight_points(-0.5, 0.0, 0.5, 0.0, 8), "VT_TL_WE", count=4)
-        place_along(_straight_points(0.0, 0.5, 0.0, 0.06, 6), "VT_TL_N", count=2, scale_len=0.88)
+        place_along(_straight_points(0.0, 0.5, 0.0, 0.0, 6), "VT_TL_N", count=2, scale_len=0.86, clip_box=0.52)
     elif shape == "t_r":
         place_along(_straight_points(-0.5, 0.0, 0.5, 0.0, 8), "VT_TR_WE", count=4)
-        place_along(_straight_points(0.0, -0.5, 0.0, -0.06, 6), "VT_TR_S", count=2, scale_len=0.88)
+        place_along(_straight_points(0.0, -0.5, 0.0, 0.0, 6), "VT_TR_S", count=2, scale_len=0.86, clip_box=0.52)
     elif shape == "cross":
         place_along(_straight_points(-0.5, 0.0, 0.5, 0.0, 8), "VT_X_WE", count=4)
-        place_along(_straight_points(0.0, 0.5, 0.0, 0.14, 6), "VT_X_N", count=2, scale_len=0.84)
-        place_along(_straight_points(0.0, -0.5, 0.0, -0.14, 6), "VT_X_S", count=2, scale_len=0.84)
+        place_along(_straight_points(0.0, 0.5, 0.0, 0.0, 6), "VT_X_N", count=2, scale_len=0.84, clip_box=0.52)
+        place_along(_straight_points(0.0, -0.5, 0.0, 0.0, 6), "VT_X_S", count=2, scale_len=0.84, clip_box=0.52)
 
 
 def build_v1_dock(pal: dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:

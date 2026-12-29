@@ -183,7 +183,7 @@ def build_d1(pal: dict, col: bpy.types.Collection, active: bool = False, include
         fire_mat = pal["emissive_M"] if active else pal["slate_1"]
         cp.add_box("D1_Firebox", (0.56, 0.44, 0.16), (-0.44, -0.60, 0.42), pal["copper_dark"], bevel=0.01, col=col)
         cp.hex_grate_deck("D1_Grate", 0.42, 0.32, (-0.44, -0.60, 0.52), pal["slate_1"], fire_mat, bars=3, col=col)
-        cp.add_ring("D1_TurbineRing", 0.44, 0.32, 0.14, 18, (0.0, 0.0, 0.36), pal["patina"], bevel=0.01, col=col)
+        cp.add_ring("D1_TurbineRing", 0.44, 0.32, 0.14, 18, (0.0, 0.0, 0.36), pal["slate_3"], bevel=0.01, col=col)
     if include_top:
         cp.auger_drill_head("D1_Rotor", 0.36, (0.0, 0.0, 0.46), pal["copper"], pal["slate_4"], pal["patina_hi"], blades=6, col=col)
 
@@ -203,38 +203,110 @@ def build_d2a(pal: dict, col: bpy.types.Collection) -> None:
 # Silhouette 5: Modular Walls (T1b, T2) & Networks (V1, V4, V5, V6, V8b, V9)
 # ---------------------------------------------------------------------------
 def build_t_wall_mask(bid: str, mask: int, pal: dict, col: bpy.types.Collection) -> None:
-    """Modular chamfered Nordic wall for T1b (slate bastion) and T2 (copper-brick bunker)."""
+    """
+    True interlocking fortress bastion wall (4x4 bitmask atlas + _idle) for
+    T1a (Timber Palisade), T1b (Dressed Nordic Stone), T2 (Brick & Iron),
+    T3 (Mechanical Blast Gate), T6a (Reinforced Concrete), T7a (Lightning-Rod Steel),
+    and T10a (Titanium Super-Frame). Zero pipe-cross geometry, #C8D4DC <= 22%.
+    """
     has_n, has_e, has_s, has_w = bool(mask & 1), bool(mask & 2), bool(mask & 4), bool(mask & 8)
-    x0 = -0.54 if has_w else -0.42
-    x1 = 0.54 if has_e else 0.42
-    y0 = -0.54 if has_s else -0.42
-    y1 = 0.54 if has_n else 0.42
+    x0 = -0.54 if has_w else -0.44
+    x1 = 0.54 if has_e else 0.44
+    y0 = -0.54 if has_s else -0.44
+    y1 = 0.54 if has_n else 0.44
     cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
     sx, sy = x1 - x0, y1 - y0
 
-    base_mat = pal["slate_2"] if bid == "T1b" else pal["copper_dark"]
-    cap_mat = pal["slate_4"] if bid == "T1b" else pal["copper_hi"]
-    hub_mat = pal["slate_4"] if bid == "T1b" else pal["slate_4"]
-    em_mat = pal["emissive_T"] if bid == "T1b" else pal["emissive_amber"]
+    # Full-width interlocking masonry/armor parapet bounds (NO narrow 0.36 cross tubes!)
+    px0 = -0.54 if has_w else -0.36
+    px1 = 0.54 if has_e else 0.36
+    py0 = -0.54 if has_s else -0.36
+    py1 = 0.54 if has_n else 0.36
+    pcx, pcy = (px0 + px1) * 0.5, (py0 + py1) * 0.5
+    psx, psy = px1 - px0, py1 - py0
 
-    cp.add_box(f"{bid}_Base", (sx, sy, 0.40), (cx, cy, 0.20), base_mat, bevel=0.032, taper_top=0.90, col=col)
-    if has_n or has_s:
-        yn = 0.54 if has_n else 0.24
-        ys = -0.54 if has_s else -0.24
-        cp.add_box(f"{bid}_CapY", (0.36, yn - ys, 0.14), (0.0, (yn + ys) * 0.5, 0.44), cap_mat, bevel=0.016, taper_top=0.84, col=col)
-    if has_e or has_w:
-        xe = 0.54 if has_e else 0.24
-        xw = -0.54 if has_w else -0.24
-        cp.add_box(f"{bid}_CapX", (xe - xw, 0.36, 0.14), ((xe + xw) * 0.5, 0.0, 0.44), cap_mat, bevel=0.016, taper_top=0.84, col=col)
-    cp.add_box(f"{bid}_Hub", (0.48, 0.48, 0.16), (0.0, 0.0, 0.45), hub_mat, bevel=0.022, taper_top=0.82, col=col)
-    for i, (sx_i, sy_i, bx, by) in enumerate(((-1, 1, has_w, has_n), (1, 1, has_e, has_n), (1, -1, has_e, has_s), (-1, -1, has_w, has_s))):
-        if not (bx and by):
-            cp.add_box(f"{bid}_Butt_{i}", (0.22, 0.22, 0.12), (sx_i * 0.24, sy_i * 0.24, 0.42), pal["slate_2"], bevel=0.016, col=col)
-    cp.add_box(f"{bid}_Em", (0.10, 0.10, 0.03), (0.0, 0.0, 0.54), em_mat, bevel=0.0, rot_euler=(0, 0, math.pi * 0.25), col=col)
+    if bid == "T1a":
+        # Timber Palisade: dark log base + rounded log posts + X-iron straps
+        cp.add_box("T1a_Plinth", (sx, sy, 0.28), (cx, cy, 0.14), pal["timber_dark"], bevel=0.025, taper_top=0.92, col=col)
+        cp.add_box("T1a_Deck", (psx, psy, 0.16), (pcx, pcy, 0.34), pal["timber"], bevel=0.02, col=col)
+        for lx in (-0.28, 0.0, 0.28):
+            cp.add_cyl(f"T1a_Log_{lx}", 0.11, 0.10, 0.46, 10, (lx, 0.0, 0.25), pal["timber"], bevel=0.01, col=col)
+        for ang in (math.pi * 0.25, -math.pi * 0.25):
+            cp.add_box(f"T1a_Strap_{ang:.2f}", (0.64, 0.09, 0.07), (0.0, 0.0, 0.46), pal["slate_1"], bevel=0.008, rot_euler=(0, 0, ang), col=col)
+        cp.add_cyl("T1a_Pin", 0.08, 0.07, 0.10, 8, (0.0, 0.0, 0.52), pal["copper_dark"], bevel=0.005, col=col)
+        cp.add_box("T1a_Em", (0.07, 0.07, 0.025), (0.0, 0.0, 0.58), pal["emissive_K"], bevel=0.0, col=col)
+        return
+
+    if bid == "T1b":
+        # Dressed Nordic Stone Bastion: stepped slate masonry blocks + corner merlons
+        cp.add_box("T1b_Base", (sx, sy, 0.34), (cx, cy, 0.17), pal["slate_1"], bevel=0.028, taper_top=0.92, col=col)
+        cp.add_box("T1b_Masonry", (psx, psy, 0.16), (pcx, pcy, 0.38), pal["slate_2"], bevel=0.018, col=col)
+        # Staggered ashlar cap blocks (distinct brick/stone coursing)
+        for r_idx, oy in enumerate((-0.18, 0.18)):
+            for c_idx, ox in enumerate((-0.19, 0.19)):
+                shift = 0.06 if r_idx % 2 == 0 else -0.06
+                cp.add_box(f"T1b_Ash_{r_idx}_{c_idx}", (0.30, 0.26, 0.08), (ox + shift, oy, 0.48), pal["slate_3"], bevel=0.012, col=col)
+        if has_e or has_w:
+            cp.add_box("T1b_SpanX", (px1 - px0, 0.44, 0.09), (pcx, 0.0, 0.47), pal["slate_3"], bevel=0.012, col=col)
+        if has_n or has_s:
+            cp.add_box("T1b_SpanY", (0.44, py1 - py0, 0.09), (0.0, pcy, 0.47), pal["slate_3"], bevel=0.012, col=col)
+        cp.add_box("T1b_Em", (0.09, 0.09, 0.03), (0.0, 0.0, 0.54), pal["emissive_T"], bevel=0.0, rot_euler=(0, 0, math.pi * 0.25), col=col)
+        return
+
+    if bid == "T2":
+        # Kiln Brick & Riveted Iron Wall: copper-brick core + iron corner buttresses
+        cp.add_box("T2_Base", (sx, sy, 0.36), (cx, cy, 0.18), pal["copper_dark"], bevel=0.028, taper_top=0.90, col=col)
+        cp.add_box("T2_BrickCap", (psx, psy, 0.14), (pcx, pcy, 0.41), pal["copper"], bevel=0.016, col=col)
+        for i, (bx, by) in enumerate(((-0.28, -0.28), (0.28, -0.28), (0.28, 0.28), (-0.28, 0.28))):
+            cp.add_box(f"T2_IronCorner_{i}", (0.24, 0.24, 0.18), (bx, by, 0.42), pal["slate_2"], bevel=0.014, col=col)
+        cp.add_cyl("T2_IronBoss", 0.22, 0.18, 0.12, 8, (0.0, 0.0, 0.52), pal["slate_3"], bevel=0.01, col=col, smooth=False)
+        cp.add_box("T2_Em", (0.09, 0.09, 0.03), (0.0, 0.0, 0.59), pal["emissive_amber"], bevel=0.0, col=col)
+        return
+
+    if bid == "T3":
+        # Mechanical Blast Gate: recessed track + twin copper-trimmed sliding gate leaves
+        cp.add_box("T3_Frame", (sx, sy, 0.32), (cx, cy, 0.16), pal["slate_1"], bevel=0.024, col=col)
+        cp.add_box("T3_Sill", (psx, psy, 0.10), (pcx, pcy, 0.35), pal["slate_2"], bevel=0.012, col=col)
+        for sgn in (-1, 1):
+            cp.add_box(f"T3_Leaf_{sgn}", (0.31, 0.64, 0.14), (sgn * 0.20, 0.0, 0.44), pal["slate_3"], bevel=0.014, col=col)
+            cp.add_box(f"T3_Piston_{sgn}", (0.22, 0.20, 0.10), (sgn * 0.28, 0.0, 0.52), pal["copper"], bevel=0.01, col=col)
+        cp.add_box("T3_Seam", (0.06, 0.58, 0.04), (0.0, 0.0, 0.51), pal["slate_1"], bevel=0.0, col=col)
+        cp.add_box("T3_Em", (0.06, 0.18, 0.03), (0.0, 0.0, 0.54), pal["emissive_K"], bevel=0.0, col=col)
+        return
+
+    if bid == "T6a":
+        # Cast Concrete Monolith: heavy slate_3 slab + recessed X-groove + patina plate
+        cp.add_box("T6a_Monolith", (sx, sy, 0.42), (cx, cy, 0.21), pal["slate_2"], bevel=0.030, taper_top=0.92, col=col)
+        cp.add_box("T6a_Slab", (psx, psy, 0.12), (pcx, pcy, 0.46), pal["slate_3"], bevel=0.016, col=col)
+        for i, (bx, by) in enumerate(((-0.27, -0.27), (0.27, -0.27), (0.27, 0.27), (-0.27, 0.27))):
+            cp.add_cyl(f"T6a_Anchor_{i}", 0.075, 0.065, 0.10, 6, (bx, by, 0.52), pal["slate_1"], bevel=0.006, col=col, smooth=False)
+        cp.add_box("T6a_PatinaPlate", (0.36, 0.36, 0.08), (0.0, 0.0, 0.53), pal["patina"], bevel=0.012, col=col)
+        cp.add_box("T6a_Em", (0.10, 0.10, 0.03), (0.0, 0.0, 0.58), pal["emissive_T"], bevel=0.0, col=col)
+        return
+
+    if bid == "T7a":
+        # Lightning-Rod Steel Wall: deep slate armor + copper busbars + arrestor spire
+        cp.add_box("T7a_Armor", (sx, sy, 0.38), (cx, cy, 0.19), pal["slate_1"], bevel=0.028, taper_top=0.90, col=col)
+        cp.add_box("T7a_Deck", (psx, psy, 0.14), (pcx, pcy, 0.43), pal["slate_2"], bevel=0.016, col=col)
+        for ang in (math.pi * 0.25, -math.pi * 0.25):
+            cp.add_box(f"T7a_Bus_{ang:.2f}", (0.72, 0.10, 0.06), (0.0, 0.0, 0.51), pal["copper_hi"], bevel=0.006, rot_euler=(0, 0, ang), col=col)
+        cp.add_cyl("T7a_Insulator", 0.20, 0.18, 0.14, 12, (0.0, 0.0, 0.54), pal["blue_deep"], bevel=0.01, col=col)
+        cp.add_cyl("T7a_Spire", 0.09, 0.04, 0.24, 10, (0.0, 0.0, 0.64), pal["copper"], bevel=0.005, col=col)
+        cp.add_cyl("T7a_Em", 0.055, 0.055, 0.06, 8, (0.0, 0.0, 0.77), pal["emissive_V"], bevel=0.0, col=col)
+        return
+
+    # T10a: Titanium Super-Frame Bastion (heavy chamfered frame + blue_glass shock core + dark steel gussets)
+    cp.add_box("T10a_Base", (sx, sy, 0.42), (cx, cy, 0.21), pal["slate_2"], bevel=0.032, taper_top=0.90, col=col)
+    cp.add_box("T10a_Deck", (psx, psy, 0.14), (pcx, pcy, 0.46), pal["slate_3"], bevel=0.016, col=col)
+    for i, (bx, by) in enumerate(((-0.27, -0.27), (0.27, -0.27), (0.27, 0.27), (-0.27, 0.27))):
+        cp.add_box(f"T10a_Gusset_{i}", (0.24, 0.24, 0.12), (bx, by, 0.53), pal["blue_deep"], bevel=0.014, col=col)
+    cp.add_ring("T10a_Bezel", 0.28, 0.18, 0.12, 8, (0.0, 0.0, 0.54), pal["copper_hi"], bevel=0.01, col=col)
+    cp.add_cyl("T10a_Core", 0.16, 0.16, 0.10, 8, (0.0, 0.0, 0.54), pal["blue_glass"], bevel=0.0, col=col)
+    cp.add_cyl("T10a_Em", 0.075, 0.075, 0.04, 8, (0.0, 0.0, 0.60), pal["emissive_M"], bevel=0.0, col=col)
 
 
 def build_v1_nordic(shape: str, pal: dict, col: bpy.types.Collection) -> None:
-    """Clean V1 Nordic belt geometry without detached outer-corner floating brackets."""
+    """Clean V1/V3/V12 Nordic belt geometry with aligned bend_l/bend_r ports (<= 1px error)."""
     if shape not in ("bend_l", "bend_r"):
         nk.build_v1_shape(shape, pal, col)
         return
@@ -250,11 +322,11 @@ def build_v1_nordic(shape: str, pal: dict, col: bpy.types.Collection) -> None:
     # Snug outer elbow gusset hugging the outer arc (zero floating pieces!)
     gx = -0.09
     gy = -0.09 if shape == "bend_l" else 0.09
-    cp.add_box(f"V1_{shape}_Elbow", (0.24, 0.24, 0.14), (gx, gy, 0.07), pal["slate_1"], bevel=0.016, rot_euler=(0, 0, math.pi * 0.25), col=col)
-    cp.add_box(f"V1_{shape}_ElbowTrim", (0.13, 0.13, 0.05), (gx, gy, 0.15), pal["copper"], bevel=0.008, rot_euler=(0, 0, math.pi * 0.25), col=col)
-    ix, iy = 0.43, (0.43 if shape == "bend_l" else -0.43)
-    cp.add_cyl(f"V1_{shape}_Pivot", 0.085, 0.075, 0.22, 12, (ix, iy, 0.11), pal["slate_2"], bevel=0.01, col=col)
-    cp.add_cyl(f"V1_{shape}_PivotCap", 0.045, 0.045, 0.24, 10, (ix, iy, 0.12), pal["copper"], bevel=0.005, col=col)
+    cp.add_box(f"V1_{shape}_Elbow", (0.24, 0.24, 0.14), (gx, gy, 0.07), pal["carbon_hex"], bevel=0.016, rot_euler=(0, 0, math.pi * 0.25), col=col)
+    cp.add_box(f"V1_{shape}_ElbowTrim", (0.13, 0.13, 0.05), (gx, gy, 0.15), pal["anodized_V"], bevel=0.008, rot_euler=(0, 0, math.pi * 0.25), col=col)
+    ix, iy = 0.37, (0.37 if shape == "bend_l" else -0.37)
+    cp.add_cyl(f"V1_{shape}_Pivot", 0.068, 0.060, 0.22, 12, (ix, iy, 0.11), pal["gunmetal_dark"], bevel=0.01, col=col)
+    cp.add_cyl(f"V1_{shape}_PivotCap", 0.036, 0.036, 0.24, 10, (ix, iy, 0.12), pal["machined_chrome"], bevel=0.005, col=col)
 
 
 def build_v8b_sightglass(shape: str, pal: dict, col: bpy.types.Collection) -> None:

@@ -24,6 +24,8 @@ const COL_OK := UITheme.COL_OK
 const COL_WARN := UITheme.COL_WARN
 const COL_ERR := UITheme.COL_ERR
 
+const FLIPPABLE_BUILDINGS: Array[String] = ["M8", "D6", "K2", "V8a", "V8b", "V13", "V1", "V3", "V12", "V5"]
+
 const GROUPS: Array[Dictionary] = [
 	{ "id": "K", "label": "K · Khai thác", "short": "K·Khai" },
 	{ "id": "V", "label": "V · Vận chuyển", "short": "V·Vận" },
@@ -87,9 +89,18 @@ func _notification(what: int) -> void:
 
 
 func set_world(p_world: SimWorld) -> void:
+	if world != null and world != p_world:
+		if world.tech_node_revealed.is_connected(_on_world_updated):
+			world.tech_node_revealed.disconnect(_on_world_updated)
+		if world.tech_node_unlocked.is_connected(_on_world_updated):
+			world.tech_node_unlocked.disconnect(_on_world_updated)
+		if world.core_inventory_changed.is_connected(_on_core_updated):
+			world.core_inventory_changed.disconnect(_on_core_updated)
 	world = p_world
 	_ensure_built()
 	if world != null:
+		if not world.tech_node_revealed.is_connected(_on_world_updated):
+			world.tech_node_revealed.connect(_on_world_updated)
 		if not world.tech_node_unlocked.is_connected(_on_world_updated):
 			world.tech_node_unlocked.connect(_on_world_updated)
 		if not world.core_inventory_changed.is_connected(_on_core_updated):
@@ -154,11 +165,11 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	if _btn_deconstruct != null:
 		_btn_deconstruct.text = "Phá [X]"
 
-	var slots_w: float = float(_slot_entries.size()) * 68.0 + 16.0
-	var tabs_w: float = 720.0
+	var slots_w: float = float(_slot_entries.size()) * 70.0 + 16.0
+	var tabs_w: float = 420.0
 	if _tab_hb != null:
 		tabs_w = maxf(tabs_w, _tab_hb.get_combined_minimum_size().x + 16.0)
-	var desired_w: float = clampf(maxf(tabs_w, slots_w), 720.0, minf(980.0, max_bar_w))
+	var desired_w: float = clampf(maxf(tabs_w, slots_w), 420.0, minf(980.0, max_bar_w))
 	var bar_w: float = minf(max_bar_w, desired_w)
 
 	var min_sz: Vector2 = get_combined_minimum_size()
@@ -343,12 +354,44 @@ func _rebuild_items() -> void:
 		c.queue_free()
 	_slot_entries.clear()
 	if world == null:
+		_refresh_tool_visibility()
 		return
+
+	var is_campaign: bool = not world.sandbox_mode
+	var unlocked_counts: Dictionary = {}
+	for g: Dictionary in GROUPS:
+		unlocked_counts[str(g["id"])] = 0
+	for bid_var: Variant in world.buildings_by_id.keys():
+		var def_cnt: Dictionary = world.buildings_by_id[bid_var] as Dictionary
+		var gid_cnt: String = str(def_cnt.get("group", ""))
+		if not is_campaign or _is_building_unlocked(def_cnt):
+			unlocked_counts[gid_cnt] = int(unlocked_counts.get(gid_cnt, 0)) + 1
+
+	var first_visible_gid: String = ""
+	for g: Dictionary in GROUPS:
+		var gid: String = str(g["id"])
+		var show_tab: bool = true
+		if is_campaign:
+			if gid == "C":
+				show_tab = false
+			else:
+				show_tab = int(unlocked_counts.get(gid, 0)) > 0
+		if _tab_buttons.has(gid):
+			(_tab_buttons[gid] as Button).visible = show_tab
+		if show_tab and first_visible_gid.is_empty():
+			first_visible_gid = gid
+
+	if is_campaign:
+		var cur_tab_vis: bool = _tab_buttons.has(active_group) and (_tab_buttons[active_group] as Button).visible
+		if not cur_tab_vis and not first_visible_gid.is_empty():
+			active_group = first_visible_gid
 
 	var list: Array[Dictionary] = []
 	for bid_var: Variant in world.buildings_by_id.keys():
 		var def: Dictionary = world.buildings_by_id[bid_var] as Dictionary
 		if str(def.get("group", "")) == active_group:
+			if is_campaign and not _is_building_unlocked(def):
+				continue
 			list.append(def)
 
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -371,7 +414,7 @@ func _rebuild_items() -> void:
 		var slot_btn := Button.new()
 		slot_btn.focus_mode = Control.FOCUS_NONE
 		slot_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		slot_btn.custom_minimum_size = Vector2(64, 60)
+		slot_btn.custom_minimum_size = Vector2(66, 60)
 		slot_btn.set_meta("bid", bid)
 		slot_btn.set_meta("unlocked", unlocked)
 		slot_btn.set_meta("affordable", can_afford or not buildable)
@@ -398,12 +441,35 @@ func _rebuild_items() -> void:
 		tier_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_vb.add_child(tier_strip)
 
+		# Dedicated non-overlapping row: [hk_lbl | 36x36 icon_wrap | st_lbl] (0px sprite overlap, G13)
+		var mid_hb := HBoxContainer.new()
+		mid_hb.add_theme_constant_override("separation", 1)
+		mid_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mid_hb.custom_minimum_size = Vector2(0, 36)
+		mid_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_vb.add_child(mid_hb)
+
+		var hk_lbl := Label.new()
+		hk_lbl.text = str(slot_idx + 1) if slot_idx < 9 else ""
+		hk_lbl.custom_minimum_size = Vector2(12, 36)
+		hk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		hk_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		hk_lbl.add_theme_font_size_override("font_size", 11)
+		hk_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if unlocked else UITheme.COL_TEXT_MUTED)
+		hk_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.88))
+		hk_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		hk_lbl.add_theme_constant_override("shadow_offset_y", 1)
+		hk_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UITheme.apply_mono_font(hk_lbl)
+		mid_hb.add_child(hk_lbl)
+
 		# 36x36 Crisp Pixel Building Icon (icons/ first, fallback to sprites/)
 		var icon_wrap := Control.new()
-		icon_wrap.custom_minimum_size = Vector2(0, 36)
-		icon_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		icon_wrap.custom_minimum_size = Vector2(36, 36)
+		icon_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		icon_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_vb.add_child(icon_wrap)
+		mid_hb.add_child(icon_wrap)
 
 		var tex_rect := TextureRect.new()
 		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -427,31 +493,16 @@ func _rebuild_items() -> void:
 			tex_rect.modulate = Color(1, 1, 1, 1)
 		icon_wrap.add_child(tex_rect)
 
-		# Overlaid Corner Badges (>= 11px): Hotkey [1..9] top-left + status top-right
-		var hk_lbl := Label.new()
-		hk_lbl.text = str(slot_idx + 1) if slot_idx < 9 else ""
-		hk_lbl.position = Vector2(2, 0)
-		hk_lbl.add_theme_font_size_override("font_size", 11)
-		hk_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if unlocked else UITheme.COL_TEXT_MUTED)
-		hk_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.88))
-		hk_lbl.add_theme_constant_override("shadow_offset_x", 1)
-		hk_lbl.add_theme_constant_override("shadow_offset_y", 1)
-		hk_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		UITheme.apply_mono_font(hk_lbl)
-		icon_wrap.add_child(hk_lbl)
-
 		var st_lbl := Label.new()
+		st_lbl.custom_minimum_size = Vector2(12, 36)
 		st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		st_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		st_lbl.offset_left = -20.0
-		st_lbl.offset_right = -2.0
-		st_lbl.offset_top = 0.0
-		st_lbl.offset_bottom = 15.0
+		st_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		st_lbl.add_theme_font_size_override("font_size", 11)
 		st_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.88))
 		st_lbl.add_theme_constant_override("shadow_offset_x", 1)
 		st_lbl.add_theme_constant_override("shadow_offset_y", 1)
 		st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UITheme.apply_mono_font(st_lbl)
 		if not unlocked:
 			st_lbl.text = "⊘"
 			st_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
@@ -464,7 +515,7 @@ func _rebuild_items() -> void:
 		else:
 			st_lbl.text = "!"
 			st_lbl.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
-		icon_wrap.add_child(st_lbl)
+		mid_hb.add_child(st_lbl)
 
 		# Code + Size footer (>= 11px)
 		var code_lbl := Label.new()
@@ -542,6 +593,30 @@ func _refresh_selection_visuals() -> void:
 				var unl: bool = bool(b.get_meta("unlocked", true))
 				var aff: bool = bool(b.get_meta("affordable", true))
 				b.add_theme_stylebox_override("normal", _make_card_style(bid == selected_building_id, unl, aff))
+	_refresh_tool_visibility()
+
+
+func _is_selected_flippable() -> bool:
+	if selected_building_id.is_empty():
+		return false
+	if selected_building_id in FLIPPABLE_BUILDINGS:
+		return true
+	if world != null and world.buildings_by_id.has(selected_building_id):
+		var def: Dictionary = world.buildings_by_id[selected_building_id] as Dictionary
+		return bool(def.get("supports_flip", false))
+	return false
+
+
+func _refresh_tool_visibility() -> void:
+	if not _ui_built:
+		return
+	var show_gravel: bool = true
+	if world != null and not world.sandbox_mode:
+		show_gravel = world.discovered_resources.has("gravel")
+	if _btn_gravel != null:
+		_btn_gravel.visible = show_gravel
+	if _btn_flip != null:
+		_btn_flip.visible = _is_selected_flippable()
 
 
 func _make_card_style(selected: bool, unlocked: bool, affordable: bool) -> StyleBox:

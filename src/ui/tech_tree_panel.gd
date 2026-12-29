@@ -17,7 +17,12 @@ const DB_CAT_RECIPES: String = "recipes"
 const DB_CAT_BIOMES: String = "biomes"
 const DB_CAT_UNITS: String = "units"
 
+const STARTER_DB_RESOURCES: Array[String] = [
+	"wood", "stone", "plant_fiber", "clay", "sand", "coal", "iron_ore", "copper_ore"
+]
+
 var world: SimWorld = null
+var sandbox_override: bool = false
 
 var _ui_built: bool = false
 var _active_tab: String = TAB_TECH
@@ -60,6 +65,8 @@ var _db_cat_buttons: Dictionary = {} # cat_id -> Button
 var _db_list_vb: VBoxContainer = null
 var _db_detail_vb: VBoxContainer = null
 var _db_count_lbl: Label = null
+var _seen_enemies: Dictionary = {}
+var _encountered_biomes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -90,8 +97,24 @@ func _unhandled_input(event: InputEvent) -> void:
 					vp.set_input_as_handled()
 
 
+func set_database_sandbox_override(enabled: bool) -> void:
+	sandbox_override = enabled
+	if visible and _active_tab == TAB_DATABASE:
+		refresh()
+
+
 func set_world(p_world: SimWorld) -> void:
+	if world != null and world != p_world:
+		if world.tech_node_revealed.is_connected(_on_tech_update):
+			world.tech_node_revealed.disconnect(_on_tech_update)
+		if world.tech_node_unlocked.is_connected(_on_tech_update):
+			world.tech_node_unlocked.disconnect(_on_tech_update)
+		if world.core_inventory_changed.is_connected(_on_core_update):
+			world.core_inventory_changed.disconnect(_on_core_update)
 	world = p_world
+	sandbox_override = false
+	_seen_enemies.clear()
+	_encountered_biomes.clear()
 	_ensure_built()
 	if world != null:
 		if not world.tech_node_revealed.is_connected(_on_tech_update):
@@ -129,6 +152,7 @@ func open_database() -> void:
 func close_panel() -> void:
 	if _db_search_edit != null and _db_search_edit.has_focus():
 		_db_search_edit.release_focus()
+	sandbox_override = false
 	visible = false
 	if _backdrop != null:
 		_backdrop.visible = false
@@ -321,10 +345,10 @@ func _ensure_built() -> void:
 	filter_vb.add_child(cats_hb)
 
 	for cat_info: Dictionary in [
-		{ "id": DB_CAT_BUILDINGS, "label": "Công trình (81)" },
-		{ "id": DB_CAT_RESOURCES, "label": "Tài nguyên (54)" },
-		{ "id": DB_CAT_RECIPES, "label": "Công thức (40)" },
-		{ "id": DB_CAT_BIOMES, "label": "Vùng sinh thái (6)" },
+		{ "id": DB_CAT_BUILDINGS, "label": "Công trình" },
+		{ "id": DB_CAT_RESOURCES, "label": "Tài nguyên" },
+		{ "id": DB_CAT_RECIPES, "label": "Công thức" },
+		{ "id": DB_CAT_BIOMES, "label": "Vùng sinh thái" },
 		{ "id": DB_CAT_UNITS, "label": "Robot & Địch" },
 	]:
 		var cid: String = str(cat_info["id"])
@@ -435,10 +459,24 @@ func _refresh_tech_tree() -> void:
 		c.queue_free()
 	_node_cards.clear()
 
+	var is_campaign: bool = (world != null and not world.sandbox_mode)
 	var nodes_dict: Dictionary = world.tech_nodes_by_id if world != null else _db_tech_nodes
 	var by_tier: Dictionary = { 0: [], 1: [], 2: [], 3: [] }
 	for tid_var: Variant in nodes_dict.keys():
+		var tid: String = str(tid_var)
 		var node: Dictionary = nodes_dict[tid_var] as Dictionary
+		if is_campaign:
+			var is_unl: bool = world.unlocked_techs.has(tid)
+			var is_rev: bool = world.revealed_techs.has(tid)
+			if not is_unl and not is_rev:
+				var reqs: Array = node.get("requires", node.get("requires_nodes", [])) as Array
+				var any_parent_unlocked: bool = reqs.is_empty()
+				for r_var: Variant in reqs:
+					if world.unlocked_techs.has(str(r_var)):
+						any_parent_unlocked = true
+						break
+				if not any_parent_unlocked:
+					continue
 		var tier: int = clampi(int(node.get("tier", 0)), 0, 3)
 		(by_tier[tier] as Array).append(node)
 
@@ -451,6 +489,8 @@ func _refresh_tech_tree() -> void:
 
 	for tier: int in range(4):
 		var nodes_list: Array = by_tier[tier] as Array
+		if is_campaign and nodes_list.is_empty():
+			continue
 		nodes_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return str(a.get("node_id", a.get("id", ""))) < str(b.get("node_id", b.get("id", "")))
 		)
@@ -587,9 +627,25 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 	icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon_rect.texture = _get_building_icon(icon_bid)
-	icon_rect.modulate = Color(1, 1, 1, 1) if is_revealed else Color(0.45, 0.45, 0.45, 0.28)
-	top_hb.add_child(icon_rect)
+	if is_revealed or is_readonly:
+		icon_rect.texture = _get_building_icon(icon_bid)
+		icon_rect.modulate = Color(1, 1, 1, 1)
+		top_hb.add_child(icon_rect)
+	else:
+		icon_rect.texture = null
+		icon_rect.visible = false
+		var mystery_box := PanelContainer.new()
+		mystery_box.custom_minimum_size = Vector2(28, 28)
+		mystery_box.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER_TECH, 1, 0, 0))
+		var q_lbl := Label.new()
+		q_lbl.text = "?"
+		q_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		q_lbl.add_theme_font_size_override("font_size", 13)
+		q_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
+		UITheme.apply_mono_font(q_lbl)
+		mystery_box.add_child(q_lbl)
+		top_hb.add_child(mystery_box)
 
 	var title_lbl := Label.new()
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -606,22 +662,17 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 		title_lbl.text = str(node.get("name_vi", tid))
 		title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	else:
-		title_lbl.text = "?  Nhánh chưa hé lộ"
+		title_lbl.text = "??? · Nhánh chưa hé lộ"
 		title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
 	top_hb.add_child(title_lbl)
 
 	if not is_revealed:
-		var trig: Array = node.get("reveal_resources", node.get("reveal_on_resources", [])) as Array
-		var trig_names: PackedStringArray = []
-		for tr_var: Variant in trig:
-			var r_def: Dictionary = res_dict.get(str(tr_var), {}) as Dictionary
-			trig_names.append(str(r_def.get("name_vi", str(tr_var))))
-		card.tooltip_text = "Chưa khám phá tài nguyên yêu cầu" + (" (%s)" % ", ".join(trig_names) if not trig_names.is_empty() else "")
+		card.tooltip_text = "Khám phá tài nguyên mới trên bản đồ hoặc chế tạo vật phẩm từ nhánh trước để hé lộ."
 		var hint_lbl := Label.new()
 		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint_lbl.add_theme_font_size_override("font_size", 11)
 		hint_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
-		hint_lbl.text = "Chưa khám phá tài nguyên yêu cầu"
+		hint_lbl.text = "Khám phá tài nguyên mới để hé lộ"
 		vb.add_child(hint_lbl)
 		return card
 
@@ -689,16 +740,26 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 # TAB 2: CORE DATABASE ENCYCLOPEDIA
 # ---------------------------------------------------------------------------
 
+func _is_full_db() -> bool:
+	return sandbox_override or (world != null and world.sandbox_mode)
+
+
 func _update_db_cat_styles() -> void:
+	var cat_names: Dictionary = {
+		DB_CAT_BUILDINGS: "Công trình",
+		DB_CAT_RESOURCES: "Tài nguyên",
+		DB_CAT_RECIPES: "Công thức",
+		DB_CAT_BIOMES: "Vùng sinh thái",
+		DB_CAT_UNITS: "Robot & Địch",
+	}
 	for cid_var: Variant in _db_cat_buttons.keys():
 		var cid: String = str(cid_var)
 		var b: Button = _db_cat_buttons[cid_var] as Button
 		var active: bool = (cid == _db_category)
 		b.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED if active else UITheme.COL_BG_SLOT, UITheme.COL_FOCUS if active else UITheme.COL_BORDER, 2 if active else 1, 8, 4))
 		b.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if active else UITheme.COL_TEXT_SECONDARY)
-		if cid == DB_CAT_UNITS:
-			var total_u: int = _db_units_list.size() + _db_enemies_list.size()
-			b.text = "Robot & Địch (%d)" % total_u
+		var cnt: int = _collect_db_entries(cid, "").size()
+		b.text = "%s (%d)" % [str(cat_names.get(cid, cid)), cnt]
 
 
 func _refresh_db_list() -> void:
@@ -717,7 +778,13 @@ func _refresh_db_list() -> void:
 
 	var q: String = _db_search_edit.text.strip_edges().to_lower() if _db_search_edit != null else ""
 	var entries: Array[Dictionary] = _collect_db_entries(_db_category, q)
-	_db_count_lbl.text = "%d kết quả" % entries.size()
+	if not _is_full_db() and q.is_empty():
+		if world == null:
+			_db_count_lbl.text = "%d đã khám phá — Chơi Chiến Dịch để mở thêm" % entries.size()
+		else:
+			_db_count_lbl.text = "%d đã khám phá" % entries.size()
+	else:
+		_db_count_lbl.text = "%d kết quả" % entries.size()
 
 	if entries.is_empty():
 		var empty_lbl := Label.new()
@@ -812,11 +879,119 @@ func _select_db_entry(eid: String) -> void:
 	_render_db_detail(_db_entries_by_id[eid] as Dictionary)
 
 
+func _is_db_building_visible(def: Dictionary) -> bool:
+	if _is_full_db():
+		return true
+	var tech_req: String = str(def.get("tech_node_id", def.get("tech_node", "")))
+	if world == null:
+		return tech_req == "t0_starter"
+	return tech_req.is_empty() or world.unlocked_techs.has(tech_req)
+
+
+func _is_db_resource_visible(rid: String) -> bool:
+	if _is_full_db():
+		return true
+	if world == null:
+		return rid in STARTER_DB_RESOURCES
+	return world.discovered_resources.has(rid) or int(world.core_inventory.get(rid, 0)) > 0
+
+
+func _is_db_recipe_visible(rec: Dictionary, b_dict: Dictionary) -> bool:
+	if _is_full_db():
+		return true
+	var bid: String = str(rec.get("building_id", ""))
+	if not b_dict.has(bid):
+		return false
+	if not _is_db_building_visible(b_dict[bid] as Dictionary):
+		return false
+	if world == null and int(rec.get("tier", 0)) > 0:
+		return false
+	for iv: Variant in (rec.get("inputs", []) as Array):
+		var in_rid: String = str((iv as Dictionary).get("resource_id", ""))
+		if not in_rid.is_empty() and not _is_db_resource_visible(in_rid):
+			return false
+	return true
+
+
+func _get_encountered_biomes() -> Dictionary:
+	if world == null:
+		return { "plains_forest": true }
+	_encountered_biomes["plains_forest"] = true
+	if world.drone != null:
+		var dbio: String = world.grid.get_biome_id(world.drone.get_tile())
+		if not dbio.is_empty():
+			_encountered_biomes[dbio] = true
+	for ent_var: Variant in world.entities.values():
+		var org: Vector2i = (ent_var as Dictionary).get("origin", Vector2i.ZERO) as Vector2i
+		var ebio: String = world.grid.get_biome_id(org)
+		if not ebio.is_empty():
+			_encountered_biomes[ebio] = true
+	var max_biomes: int = world.grid.biome_ids.size()
+	if _encountered_biomes.size() < max_biomes and world.fog != null:
+		var fog_grid: PackedByteArray = world.fog.get_grid()
+		var bio_idx_arr: PackedByteArray = world.grid.biome_indices
+		var total: int = mini(fog_grid.size(), bio_idx_arr.size())
+		for i: int in range(total):
+			if fog_grid[i] != FogOfWar.UNEXPLORED:
+				var b_i: int = int(bio_idx_arr[i])
+				if b_i >= 0 and b_i < max_biomes:
+					_encountered_biomes[world.grid.biome_ids[b_i]] = true
+					if _encountered_biomes.size() >= max_biomes:
+						break
+	return _encountered_biomes
+
+
+func _is_db_unit_visible(u: Dictionary, b_dict: Dictionary) -> bool:
+	if _is_full_db():
+		return true
+	var uid: String = str(u.get("unit_id", ""))
+	if uid == "player_drone":
+		return true
+	if world == null:
+		return false
+	var fid: String = str(u.get("factory_building_id", u.get("upgrade_building_id", "")))
+	if fid.is_empty() or not b_dict.has(fid):
+		return false
+	return _is_db_building_visible(b_dict[fid] as Dictionary)
+
+
+func _get_seen_enemies() -> Dictionary:
+	if world == null or world.combat_system == null:
+		return _seen_enemies
+	if world.combat_system.has_method("get_enemies_snapshot"):
+		var snap_arr: Array = world.combat_system.call("get_enemies_snapshot") as Array
+		for e_var: Variant in snap_arr:
+			var e: Dictionary = e_var as Dictionary
+			var eid: String = str(e.get("enemy_id", ""))
+			if eid.is_empty():
+				continue
+			var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			var etile := Vector2i(int(floor(epos.x / SimWorld.TILE_SIZE)), int(floor(epos.y / SimWorld.TILE_SIZE)))
+			if world.fog == null or world.fog.get_state(etile) == FogOfWar.VISIBLE:
+				_seen_enemies[eid] = true
+	var wm: Variant = (world.combat_system as Object).get("wave_manager")
+	if wm is Object:
+		var wm_obj: Object = wm as Object
+		var cur_w: int = int(wm_obj.get("current_wave_index"))
+		var waves_v: Variant = wm_obj.get("waves")
+		if cur_w >= 1 and waves_v is Array:
+			var waves_arr: Array = waves_v as Array
+			for wi: int in range(mini(cur_w, waves_arr.size())):
+				var w_def: Dictionary = waves_arr[wi] as Dictionary
+				for g_var: Variant in (w_def.get("groups", []) as Array):
+					var g_eid: String = str((g_var as Dictionary).get("enemy_id", ""))
+					if not g_eid.is_empty():
+						_seen_enemies[g_eid] = true
+	return _seen_enemies
+
+
 func _collect_db_entries(cat: String, q: String) -> Array[Dictionary]:
+	_ensure_static_data_loaded()
 	var out: Array[Dictionary] = []
 	var b_dict: Dictionary = world.buildings_by_id if (world != null and not world.buildings_by_id.is_empty()) else _db_buildings
 	var r_dict: Dictionary = world.resources_by_id if (world != null and not world.resources_by_id.is_empty()) else _db_resources
 	var rec_dict: Dictionary = world.recipes_by_id if (world != null and not world.recipes_by_id.is_empty()) else _db_recipes
+	var full_db: bool = _is_full_db()
 
 	match cat:
 		DB_CAT_BUILDINGS:
@@ -825,6 +1000,8 @@ func _collect_db_entries(cat: String, q: String) -> Array[Dictionary]:
 			for k_var: Variant in keys:
 				var bid: String = str(k_var)
 				var def: Dictionary = b_dict[bid] as Dictionary
+				if not _is_db_building_visible(def):
+					continue
 				var name_vi: String = str(def.get("name_vi", bid))
 				var name_en: String = str(def.get("name_en", ""))
 				var notes: String = str(def.get("notes", ""))
@@ -842,6 +1019,8 @@ func _collect_db_entries(cat: String, q: String) -> Array[Dictionary]:
 			rkeys.sort()
 			for k_var: Variant in rkeys:
 				var rid: String = str(k_var)
+				if not _is_db_resource_visible(rid):
+					continue
 				var rdef: Dictionary = r_dict[rid] as Dictionary
 				var name_vi: String = str(rdef.get("name_vi", rid))
 				var name_en: String = str(rdef.get("name_en", ""))
@@ -861,6 +1040,8 @@ func _collect_db_entries(cat: String, q: String) -> Array[Dictionary]:
 			for k_var: Variant in ckeys:
 				var cid: String = str(k_var)
 				var rec: Dictionary = rec_dict[cid] as Dictionary
+				if not _is_db_recipe_visible(rec, b_dict):
+					continue
 				var bid: String = str(rec.get("building_id", ""))
 				var label_txt: String = _format_recipe_short(rec, r_dict)
 				var notes: String = str(rec.get("notes", ""))
@@ -874,10 +1055,13 @@ func _collect_db_entries(cat: String, q: String) -> Array[Dictionary]:
 						"data": rec,
 					})
 		DB_CAT_BIOMES:
+			var enc_biomes: Dictionary = _get_encountered_biomes() if not full_db else {}
 			var bkeys: Array = _db_biomes.keys()
 			bkeys.sort()
 			for k_var: Variant in bkeys:
 				var bid: String = str(k_var)
+				if not full_db and not enc_biomes.has(bid):
+					continue
 				var bio: Dictionary = _db_biomes[bid] as Dictionary
 				var name_vi: String = str(bio.get("name_vi", bid))
 				var role_vi: String = str(bio.get("role_vi", ""))
@@ -891,7 +1075,10 @@ func _collect_db_entries(cat: String, q: String) -> Array[Dictionary]:
 						"data": bio,
 					})
 		DB_CAT_UNITS:
+			var seen_en: Dictionary = _get_seen_enemies() if (not full_db and world != null) else {}
 			for u: Dictionary in _db_units_list:
+				if not _is_db_unit_visible(u, b_dict):
+					continue
 				var uid: String = str(u.get("unit_id", ""))
 				var name_vi: String = str(u.get("name_vi", uid))
 				var role: String = str(u.get("role", ""))
@@ -906,6 +1093,9 @@ func _collect_db_entries(cat: String, q: String) -> Array[Dictionary]:
 					})
 			for e: Dictionary in _db_enemies_list:
 				var eid: String = str(e.get("enemy_id", ""))
+				if not full_db:
+					if world == null or not seen_en.has(eid):
+						continue
 				var name_vi: String = str(e.get("name_vi", eid))
 				if _matches_query(q, [eid, name_vi]):
 					out.append({
@@ -1019,10 +1209,11 @@ func _render_building_detail(def: Dictionary, r_dict: Dictionary, rec_dict: Dict
 	if not cost.is_empty():
 		_add_resource_chip_row("Chi Phí Xây Dựng", cost, r_dict)
 
+	var b_dict: Dictionary = world.buildings_by_id if (world != null and not world.buildings_by_id.is_empty()) else _db_buildings
 	var linked: Array[Dictionary] = []
 	for rec_var: Variant in rec_dict.values():
 		var rec: Dictionary = rec_var as Dictionary
-		if str(rec.get("building_id", "")) == bid:
+		if str(rec.get("building_id", "")) == bid and _is_db_recipe_visible(rec, b_dict):
 			linked.append(rec)
 	if not linked.is_empty():
 		var rec_lines: PackedStringArray = []
@@ -1055,10 +1246,13 @@ func _render_resource_detail(rdef: Dictionary, r_dict: Dictionary, rec_dict: Dic
 		stats.append("Nguồn tạo: " + ", ".join(PackedStringArray(sources)))
 	_add_detail_text_block("Thuộc Tính Vật Lý", "\n".join(stats))
 
+	var b_dict: Dictionary = world.buildings_by_id if (world != null and not world.buildings_by_id.is_empty()) else _db_buildings
 	var used_in: PackedStringArray = []
 	var made_by: PackedStringArray = []
 	for rec_var: Variant in rec_dict.values():
 		var rec: Dictionary = rec_var as Dictionary
+		if not _is_db_recipe_visible(rec, b_dict):
+			continue
 		var s_line: String = "[%s] %s" % [str(rec.get("building_id", "")), _format_recipe_short(rec, r_dict)]
 		for iv: Variant in (rec.get("inputs", []) as Array):
 			if str((iv as Dictionary).get("resource_id", "")) == rid:
@@ -1427,12 +1621,12 @@ func _get_resource_icon(rid: String) -> Texture2D:
 
 
 func _on_tech_update(_tid: String) -> void:
-	if visible and _active_tab == TAB_TECH:
+	if visible:
 		refresh()
 
 
 func _on_core_update(_rid: String, _amt: int, _cap: int) -> void:
-	if visible and _active_tab == TAB_TECH:
+	if visible:
 		refresh()
 
 

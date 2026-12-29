@@ -37,6 +37,7 @@ var weapon_projectile_speed_px_s: float = 640.0
 var weapon_target_layers: Array[int] = [1, 2]
 var mine_progress: float = 0.0
 var active_build_plan_id: int = -1
+var _last_scan_tile: Vector2i = Vector2i(-999, -999)
 
 var _next_plan_id: int = 1
 var build_queue: Array[Dictionary] = []
@@ -59,6 +60,7 @@ func setup(spawn_world_pos: Vector2) -> void:
 	last_aim_angle = 0.0
 	last_fired_tick = -100
 	active_build_plan_id = -1
+	_last_scan_tile = Vector2i(-999, -999)
 	build_queue.clear()
 	_next_plan_id = 1
 
@@ -201,6 +203,9 @@ func step(dt: float, world_bounds_px: Vector2, world: SimWorld) -> void:
 		position.x = clampf(position.x, 0.0, maxf(0.0, world_bounds_px.x - 1.0))
 		position.y = clampf(position.y, 0.0, maxf(0.0, world_bounds_px.y - 1.0))
 
+	# Scan deposits beneath/around Drone when entering a new tile or aiming/mining
+	_scan_nearby_deposits(world)
+
 	# Manual mining of T0 base resources directly into C1 Core
 	if mine_cooldown > 0.0:
 		mine_cooldown = maxf(0.0, mine_cooldown - dt)
@@ -208,6 +213,8 @@ func step(dt: float, world_bounds_px: Vector2, world: SimWorld) -> void:
 	var mining_valid: bool = false
 	if mine_tile.x >= 0 and mine_tile.y >= 0 and is_in_mine_range(mine_tile):
 		var res_id: String = world.grid.get_deposit(mine_tile)
+		if not res_id.is_empty():
+			world.notify_resource_discovered(res_id)
 		if world.can_drone_mine_resource(res_id):
 			mining_valid = true
 			if mine_cooldown <= 0.0:
@@ -259,3 +266,31 @@ func step(dt: float, world_bounds_px: Vector2, world: SimWorld) -> void:
 						world.execute_deconstruct_plan(tile, layer)
 				break
 		idx_q += 1
+
+
+func _scan_nearby_deposits(world: SimWorld) -> void:
+	var cur_tile: Vector2i = get_tile()
+	if cur_tile != _last_scan_tile:
+		_last_scan_tile = cur_tile
+		var scan_r: int = int(MINE_RANGE_TILES)
+		var r_sq: int = scan_r * scan_r
+		var min_x: int = maxi(0, cur_tile.x - scan_r)
+		var max_x: int = mini(world.grid.width - 1, cur_tile.x + scan_r)
+		var min_y: int = maxi(0, cur_tile.y - scan_r)
+		var max_y: int = mini(world.grid.height - 1, cur_tile.y + scan_r)
+		for y: int in range(min_y, max_y + 1):
+			var dy: int = y - cur_tile.y
+			var dy_sq: int = dy * dy
+			for x: int in range(min_x, max_x + 1):
+				var dx: int = x - cur_tile.x
+				if dx * dx + dy_sq <= r_sq:
+					var dep: String = world.grid.get_deposit(Vector2i(x, y))
+					if not dep.is_empty():
+						world.notify_resource_discovered(dep)
+
+	if aim_world_pos != Vector2.INF and is_finite(aim_world_pos.x) and is_finite(aim_world_pos.y):
+		var aim_tile: Vector2i = Vector2i(int(floor(aim_world_pos.x / TILE_SIZE)), int(floor(aim_world_pos.y / TILE_SIZE)))
+		if world.grid.in_bounds(aim_tile) and is_in_build_range(aim_tile) and world.fog.get_state(aim_tile) == FogOfWar.VISIBLE:
+			var aim_dep: String = world.grid.get_deposit(aim_tile)
+			if not aim_dep.is_empty():
+				world.notify_resource_discovered(aim_dep)

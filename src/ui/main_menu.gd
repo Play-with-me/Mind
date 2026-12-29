@@ -249,7 +249,7 @@ func _ensure_built() -> void:
 
 	# Plain Hotkey Hints Footer (no nested PanelContainer)
 	_footer_lbl = Label.new()
-	_footer_lbl.text = "Phím tắt: WASD Drone · R/F Xoay · Tab Soi Ngầm · M Bản đồ · Space Tạm dừng · Q Tự bắn"
+	_footer_lbl.text = "Phím tắt: WASD Drone · R/F Xoay · M Bản đồ · Space Tạm dừng · Q Tự bắn"
 	_footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_footer_lbl.add_theme_font_size_override("font_size", 11)
@@ -377,15 +377,17 @@ class _CyberBackdropCanvas extends Control:
 		if tex != null:
 			draw_texture_rect(tex, rect, false, mod)
 
-	func _is_diorama_rock(gx: int, gy: int, cols: int, rows: int) -> bool:
-		# Sculpted Nordic canyon ridges framing upper-left, bottom-left and far top-right
-		if gy <= 0 and (gx <= 4 or gx >= cols - 3):
+	func _is_diorama_rock(gx: int, gy: int, cols: int, rows: int, anchor_col: int = 9, anchor_row: int = 5) -> bool:
+		# Sculpted Nordic canyon ridges framing upper/lower edges and far corners around the open centerpiece
+		if gy <= 1 and (gx <= anchor_col - 5 or gx >= cols - 3):
 			return true
-		if gy == 1 and (gx <= 2 or gx >= cols - 2):
+		if gy == 2 and (gx <= anchor_col - 7 or gx >= cols - 2):
 			return true
-		if gy >= rows - 2 and gx <= 3:
+		if gy >= rows - 2 and (gx <= anchor_col - 6 or gx >= cols - 3):
 			return true
-		if gy == rows - 1 and gx >= cols - 3:
+		if gy >= anchor_row + 5 and gx <= anchor_col - 6:
+			return true
+		if gy <= anchor_row - 5 and gx >= anchor_col + 5:
 			return true
 		return false
 
@@ -423,16 +425,18 @@ class _CyberBackdropCanvas extends Control:
 			var col: Color = COL_VIGNETTE_EDGE.lerp(COL_VIGNETTE_CORE, (1.0 - t) * 0.90 + 0.10)
 			draw_circle(dio_center, r, col)
 
-		# 3. Full-bleed pixel-art Nordic Canyon diorama across viewport
+		# 3. Full-bleed pixel-art Nordic Canyon diorama across viewport (100% edge-to-edge 0..vp.x, 0..vp.y)
 		var tile_px: float = 48.0 if vp.x >= 1600.0 else 36.0
-		var grid_cols: int = 16
-		var grid_rows: int = 12
-		var anchor_col: int = 9
-		var anchor_row: int = 5
+		var grid_cols: int = int(ceil(vp.x / tile_px)) + 2
+		var grid_rows: int = int(ceil(vp.y / tile_px)) + 2
+		var anchor_col: int = int(ceil(dio_center.x / tile_px))
+		var anchor_row: int = int(ceil(dio_center.y / tile_px))
 		var grid_origin := Vector2(
 			floor(dio_center.x - float(anchor_col) * tile_px),
 			floor(dio_center.y - float(anchor_row) * tile_px)
 		)
+		var half_w: float = maxf(7.5, float(grid_cols) * 0.55)
+		var half_h: float = maxf(5.5, float(grid_rows) * 0.58)
 
 		for gy: int in range(grid_rows):
 			for gx: int in range(grid_cols):
@@ -440,15 +444,15 @@ class _CyberBackdropCanvas extends Control:
 				if t_rect.position.x > vp.x or t_rect.position.y > vp.y or t_rect.end.x < 0.0 or t_rect.end.y < 0.0:
 					continue
 
-				var dx_c: float = (float(gx) + 0.5 - float(anchor_col)) / 7.5
-				var dy_c: float = (float(gy) + 0.5 - float(anchor_row)) / 5.5
+				var dx_c: float = (float(gx) + 0.5 - float(anchor_col)) / half_w
+				var dy_c: float = (float(gy) + 0.5 - float(anchor_row)) / half_h
 				var dist_n: float = sqrt(dx_c * dx_c + dy_c * dy_c)
 				# FoW darkening near outer edges
-				var edge_fade: float = clampf(1.0 - maxf(0.0, dist_n - 0.65) / 0.55, 0.12, 0.96)
+				var edge_fade: float = clampf(1.0 - maxf(0.0, dist_n - 0.60) / 0.65, 0.20, 0.96)
 				var tint := Color(0.92, 0.95, 0.98, edge_fade)
 
-				if _is_diorama_rock(gx, gy, grid_cols, grid_rows):
-					var deep: bool = _is_diorama_rock(gx - 1, gy, grid_cols, grid_rows) and _is_diorama_rock(gx + 1, gy, grid_cols, grid_rows) and _is_diorama_rock(gx, gy - 1, grid_cols, grid_rows) and _is_diorama_rock(gx, gy + 1, grid_cols, grid_rows)
+				if _is_diorama_rock(gx, gy, grid_cols, grid_rows, anchor_col, anchor_row):
+					var deep: bool = _is_diorama_rock(gx - 1, gy, grid_cols, grid_rows, anchor_col, anchor_row) and _is_diorama_rock(gx + 1, gy, grid_cols, grid_rows, anchor_col, anchor_row) and _is_diorama_rock(gx, gy - 1, grid_cols, grid_rows, anchor_col, anchor_row) and _is_diorama_rock(gx, gy + 1, grid_cols, grid_rows, anchor_col, anchor_row)
 					var r_col: Color = COL_ROCK_CORE if deep else COL_ROCK_EDGE
 					draw_rect(t_rect, Color(r_col.r, r_col.g, r_col.b, edge_fade), true)
 					if not deep:
@@ -458,11 +462,11 @@ class _CyberBackdropCanvas extends Control:
 					continue
 
 				# SE cast shadow from adjacent rock wall NW
-				if _is_diorama_rock(gx - 1, gy - 1, grid_cols, grid_rows) or _is_diorama_rock(gx, gy - 1, grid_cols, grid_rows):
+				if _is_diorama_rock(gx - 1, gy - 1, grid_cols, grid_rows, anchor_col, anchor_row) or _is_diorama_rock(gx, gy - 1, grid_cols, grid_rows, anchor_col, anchor_row):
 					draw_rect(t_rect, Color(COL_ROCK_SHADOW, 0.40 * edge_fade), true)
 
-				if gx >= 12 and gy >= 3 and gy <= 9:
-					if gx == 12:
+				if gx >= anchor_col + 3 and gy >= anchor_row - 2 and gy <= anchor_row + 4:
+					if gx == anchor_col + 3:
 						_draw_tex("shore_w", t_rect, tint)
 					else:
 						_draw_tex("water_deep", t_rect, tint)
@@ -474,32 +478,34 @@ class _CyberBackdropCanvas extends Control:
 						draw_rect(t_rect, Color(COL_SLATE_GROUND, edge_fade), true)
 
 				# Ore deposits
-				if (gx == 4 or gx == 5) and (gy == 3 or gy == 4):
+				if (gx == anchor_col - 5 or gx == anchor_col - 4) and (gy == anchor_row - 2 or gy == anchor_row - 1):
 					_draw_tex("dep_iron", t_rect, tint)
-				elif (gx == 4 or gx == 5) and (gy == 7 or gy == 8):
+				elif (gx == anchor_col - 5 or gx == anchor_col - 4) and (gy == anchor_row + 2 or gy == anchor_row + 3):
 					_draw_tex("dep_copper", t_rect, tint)
 
-		# 3b. Diorama structures (C1 Core 5x5 at (7, 3), K1, V1, M1, D2a poles, T1b walls, W1 turret)
+		# 3b. Diorama structures anchored around (anchor_col, anchor_row)
 		var ent_tint := Color(0.97, 0.98, 1.0, 0.98)
-		_draw_tex("C1", Rect2(grid_origin + Vector2(7.0 * tile_px, 3.0 * tile_px), Vector2(5.0 * tile_px, 5.0 * tile_px)), ent_tint)
-		_draw_tex("K1", Rect2(grid_origin + Vector2(4.0 * tile_px, 3.0 * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
-		_draw_tex("V1", Rect2(grid_origin + Vector2(6.0 * tile_px, 3.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("V1", Rect2(grid_origin + Vector2(6.0 * tile_px, 4.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("M1", Rect2(grid_origin + Vector2(4.0 * tile_px, 6.0 * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
-		_draw_tex("V1", Rect2(grid_origin + Vector2(6.0 * tile_px, 6.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("D2a", Rect2(grid_origin + Vector2(3.0 * tile_px, 5.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("D2a", Rect2(grid_origin + Vector2(6.0 * tile_px, 2.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("D2a", Rect2(grid_origin + Vector2(6.0 * tile_px, 8.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		var ac := float(anchor_col)
+		var ar := float(anchor_row)
+		_draw_tex("C1", Rect2(grid_origin + Vector2((ac - 2.0) * tile_px, (ar - 2.0) * tile_px), Vector2(5.0 * tile_px, 5.0 * tile_px)), ent_tint)
+		_draw_tex("K1", Rect2(grid_origin + Vector2((ac - 5.0) * tile_px, (ar - 2.0) * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
+		_draw_tex("V1", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar - 2.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("V1", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar - 1.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("M1", Rect2(grid_origin + Vector2((ac - 5.0) * tile_px, (ar + 1.0) * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
+		_draw_tex("V1", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar + 1.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("D2a", Rect2(grid_origin + Vector2((ac - 6.0) * tile_px, ar * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("D2a", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar - 3.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("D2a", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar + 3.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
 
-		for wx: int in [7, 8, 9, 10, 11]:
-			_draw_tex("T1b", Rect2(grid_origin + Vector2(float(wx) * tile_px, 2.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("W1", Rect2(grid_origin + Vector2(9.0 * tile_px, 1.0 * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		for wx_off: int in [-2, -1, 0, 1, 2]:
+			_draw_tex("T1b", Rect2(grid_origin + Vector2((ac + float(wx_off)) * tile_px, (ar - 3.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		_draw_tex("W1", Rect2(grid_origin + Vector2(ac * tile_px, (ar - 4.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
 
 		# Copper catenary power cables connecting D2a poles <-> C1 Core
-		var pole_nw := grid_origin + Vector2(6.5 * tile_px, 2.25 * tile_px)
-		var pole_sw := grid_origin + Vector2(6.5 * tile_px, 8.25 * tile_px)
-		var pole_w := grid_origin + Vector2(3.5 * tile_px, 5.25 * tile_px)
-		var core_hub := grid_origin + Vector2(9.5 * tile_px, 5.2 * tile_px)
+		var pole_nw := grid_origin + Vector2((ac - 2.5) * tile_px, (ar - 2.75) * tile_px)
+		var pole_sw := grid_origin + Vector2((ac - 2.5) * tile_px, (ar + 3.25) * tile_px)
+		var pole_w := grid_origin + Vector2((ac - 5.5) * tile_px, (ar + 0.25) * tile_px)
+		var core_hub := grid_origin + Vector2((ac + 0.5) * tile_px, (ar + 0.2) * tile_px)
 		_draw_catenary(pole_w, pole_nw, tile_px * 0.28, Color(COL_WIRE_COPPER, 0.78), Color(COL_WIRE_HIGHLIGHT, 0.55))
 		_draw_catenary(pole_w, pole_sw, tile_px * 0.30, Color(COL_WIRE_COPPER, 0.78), Color(COL_WIRE_HIGHLIGHT, 0.55))
 		_draw_catenary(pole_nw, core_hub, tile_px * 0.26, Color(COL_WIRE_COPPER, 0.72), Color(COL_WIRE_HIGHLIGHT, 0.50))
@@ -507,7 +513,7 @@ class _CyberBackdropCanvas extends Control:
 		# Subtle 3-tone pixel smoke puffs rising from M1 smelter
 		for puff_i: int in range(3):
 			var phase: float = fmod(_time * 0.45 + float(puff_i) * 0.33, 1.0)
-			var puff_pos := grid_origin + Vector2(5.4 * tile_px + sin(_time + float(puff_i)) * 4.0, 6.2 * tile_px - phase * tile_px * 1.4)
+			var puff_pos := grid_origin + Vector2((ac - 3.6) * tile_px + sin(_time + float(puff_i)) * 4.0, (ar + 1.2) * tile_px - phase * tile_px * 1.4)
 			var puff_r: float = lerpf(4.0, 9.0, phase)
 			var puff_a: float = (1.0 - phase) * 0.48
 			draw_circle(puff_pos, puff_r, Color("#4E5B69", puff_a))
@@ -516,7 +522,7 @@ class _CyberBackdropCanvas extends Control:
 		# Gentle hovering PlayerDrone above C1
 		var bob_y: float = sin(_time * 1.8) * 4.0
 		var drone_sz: float = tile_px * 1.15
-		var drone_pos := grid_origin + Vector2(9.5 * tile_px - drone_sz * 0.5, 5.2 * tile_px + bob_y)
+		var drone_pos := grid_origin + Vector2((ac + 0.5) * tile_px - drone_sz * 0.5, (ar + 0.2) * tile_px + bob_y)
 		draw_circle(drone_pos + Vector2(drone_sz * 0.5, drone_sz * 0.72), drone_sz * 0.34, Color(0.04, 0.05, 0.07, 0.42))
 		_draw_tex("drone", Rect2(drone_pos, Vector2(drone_sz, drone_sz)), Color.WHITE)
 

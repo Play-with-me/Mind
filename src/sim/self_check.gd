@@ -69,9 +69,9 @@ func _run_all() -> void:
 	})
 	w.register_tech_node({
 		"id": "tech_test_iron",
-		"reveal_resources": ["iron_ore"],
+		"reveal_resources": ["iron_ingot"],
 		"requires": [],
-		"cost": { "iron_ore": 2 },
+		"cost": { "iron_ingot": 2 },
 	})
 
 	w.init_world(42, Vector2i(96, 96))
@@ -163,9 +163,9 @@ func _run_all() -> void:
 
 	# 8. Tech Tree A+B (Reveal -> Unlock)
 	_assert(not w.revealed_techs.has("tech_test_iron"), "tech node starts hidden")
-	w.core_try_insert("iron_ore", 3)
-	_assert(w.revealed_techs.has("tech_test_iron"), "discovering iron_ore reveals tech node")
-	_assert(w.unlock_tech_node("tech_test_iron"), "spending Core iron_ore unlocks tech node")
+	w.core_try_insert("iron_ingot", 3)
+	_assert(w.revealed_techs.has("tech_test_iron"), "discovering iron_ingot reveals tech node")
+	_assert(w.unlock_tech_node("tech_test_iron"), "spending Core iron_ingot unlocks tech node")
 	_assert(w.unlocked_techs.has("tech_test_iron"), "tech node is now unlocked")
 
 	# 9. Determinism
@@ -318,3 +318,172 @@ func _run_3b_canyon_rock_checks() -> void:
 		if w_v1.grid.is_rock_wall[i] != 0:
 			v1_rocks += 1
 	_assert(err_v1 == OK and v1_rocks == 0 and w_v1.grid.get_wall_darkness(mut_tile) == 0, "3B v1 import_state clears all is_rock_wall & wall_darkness for backward compat")
+
+	# 11. v6.1 Phase 1A (ST-02): Strict AND Tech Gating, FoW Deposit Discovery, 26/26 Reachability, V6 Smooth Bridge
+	_run_v61_phase1a_checks()
+
+
+func _run_v61_phase1a_checks() -> void:
+	# 1. T0 non-leak: ice / crude_oil must NOT reveal T2 nodes while requires_nodes are locked
+	var wt: SimWorld = SimWorld.new()
+	wt.load_data("res://data")
+	wt.init_world(101, Vector2i(96, 96))
+	_assert(wt.unlocked_techs.size() == 1 and wt.unlocked_techs.has("t0_starter"), "ST-02 T0 starts with only t0_starter unlocked")
+	_assert(not wt.revealed_techs.has("t2_cryo_coolant") and not wt.revealed_techs.has("t2_petrochem"), "ST-02 T0 init_world leaks 0 T2 tech nodes")
+	wt.notify_resource_discovered("ice")
+	wt.notify_resource_discovered("crude_oil")
+	_assert(not wt.revealed_techs.has("t2_cryo_coolant") and not wt.revealed_techs.has("t2_petrochem"), "ST-02 discovering ice/crude_oil at T0 does not leak t2_cryo_coolant or t2_petrochem")
+
+	# 2. Early lava discovery + parent unlock cascade reveals t2_geothermal_sulfur automatically
+	wt.notify_resource_discovered("lava")
+	_assert(not wt.revealed_techs.has("t2_geothermal_sulfur"), "ST-02 discovering lava at T0 does not reveal t2_geothermal_sulfur")
+	var prereq_chain: Array[String] = [
+		"t1_power_water", "t1_electric_mining", "t1_metallurgy", "t1_concrete", "t1_fluids_chem", "t2_petrochem"
+	]
+	for res_seed: String in ["brick", "iron_ingot", "copper_wire", "copper_ingot", "tin_ore", "coal", "limestone", "gravel", "cement", "bronze", "glass", "lead_ore", "sulfur", "crude_oil", "steel", "concrete"]:
+		wt.core_try_insert(res_seed, 200)
+	var chain_ok: bool = true
+	for nid: String in prereq_chain:
+		if not wt.unlock_tech_node(nid):
+			chain_ok = false
+			break
+	_assert(chain_ok and wt.revealed_techs.has("t2_geothermal_sulfur"), "ST-02 unlocking t2_petrochem cascades reveal to t2_geothermal_sulfur from early lava discovery")
+
+	# 3. FoW VISIBLE transition discovers liquids (water, crude_oil, natural_gas, lava) & hardness-2 ores
+	var wf: SimWorld = SimWorld.new()
+	wf.load_data("res://data")
+	wf.init_world(202, Vector2i(96, 96))
+	var probe_origin: Vector2i = Vector2i(10, 10)
+	var test_deps: Array[String] = ["water", "crude_oil", "natural_gas", "lava", "tin_ore", "lead_ore", "sulfur", "limestone", "salt"]
+	wf.discovered_resources.clear()
+	for i: int in range(test_deps.size()):
+		var t: Vector2i = probe_origin + Vector2i(i % 3, i / 3)
+		wf.grid.set_rock_wall(t, false)
+		wf.grid.set_deposit(t, test_deps[i])
+		_assert(wf.fog.get_state(t) == FogOfWar.UNEXPLORED, "ST-02 probe deposit %s starts UNEXPLORED" % test_deps[i])
+	wf.drone.position = Vector2(float(probe_origin.x + 1) * SimWorld.TILE_SIZE, float(probe_origin.y + 1) * SimWorld.TILE_SIZE)
+	wf.step_tick()
+	var all_fow_disc: bool = true
+	for dep: String in test_deps:
+		if not wf.discovered_resources.has(dep):
+			all_fow_disc = false
+			break
+	_assert(all_fow_disc, "ST-02 FoW VISIBLE transition discovers all liquids & hardness-2 deposits")
+
+	# Drone movement/scan discovers deposit beneath/nearby even if tile was already VISIBLE
+	var scan_tile: Vector2i = probe_origin + Vector2i(4, 0)
+	wf.grid.set_rock_wall(scan_tile, false)
+	wf.grid.set_deposit(scan_tile, "ice")
+	wf.discovered_resources.erase("ice")
+	wf.set_player_drone_input(Vector2(1.0, 0.0), Vector2i(-1, -1))
+	for _s: int in range(15):
+		wf.step_tick()
+	_assert(wf.discovered_resources.has("ice"), "ST-02 PlayerDrone movement/scan discovers ice deposit")
+
+	# 4. Full 26/26 tech tree reachability simulation from t0_starter + base deposits (0 deadlocks)
+	var wa: SimWorld = SimWorld.new()
+	wa.load_data("res://data")
+	wa.init_world(303, Vector2i(128, 128))
+	_assert(wa.tech_nodes_by_id.size() == 26, "ST-02 loaded all 26 tech nodes from data/tech_tree.json")
+	for base_res: String in MapGen.BASE_21_DEPOSITS:
+		wa.notify_resource_discovered(base_res)
+		wa.core_try_insert(base_res, 500)
+
+	for _pass: int in range(26):
+		var unlocked_buildings: Dictionary = {}
+		for tid_var: Variant in wa.unlocked_techs.keys():
+			var tnode: Dictionary = wa.tech_nodes_by_id.get(str(tid_var), {}) as Dictionary
+			for b_var: Variant in (tnode.get("unlocks_buildings", []) as Array):
+				unlocked_buildings[str(b_var)] = true
+
+		# Craft any recipe whose building is unlocked & whose inputs are discovered
+		var made_progress: bool = false
+		for rid_var: Variant in wa.recipes_by_id.keys():
+			var rec: Dictionary = wa.recipes_by_id[rid_var] as Dictionary
+			if not unlocked_buildings.has(str(rec.get("building_id", ""))):
+				continue
+			var can_craft: bool = true
+			for inp_var: Variant in (rec.get("inputs", []) as Array):
+				var inp_id: String = str((inp_var as Dictionary).get("resource_id", ""))
+				if not wa.discovered_resources.has(inp_id):
+					can_craft = false
+					break
+			if can_craft:
+				for out_var: Variant in (rec.get("outputs", []) as Array):
+					var out_id: String = str((out_var as Dictionary).get("resource_id", ""))
+					if not wa.discovered_resources.has(out_id):
+						made_progress = true
+					wa.notify_resource_discovered(out_id)
+					wa.core_try_insert(out_id, 500)
+
+		for tid_var: Variant in wa.revealed_techs.keys():
+			var tid: String = str(tid_var)
+			if not wa.unlocked_techs.has(tid):
+				if wa.unlock_tech_node(tid):
+					made_progress = true
+		if wa.unlocked_techs.size() == 26 or not made_progress:
+			break
+	_assert(wa.unlocked_techs.size() == 26, "ST-02 full 26/26 tech tree reachable from t0_starter with 0 deadlocks (unlocked=%d)" % wa.unlocked_techs.size())
+
+	# 5. V6 Bridge smooth transit interpolation + Save/Load v2 JSON round-trip
+	var wb: SimWorld = SimWorld.new()
+	wb.load_data("res://data")
+	wb.set_sandbox_mode(true)
+	wb.init_world(404, Vector2i(96, 96))
+	var b_origin: Vector2i = wb.core_origin + Vector2i(10, 0)
+	for dx: int in range(5):
+		var bt: Vector2i = b_origin + Vector2i(dx, 0)
+		wb.grid.set_rock_wall(bt, false)
+		wb.grid.set_deposit(bt, "")
+	var v6_src: int = wb.execute_build_plan("V6", b_origin, SimWorld.Direction.EAST)
+	wb.execute_build_plan("T1b", b_origin + Vector2i(1, 0), SimWorld.Direction.EAST)
+	wb.execute_build_plan("T1b", b_origin + Vector2i(2, 0), SimWorld.Direction.EAST)
+	var v6_dst: int = wb.execute_build_plan("V6", b_origin + Vector2i(3, 0), SimWorld.Direction.EAST)
+	var v2_box: int = wb.execute_build_plan("V2", b_origin + Vector2i(4, 0), SimWorld.Direction.EAST)
+	_assert(v6_src > 0 and v6_dst > 0 and v2_box > 0, "ST-02 built V6 smooth bridge test chain")
+
+	wb.belts.try_insert_solid(wb, v6_src, "stone", SimWorld.Direction.EAST)
+	var mid_snap: Dictionary = {}
+	for _t: int in range(40):
+		wb.step_tick()
+		var s: Dictionary = wb.get_belt_items_snapshot()
+		if s.has("bridge_transits"):
+			var trs: Array = s["bridge_transits"] as Array
+			if not trs.is_empty() and float((trs[0] as Dictionary).get("bridge_progress", 0.0)) > 0.15:
+				mid_snap = s
+				break
+	var transit_ok: bool = false
+	var mid_prog: float = -1.0
+	if mid_snap.has("bridge_transits"):
+		var trs: Array = mid_snap["bridge_transits"] as Array
+		if trs.size() == 1:
+			var tr0: Dictionary = trs[0] as Dictionary
+			mid_prog = float(tr0.get("bridge_progress", -1.0))
+			transit_ok = (
+				mid_prog > 0.0 and mid_prog < 1.0
+				and int(tr0.get("bridge_from_x", -1)) == b_origin.x
+				and int(tr0.get("bridge_from_y", -1)) == b_origin.y
+				and int(tr0.get("bridge_to_x", -1)) == b_origin.x + 3
+				and int(tr0.get("bridge_to_y", -1)) == b_origin.y
+				and str(tr0.get("resource_id", "")) == "stone"
+			)
+	_assert(transit_ok, "ST-02 V6 bridge snapshot exposes smooth transit with progress in (0, 1) (got %.3f)" % mid_prog)
+
+	# Save/Load JSON round-trip mid-transit
+	var json_txt: String = JSON.stringify(wb.export_state())
+	var parsed_state: Variant = JSON.parse_string(json_txt)
+	var wb_rt: SimWorld = SimWorld.new()
+	wb_rt.load_data("res://data")
+	var rt_err: Error = wb_rt.import_state(parsed_state as Dictionary)
+	var rt_snap: Dictionary = wb_rt.get_belt_items_snapshot()
+	var rt_ok: bool = rt_err == OK and rt_snap.has("bridge_transits") and (rt_snap["bridge_transits"] as Array).size() == 1
+	if rt_ok:
+		var tr_rt: Dictionary = (rt_snap["bridge_transits"] as Array)[0] as Dictionary
+		rt_ok = is_equal_approx(float(tr_rt.get("bridge_progress", -1.0)), mid_prog)
+	_assert(rt_ok, "ST-02 SimSaveLoad JSON round-trip preserves V6 bridge_transits scalar state")
+
+	for _t: int in range(100):
+		wb_rt.step_tick()
+	var box_ent: Dictionary = wb_rt.get_entity(v2_box)
+	var delivered: int = int((box_ent.get("storage", {}) as Dictionary).get("stone", 0))
+	_assert(delivered == 1 and not wb_rt.get_belt_items_snapshot().has("bridge_transits"), "ST-02 V6 bridge completes transit after load and delivers stone to V2")

@@ -21,7 +21,7 @@
 | **Alpha & Phát sáng** | **Binary alpha (`a < 128 → 0`, `>= 128 → 255`)** · Emissive **`<= 5.0%`** | Bảo đảm **`0 ALPHA_FRINGE`** & `assets/ <= 45.0 MB` |
 | **Canyon Rock Wall vs FoW** | Núi `is_rock_wall`: `#5D6E7C/#99A9B5/#C8D4DC` (`d=1`) → `#2C3A47` (`d=2`) → **`#1E2A34`** (`d=3`, sọc `#263440`) | Tách biệt rõ với **FoW `UNEXPLORED` `#0C1015`**; bóng đổ SE `#151D24` |
 | **HDR Bloom An Toàn** | `hdr_2d = true`, **`glow_hdr_threshold = 1.32`**, **`glow_intensity = 0.22`**, **`glow_bloom = 0.03`** | Emissive tint `1.12`; giữ toàn bộ UI LDR (`<= 1.0`) sắc nét |
-| **Kích thước Sprite** | `1×1=64` · `2×2=128` · `3×3=192` · `4×4=256` · `5×5=320` (`C1`) | `W1_turret = 40×40` · `player_drone = 44×44` · UI icon = `64×64` · Belt icon = `28×28` · HUD icon = `20×20` |
+| **Kích thước Sprite** | `1×1=64` · `2×2=128` · `3×3=192` · `4×4=256` · `5×5=320` (`C1`) | `W1_turret = 40×40` · `player_drone = 44×44` · UI icon = `64×64` · Belt icon = `32×32` (`16.0` world px = `2:1`) · HUD icon = `20×20` |
 | **Pipeline & Kiểm định** | `tools/blender_forge/{nordic_palette,pixel_shaper_v6,terrain_v6,gen_nordic_ui}.py` | `python tests/validate_visuals.py --scope v6_gate_b --check-kpi-v6` |
 
 ### 0.2. Bảng Màu Nordic Slate & Copper (`tools/blender_forge/nordic_palette.py`)
@@ -74,7 +74,7 @@
 | Nhóm thực thể | Kích thước canvas (`px`) | Quy tắc neo (Pivot) & Ghi chú |
 |---|---|---|
 | **Tile địa hình (6 Biomes) & Mỏ (`19/19`)** | **`64×64 px`** | Lặp liền mạch (seamless) cho 12 mỏ nền; 7 mỏ hữu cơ/lỏng tách nền trong suốt |
-| **Vật phẩm trên băng chuyền (`_belt.png`)** | **`28×28 px`** | Tâm giữa (`14, 14`), gọn trong lòng rãnh `V1`, viền `#1B1E23` `1px` |
+| **Vật phẩm trên băng chuyền (`_belt.png`)** | **`32×32 px`** | Tâm giữa (`16, 16`), lõi `24×24`, viền `#1A2129` `1px`, vẽ ở `16.0` world px (`2:1` integer) |
 | **Công trình `1×1`** (`V1, V3–V9, V11–V13, D2a, D4, T1a/b, T2–T4a/b, T6a, T7a, T8, T10a, W1, W2`) | **`64×64 px`** | Tâm giữa (`32, 32`); tường `T*` phủ ~`96%` ô để ghép liền mạch |
 | **Công trình `2×2`** (`K1–K7, V2, V10, M1–M3, M5–M7, M9–M12, D1, D2b, D3, D5, T5, T6b, T7b, T9, T10b, W3–W8, R1, R2, R5`) | **`128×128 px`** | Tâm giữa (`64, 64`); tối đa 4 cổng `≤50%` cạnh |
 | **Công trình `3×3`** (`K8, K9, V14, M4, M8, M13–M16, D6, D7, T11, W9, R3, R4`) | **`192×192 px`** | Tâm giữa (`96, 96`); `5–6` cổng hoặc `2–3` đầu ra |
@@ -158,7 +158,7 @@ Nguyên tắc: Địa hình dùng tông phẳng êm sáng thoáng (`GroundEdge <
 
 ## 4. Quy chuẩn 21 Tài nguyên Cơ bản & 54 Tài nguyên (Màu + Silhouette)
 
-**Luật bất biến cho người mù màu & kích thước nhỏ (`28×28 px` belt / `64×64 px` UI):** Mọi tài nguyên đều có **viền tối `1px` (`#1B1E23`)** khi nằm trên băng chuyền, và **không 2 tài nguyên nào trùng cặp `(Tông màu + Hình dáng Silhouette)`**.
+**Luật bất biến cho người mù màu & kích thước nhỏ (`32×32 px` belt / `64×64 px` UI):** Mọi tài nguyên đều có **viền tối `1px` (`#1A2129`)** khi nằm trên băng chuyền, và **không 2 tài nguyên nào trùng cặp `(Tông màu + Hình dáng Silhouette)`**.
 
 ### 4.1. Danh mục Đầy đủ 21 Tài nguyên Cơ bản (Khớp 100% GDD §2.1)
 
@@ -339,8 +339,8 @@ Z=80  Cảnh báo không gian (Đếm ngược nổ D8, Mũi tên hướng sóng
 
 ## 8. Quy ước Bàn giao Tài sản (`assets/`) & Lộ trình `v6.0` (Gate B → Gate C)
 
-- **Đặt tên tệp tài sản (`assets/`):** Bám sát `1:1` mã `id` trong `data/resources.json` (`54` tài nguyên) và `data/buildings.json` (`81` `building_id`, gồm 7 cặp biến thể đôi `V8a/b`, `T1a/b`, `T4a/b`, `D2a/b`, `T6a/b`, `T7a/b`, `T10a/b`), lưu danh mục tại `assets/MANIFEST.json` (`schema_version = "3.0.0"` khi chốt Gate C) và `assets/AUDIO_SPEC.md`:
-  - `assets/icons/resources/<resource_id>.png` (`64×64 px`) & `<resource_id>_belt.png` (`28×28 px`)
+- **Đặt tên tệp tài sản (`assets/`):** Bám sát `1:1` mã `id` trong `data/resources.json` (`54` tài nguyên) và `data/buildings.json` (`81` `building_id`, gồm 7 cặp biến thể đôi `V8a/b`, `T1a/b`, `T4a/b`, `D2a/b`, `T6a/b`, `T7a/b`, `T10a/b`), lưu danh mục tại `assets/MANIFEST.json` (`schema_version = "3.1.0"`) và `assets/AUDIO_SPEC.md`:
+  - `assets/icons/resources/<resource_id>.png` (`64×64 px`) & `<resource_id>_belt.png` (`32×32 px`)
   - `assets/icons/buildings/<building_id>.png` (`64×64 px`)
   - `assets/sprites/buildings/<building_id>_{idle,active,top,turret,emissive}.png` (`64/128/192/256/320 px`)
   - `assets/sprites/units/<unit_id>.png` (`17` units: `player_drone`, `R1..R6`, địch M1–M3, Boss)
@@ -349,7 +349,7 @@ Z=80  Cảnh báo không gian (Đếm ngược nổ D8, Mũi tên hướng sóng
   - `assets/audio/{bgm/*.ogg,sfx/*.wav}` (đóng băng `58/58`, tổng `assets/ <= 45.0 MB`)
 - **Lộ trình `v6.0`:**
   - **Gate B (`NC-04`):** Lát cắt dọc `Nordic Slate & Copper`: `6` Biomes (`×4`), nước/dung nham tuần hoàn `2πk/64`, `gravel_road` + atlas, `4` mỏ cốt lõi + `8` icon tài nguyên khởi đầu, `20` công trình M1 chủ lực (`C1, K1, K2, K3, K6, V1, V4, V5, V6, V8b, V9, M1, M2, D1, D2a, T1b, T2, W1, W3, R2`) + icon, `player_drone`, `3` prop khởi đầu, `7` 9-slice + `5` icon HUD `20×20`.
-  - **Gate C (`NC-08a` → `NC-09`):** Mở rộng đủ `81/81` công trình + `81/81` icon, `17/17` đơn vị, `19/19` mỏ, `18` props (`3`/Biome), `54×2` icon tài nguyên, cập nhật `MANIFEST.json v3.0.0`.
+  - **Gate C (`NC-08a` → `NC-09`):** Mở rộng đủ `81/81` công trình + `81/81` icon, `17/17` đơn vị, `19/19` mỏ, `18` props (`3`/Biome), `54×2` icon tài nguyên, cập nhật `MANIFEST.json v3.1.0`.
 
 ---
 

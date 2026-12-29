@@ -62,12 +62,16 @@ const HIT_FLASH_TINT := Color(1.0, 0.96, 0.92, 1.0)
 const COL_L1_SHADOW := Color(0.082, 0.114, 0.141, 0.36)
 const COL_L1_SHADOW_PENUMBRA := Color(0.082, 0.114, 0.141, 0.16)
 const COL_PROP_SHADOW := Color(0.082, 0.114, 0.141, 0.28)
-const COL_FOUNDATION_FILL := Color("#1E2A34", 0.58)
-const COL_FOUNDATION_BORDER := Color("#384757", 0.55)
+const BELT_SLATS_PER_TILE: float = 4.0
+const BELT_SPEED_TILES_S: Dictionary = {
+	"V1": 2.0,
+	"V3": 4.5,
+	"V12": 9.0,
+}
 const BELT_TREAD_SPEED_PX_S: Dictionary = {
-	"V1": 22.0,
-	"V3": 38.0,
-	"V12": 60.0,
+	"V1": 64.0,
+	"V3": 144.0,
+	"V12": 288.0,
 }
 const COL_L2_SHADOW := Color(0.047, 0.063, 0.082, 0.22)
 const COL_POWER := Color("#E8B878")
@@ -1585,14 +1589,6 @@ func _draw_l1_shadows(canvas: CanvasItem) -> void:
 			continue
 		ground_ents.append({ "ent": ent, "rect": rect })
 
-	# Pass 0: Chamfered tech-concrete foundation pads under >= 2x2 non-drill buildings
-	for item: Dictionary in ground_ents:
-		var ent: Dictionary = item["ent"] as Dictionary
-		var bid: String = str(ent.get("building_id", ""))
-		var sz: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
-		if sz.x >= 2 and sz.y >= 2 and not bid.begins_with("K"):
-			_draw_chamfered_foundation_pad(canvas, item["rect"] as Rect2)
-
 	# Pass 1 & 2: Dual-pass exact sprite-silhouette drop shadows (umbra + penumbra)
 	for item: Dictionary in ground_ents:
 		var ent: Dictionary = item["ent"] as Dictionary
@@ -1647,25 +1643,6 @@ func _draw_l1_shadows(canvas: CanvasItem) -> void:
 			if not _is_tile_visible(tile):
 				continue
 			canvas.draw_circle(pos + shadow_off, float(e.get("size_px", 18.0)) * 0.44, COL_L1_SHADOW)
-
-
-func _draw_chamfered_foundation_pad(canvas: CanvasItem, rect: Rect2) -> void:
-	var r: Rect2 = rect.grow(2.0)
-	var c: float = minf(6.0, minf(r.size.x, r.size.y) * 0.18)
-	var pts := PackedVector2Array([
-		Vector2(r.position.x + c, r.position.y),
-		Vector2(r.end.x - c, r.position.y),
-		Vector2(r.end.x, r.position.y + c),
-		Vector2(r.end.x, r.end.y - c),
-		Vector2(r.end.x - c, r.end.y),
-		Vector2(r.position.x + c, r.end.y),
-		Vector2(r.position.x, r.end.y - c),
-		Vector2(r.position.x, r.position.y + c),
-	])
-	canvas.draw_colored_polygon(pts, COL_FOUNDATION_FILL)
-	var closed := PackedVector2Array(pts)
-	closed.append(pts[0])
-	canvas.draw_polyline(closed, COL_FOUNDATION_BORDER, 1.0)
 
 
 func _draw_silhouette_shadow(
@@ -1732,6 +1709,7 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 	if capture_hide_entities:
 		return
 
+	var underpass_ents: Array[Dictionary] = []
 	for ent_var: Variant in world.entities.values():
 		var ent: Dictionary = ent_var as Dictionary
 		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_GROUND:
@@ -1739,7 +1717,29 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 		var rect: Rect2 = _entity_world_rect(ent)
 		if not rect.intersects(cull) or not _is_entity_revealed(ent):
 			continue
-		_draw_ground_building(canvas, ent, rect)
+		var bid: String = str(ent.get("building_id", ""))
+		if bid in ["V4", "V5", "T8"]:
+			underpass_ents.append({ "ent": ent, "rect": rect })
+		else:
+			_draw_ground_building(canvas, ent, rect)
+
+	if not underpass_ents.is_empty():
+		var belt_items: Array = _query_belt_items()
+		for item_var: Variant in belt_items:
+			var item: Dictionary = item_var as Dictionary
+			if not bool(item.get("is_underpass", false)):
+				continue
+			var wpos: Vector2 = item.get("world_pos", Vector2.ZERO) as Vector2
+			if not cull.has_point(wpos):
+				continue
+			var tile := Vector2i(int(floor(wpos.x / TILE_SIZE)), int(floor(wpos.y / TILE_SIZE)))
+			if not _is_tile_explored_or_visible(tile):
+				continue
+			var rid: String = str(item.get("resource_id", "stone"))
+			_draw_belt_item(canvas, wpos, rid, false)
+
+		for u_item: Dictionary in underpass_ents:
+			_draw_ground_building(canvas, u_item["ent"] as Dictionary, u_item["rect"] as Rect2)
 
 
 func _draw_ground_building(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
@@ -1760,7 +1760,7 @@ func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2
 		if w_atlas != null:
 			var w_mask: int = TopologyResolver.resolve_wall_mask(world, origin)
 			_draw_4x4_atlas_cell(canvas, w_atlas, w_mask, rect, Color.WHITE)
-			if flash_ratio > 0.0:
+			if flash_ratio > 0.0 and _flash_shader == null:
 				canvas.draw_rect(rect.grow(-1.0), Color(HIT_FLASH_TINT.r, HIT_FLASH_TINT.g, HIT_FLASH_TINT.b, 0.25 * flash_ratio))
 				canvas.draw_rect(rect.grow(-0.5), Color(HIT_FLASH_TINT.r, HIT_FLASH_TINT.g, HIT_FLASH_TINT.b, 0.65 * flash_ratio), false, 1.5)
 			return
@@ -1818,7 +1818,8 @@ func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2
 
 		if is_belt:
 			_draw_belt_dock_collars(canvas, bid, rect, dir, belt_topo)
-			_draw_belt_flow_chevrons_shaped(canvas, bid, rect, dir, belt_topo, tread_tex != null)
+			if tread_tex == null:
+				_draw_belt_flow_chevrons_shaped(canvas, bid, rect, dir, belt_topo, false)
 		elif bid == "V5" or bid == "V7":
 			_draw_logistics_diegetic_badge(canvas, bid, ent, rect)
 			_draw_building_directional_arrow(canvas, bid, rect, dir)
@@ -1859,8 +1860,11 @@ func _draw_belt_tread_8frame_local(canvas: CanvasItem, bid: String, belt_size: V
 	var th: float = float(strip_tex.get_height())
 	if tw <= 0.0 or th <= 0.0:
 		return
-	var speed_hz: float = float(BELT_TREAD_SPEED_PX_S.get(bid, 22.0)) / maxf(1.0, belt_size.x)
-	var idx: int = int(floor(fposmod(_anim_time * speed_hz, 8.0)))
+	var belt_speed_tiles_per_s: float = float(BELT_SPEED_TILES_S.get(bid, 2.0))
+	if world != null and world.buildings_by_id.has(bid):
+		belt_speed_tiles_per_s = float((world.buildings_by_id[bid] as Dictionary).get("belt_speed_items_per_s", belt_speed_tiles_per_s))
+	var frame_hz: float = belt_speed_tiles_per_s * BELT_SLATS_PER_TILE * 8.0
+	var idx: int = clampi(int(floor(fposmod(_anim_time * frame_hz, 8.0))), 0, 7)
 	var frame_w: float = tw / 8.0
 	canvas.draw_texture_rect_region(
 		strip_tex,
@@ -2320,10 +2324,12 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		return
 	var cull: Rect2 = _get_cull_rect()
 
-	# 1. Belt items from optional Dept 2 snapshot (Dictionary or Array)
+	# 1. Belt items from Dept 2 snapshot (Dictionary or Array) + V6 bridge transits
 	var belt_items: Array = _query_belt_items()
 	for item_var: Variant in belt_items:
 		var item: Dictionary = item_var as Dictionary
+		if bool(item.get("is_underpass", false)):
+			continue
 		var wpos: Vector2 = item.get("world_pos", Vector2.ZERO) as Vector2
 		if not cull.has_point(wpos):
 			continue
@@ -2331,7 +2337,7 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		if not _is_tile_explored_or_visible(tile):
 			continue
 		var rid: String = str(item.get("resource_id", "stone"))
-		_draw_resource_icon(canvas, wpos, rid, 12.0)
+		_draw_belt_item(canvas, wpos, rid, bool(item.get("is_bridge_transit", false)))
 
 	# 2. Rotating Turret Barrels (W1, W3..W9) with firing recoil + brass shell casings
 	for ent_var: Variant in world.entities.values():
@@ -2358,6 +2364,13 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		_draw_combat_actors(canvas, cull, false)
 
 
+func _draw_belt_item(canvas: CanvasItem, wpos: Vector2, resource_id: String, is_bridge_transit: bool) -> void:
+	var shadow_off: Vector2 = Vector2(2.0, 3.0) if is_bridge_transit else Vector2(1.0, 1.0)
+	var shadow_alpha: float = 0.32 if is_bridge_transit else 0.42
+	_draw_resource_icon(canvas, wpos + shadow_off, resource_id, 16.0, Color(0.05, 0.07, 0.09, shadow_alpha))
+	_draw_resource_icon(canvas, wpos, resource_id, 16.0, Color.WHITE)
+
+
 func _query_belt_items() -> Array:
 	if world.has_method("get_belt_items_snapshot"):
 		var raw: Variant = world.call("get_belt_items_snapshot")
@@ -2367,9 +2380,16 @@ func _query_belt_items() -> Array:
 			var list: Array = []
 			var dict_snap: Dictionary = raw as Dictionary
 			for origin_var: Variant in dict_snap.keys():
+				if not (origin_var is Vector2i):
+					continue
 				var origin: Vector2i = origin_var as Vector2i
 				var entry: Dictionary = dict_snap[origin_var] as Dictionary
 				var center: Vector2 = (Vector2(origin) + Vector2(0.5, 0.5)) * TILE_SIZE
+				var eid: int = int(entry.get("entity_id", -1))
+				var bid: String = ""
+				if eid != -1 and world.entities.has(eid):
+					bid = str((world.entities[eid] as Dictionary).get("building_id", ""))
+				var is_underpass: bool = bid in ["V4", "V5", "T8"]
 				if entry.has("lanes"):
 					for lane_var: Variant in (entry["lanes"] as Array):
 						var lane: Dictionary = lane_var as Dictionary
@@ -2379,6 +2399,8 @@ func _query_belt_items() -> Array:
 						list.append({
 							"world_pos": _compute_belt_item_world_pos(center, fd, d, prog),
 							"resource_id": str(lane.get("resource_id", "stone")),
+							"is_underpass": is_underpass,
+							"is_bridge_transit": false,
 						})
 				else:
 					var d: int = posmod(int(entry.get("dir", 0)), 4)
@@ -2387,6 +2409,25 @@ func _query_belt_items() -> Array:
 					list.append({
 						"world_pos": _compute_belt_item_world_pos(center, fd, d, prog),
 						"resource_id": str(entry.get("resource_id", "stone")),
+						"is_underpass": is_underpass,
+						"is_bridge_transit": false,
+					})
+			var transits_var: Variant = dict_snap.get("bridge_transits", [])
+			if transits_var is Array:
+				for tr_var: Variant in (transits_var as Array):
+					if not (tr_var is Dictionary):
+						continue
+					var tr: Dictionary = tr_var as Dictionary
+					var from_tile: Vector2i = tr.get("bridge_from_tile", Vector2i(int(tr.get("bridge_from_x", 0)), int(tr.get("bridge_from_y", 0)))) as Vector2i
+					var to_tile: Vector2i = tr.get("bridge_to_tile", Vector2i(int(tr.get("bridge_to_x", 0)), int(tr.get("bridge_to_y", 0)))) as Vector2i
+					var from_center: Vector2 = (Vector2(from_tile) + Vector2(0.5, 0.5)) * TILE_SIZE
+					var to_center: Vector2 = (Vector2(to_tile) + Vector2(0.5, 0.5)) * TILE_SIZE
+					var bp: float = clampf(float(tr.get("bridge_progress", tr.get("progress", 0.5))), 0.0, 1.0)
+					list.append({
+						"world_pos": from_center.lerp(to_center, bp),
+						"resource_id": str(tr.get("resource_id", "stone")),
+						"is_underpass": false,
+						"is_bridge_transit": true,
 					})
 			return list
 	var belts_prop: Variant = world.get("belts")
@@ -2480,25 +2521,27 @@ func _draw_top_gauges_and_warnings(canvas: CanvasItem) -> void:
 		# Recipe lock indicator (M1, M2, M3, M5, M9, K5) per DESIGN.md §7.3
 		if bool(def.get("supports_recipe_lock", false)):
 			var rec_id: String = str(ent.get("recipe_id", ""))
-			var badge_pos: Vector2 = rect.position + Vector2(rect.size.x - 10.0, 10.0)
-			canvas.draw_rect(Rect2(badge_pos - Vector2(7, 7), Vector2(14, 14)), COL_OUTLINE)
+			var badge_pos: Vector2 = rect.position + Vector2(rect.size.x - 7.0, 7.0)
+			var badge_rect := Rect2(badge_pos - Vector2(6.0, 6.0), Vector2(12.0, 12.0))
+			canvas.draw_rect(badge_rect, Color("#121820", 0.72))
 			if rec_id.is_empty():
-				var blink: float = 0.5 + 0.5 * sin(_anim_time * 4.0)
-				canvas.draw_rect(Rect2(badge_pos - Vector2(6, 6), Vector2(12, 12)), Color(COL_WARN, blink), false, 1.5)
-				canvas.draw_circle(badge_pos + Vector2(0, 3), 1.5, COL_WARN)
-				canvas.draw_arc(badge_pos + Vector2(0, -1), 3.0, PI, TAU * 0.9, 6, COL_WARN, 1.5)
+				var blink: float = 0.55 + 0.45 * sin(_anim_time * 4.0)
+				canvas.draw_rect(badge_rect, Color(COL_WARN, blink * 0.85), false, 1.0)
+				canvas.draw_circle(badge_pos + Vector2(0.0, 2.5), 1.2, COL_WARN)
+				canvas.draw_arc(badge_pos + Vector2(0.0, -1.0), 2.4, PI, TAU * 0.9, 6, COL_WARN, 1.2)
 			else:
+				canvas.draw_rect(badge_rect, Color("#384757", 0.75), false, 1.0)
 				var out_res: String = _resolve_recipe_primary_output(rec_id)
-				_draw_resource_icon(canvas, badge_pos, out_res, 10.0)
+				_draw_resource_icon(canvas, badge_pos, out_res, 8.0)
 
 		# Building warning pills (DESIGN.md §7.3)
 		var warnings: Array[String] = world.get_building_warnings(eid)
 		if not warnings.is_empty():
-			var pill_y: float = rect.position.y - 6.0
-			var start_x: float = rect.get_center().x - float(warnings.size() - 1) * 9.0
+			var pill_y: float = rect.position.y - 4.0
+			var start_x: float = rect.get_center().x - float(warnings.size() - 1) * 7.0
 			for i: int in range(warnings.size()):
 				var w_code: String = warnings[i]
-				_draw_warning_pill(canvas, Vector2(start_x + float(i) * 18.0, pill_y), w_code)
+				_draw_warning_pill(canvas, Vector2(start_x + float(i) * 14.0, pill_y), w_code)
 
 	_draw_queued_blueprints(canvas, cull)
 
@@ -2651,20 +2694,20 @@ func _draw_warning_pill(canvas: CanvasItem, center: Vector2, w_code: String) -> 
 			border_col = COL_ERR
 			glyph_col = COL_WARN
 
-	var pill := Rect2(center - Vector2(7, 7), Vector2(14, 14))
-	canvas.draw_rect(pill, COL_OUTLINE)
-	canvas.draw_rect(pill, Color(border_col, pulse), false, 1.5)
-	# Crisp miniature symbol
+	var pill := Rect2(center - Vector2(6.0, 6.0), Vector2(12.0, 12.0))
+	canvas.draw_rect(pill, Color("#121820", 0.74))
+	canvas.draw_rect(pill, Color(border_col, pulse * 0.88), false, 1.0)
+	# Crisp miniature symbol inside 12x12 pill
 	if w_code == "NO_POWER":
-		canvas.draw_line(center + Vector2(1, -4), center + Vector2(-2, 0), glyph_col, 1.5)
-		canvas.draw_line(center + Vector2(-2, 0), center + Vector2(2, 0), glyph_col, 1.5)
-		canvas.draw_line(center + Vector2(2, 0), center + Vector2(-1, 4), glyph_col, 1.5)
+		canvas.draw_line(center + Vector2(1.0, -3.2), center + Vector2(-1.6, 0.0), glyph_col, 1.3)
+		canvas.draw_line(center + Vector2(-1.6, 0.0), center + Vector2(1.6, 0.0), glyph_col, 1.3)
+		canvas.draw_line(center + Vector2(1.6, 0.0), center + Vector2(-1.0, 3.2), glyph_col, 1.3)
 	elif w_code == "NO_WATER":
-		canvas.draw_circle(center + Vector2(0, 1), 3.0, glyph_col)
-		canvas.draw_line(center - Vector2(4, 4), center + Vector2(4, 4), COL_ERR, 1.5)
+		canvas.draw_circle(center + Vector2(0.0, 0.8), 2.4, glyph_col)
+		canvas.draw_line(center - Vector2(3.2, 3.2), center + Vector2(3.2, 3.2), COL_ERR, 1.3)
 	else:
-		canvas.draw_line(center - Vector2(0, 4), center + Vector2(0, 1), glyph_col, 2.0)
-		canvas.draw_circle(center + Vector2(0, 3.5), 1.5, glyph_col)
+		canvas.draw_line(center - Vector2(0.0, 3.2), center + Vector2(0.0, 0.8), glyph_col, 1.6)
+		canvas.draw_circle(center + Vector2(0.0, 2.8), 1.2, glyph_col)
 
 
 # ==============================================================================
@@ -3381,19 +3424,20 @@ func _get_combat_array(cs: Variant, method_name: String, prop_name: String) -> A
 # ==============================================================================
 # RESOURCE SILHOUETTES & TEXTURE CACHE
 # ==============================================================================
-func _draw_resource_icon(canvas: CanvasItem, center: Vector2, resource_id: String, size_px: float) -> void:
+func _draw_resource_icon(canvas: CanvasItem, center: Vector2, resource_id: String, size_px: float, tint: Color = Color.WHITE) -> void:
 	var tex: Texture2D = null
-	if size_px <= 14.0:
+	if size_px <= 16.0:
 		tex = _load_optional_texture("res://assets/icons/resources/%s_belt.png" % resource_id)
 	if tex == null:
 		tex = _load_optional_texture("res://assets/icons/resources/%s.png" % resource_id)
 	var half: float = size_px * 0.5
 	if tex != null:
-		canvas.draw_texture_rect(tex, Rect2(center - Vector2(half, half), Vector2(size_px, size_px)), false)
+		canvas.draw_texture_rect(tex, Rect2(center - Vector2(half, half), Vector2(size_px, size_px)), false, tint)
 		return
 
-	var col: Color = _get_resource_color(resource_id)
-	canvas.draw_rect(Rect2(center - Vector2(half + 1.0, half + 1.0), Vector2(size_px + 2.0, size_px + 2.0)), COL_OUTLINE)
+	var col: Color = _get_resource_color(resource_id) if tint == Color.WHITE else tint
+	if tint == Color.WHITE:
+		canvas.draw_rect(Rect2(center - Vector2(half + 1.0, half + 1.0), Vector2(size_px + 2.0, size_px + 2.0)), COL_OUTLINE)
 	if resource_id == "steel":
 		# H-beam silhouette (distinct from iron ingot)
 		canvas.draw_rect(Rect2(center - Vector2(half, half), Vector2(size_px, 3.0)), col)
@@ -3528,13 +3572,51 @@ func _sync_hit_flash_overlays() -> void:
 		if flash_ratio <= 0.0:
 			continue
 		var bid: String = str(ent.get("building_id", ""))
+		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
 		var dir: int = posmod(int(ent.get("dir", 0)), 4)
 		var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
 		var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
 		var layer: int = int(def.get("layer", SimWorld.Layer.LAYER_GROUND))
 		var center: Vector2 = rect.get_center()
 
-		var tex: Texture2D = _get_building_texture(bid, is_active)
+		var tex: Texture2D = null
+		var region_rect := Rect2()
+		if bid in WALL_ATLAS_BUILDINGS:
+			var w_atlas: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_atlas.png" % bid)
+			if w_atlas != null:
+				var w_mask: int = TopologyResolver.resolve_wall_mask(world, origin)
+				var m: int = w_mask & 15
+				var col_idx: int = m & 3
+				var row_idx: int = m >> 2
+				var cw: float = float(w_atlas.get_width()) * 0.25
+				var ch: float = float(w_atlas.get_height()) * 0.25
+				tex = w_atlas
+				region_rect = Rect2(float(col_idx) * cw, float(row_idx) * ch, cw, ch)
+		elif bid in ["V1", "V3", "V12"]:
+			var belt_topo: Dictionary = TopologyResolver.resolve_belt_shape(world, origin, bid, dir)
+			var belt_shape: String = str(belt_topo.get("shape", "straight"))
+			if belt_shape != "straight":
+				tex = _load_optional_texture("res://assets/sprites/buildings/%s_%s.png" % [bid, belt_shape])
+		elif bid in ["V8a", "V8b", "V13", "V9"] and layer == SimWorld.Layer.LAYER_FLUID:
+			var fluid_id: String = str(ent.get("fluid_id", ent.get("filter_resource_id", "")))
+			var fluid_amount: float = float(ent.get("fluid_amount", 0.0))
+			var snap_entry: Dictionary = {}
+			if _frame_fluid_snap.has(origin):
+				snap_entry = _frame_fluid_snap[origin] as Dictionary
+				if fluid_id.is_empty():
+					fluid_id = str(snap_entry.get("fluid_id", ""))
+				fluid_amount = maxf(fluid_amount, float(snap_entry.get("amount", 0.0)))
+			var has_fluid: bool = (not fluid_id.is_empty()) and (fluid_amount > 0.001 or not snap_entry.is_empty())
+			var pipe_topo: Dictionary = TopologyResolver.resolve_pipe_shape(world, origin, bid, dir, fluid_id)
+			var pipe_shape: String = str(pipe_topo.get("shape", "straight"))
+			if pipe_shape != "straight":
+				tex = _load_optional_texture("res://assets/sprites/buildings/%s_%s.png" % [bid, pipe_shape])
+			if tex == null:
+				tex = _get_building_texture(bid, has_fluid)
+
+		if tex == null:
+			tex = _get_building_texture(bid, is_active)
+
 		if tex != null and used < MAX_HIT_FLASH_SPRITES:
 			var rot_rad: float = 0.0
 			var target_z: int = 31
@@ -3547,7 +3629,7 @@ func _sync_hit_flash_overlays() -> void:
 				rot_rad = float(dir) * PI * 0.5 if mode_s == "diode" else 0.0
 			elif bid in DIRECTIONAL_SPRITE_BUILDINGS:
 				rot_rad = float(dir) * PI * 0.5
-			_assign_flash_sprite(used, tex, center, rect.size, rot_rad, target_z, flash_ratio)
+			_assign_flash_sprite(used, tex, center, rect.size, rot_rad, target_z, flash_ratio, region_rect)
 			used += 1
 
 		var top_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_top.png" % bid)
@@ -3629,11 +3711,18 @@ func _assign_flash_sprite(
 	world_size: Vector2,
 	rot_rad: float,
 	target_z: int,
-	flash_ratio: float
+	flash_ratio: float,
+	region_rect: Rect2 = Rect2()
 ) -> void:
 	var sp: Sprite2D = _flash_pool[slot]
 	sp.texture = tex
 	var tex_sz: Vector2 = tex.get_size()
+	if region_rect.size.x > 0.0 and region_rect.size.y > 0.0:
+		sp.region_enabled = true
+		sp.region_rect = region_rect
+		tex_sz = region_rect.size
+	else:
+		sp.region_enabled = false
 	sp.position = world_pos
 	sp.rotation = rot_rad
 	sp.scale = Vector2(

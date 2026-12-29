@@ -6,9 +6,12 @@ binary alpha (0 ALPHA_FRINGE), and <= 5% emissive capping at 64x64 px/tile.
 """
 from __future__ import annotations
 
+import colorsys
+import io
 import math
 from pathlib import Path
 import sys
+import time
 from typing import Iterable
 
 SCRIPT_DIR = str(Path(__file__).resolve().parent)
@@ -33,6 +36,16 @@ COPPER_HI_RGB = npal.hex_to_rgb("#E8A080")
 PATINA_HI_RGB = npal.hex_to_rgb("#83C2BA")
 
 SLATE_RAMP_RGBS = [npal.hex_to_rgb(h) for h in npal.SLATE_TIERS]
+CANYON_NEUTRAL_RGBS = [
+    npal.hex_to_rgb(h)
+    for h in npal.PALETTE_RAMPS["canyon_rock"][2:]  # #1E2A34 .. #99A9B5
+] + [OUTLINE_RGB, NW_BEVEL_RGB]
+NEUTRAL_MATCH_RGBS = SLATE_RAMP_RGBS + CANYON_NEUTRAL_RGBS
+NEUTRAL_MATCH_SET = set(NEUTRAL_MATCH_RGBS)
+
+ARCTIC_MINERAL_SET = {npal.hex_to_rgb(h) for h in npal.PALETTE_RAMPS["arctic_mineral"]}
+AGED_PATINA_SET = {npal.hex_to_rgb(h) for h in npal.PALETTE_RAMPS["aged_patina"]}
+
 ACCENT_RAMPS_RGBS = [
     npal.hex_to_rgb(h)
     for key in (
@@ -46,6 +59,12 @@ ACCENT_RAMPS_RGBS = [
     )
     for h in npal.PALETTE_RAMPS[key]
 ]
+COMBINED_MATCH_RGBS = NEUTRAL_MATCH_RGBS + ACCENT_RAMPS_RGBS
+_CANDS_NO_ARCTIC = [c for c in COMBINED_MATCH_RGBS if c not in ARCTIC_MINERAL_SET]
+_CANDS_NO_PATINA = [c for c in COMBINED_MATCH_RGBS if c not in AGED_PATINA_SET]
+_CANDS_NO_ARCTIC_NO_PATINA = [
+    c for c in COMBINED_MATCH_RGBS if c not in ARCTIC_MINERAL_SET and c not in AGED_PATINA_SET
+]
 
 _SNAP_CACHE: dict[tuple[int, int, int, bool], tuple[int, int, int]] = {}
 
@@ -56,11 +75,24 @@ def _rgb_sat(r: int, g: int, b: int) -> float:
     return 0.0 if mx == 0 else (mx - mn) / float(mx)
 
 
+def _snap_to_slate_tier(lum: float) -> tuple[int, int, int]:
+    """Maps neutral/sky-shaded slate luminance cleanly to the 4 Nordic Slate tiers (>= 36 L)."""
+    if lum < 66.0:
+        return SLATE_RAMP_RGBS[0]      # #27303A (L=46.8)
+    if lum < 112.0:
+        return SLATE_RAMP_RGBS[1]      # #4E5B69 (L=89.2)
+    if lum < 176.0:
+        return SLATE_RAMP_RGBS[2]      # #82919E (L=142.7)
+    return SLATE_RAMP_RGBS[3]          # #C8D4DC (L=210.0)
+
+
 def _snap_nordic_rgb(r: int, g: int, b: int, *, strict_4_tiers: bool = True) -> tuple[int, int, int]:
     """
     0% Bayer deterministic quantization into the Nordic Slate & Copper palette.
-    Low-saturation structural grays snap cleanly to the 4 brightness tiers (>= 36 L).
-    Saturated accents snap to Copper, Patina, Amber, North Sea Blue, Arctic Mineral, Timber, or Hazard.
+    Includes nordic_slate and canyon_rock in Hue-guarded redmean matching so cool
+    sky-shaded slate (sat 0.21..0.42) snaps cleanly to the 4 SLATE_RAMP_RGBS tiers
+    instead of jumping to arctic_mineral (purple) or aged_patina (teal), while
+    preserving deliberate Copper, Patina, Amber, North Sea Blue, Arctic, Timber, and Hazard accents.
     """
     kr, kg, kb = r & 0xFE, g & 0xFE, b & 0xFE
     key = (kr, kg, kb, strict_4_tiers)
@@ -74,19 +106,24 @@ def _snap_nordic_rgb(r: int, g: int, b: int, *, strict_4_tiers: bool = True) -> 
         return res
 
     sat = _rgb_sat(kr, kg, kb)
+    lum = 0.2126 * kr + 0.7152 * kg + 0.0722 * kb
     if sat < 0.21:
-        # Snap neutral metal/slate cleanly into the 4 brightness tiers by perceptual luminance
-        lum = 0.2126 * kr + 0.7152 * kg + 0.0722 * kb
-        if lum < 55.0:
-            res = SLATE_RAMP_RGBS[0]      # #27303A (L=46.8)
-        elif lum < 96.0:
-            res = SLATE_RAMP_RGBS[1]      # #4E5B69 (L=89.2)
-        elif lum < 152.0:
-            res = SLATE_RAMP_RGBS[2]      # #82919E (L=142.8)
-        else:
-            res = SLATE_RAMP_RGBS[3]      # #C8D4DC (L=210.0)
+        res = _snap_to_slate_tier(lum)
     else:
-        res = npal.nearest_rgb(kr, kg, kb, ACCENT_RAMPS_RGBS)
+        h, _, _ = colorsys.rgb_to_hsv(kr / 255.0, kg / 255.0, kb / 255.0)
+        h_deg = h * 360.0
+        if 189.0 < h_deg < 218.0:
+            cands = _CANDS_NO_ARCTIC_NO_PATINA
+        elif h_deg < 218.0:
+            cands = _CANDS_NO_ARCTIC
+        elif h_deg > 189.0:
+            cands = _CANDS_NO_PATINA
+        else:
+            cands = COMBINED_MATCH_RGBS
+
+        res = npal.nearest_rgb(kr, kg, kb, cands)
+        if res in NEUTRAL_MATCH_SET:
+            res = _snap_to_slate_tier(lum)
 
     _SNAP_CACHE[key] = res
     return res
@@ -97,37 +134,7 @@ def premultiply_box_resize(img: "Image.Image", size: tuple[int, int]) -> "Image.
     rgba = img.convert("RGBA")
     if rgba.size == size:
         return rgba
-    w, h = rgba.size
-    px = rgba.load()
-    pre = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    pp = pre.load()
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            if a == 0:
-                pp[x, y] = (0, 0, 0, 0)
-            else:
-                fa = a / 255.0
-                pp[x, y] = (int(r * fa), int(g * fa), int(b * fa), a)
-    ds = pre.resize(size, Image.Resampling.BOX)
-    dw, dh = ds.size
-    dp = ds.load()
-    out = Image.new("RGBA", (dw, dh), (0, 0, 0, 0))
-    op = out.load()
-    for y in range(dh):
-        for x in range(dw):
-            r, g, b, a = dp[x, y]
-            if a == 0:
-                op[x, y] = (0, 0, 0, 0)
-            else:
-                inv = 255.0 / a
-                op[x, y] = (
-                    min(255, int(r * inv + 0.5)),
-                    min(255, int(g * inv + 0.5)),
-                    min(255, int(b * inv + 0.5)),
-                    a,
-                )
-    return out
+    return rgba.convert("RGBa").resize(size, Image.Resampling.BOX).convert("RGBA")
 
 
 def apply_nw_bevel(img: "Image.Image") -> "Image.Image":
@@ -196,11 +203,11 @@ def quantize_nordic_pixel_art(
     strict_4_tiers: bool = True,
     alpha_threshold: int = 128,
     opaque_full: bool = False,
-    contrast: float = 1.18,
+    contrast: float = 1.10,
     sharpen_pct: int = 45,
-    brightness: float = 1.08,
+    brightness: float = 1.02,
     sat_boost: float = 1.02,
-    gamma: float = 0.90,
+    gamma: float = 0.96,
 ) -> "Image.Image":
     """
     Converts a raw Cycles OptiX Zero-AA render into crisp 64px/tile Nordic pixel art
@@ -292,11 +299,119 @@ def quantize_nordic_emissive(
     return out
 
 
+def quantize_belt_item_32(
+    img: "Image.Image",
+    *,
+    contrast: float = 1.12,
+    brightness: float = 1.02,
+    gamma: float = 0.96,
+    core_px: int = 24,
+) -> "Image.Image":
+    """
+    Exports a 32x32 RGBA8 belt item sprite with a crisp ~24x24 solid mineral/product core,
+    1px NW bevel, and 1px #1A2129 dark outline for high contrast on dark belt beds.
+    """
+    rgba = img.convert("RGBA")
+    alpha = rgba.split()[3]
+    mask = alpha.point(lambda a: 255 if a >= 64 else 0)
+    bbox = mask.getbbox()
+    if bbox is None:
+        return quantize_nordic_pixel_art(rgba, (32, 32), contrast=contrast, brightness=brightness, gamma=gamma)
+    cropped = rgba.crop(bbox)
+    cw, ch = cropped.size
+    scale = core_px / float(max(1, max(cw, ch)))
+    tw = max(1, min(28, int(round(cw * scale))))
+    th = max(1, min(28, int(round(ch * scale))))
+    resized = premultiply_box_resize(cropped, (tw, th))
+    canvas = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    canvas.paste(resized, ((32 - tw) // 2, (32 - th) // 2))
+    return quantize_nordic_pixel_art(
+        canvas,
+        (32, 32),
+        outline=True,
+        nw_bevel=True,
+        contrast=contrast,
+        brightness=brightness,
+        gamma=gamma,
+    )
+
+
+def quantize_topdown_icon_64(
+    layers: list["Image.Image"],
+    *,
+    contrast: float = 1.12,
+    brightness: float = 1.02,
+    gamma: float = 0.96,
+    inner_px: int = 56,
+) -> "Image.Image":
+    """
+    Builds a 64x64 0-deg Top-Down BuildBar icon matching _idle.png 1:1 by compositing
+    the ortho top-down raw layers (base + optional top/turret/tread), cropping to silhouette,
+    fitting cleanly to inner_px inside 64x64, and applying Nordic quantization + outline.
+    """
+    base = layers[0].convert("RGBA").copy()
+    bw, bh = base.size
+    for ov in layers[1:]:
+        o = ov.convert("RGBA")
+        if o.size != (bw, bh):
+            base.alpha_composite(o, ((bw - o.width) // 2, (bh - o.height) // 2))
+        else:
+            base.alpha_composite(o)
+    alpha = base.split()[3]
+    mask = alpha.point(lambda a: 255 if a >= 64 else 0)
+    bbox = mask.getbbox()
+    if bbox is None:
+        return quantize_nordic_pixel_art(base, (64, 64), contrast=contrast, brightness=brightness, gamma=gamma)
+    cropped = base.crop(bbox)
+    cw, ch = cropped.size
+    scale = inner_px / float(max(1, max(cw, ch)))
+    tw = max(1, min(60, int(round(cw * scale))))
+    th = max(1, min(60, int(round(ch * scale))))
+    resized = premultiply_box_resize(cropped, (tw, th))
+    canvas = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    canvas.paste(resized, ((64 - tw) // 2, (64 - th) // 2))
+    return quantize_nordic_pixel_art(
+        canvas,
+        (64, 64),
+        outline=True,
+        nw_bevel=True,
+        contrast=contrast,
+        brightness=brightness,
+        gamma=gamma,
+    )
+
+
 def save_pixel_png(img: "Image.Image", path: str | Path) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    img.save(p, format="PNG", optimize=True, compress_level=9)
-    return p
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True, compress_level=9)
+    data = buf.getvalue()
+    if p.exists():
+        try:
+            if p.read_bytes() == data:
+                return p
+        except OSError:
+            pass
+    last_err: Exception | None = None
+    for attempt in range(16):
+        try:
+            with open(p, "wb") as fh:
+                fh.write(data)
+            return p
+        except OSError as exc:
+            last_err = exc
+            if p.exists():
+                try:
+                    with open(p, "r+b") as fh:
+                        fh.seek(0)
+                        fh.write(data)
+                        fh.truncate()
+                    return p
+                except OSError as exc2:
+                    last_err = exc2
+            time.sleep(0.05 * (attempt + 1))
+    raise last_err  # type: ignore[misc]
 
 
 def build_atlas_4x4(tile_imgs: list["Image.Image"], tile_size: int = 64) -> "Image.Image":

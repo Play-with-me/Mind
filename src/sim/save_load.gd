@@ -97,6 +97,23 @@ static func export_state(world: SimWorld) -> Dictionary:
 	for eid_var: Variant in world.belts.splitter_rr.keys():
 		belt_rr[str(int(eid_var))] = int(world.belts.splitter_rr[eid_var])
 
+	var belt_bridge_transits: Array[Dictionary] = []
+	for tr: Dictionary in world.belts.bridge_transits:
+		belt_bridge_transits.append({
+			"src_eid": int(tr.get("src_eid", -1)),
+			"dst_eid": int(tr.get("dst_eid", -1)),
+			"resource_id": str(tr.get("resource_id", "")),
+			"dir": int(tr.get("dir", 0)),
+			"from_dir": int(tr.get("from_dir", 0)),
+			"bridge_from_x": int(tr.get("bridge_from_x", 0)),
+			"bridge_from_y": int(tr.get("bridge_from_y", 0)),
+			"bridge_to_x": int(tr.get("bridge_to_x", 0)),
+			"bridge_to_y": int(tr.get("bridge_to_y", 0)),
+			"bridge_progress": float(tr.get("bridge_progress", 0.0)),
+			"span": maxi(1, int(tr.get("span", 1))),
+			"moved_tick": int(tr.get("moved_tick", -1)),
+		})
+
 	var fluid_pipes: Dictionary = {}
 	for eid_var: Variant in world.fluids.pipes.keys():
 		var fp: Dictionary = (world.fluids.pipes[eid_var] as Dictionary).duplicate(true)
@@ -141,6 +158,7 @@ static func export_state(world: SimWorld) -> Dictionary:
 			"slots": belt_slots,
 			"junction_slots": belt_junctions,
 			"splitter_rr": belt_rr,
+			"bridge_transits": belt_bridge_transits,
 		},
 		"fluids": {
 			"segments": fluid_pipes,
@@ -333,6 +351,25 @@ static func import_state(world: SimWorld, state: Dictionary) -> Error:
 		var b_rr: Dictionary = b.get("splitter_rr", {}) as Dictionary
 		for eid_key: Variant in b_rr.keys():
 			world.belts.splitter_rr[int(eid_key)] = int(b_rr[eid_key])
+
+		var b_transits: Array = b.get("bridge_transits", []) as Array
+		for tr_var: Variant in b_transits:
+			if tr_var is Dictionary:
+				var tr: Dictionary = tr_var as Dictionary
+				world.belts.bridge_transits.append({
+					"src_eid": int(tr.get("src_eid", -1)),
+					"dst_eid": int(tr.get("dst_eid", -1)),
+					"resource_id": str(tr.get("resource_id", "")),
+					"dir": int(tr.get("dir", 0)),
+					"from_dir": int(tr.get("from_dir", 0)),
+					"bridge_from_x": int(tr.get("bridge_from_x", 0)),
+					"bridge_from_y": int(tr.get("bridge_from_y", 0)),
+					"bridge_to_x": int(tr.get("bridge_to_x", 0)),
+					"bridge_to_y": int(tr.get("bridge_to_y", 0)),
+					"bridge_progress": float(tr.get("bridge_progress", 0.0)),
+					"span": maxi(1, int(tr.get("span", 1))),
+					"moved_tick": int(tr.get("moved_tick", -1)),
+				})
 
 	if state.has("fluids"):
 		var fl: Dictionary = state["fluids"] as Dictionary
