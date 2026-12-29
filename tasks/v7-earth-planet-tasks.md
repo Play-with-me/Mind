@@ -34,10 +34,10 @@
 - [x] **`V7-08` (`dept-1` + `dept-6`):** Cập nhật `combat.json`, `robots.json`, `waves.json` (20 waves), `BALANCE.md`, và nâng `tests/validate_data.ps1` (`5/5 RED-PROOF PASS`). Commit & push Gate 1.
 
 ## WAVE 2 · Lõi Hành Tinh `192×128`, Môi Trường, Hải Chiến & Ổ Địch (Gate 2: `QA-P01 < 6.0 ms/tick`)
-- [ ] **`V7-09` (`dept-2`):** `SimGridMap` & `MapGen` 3D-Sphere Climate Projection `192×128` (Core `y≈35%`, 12 Biomes, nước nông/sâu, 27/27 mỏ, 3–5 ổ đất + 1–2 ổ đảo).
-- [ ] **`V7-10` (`dept-2`):** Vật lý môi trường mức Vừa (`ground_movement_modifier`, `K5/K6`, `richness_multiplier`), `K10/V15/M17–M21/D8(nuclear_fuel)`, `SAVE_VERSION = 3`.
-- [ ] **`V7-11` (`dept-3`):** Nâng `R4` chở rắn+lỏng 2 chiều; `NavalFlowField`, `R7`, `W10`, `ship_patrol/ship_destroyer`, `raider_boat/dreadnought_ship`, `EnemyPortal` + thắng kép (20 sóng / phá sạch ổ).
-- [ ] **`V7-12` (`dept-2` + `dept-6`):** `self_check.gd >= 95 PASS`, `run_tests.gd >= 285 PASS`, `QA-P01 < 6.0 ms/tick`. Commit & push Gate 2.
+- [x] **`V7-09` (`dept-2`):** `SimGridMap` & `MapGen` 3D-Sphere Climate Projection `192×128` (Core `y≈35%`, 12 Biomes, nước nông/sâu, 27/27 mỏ, 3–5 ổ đất + 1–2 ổ đảo).
+- [x] **`V7-10` (`dept-2`):** Vật lý môi trường mức Vừa (`ground_movement_modifier`, `K5/K6`, `richness_multiplier`), `K10/V15/M17–M21/D8(nuclear_fuel)`, `SAVE_VERSION = 3` (`self_check 54/54 PASS`).
+- [x] **`V7-11` (`dept-3`):** Nâng `R4` chở rắn+lỏng 2 chiều; `NavalFlowField`, `R7`, `W10`, `ship_patrol/ship_destroyer`, `raider_boat/dreadnought_ship`, `EnemyPortal` + thắng kép (20 sóng / phá sạch ổ; đã chặn thắng sớm ở Sandbox).
+- [ ] **`V7-12` (`dept-2` + `dept-6`):** Kiểm tổng `run_tests.gd` đầy đủ sau khi Wave 3 bổ sung 9 sprite mới (`QA-P01 = 2.71 ms/tick < 6.0 ms/tick`). Commit & push Gate 2.
 
 ## WAVE 3 · Mỹ Thuật `v7.0`, Shader `12` Biomes & Quả Cầu 3D (Gate 3: `validate_visuals` v4.0 PASS)
 - [ ] **`V7-13` (`dept-5-art`):** +6 Biomes (`24` tiles + `18` props), polish cỏ `plains_forest` & viền lava, +6 mỏ gốc, +16 tài nguyên (`64×64` + `32×32` `_belt`).

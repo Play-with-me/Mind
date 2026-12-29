@@ -219,6 +219,9 @@ func _step_crafter(world: SimWorld, eid: int, ent: Dictionary, bid: String, dt: 
 
 	# Advance crafting progress
 	var boost_mult: float = _consume_optional_boost_fluid(ent, def, water_mult, dt)
+	if bid == "K5":
+		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+		boost_mult *= maxf(0.1, world.get_biome_env_float(origin, "k5_yield_mult", 1.0))
 	var duration_s: float = maxf(0.05, float(rec.get("duration_s", 1.0)))
 	var prog: float = float(ent.get("craft_progress", 0.0)) + (dt * power_eff * boost_mult) / duration_s
 
@@ -333,10 +336,28 @@ func _get_fuel_mj_factor(world: SimWorld, fuel_id: String) -> float:
 
 
 func _consume_optional_boost_fluid(ent: Dictionary, def: Dictionary, water_mult: float, dt: float) -> float:
+	var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
+	var boost_mult: float = 1.0
+
+	# Single-dict optional_fluid_boost (e.g. M19 lava +40% consuming 2.0/s)
+	if def.has("optional_fluid_boost") and def["optional_fluid_boost"] is Dictionary:
+		var ofb: Dictionary = def["optional_fluid_boost"] as Dictionary
+		var fid_s: String = str(ofb.get("resource_id", ""))
+		var bonus_s: float = float(ofb.get("speed_bonus_ratio", 0.0))
+		var rate_s: float = float(ofb.get("rate_per_s", 2.0))
+		var need_s: float = rate_s * dt * (water_mult if fid_s == "water" else 1.0)
+		if not fid_s.is_empty() and need_s > 0.0 and float(in_buf.get(fid_s, 0.0)) >= need_s:
+			var rem_s: float = maxf(0.0, float(in_buf.get(fid_s, 0.0)) - need_s)
+			if rem_s <= 0.0001:
+				in_buf.erase(fid_s)
+			else:
+				in_buf[fid_s] = rem_s
+			ent["input_buffer"] = in_buf
+			boost_mult *= (1.0 + bonus_s)
+
 	var boost_list: Array = def.get("optional_boost_fluids", []) as Array
 	if boost_list.is_empty():
-		return 1.0
-	var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary
+		return boost_mult
 	var best_mult: float = 1.0
 	var best_fid: String = ""
 	var best_need: float = 0.0
@@ -361,4 +382,4 @@ func _consume_optional_boost_fluid(ent: Dictionary, def: Dictionary, water_mult:
 			in_buf[best_fid] = rem
 		ent["input_buffer"] = in_buf
 
-	return best_mult
+	return boost_mult * best_mult

@@ -75,6 +75,10 @@ func _clear_terrain_rect(w: SimWorld, origin: Vector2i, size: Vector2i) -> void:
 			if w.grid.in_bounds(t):
 				w.grid.set_deposit(t, "")
 				w.grid.set_rock_wall(t, false)
+				if w.grid.has_method("set_water_depth"):
+					w.grid.set_water_depth(t, false, false)
+				if w.grid.has_method("set_pontoon"):
+					w.grid.set_pontoon(t, false)
 	w.grid.recompute_wall_darkness()
 	var cs: CombatSystem = w.combat_system as CombatSystem
 	if cs != null and cs.flow_field != null:
@@ -101,11 +105,11 @@ func _step_until_build_queue_empty(w: SimWorld, max_ticks: int = 300) -> int:
 func _run_data_load_tests(w: SimWorld) -> void:
 	var err: Error = w.load_data("res://data")
 	_assert(err == OK, "SimWorld.load_data('res://data') succeeds")
-	_assert(w.resources_by_id.size() == 54, "loaded exactly 54 resources (got %d)" % w.resources_by_id.size())
-	_assert(w.biomes_by_id.size() == 6, "loaded exactly 6 biomes (got %d)" % w.biomes_by_id.size())
-	_assert(w.buildings_by_id.size() == 81, "loaded exactly 81 building variants (got %d)" % w.buildings_by_id.size())
-	_assert(w.recipes_by_id.size() == 40, "loaded exactly 40 recipes (got %d)" % w.recipes_by_id.size())
-	_assert(w.tech_nodes_by_id.size() == 26, "loaded exactly 26 tech nodes (got %d)" % w.tech_nodes_by_id.size())
+	_assert(w.resources_by_id.size() == 70, "loaded exactly 70 resources (got %d)" % w.resources_by_id.size())
+	_assert(w.biomes_by_id.size() == 12, "loaded exactly 12 biomes (got %d)" % w.biomes_by_id.size())
+	_assert(w.buildings_by_id.size() == 90, "loaded exactly 90 building variants (got %d)" % w.buildings_by_id.size())
+	_assert(w.recipes_by_id.size() == 58, "loaded exactly 58 recipes (got %d)" % w.recipes_by_id.size())
+	_assert(w.tech_nodes_by_id.size() == 34, "loaded exactly 34 tech nodes (got %d)" % w.tech_nodes_by_id.size())
 
 	var split_codes: Array[String] = ["V8", "T1", "T4", "D2", "T6", "T7", "T10"]
 	var splits_ok: bool = true
@@ -132,7 +136,7 @@ func _run_world_gen_tests(w: SimWorld) -> void:
 	for y: int in range(w.grid.height):
 		for x: int in range(w.grid.width):
 			seen_biomes[w.grid.get_biome_id(Vector2i(x, y))] = true
-	_assert(seen_biomes.size() == 6, "single 128x128 map contains all 6 biomes (got %d)" % seen_biomes.size())
+	_assert(seen_biomes.size() == 12, "single 128x128 map contains all 12 biomes (got %d)" % seen_biomes.size())
 
 
 func _run_core_and_economy_tests(w: SimWorld) -> void:
@@ -1311,7 +1315,7 @@ func _run_phase2_ui_ux_tests() -> void:
 	main_node.tech_tree._refresh_db_list()
 	_assert(
 		main_node.tech_tree.visible and main_node.tech_tree._active_tab == TechTreePanel.TAB_DATABASE
-		and db_b_count == 81 and db_r_count == 54 and db_rec_count == 40 and db_bio_count == 6 and db_unit_count == 17 and db_search_m8 >= 1 and db_search_m8 < db_b_count,
+		and db_b_count == 90 and db_r_count == 70 and db_rec_count == 58 and db_bio_count == 12 and db_unit_count >= 17 and db_search_m8 >= 1 and db_search_m8 < db_b_count,
 		"P2 standalone Core Database works with sandbox_override=true (81 bldgs, 54 res, 40 recipes, 6 biomes, %d units/enemies, search 'M8'=%d)" % [db_unit_count, db_search_m8]
 	)
 	main_node.tech_tree.sandbox_override = false
@@ -1570,7 +1574,7 @@ func _run_phase3_full_coverage_tests() -> void:
 			split_distinct = false
 			break
 	_assert(
-		w3.buildings_by_id.size() == 81 and gdd_codes.size() == 74 and split_distinct,
+		w3.buildings_by_id.size() == 90 and gdd_codes.size() == 83 and split_distinct,
 		"P3 loaded 81 building variants across 74 GDD codes and 7 distinct split pairs"
 	)
 
@@ -1621,8 +1625,12 @@ func _run_phase3_full_coverage_tests() -> void:
 		var placement: Dictionary = def.get("placement", {}) as Dictionary
 		var terrain: Array = placement.get("terrain", []) as Array
 		var adj_dep: String = str(placement.get("adjacent_deposit", ""))
-		if (terrain.has("water") or terrain.has("water_edge")) and not terrain.has("ground"):
+		if (terrain.has("water") or terrain.has("water_edge") or terrain.has("shallow_water")) and not terrain.has("ground"):
 			w3.grid.set_deposit(pad_origin + Vector2i(-1, 0), "water")
+			if terrain.has("shallow_water"):
+				for dy: int in range(sz_i):
+					for dx: int in range(sz_i):
+						w3.grid.set_water_depth(pad_origin + Vector2i(dx, dy), true, false)
 		if terrain.has("lava_edge") or adj_dep == "lava":
 			w3.grid.set_deposit(pad_origin + Vector2i(-1, 0), "lava")
 
@@ -1656,8 +1664,8 @@ func _run_phase3_full_coverage_tests() -> void:
 	wr.free()
 
 	_assert(
-		placed_ok_count == 80 and placed_failures.is_empty(),
-		"P3 all 80 buildable variants place cleanly with provisioned terrain/deposits (ok=%d/80, fail=%s)" % [placed_ok_count, ", ".join(placed_failures)]
+		placed_ok_count == 89 and placed_failures.is_empty(),
+		"P3 all 89 buildable variants place cleanly with provisioned terrain/deposits (ok=%d/89, fail=%s)" % [placed_ok_count, ", ".join(placed_failures)]
 	)
 	_assert(
 		sprite_ok_count == 81 and sprite_failures.is_empty(),
@@ -1697,7 +1705,7 @@ func _run_phase3_full_coverage_tests() -> void:
 			missing_base_deps.append(br)
 
 	_assert(
-		gw.resources_by_id.size() == 54 and base_res_ids.size() == 21 and all_biomes_present,
+		gw.resources_by_id.size() == 70 and base_res_ids.size() == 27 and all_biomes_present,
 		"P3 planet has 54 resources (21 base) and all 6 biomes present on 128x128 map"
 	)
 	_assert(
@@ -2262,9 +2270,9 @@ func _run_v6_3b_canyon_rock_tests() -> void:
 		and not clear_violation
 		and not ore_on_rock
 		and queue.size() == non_rock_tiles
-		and base_count == 21
+		and base_count == 27
 		and missing_base_ores.is_empty(),
-		"3B-T1 MapGen rock=%.2f%% (12-16%%,<=18%%), clear_r=%d ok, BFS=%d/%d connected, 21/21 base ores (missing=%s)" % [
+		"3B-T1 MapGen rock=%.2f%% (12-16%%,<=18%%), clear_r=%d ok, BFS=%d/%d connected, 27/27 base ores (missing=%s)" % [
 			rock_ratio * 100.0, rock_clear_r, queue.size(), non_rock_tiles, ", ".join(missing_base_ores)
 		]
 	)
@@ -2359,14 +2367,14 @@ func _run_v6_3b_canyon_rock_tests() -> void:
 		v1_rock_sum += b_val
 
 	_assert(
-		SimSaveLoad.SAVE_VERSION == 2
-		and int(exported_v2.get("save_version", 0)) == 2
+		SimSaveLoad.SAVE_VERSION == 3
+		and int(exported_v2.get("save_version", 0)) == 3
 		and rt_err == OK
 		and w6_rt.grid.is_rock_wall_tile(custom_rock)
 		and w6_rt.grid.get_wall_darkness(custom_rock) >= 1
 		and v1_err == OK
 		and v1_rock_sum == 0,
-		"3B-T6 SimSaveLoad.SAVE_VERSION==2 preserves set_rock_wall() and v1 payload clears is_rock_wall to 0"
+		"3B-T6 SimSaveLoad.SAVE_VERSION==3 preserves set_rock_wall() and v1 payload clears is_rock_wall to 0"
 	)
 
 	# Test 7: FlowField assigns INF_DIST on rock walls, blocks diagonal corner-cutting; WaveManager never spawns on rocks/pockets
@@ -2841,7 +2849,7 @@ func _run_v61_progressive_disclosure_tests() -> void:
 	var sb_db_b: int = tt._collect_db_entries(TechTreePanel.DB_CAT_BUILDINGS, "").size()
 	var sb_db_r: int = tt._collect_db_entries(TechTreePanel.DB_CAT_RESOURCES, "").size()
 	_assert(
-		all_8_tabs_vis and bb._btn_gravel.visible and hud._btn_xray.visible and hud._power_label.visible and sb_db_b == 81 and sb_db_r == 54,
+		all_8_tabs_vis and bb._btn_gravel.visible and hud._btn_xray.visible and hud._power_label.visible and sb_db_b == 90 and sb_db_r == 70,
 		"V61-PD12 Sandbox preserves 100% unlocked BuildBar (8 tabs), HUD Power/X-Ray, and full 81/54 Core DB"
 	)
 

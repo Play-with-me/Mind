@@ -44,6 +44,51 @@ func get_active_count() -> int:
 	return enemies.size()
 
 
+func get_non_portal_active_count() -> int:
+	var count: int = 0
+	for e: Dictionary in enemies:
+		if str(e.get("enemy_id", "")) != "enemy_portal" and float(e.get("hp", 0.0)) > 0.0:
+			count += 1
+	return count
+
+
+func get_living_portals(domain_filter: String = "") -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: Dictionary in enemies:
+		if str(e.get("enemy_id", "")) != "enemy_portal" or float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if not domain_filter.is_empty():
+			var p_dom: String = str(e.get("portal_domain", "ground"))
+			if domain_filter == "naval":
+				if p_dom != "naval":
+					continue
+			elif p_dom == "naval":
+				continue
+		out.append(e)
+	return out
+
+
+func get_portal_status(initial_portal_count: int = 0) -> Dictionary:
+	var remaining: int = 0
+	var land_rem: int = 0
+	var naval_rem: int = 0
+	for e: Dictionary in enemies:
+		if str(e.get("enemy_id", "")) != "enemy_portal" or float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		remaining += 1
+		if str(e.get("portal_domain", "ground")) == "naval":
+			naval_rem += 1
+		else:
+			land_rem += 1
+	var total: int = maxi(initial_portal_count, remaining)
+	return {
+		"remaining": remaining,
+		"total": total,
+		"land_remaining": land_rem,
+		"naval_remaining": naval_rem,
+	}
+
+
 func get_snapshot() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.resize(enemies.size())
@@ -52,6 +97,9 @@ func get_snapshot() -> Array[Dictionary]:
 		out[i] = {
 			"uid": int(e["uid"]),
 			"enemy_id": str(e["enemy_id"]),
+			"domain": str(e.get("domain", "ground")),
+			"portal_domain": str(e.get("portal_domain", "")),
+			"is_stationary": bool(e.get("is_stationary", false)),
 			"is_air": int(e["layer"]) == 2,
 			"layer": int(e["layer"]),
 			"position": e["position"] as Vector2,
@@ -63,18 +111,33 @@ func get_snapshot() -> Array[Dictionary]:
 	return out
 
 
-func spawn_enemy(world: SimWorld, enemy_id: String, pos_px: Vector2) -> int:
+func spawn_enemy(world: SimWorld, enemy_id: String, pos_px: Vector2, portal_domain: String = "") -> int:
 	if not enemy_defs.has(enemy_id):
 		return -1
 	var def: Dictionary = enemy_defs[enemy_id] as Dictionary
 	var uid: int = _next_enemy_uid
 	_next_enemy_uid += 1
 
+	var layer_val: int = int(def.get("layer", 1))
+	var default_domain: String = "ground"
+	if enemy_id == "enemy_portal":
+		default_domain = "structure"
+	elif enemy_id in ["raider_boat", "dreadnought_ship"]:
+		default_domain = "naval"
+	elif layer_val == 2:
+		default_domain = "air"
+	var domain_val: String = str(def.get("domain", default_domain))
+	var is_stat: bool = bool(def.get("is_stationary", enemy_id == "enemy_portal"))
+
 	var max_hp: float = float(def.get("hp", 75.0))
 	enemies.append({
 		"uid": uid,
 		"enemy_id": enemy_id,
-		"layer": int(def.get("layer", 1)),
+		"layer": layer_val,
+		"domain": domain_val,
+		"portal_domain": portal_domain,
+		"is_stationary": is_stat,
+		"destructible": bool(def.get("destructible", true)),
 		"position": pos_px,
 		"hp": max_hp,
 		"max_hp": max_hp,
@@ -144,6 +207,14 @@ func step(
 
 		var pos: Vector2 = e["position"] as Vector2
 		var layer: int = int(e["layer"])
+		var domain: String = str(e.get("domain", "ground" if layer == 1 else "air"))
+		var is_stationary: bool = bool(e.get("is_stationary", false)) or str(e.get("enemy_id", "")) == "enemy_portal"
+		if is_stationary:
+			if alive_write != i:
+				enemies[alive_write] = e
+			alive_write += 1
+			continue
+
 		var range_px: float = float(e["attack_range_px"])
 		var range_tiles: float = float(e["attack_range_tiles"])
 		var target_eid: int = int(e["target_eid"])
@@ -157,7 +228,50 @@ func step(
 				if _dist_point_to_rect(pos, trect) > range_px + 6.0:
 					target_eid = -1
 
-		if layer == 1:
+		if domain == "naval":
+			# --- NAVAL ENEMY (moves ONLY on water tiles toward K10 rigs / coastal buildings / Core coast) ---
+			if _dist_point_to_rect(pos, core_rect_px) <= range_px + 4.0:
+				target_eid = world.core_entity_id
+			elif target_eid == -1 and bool(e["attacks_buildings"]) and ((int(e["uid"]) + tick_val) % 4 == 0):
+				target_eid = _find_naval_target_in_range(world, pos, range_px)
+
+			e["target_eid"] = target_eid
+
+			if target_eid != -1 and world.entities.has(target_eid):
+				if atk_cd <= 0.0:
+					_perform_attack_on_entity(world, e, target_eid, projectile_mgr, combat_sys)
+					e["attack_cd"] = float(e["attack_interval_s"])
+			elif _try_attack_friendly_unit(e, pos, range_px, layer, atk_cd, combat_sys):
+				pass
+			else:
+				var dest_px: Vector2 = _find_naval_destination(world, pos, core_center_px)
+				var delta_n: Vector2 = dest_px - pos
+				var dist_n: float = delta_n.length()
+				if dist_n > 4.0:
+					var slow_mult_n: float = 1.0 - clampf(float(e["slow_factor"]), 0.0, 0.85)
+					var step_dist_n: float = minf(dist_n, float(e["speed_px_s"]) * slow_mult_n * dt)
+					var dir_n: Vector2 = delta_n / dist_n
+					var next_n: Vector2 = Vector2(
+						clampf(pos.x + dir_n.x * step_dist_n, 2.0, max_x_px),
+						clampf(pos.y + dir_n.y * step_dist_n, 2.0, max_y_px)
+					)
+					var next_t := Vector2i(
+						clampi(int(floor(next_n.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+						clampi(int(floor(next_n.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+					)
+					if _is_navigable_water_tile(world, next_t):
+						e["position"] = next_n
+					else:
+						# Coastal axis slide keeping ship strictly in water
+						var try_xn := Vector2(next_n.x, pos.y)
+						var try_xt := Vector2i(clampi(int(floor(try_xn.x / SimWorld.TILE_SIZE)), 0, gw - 1), clampi(int(floor(pos.y / SimWorld.TILE_SIZE)), 0, gh - 1))
+						var try_yn := Vector2(pos.x, next_n.y)
+						var try_yt := Vector2i(clampi(int(floor(pos.x / SimWorld.TILE_SIZE)), 0, gw - 1), clampi(int(floor(try_yn.y / SimWorld.TILE_SIZE)), 0, gh - 1))
+						if absf(dir_n.x) > 0.1 and _is_navigable_water_tile(world, try_xt):
+							e["position"] = try_xn
+						elif absf(dir_n.y) > 0.1 and _is_navigable_water_tile(world, try_yt):
+							e["position"] = try_yn
+		elif layer == 1:
 			# --- LAYER 1 GROUND UNIT ---
 			var cur_tile := Vector2i(
 				clampi(int(floor(pos.x / SimWorld.TILE_SIZE)), 0, gw - 1),
@@ -191,7 +305,10 @@ func step(
 			elif flow_dir.length_squared() >= 0.001:
 				# Move along FlowField with rock-wall blocking & axis-sliding
 				var slow_mult: float = 1.0 - clampf(float(e["slow_factor"]), 0.0, 0.85)
-				var step_dist: float = float(e["speed_px_s"]) * slow_mult * dt
+				var ground_mod: float = 1.0
+				if world.has_method("get_ground_move_modifier"):
+					ground_mod = float(world.call("get_ground_move_modifier", cur_tile))
+				var step_dist: float = float(e["speed_px_s"]) * slow_mult * ground_mod * dt
 				var next_pos: Vector2 = pos + flow_dir * step_dist
 				next_pos.x = clampf(next_pos.x, 2.0, max_x_px)
 				next_pos.y = clampf(next_pos.y, 2.0, max_y_px)
@@ -577,3 +694,59 @@ func _dist_point_to_rect(p: Vector2, r: Rect2) -> float:
 	var cx: float = clampf(p.x, r.position.x, r.end.x)
 	var cy: float = clampf(p.y, r.position.y, r.end.y)
 	return p.distance_to(Vector2(cx, cy))
+
+
+func _is_navigable_water_tile(world: SimWorld, t: Vector2i) -> bool:
+	if world == null or world.grid == null or not world.grid.in_bounds(t):
+		return false
+	var g: SimGridMap = world.grid
+	if g.is_rock_wall_tile(t):
+		return false
+	if g.has_method("is_deep_ocean_tile") and bool(g.call("is_deep_ocean_tile", t)):
+		return true
+	if g.has_method("is_shallow_water_tile") and bool(g.call("is_shallow_water_tile", t)):
+		return true
+	if g.has_method("is_water_tile") and bool(g.call("is_water_tile", t)):
+		return true
+	return false
+
+
+func _find_naval_target_in_range(world: SimWorld, pos_px: Vector2, range_px: float) -> int:
+	# Prioritize offshore rigs (K10) inside range, then any non-wall building in range
+	var best_eid: int = -1
+	var best_dist: float = range_px + 4.0
+	for rec: Dictionary in _cached_non_wall_targets:
+		var bid: String = str(rec.get("bid", ""))
+		var rect_px: Rect2 = rec["rect_px"] as Rect2
+		var d: float = _dist_point_to_rect(pos_px, rect_px)
+		if d <= best_dist:
+			if bid == "K10":
+				return int(rec["eid"])
+			best_dist = d
+			best_eid = int(rec["eid"])
+	if best_eid != -1:
+		return best_eid
+	return _find_nearest_non_wall_in_range(pos_px, range_px)
+
+
+func _find_naval_destination(world: SimWorld, pos_px: Vector2, core_center_px: Vector2) -> Vector2:
+	# Seek nearest offshore rig (K10) first, else nearest coastal building, else Core direction
+	var best_k10: Vector2 = Vector2.INF
+	var best_k10_d: float = INF
+	var best_coast: Vector2 = Vector2.INF
+	var best_coast_d: float = INF
+	for rec: Dictionary in _cached_non_wall_targets:
+		var c: Vector2 = rec["center_px"] as Vector2
+		var d: float = pos_px.distance_squared_to(c)
+		if str(rec.get("bid", "")) == "K10":
+			if d < best_k10_d:
+				best_k10_d = d
+				best_k10 = c
+		elif d < best_coast_d:
+			best_coast_d = d
+			best_coast = c
+	if best_k10 != Vector2.INF:
+		return best_k10
+	if best_coast != Vector2.INF and best_coast_d <= core_center_px.distance_squared_to(pos_px):
+		return best_coast
+	return core_center_px

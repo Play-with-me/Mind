@@ -131,6 +131,8 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 	var water_arr: PackedByteArray = g.is_water
 	var lava_arr: PackedByteArray = g.is_lava
 
+	var has_ground_mod: bool = world.has_method("get_ground_move_modifier")
+
 	for y: int in range(height):
 		var row_off: int = y * width
 		for x: int in range(width):
@@ -148,6 +150,9 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 					c += WATER_PENALTY
 				elif lava_arr[i] == 1:
 					c += LAVA_PENALTY
+				elif has_ground_mod:
+					var gm: float = maxf(0.25, float(world.call("get_ground_move_modifier", t)))
+					c = c / gm
 				tile_costs[i] = c
 
 	# Seed Dijkstra from all C1 Core footprint tiles

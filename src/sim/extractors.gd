@@ -31,7 +31,9 @@ func step_tick(world: SimWorld, dt: float) -> void:
 		elif bid == "K7":
 			_step_lava_pump(world, eid, ent, dt)
 		elif bid == "K8":
-			_step_oil_gas_rig(world, eid, ent, dt)
+			_step_oil_gas_rig(world, eid, ent, dt, "K8")
+		elif bid == "K10":
+			_step_oil_gas_rig(world, eid, ent, dt, "K10")
 		elif bid in ["K1", "K4", "K9"]:
 			_step_drill(world, eid, ent, dt)
 
@@ -91,7 +93,8 @@ func _step_drill(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> void:
 	var base_rate: float = float(def.get("mining_rate_per_s", 0.8))
 	var total_tiles: float = float(maxi(1, size.x * size.y))
 	var coverage: float = float(best_count) / total_tiles
-	var eff_rate: float = base_rate * coverage * speed_mult
+	var richness_mult: float = world.get_biome_deposit_richness(origin, target_res)
+	var eff_rate: float = base_rate * coverage * speed_mult * richness_mult
 
 	var prog: float = float(ent.get("work_progress", 0.0)) + eff_rate * dt
 	while prog >= 1.0 and int(out_buf.get(target_res, 0)) < MAX_SOLID_OUT_BUFFER:
@@ -184,8 +187,21 @@ func _step_harvester(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> v
 func _step_water_pump(world: SimWorld, eid: int, ent: Dictionary, dt: float, is_groundwater: bool) -> void:
 	var bid: String = "K6" if is_groundwater else "K3"
 	var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	var out_res: String = "water"
+	if not is_groundwater:
+		for dy: int in range(size.y):
+			for dx: int in range(size.x):
+				var t: Vector2i = Vector2i(origin.x + dx, origin.y + dy)
+				if world.grid.get_deposit(t) == "seawater" or world.grid.is_water_navigable(t):
+					out_res = "seawater"
+					break
+			if out_res == "seawater":
+				break
+
 	var out_buf: Dictionary = ent.get("output_buffer", {}) as Dictionary
-	var cur_water: float = float(out_buf.get("water", 0.0))
+	var cur_water: float = float(out_buf.get(out_res, 0.0))
 	if cur_water >= MAX_FLUID_OUT_BUFFER - 0.0001:
 		world.set_building_warning(eid, "OUTPUT_FULL", true)
 		_update_single_fill_ratio(ent, 1.0)
@@ -197,8 +213,10 @@ func _step_water_pump(world: SimWorld, eid: int, ent: Dictionary, dt: float, is_
 		if not _ensure_fuel_if_needed(world, eid, ent, def, dt):
 			return
 
-	var default_rate: float = K3_BASE_RATE * K6_RATIO_VS_K3 if is_groundwater else K3_BASE_RATE
-	var rate: float = float(def.get("fluid_rate_per_s", default_rate))
+	var rate: float = float(def.get("fluid_rate_per_s", K3_BASE_RATE))
+	if is_groundwater:
+		var k6_mult: float = world.get_biome_env_float(origin, "k6_yield_mult", K6_RATIO_VS_K3)
+		rate = K3_BASE_RATE * maxf(0.0, k6_mult)
 
 	# Optional power boost ONLY when real power supply exists (or entity flag)
 	if _has_optional_power(world, eid, ent):
@@ -207,8 +225,8 @@ func _step_water_pump(world: SimWorld, eid: int, ent: Dictionary, dt: float, is_
 
 	var produced: float = rate * dt
 	var new_amt: float = minf(MAX_FLUID_OUT_BUFFER, cur_water + produced)
-	out_buf["water"] = new_amt
-	world.notify_resource_discovered("water")
+	out_buf[out_res] = new_amt
+	world.notify_resource_discovered(out_res)
 	ent["output_buffer"] = out_buf
 	_update_single_fill_ratio(ent, new_amt / MAX_FLUID_OUT_BUFFER)
 
@@ -235,8 +253,8 @@ func _step_lava_pump(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> v
 	_update_single_fill_ratio(ent, new_amt / MAX_FLUID_OUT_BUFFER)
 
 
-func _step_oil_gas_rig(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> void:
-	var def: Dictionary = world.buildings_by_id.get("K8", {}) as Dictionary
+func _step_oil_gas_rig(world: SimWorld, eid: int, ent: Dictionary, dt: float, rig_id: String = "K8") -> void:
+	var def: Dictionary = world.buildings_by_id.get(rig_id, {}) as Dictionary
 	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
 	var size: Vector2i = ent.get("size", Vector2i(3, 3)) as Vector2i
 
@@ -264,7 +282,8 @@ func _step_oil_gas_rig(world: SimWorld, eid: int, ent: Dictionary, dt: float) ->
 	if speed_mult <= 0.0:
 		return
 
-	var rate: float = float(def.get("fluid_rate_per_s", 9.0)) * speed_mult
+	var default_rate: float = 11.0 if rig_id == "K10" else 9.0
+	var rate: float = float(def.get("fluid_rate_per_s", default_rate)) * speed_mult
 	var new_amt: float = minf(MAX_FLUID_OUT_BUFFER, cur_amt + rate * dt)
 	out_buf[target_fluid] = new_amt
 	world.notify_resource_discovered(target_fluid)

@@ -5,8 +5,8 @@ extends RefCounted
 # 100% headless Typed GDScript.
 
 var waves: Array[Dictionary] = []
-var total_campaign_waves: int = 15
-var campaign_max_wave: int = 15
+var total_campaign_waves: int = 20
+var campaign_max_wave: int = 20
 
 var current_wave_index: int = 0
 var wave_countdown: float = 0.0
@@ -22,7 +22,7 @@ var _cached_seed: int = 0
 
 func load_from_json(waves_json: Dictionary) -> void:
 	waves.clear()
-	total_campaign_waves = int(waves_json.get("total_campaign_waves", 15))
+	total_campaign_waves = int(waves_json.get("total_campaign_waves", 20))
 	var list: Array = waves_json.get("waves", []) as Array
 	for w_var: Variant in list:
 		if w_var is Dictionary:
@@ -142,7 +142,7 @@ func step(world: SimWorld, enemy_mgr: RefCounted, dt: float) -> void:
 			if timer <= 0.0:
 				var eid_str: String = str(sp["enemy_id"])
 				var edge_dir: Vector2i = sp["edge_dir"] as Vector2i
-				var spawn_px: Vector2 = _pick_spawn_position(world, edge_dir, current_wave_index)
+				var spawn_px: Vector2 = _pick_spawn_position(world, edge_dir, current_wave_index, eid_str, enemy_mgr)
 				if enemy_mgr != null and enemy_mgr.has_method("spawn_enemy"):
 					enemy_mgr.call("spawn_enemy", world, eid_str, spawn_px)
 				rem -= 1
@@ -214,12 +214,29 @@ func _edge_to_vec(edge_str: String, wave_idx: int, seed_val: int) -> Vector2i:
 			return dirs[rng.randi_range(0, 3)]
 
 
-func _pick_spawn_position(world: SimWorld, edge_dir: Vector2i, wave_idx: int) -> Vector2:
+func _pick_spawn_position(world: SimWorld, edge_dir: Vector2i, wave_idx: int, enemy_id: String = "", enemy_mgr: RefCounted = null) -> Vector2:
 	_spawn_serial += 1
 	var w: int = maxi(1, world.grid.width)
 	var h: int = maxi(1, world.grid.height)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world.seed_val + wave_idx * 1009 + _spawn_serial * 37
+
+	# Prefer living enemy_portal matching enemy domain when portals exist
+	var wanted_domain: String = "naval" if enemy_id in ["raider_boat", "dreadnought_ship"] else "ground"
+	if enemy_mgr != null and enemy_mgr.has_method("get_living_portals"):
+		var portals: Array = enemy_mgr.call("get_living_portals", wanted_domain) as Array
+		if not portals.is_empty():
+			var chosen_p: Dictionary = portals[rng.randi_range(0, portals.size() - 1)] as Dictionary
+			var p_pos: Vector2 = chosen_p.get("position", Vector2.ZERO) as Vector2
+			if wanted_domain == "naval":
+				var pt := Vector2i(
+					clampi(int(floor(p_pos.x / SimWorld.TILE_SIZE)), 0, w - 1),
+					clampi(int(floor(p_pos.y / SimWorld.TILE_SIZE)), 0, h - 1)
+				)
+				var wt: Vector2i = _find_nearest_water_tile(world, pt, 8)
+				if wt.x >= 0:
+					return Vector2((float(wt.x) + 0.5) * SimWorld.TILE_SIZE, (float(wt.y) + 0.5) * SimWorld.TILE_SIZE)
+			return p_pos + Vector2(rng.randf_range(-12.0, 12.0), rng.randf_range(-12.0, 12.0))
 
 	var ff: FlowField = null
 	if world.combat_system != null:
@@ -343,3 +360,32 @@ func _is_valid_ground_spawn(world: SimWorld, t: Vector2i, ff: FlowField, allow_l
 		if ff.get_distance(t) >= FlowField.INF_DIST * 0.5:
 			return false
 	return true
+
+
+func _is_navigable_water_tile(world: SimWorld, t: Vector2i) -> bool:
+	if world == null or world.grid == null or not world.grid.in_bounds(t):
+		return false
+	var g: SimGridMap = world.grid
+	if g.is_rock_wall_tile(t):
+		return false
+	if g.has_method("is_deep_ocean_tile") and bool(g.call("is_deep_ocean_tile", t)):
+		return true
+	if g.has_method("is_shallow_water_tile") and bool(g.call("is_shallow_water_tile", t)):
+		return true
+	if g.has_method("is_water_tile") and bool(g.call("is_water_tile", t)):
+		return true
+	return false
+
+
+func _find_nearest_water_tile(world: SimWorld, center_tile: Vector2i, max_radius: int = 8) -> Vector2i:
+	if _is_navigable_water_tile(world, center_tile):
+		return center_tile
+	for r: int in range(1, max_radius + 1):
+		for dy: int in range(-r, r + 1):
+			for dx: int in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var t := Vector2i(center_tile.x + dx, center_tile.y + dy)
+				if _is_navigable_water_tile(world, t):
+					return t
+	return Vector2i(-1, -1)

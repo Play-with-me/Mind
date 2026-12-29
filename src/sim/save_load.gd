@@ -1,7 +1,7 @@
 class_name SimSaveLoad
 extends RefCounted
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
 
 
 static func save_game(world: SimWorld, path: String) -> Error:
@@ -133,6 +133,14 @@ static func export_state(world: SimWorld) -> Dictionary:
 			fj["origin"] = [o.x, o.y]
 		fluid_junctions[str(int(eid_var))] = fj
 
+	var serialized_portals: Array[Dictionary] = []
+	for p: Dictionary in world.grid.portal_spawns:
+		var pt: Vector2i = p.get("tile", Vector2i.ZERO) as Vector2i
+		serialized_portals.append({
+			"tile": [pt.x, pt.y],
+			"domain": str(p.get("domain", "ground")),
+		})
+
 	var state: Dictionary = {
 		"save_version": SAVE_VERSION,
 		"seed_val": world.seed_val,
@@ -153,6 +161,10 @@ static func export_state(world: SimWorld) -> Dictionary:
 		"fog_b64": Marshalls.raw_to_base64(world.fog.grid),
 		"gravel_roads_b64": Marshalls.raw_to_base64(world.grid.gravel_roads),
 		"is_rock_wall_b64": Marshalls.raw_to_base64(world.grid.is_rock_wall),
+		"is_shallow_water_b64": Marshalls.raw_to_base64(world.grid.is_shallow_water),
+		"is_deep_ocean_b64": Marshalls.raw_to_base64(world.grid.is_deep_ocean),
+		"is_pontoon_b64": Marshalls.raw_to_base64(world.grid.is_pontoon),
+		"portal_spawns": serialized_portals,
 		"drone": drone_state,
 		"belts": {
 			"slots": belt_slots,
@@ -194,6 +206,35 @@ static func import_state(world: SimWorld, state: Dictionary) -> Error:
 			world.grid.is_rock_wall = raw_rock
 			world.grid.recompute_wall_darkness()
 			world.grid.grid_obstacle_version += 1
+
+	if loaded_ver >= 3:
+		if state.has("is_shallow_water_b64"):
+			var raw_sw: PackedByteArray = Marshalls.base64_to_raw(str(state["is_shallow_water_b64"]))
+			if raw_sw.size() == world.grid.is_shallow_water.size():
+				world.grid.is_shallow_water = raw_sw
+		if state.has("is_deep_ocean_b64"):
+			var raw_do: PackedByteArray = Marshalls.base64_to_raw(str(state["is_deep_ocean_b64"]))
+			if raw_do.size() == world.grid.is_deep_ocean.size():
+				world.grid.is_deep_ocean = raw_do
+		if state.has("is_pontoon_b64"):
+			var raw_pn: PackedByteArray = Marshalls.base64_to_raw(str(state["is_pontoon_b64"]))
+			if raw_pn.size() == world.grid.is_pontoon.size():
+				world.grid.is_pontoon = raw_pn
+		if state.has("portal_spawns") and state["portal_spawns"] is Array:
+			world.grid.portal_spawns.clear()
+			for p_var: Variant in (state["portal_spawns"] as Array):
+				if p_var is Dictionary:
+					var pd: Dictionary = p_var as Dictionary
+					world.grid.portal_spawns.append({
+						"tile": _parse_vec2i(pd.get("tile", [0, 0]), Vector2i.ZERO),
+						"domain": str(pd.get("domain", "ground")),
+					})
+		for i: int in range(world.grid.is_water.size()):
+			if world.grid.is_shallow_water[i] == 1 or world.grid.is_deep_ocean[i] == 1:
+				world.grid.is_water[i] = 1
+		world.grid.grid_obstacle_version += 1
+	else:
+		world.grid.is_pontoon.fill(0)
 
 	# Clear starter Core/grid/techs from init_world before restoring exact snapshot
 	world.grid.layer_fluid.fill(-1)

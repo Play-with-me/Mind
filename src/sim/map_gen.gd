@@ -2,11 +2,10 @@ class_name MapGen
 extends RefCounted
 
 const CORE_CLEAR_RADIUS: int = 8
-const AVENUE_HALF_WIDTH: int = 5
 const MIN_ISLAND_TILES: int = 24
-const TARGET_ROCK_RATIO: float = 0.145
-const MIN_ROCK_RATIO: float = 0.12
-const MAX_ROCK_RATIO: float = 0.16
+const TARGET_ROCK_RATIO: float = 0.12
+const MIN_ROCK_RATIO: float = 0.10
+const MAX_ROCK_RATIO: float = 0.14
 const HARD_MAX_ROCK_RATIO: float = 0.18
 
 const BASE_21_DEPOSITS: Array[String] = [
@@ -15,6 +14,30 @@ const BASE_21_DEPOSITS: Array[String] = [
 	"sulfur", "wood", "plant_fiber", "resin", "seeds",
 	"algae", "water", "ice", "crude_oil", "natural_gas",
 	"lava",
+]
+
+const BASE_27_DEPOSITS: Array[String] = [
+	"stone", "clay", "sand", "limestone", "coal",
+	"iron_ore", "copper_ore", "tin_ore", "lead_ore", "salt",
+	"sulfur", "wood", "plant_fiber", "resin", "seeds",
+	"algae", "water", "ice", "crude_oil", "natural_gas",
+	"lava", "quartz", "bauxite", "titanium_ore", "uranium_ore",
+	"seawater", "rare_earth",
+]
+
+const ALL_12_BIOMES: Array[String] = [
+	"polar_ice_cap",
+	"polar_tundra",
+	"boreal_taiga",
+	"plains_forest",
+	"rocky_hills",
+	"savanna_steppe",
+	"desert_salt_flats",
+	"swamp_wetlands",
+	"tropical_jungle",
+	"volcanic_belt",
+	"coastal_shallows",
+	"deep_ocean",
 ]
 
 
@@ -28,6 +51,10 @@ static func generate(
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_val
 
+	var w: int = grid.width
+	var h: int = grid.height
+	var total: int = w * h
+
 	var biome_index_by_id: Dictionary = {}
 	for i: int in range(grid.biome_ids.size()):
 		biome_index_by_id[grid.biome_ids[i]] = i
@@ -37,57 +64,143 @@ static func generate(
 		float(core_origin.y) + float(core_size.y) * 0.5
 	)
 	var center_tile: Vector2i = Vector2i(int(floor(center.x)), int(floor(center.y)))
-	var max_radius: float = maxf(1.0, minf(float(grid.width), float(grid.height)) * 0.5)
-	var rock_clear_r: int = mini(18, mini(grid.width, grid.height) / 4)
+	var rock_clear_r: int = mini(16, mini(w, h) / 5)
 
 	var idx_plains: int = int(biome_index_by_id.get("plains_forest", 0))
-	var idx_rocky: int = int(biome_index_by_id.get("rocky_hills", idx_plains))
-	var outer_ids: Array[String] = ["desert_salt_flats", "swamp_wetlands", "volcanic_belt", "polar_tundra"]
-	var outer_indices: Array[int] = []
-	for oid: String in outer_ids:
-		outer_indices.append(int(biome_index_by_id.get(oid, idx_rocky)))
+	var idx_deep: int = int(biome_index_by_id.get("deep_ocean", idx_plains))
+	var idx_shallow: int = int(biome_index_by_id.get("coastal_shallows", idx_deep))
+	var idx_hills: int = int(biome_index_by_id.get("rocky_hills", idx_plains))
+	var idx_ice: int = int(biome_index_by_id.get("polar_ice_cap", idx_plains))
+	var idx_tundra: int = int(biome_index_by_id.get("polar_tundra", idx_plains))
+	var idx_taiga: int = int(biome_index_by_id.get("boreal_taiga", idx_plains))
+	var idx_jungle: int = int(biome_index_by_id.get("tropical_jungle", idx_plains))
+	var idx_savanna: int = int(biome_index_by_id.get("savanna_steppe", idx_plains))
+	var idx_desert: int = int(biome_index_by_id.get("desert_salt_flats", idx_plains))
+	var idx_swamp: int = int(biome_index_by_id.get("swamp_wetlands", idx_plains))
+	var idx_volcanic: int = int(biome_index_by_id.get("volcanic_belt", idx_hills))
 
-	var angle_offset: float = rng.randf_range(0.0, TAU)
+	var elev_buf: PackedFloat32Array = PackedFloat32Array()
+	elev_buf.resize(total)
+	var moist_buf: PackedFloat32Array = PackedFloat32Array()
+	moist_buf.resize(total)
+
+	# Step 1: 3D-Sphere Climate Projection (equirectangular -> unit sphere -> 3D noise)
+	var sea_level: float = 0.40
+	var deep_level: float = 0.30
+	var core_safe_r: float = float(rock_clear_r) + 2.0
+
+	for y: int in range(h):
+		var v_norm: float = (float(y) + 0.5) / float(h)
+		var lat: float = (v_norm - 0.5) * PI
+		var abs_lat: float = absf(lat) / (PI * 0.5) # 0 at equator, 1 at poles
+		var edge_y: float = clampf(minf(v_norm, 1.0 - v_norm) * 7.5, 0.0, 1.0)
+		var cos_lat: float = cos(lat)
+		var sin_lat: float = sin(lat)
+
+		for x: int in range(w):
+			var u_norm: float = (float(x) + 0.5) / float(w)
+			var lon: float = u_norm * TAU
+			var edge_x: float = clampf(minf(u_norm, 1.0 - u_norm) * 9.0, 0.0, 1.0)
+			var border_falloff: float = edge_x * edge_y
+
+			var sx: float = cos_lat * cos(lon)
+			var sy: float = sin_lat
+			var sz: float = cos_lat * sin(lon)
+
+			var n_cont: float = _sphere_fbm(sx, sy, sz, 2.2, seed_val)
+			var n_detail: float = _sphere_fbm(sx, sy, sz, 5.5, seed_val + 313)
+			var elev: float = (n_cont * 0.72 + n_detail * 0.28) * (0.18 + 0.82 * border_falloff)
+
+			# Force outer ring to be ocean so planet borders read cleanly as coastal/deep ocean
+			var edge_dist: float = minf(minf(u_norm, 1.0 - u_norm), minf(v_norm, 1.0 - v_norm))
+			if edge_dist < 0.045:
+				elev = minf(elev, deep_level - 0.05)
+			elif edge_dist < 0.08:
+				elev = minf(elev, sea_level - 0.02)
+
+			# Keep C1 Core region comfortably on temperate plains land
+			var dist_core: float = Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(center)
+			var is_core_zone: bool = dist_core < core_safe_r
+			if is_core_zone:
+				elev = maxf(elev, sea_level + 0.14)
+
+			# Moisture with slight rain shadow behind high elevation
+			var n_moist: float = _sphere_fbm(sx + 1.7, sy - 0.9, sz + 2.3, 3.1, seed_val + 709)
+			var rain_shadow: float = maxf(0.0, (elev - 0.62) * 0.55)
+			var moist: float = clampf(n_moist - rain_shadow, 0.0, 1.0)
+
+			var idx: int = y * w + x
+			elev_buf[idx] = elev
+			moist_buf[idx] = moist
+
+			var b_idx: int = idx_plains
+			if elev < deep_level:
+				b_idx = idx_deep
+				grid.set_water_depth(Vector2i(x, y), false, true)
+			elif elev < sea_level:
+				b_idx = idx_shallow
+				grid.set_water_depth(Vector2i(x, y), true, false)
+			else:
+				grid.set_water_depth(Vector2i(x, y), false, false)
+				if is_core_zone:
+					b_idx = idx_plains
+				elif abs_lat >= 0.78:
+					b_idx = idx_ice
+				elif abs_lat >= 0.60:
+					b_idx = idx_tundra
+				else:
+					var n_volc: float = _sphere_fbm(sx - 2.1, sy + 1.3, sz - 0.7, 4.6, seed_val + 997)
+					if n_volc > 0.73 and elev > sea_level + 0.08 and abs_lat < 0.62:
+						b_idx = idx_volcanic
+					elif elev > 0.72:
+						b_idx = idx_hills
+					elif abs_lat >= 0.44:
+						b_idx = idx_taiga if moist >= 0.36 else idx_hills
+					elif abs_lat < 0.22:
+						if moist >= 0.55:
+							b_idx = idx_jungle
+						elif moist >= 0.34:
+							b_idx = idx_savanna
+						else:
+							b_idx = idx_desert
+					else:
+						# Subtropical & Temperate belt
+						if moist >= 0.68:
+							b_idx = idx_swamp
+						elif moist <= 0.28:
+							b_idx = idx_desert
+						elif moist <= 0.44:
+							b_idx = idx_savanna
+						else:
+							b_idx = idx_plains
+
+			grid.set_biome_index(Vector2i(x, y), b_idx)
+
+	# Guarantee coastal_shallows ring around every deep_ocean tile adjacent to land
+	_smooth_coastal_border(grid, idx_shallow, idx_deep)
+
+	# Step 2: Guarantee all 12 biomes have presence on the map (192x128 & 128x128)
+	_guarantee_all_12_biomes(grid, biome_index_by_id, center, rock_clear_r, rng)
+
+	# Rebuild biome_tiles lookup after guaranteeing 12 biomes
 	var biome_tiles: Dictionary = {}
 	for bid: String in grid.biome_ids:
 		biome_tiles[bid] = []
+	for y: int in range(h):
+		for x: int in range(w):
+			var bid: String = grid.get_biome_id(Vector2i(x, y))
+			if biome_tiles.has(bid):
+				(biome_tiles[bid] as Array).append(Vector2i(x, y))
 
-	# Step 1: Compute biome_indices
-	for y: int in range(grid.height):
-		for x: int in range(grid.width):
-			var pos: Vector2 = Vector2(float(x) + 0.5, float(y) + 0.5)
-			var delta: Vector2 = pos - center
-			var dist_norm: float = delta.length() / max_radius
-			var ang: float = atan2(delta.y, delta.x) + angle_offset
-			var wobble: float = sin(ang * 3.0) * 0.045 + cos(ang * 5.0 + float(seed_val % 97)) * 0.025
-			var eff_dist: float = dist_norm + wobble
+	# Step 3: Generate organic canyon rock ridges (10%-14%, <= 18%, land-only, outside rock_clear_r)
+	_generate_canyon_rock_ridges(grid, seed_val, center, rock_clear_r)
 
-			var b_idx: int = idx_plains
-			if eff_dist < 0.28:
-				b_idx = idx_plains
-			elif eff_dist < 0.54:
-				b_idx = idx_rocky
-			else:
-				var norm_ang: float = fposmod(ang, TAU)
-				var sector: int = clampi(int(floor(norm_ang / (TAU / 4.0))), 0, 3)
-				b_idx = outer_indices[sector]
-
-			grid.set_biome_index(Vector2i(x, y), b_idx)
-			var bid: String = grid.biome_ids[b_idx]
-			(biome_tiles[bid] as Array).append(Vector2i(x, y))
-
-	# Step 2: Generate cellular/noise canyon rock ridges (2-6 tiles thick, outside rock_clear_r)
-	_generate_canyon_rock_ridges(grid, seed_val, center, center_tile, rock_clear_r)
-
-	# Step 3: Carve 4 wide cardinal avenues (width >= 8 tiles) along N/E/S/W
-	_carve_cardinal_avenues(grid, center_tile)
-
-	# Step 4: Single-component Flood-Fill BFS from Core + balance rock band BEFORE deposits
+	# Step 4: Ensure 1 connected walkable land component from Core + balance rock band
 	_enforce_single_connected_component(grid, center_tile)
-	_balance_rock_coverage_final(grid, center, center_tile, rock_clear_r, seed_val)
+	_balance_rock_coverage_final(grid, center, rock_clear_r, seed_val)
 	_enforce_single_connected_component(grid, center_tile)
 
-	# Step 5: Stamp biome deposits, water, lava AFTER rock generation
+	# Step 5: Stamp biome deposits, freshwater, seawater, lava AFTER rock generation
 	for b_entry_var: Variant in biomes_data:
 		var b_entry: Dictionary = b_entry_var as Dictionary
 		var bid: String = str(b_entry.get("id", ""))
@@ -95,6 +208,7 @@ static func generate(
 		if candidates.is_empty():
 			continue
 
+		var is_ocean_biome: bool = (bid == "deep_ocean" or bid == "coastal_shallows")
 		var deposits_list: Array = b_entry.get("deposits", []) as Array
 		for dep_var: Variant in deposits_list:
 			var dep: Dictionary = dep_var as Dictionary
@@ -109,26 +223,129 @@ static func generate(
 			for _p: int in range(patch_count):
 				var anchor: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)] as Vector2i
 				var patch_radius: int = clampi(int(round(2.0 * richness)) + rng.randi_range(0, 1), 1, 5)
-				_stamp_patch(grid, anchor, patch_radius, res_id, center, rng)
+				var allow_water_stamp: bool = is_ocean_biome or res_id == "seawater" or res_id == "water" or res_id == "crude_oil" or res_id == "natural_gas"
+				_stamp_patch(grid, anchor, patch_radius, res_id, center, rng, allow_water_stamp)
 
-	# Guarantee T0 starter patches near C1 Core (clear rock if overlapping)
+	# Guarantee T0 starter patches near C1 Core (clear rock & ocean depth if overlapping)
 	_guarantee_starter_deposits(grid, core_origin, core_size)
 
-	# Guarantee ALL 21 base ores/deposits have > 0 tiles and remain reachable
-	_guarantee_all_21_deposits(grid, biomes_data, biome_tiles, center, center_tile)
+	# Guarantee ALL 27 base ores/deposits have > 0 tiles and remain reachable
+	_guarantee_all_27_deposits(grid, biomes_data, biome_tiles, center, center_tile)
 
 	# Final connectivity check (never overwrites deposits)
 	_enforce_single_connected_component(grid, center_tile)
 
-	# Step 6: Recompute wall_darkness (0..3)
+	# Step 6: Generate portal spawns (3-5 land + 1-2 naval)
+	_generate_portal_spawns(grid, center_tile, rng)
+
+	# Step 7: Recompute wall_darkness (0..3)
 	grid.recompute_wall_darkness()
+
+
+static func _smooth_coastal_border(grid: SimGridMap, idx_shallow: int, idx_deep: int) -> void:
+	var w: int = grid.width
+	var h: int = grid.height
+	var promote: Array[Vector2i] = []
+	for y: int in range(h):
+		for x: int in range(w):
+			var i: int = y * w + x
+			if grid.is_deep_ocean[i] == 0:
+				continue
+			var adj_land: bool = false
+			for oy: int in range(-2, 3):
+				for ox: int in range(-2, 3):
+					var nx: int = x + ox
+					var ny: int = y + oy
+					if nx >= 0 and nx < w and ny >= 0 and ny < h:
+						var ni: int = ny * w + nx
+						if grid.is_deep_ocean[ni] == 0 and grid.is_shallow_water[ni] == 0:
+							adj_land = true
+							break
+				if adj_land:
+					break
+			if adj_land:
+				promote.append(Vector2i(x, y))
+	for t: Vector2i in promote:
+		grid.set_water_depth(t, true, false)
+		grid.set_biome_index(t, idx_shallow)
+	# Also ensure any remaining deep ocean tile carries idx_deep
+	for y: int in range(h):
+		for x: int in range(w):
+			var i: int = y * w + x
+			if grid.is_deep_ocean[i] == 1:
+				grid.biome_indices[i] = idx_deep
+
+
+static func _guarantee_all_12_biomes(
+	grid: SimGridMap,
+	biome_index_by_id: Dictionary,
+	center: Vector2,
+	rock_clear_r: int,
+	rng: RandomNumberGenerator
+) -> void:
+	var w: int = grid.width
+	var h: int = grid.height
+	var counts: Dictionary = {}
+	for i: int in range(grid.biome_indices.size()):
+		var b_idx: int = int(grid.biome_indices[i])
+		if b_idx >= 0 and b_idx < grid.biome_ids.size():
+			var bid: String = grid.biome_ids[b_idx]
+			counts[bid] = int(counts.get(bid, 0)) + 1
+
+	var r_patch: int = clampi(mini(w, h) / 18, 4, 9)
+	var band_y_map: Dictionary = {
+		"polar_ice_cap": 0.12,
+		"polar_tundra": 0.19,
+		"boreal_taiga": 0.27,
+		"plains_forest": 0.35,
+		"rocky_hills": 0.42,
+		"swamp_wetlands": 0.46,
+		"tropical_jungle": 0.50,
+		"savanna_steppe": 0.56,
+		"desert_salt_flats": 0.62,
+		"volcanic_belt": 0.68,
+		"coastal_shallows": 0.08,
+		"deep_ocean": 0.03,
+	}
+
+	for bid: String in ALL_12_BIOMES:
+		if not biome_index_by_id.has(bid):
+			continue
+		if int(counts.get(bid, 0)) >= 20:
+			continue
+		var target_idx: int = int(biome_index_by_id[bid])
+		var target_y: int = clampi(int(round(float(h) * float(band_y_map.get(bid, 0.5)))), 2, h - 3)
+		var target_x: int = clampi(rng.randi_range(int(float(w) * 0.18), int(float(w) * 0.82)), 2, w - 3)
+		if bid == "deep_ocean":
+			target_x = 3
+			target_y = 3
+		elif bid == "coastal_shallows":
+			target_x = clampi(int(float(w) * 0.12), 4, w - 5)
+			target_y = clampi(int(float(h) * 0.12), 4, h - 5)
+		var anchor: Vector2i = Vector2i(target_x, target_y)
+		if bid != "plains_forest" and Vector2(anchor).distance_to(center) < float(rock_clear_r + 3):
+			anchor.x = clampi(anchor.x + rock_clear_r + 8, r_patch + 2, w - r_patch - 2)
+		for dy: int in range(-r_patch, r_patch + 1):
+			for dx: int in range(-r_patch, r_patch + 1):
+				if dx * dx + dy * dy <= r_patch * r_patch:
+					var t: Vector2i = Vector2i(anchor.x + dx, anchor.y + dy)
+					if not grid.in_bounds(t):
+						continue
+					if bid != "plains_forest" and Vector2(float(t.x) + 0.5, float(t.y) + 0.5).distance_to(center) < float(CORE_CLEAR_RADIUS + 1):
+						continue
+					grid.set_biome_index(t, target_idx)
+					if bid == "deep_ocean":
+						grid.set_water_depth(t, false, true)
+					elif bid == "coastal_shallows":
+						grid.set_water_depth(t, true, false)
+					else:
+						grid.set_water_depth(t, false, false)
 
 
 static func _generate_canyon_rock_ridges(
 	grid: SimGridMap,
 	seed_val: int,
 	center: Vector2,
-	center_tile: Vector2i,
 	rock_clear_r: int
 ) -> void:
 	var w: int = grid.width
@@ -156,17 +373,15 @@ static func _generate_canyon_rock_ridges(
 	for y: int in range(h):
 		for x: int in range(w):
 			var idx: int = y * w + x
+			if grid.is_deep_ocean[idx] == 1 or grid.is_shallow_water[idx] == 1:
+				continue
 			var dx: float = float(x) + 0.5 - center.x
 			var dy: float = float(y) + 0.5 - center.y
 			if dx * dx + dy * dy < clear_r_sq:
 				continue
-			# Leave space for the 4 wide cardinal avenues (width 10 >= 8)
-			if absf(float(x - center_tile.x)) <= float(AVENUE_HALF_WIDTH) or absf(float(y - center_tile.y)) <= float(AVENUE_HALF_WIDTH):
-				continue
 			eligible[idx] = 1
 			eligible_count += 1
 
-			# Multi-octave ridged noise producing 2-6 tile thick winding canyon ridges
 			var warp_x: float = _value_noise(float(x) * 0.065 + 4.1, float(y) * 0.065 + 9.2, seed_val + 17) * 5.0
 			var warp_y: float = _value_noise(float(x) * 0.065 + 19.3, float(y) * 0.065 + 2.7, seed_val + 53) * 5.0
 			var wx: float = float(x) + warp_x
@@ -201,7 +416,7 @@ static func _generate_canyon_rock_ridges(
 		if eligible[i] == 1 and scores[i] >= threshold:
 			rock_buf[i] = 1
 
-	# Two cellular smoothing passes to eliminate 1-tile specks and form 2-6 tile thick ridges
+	# Two cellular smoothing passes to eliminate 1-tile specks and form organic ridges
 	for _pass: int in range(2):
 		var next_buf: PackedByteArray = rock_buf.duplicate()
 		for y: int in range(h):
@@ -233,7 +448,13 @@ static func _generate_canyon_rock_ridges(
 			grid.is_rock_wall[i] = 1
 	grid.grid_obstacle_version += 1
 
-	_adjust_rock_band(grid, eligible, scores, int(round(float(total) * (MIN_ROCK_RATIO + 0.015))), int(round(float(total) * (MAX_ROCK_RATIO - 0.005))))
+	_adjust_rock_band(
+		grid,
+		eligible,
+		scores,
+		int(round(float(total) * MIN_ROCK_RATIO)),
+		int(round(float(total) * MAX_ROCK_RATIO))
+	)
 
 
 static func _adjust_rock_band(
@@ -313,26 +534,6 @@ static func _adjust_rock_band(
 			break
 
 
-static func _carve_cardinal_avenues(grid: SimGridMap, center_tile: Vector2i) -> void:
-	var w: int = grid.width
-	var h: int = grid.height
-	var hw: int = AVENUE_HALF_WIDTH
-
-	# North & South avenues (full column band [center.x - hw .. center.x + hw])
-	var x_min: int = maxi(0, center_tile.x - hw)
-	var x_max: int = mini(w - 1, center_tile.x + hw)
-	for y: int in range(h):
-		for x: int in range(x_min, x_max + 1):
-			grid.set_rock_wall(Vector2i(x, y), false)
-
-	# West & East avenues (full row band [center.y - hw .. center.y + hw])
-	var y_min: int = maxi(0, center_tile.y - hw)
-	var y_max: int = mini(h - 1, center_tile.y + hw)
-	for y: int in range(y_min, y_max + 1):
-		for x: int in range(w):
-			grid.set_rock_wall(Vector2i(x, y), false)
-
-
 static func _enforce_single_connected_component(grid: SimGridMap, center_tile: Vector2i) -> void:
 	var w: int = grid.width
 	var h: int = grid.height
@@ -341,14 +542,15 @@ static func _enforce_single_connected_component(grid: SimGridMap, center_tile: V
 		return
 
 	grid.set_rock_wall(center_tile, false)
+	grid.set_water_depth(center_tile, false, false)
 	var hard_cap: int = int(floor(float(total) * HARD_MAX_ROCK_RATIO))
 
-	for _iter: int in range(64):
+	for _iter: int in range(48):
 		var visited: PackedByteArray = _bfs_open_component(grid, center_tile)
 		var main_tiles: Array[Vector2i] = []
 		var disconn_idx: int = -1
 		for i: int in range(total):
-			if grid.is_rock_wall[i] == 0:
+			if _is_land_open(grid, i):
 				if visited[i] == 1:
 					main_tiles.append(Vector2i(i % w, i / w))
 				elif disconn_idx == -1:
@@ -357,7 +559,6 @@ static func _enforce_single_connected_component(grid: SimGridMap, center_tile: V
 		if disconn_idx == -1:
 			return
 
-		# Collect this disconnected open component
 		var start_t: Vector2i = Vector2i(disconn_idx % w, disconn_idx / w)
 		var comp_vis: PackedByteArray = _bfs_open_component(grid, start_t)
 		var comp_tiles: Array[Vector2i] = []
@@ -376,23 +577,25 @@ static func _enforce_single_connected_component(grid: SimGridMap, center_tile: V
 			for ct: Vector2i in comp_tiles:
 				grid.set_rock_wall(ct, true)
 		else:
-			# Carve a 4-tile-wide trench connecting this island to nearest main-component tile
 			var best_src: Vector2i = comp_tiles[0]
 			var best_dst: Vector2i = center_tile
-			var best_d2: int = 1 << 30
-			# Sample comp tiles closest to center first for fast exact pairing
 			var best_c_d2: int = 1 << 30
 			for ct: Vector2i in comp_tiles:
 				var d2c: int = (ct.x - center_tile.x) * (ct.x - center_tile.x) + (ct.y - center_tile.y) * (ct.y - center_tile.y)
 				if d2c < best_c_d2:
 					best_c_d2 = d2c
 					best_src = ct
+			var best_d2: int = 1 << 30
 			for mt: Vector2i in main_tiles:
 				var d2m: int = (mt.x - best_src.x) * (mt.x - best_src.x) + (mt.y - best_src.y) * (mt.y - best_src.y)
 				if d2m < best_d2:
 					best_d2 = d2m
 					best_dst = mt
-			_carve_trench(grid, best_src, best_dst, 4)
+			_carve_trench(grid, best_src, best_dst, 3)
+
+
+static func _is_land_open(grid: SimGridMap, i: int) -> bool:
+	return grid.is_rock_wall[i] == 0 and grid.is_shallow_water[i] == 0 and grid.is_deep_ocean[i] == 0
 
 
 static func _bfs_open_component(grid: SimGridMap, start: Vector2i) -> PackedByteArray:
@@ -402,7 +605,7 @@ static func _bfs_open_component(grid: SimGridMap, start: Vector2i) -> PackedByte
 	var visited: PackedByteArray = PackedByteArray()
 	visited.resize(total)
 	visited.fill(0)
-	if not grid.in_bounds(start) or grid.is_rock_wall_tile(start):
+	if not grid.in_bounds(start) or not _is_land_open(grid, start.y * w + start.x):
 		return visited
 
 	var queue: PackedInt32Array = PackedInt32Array()
@@ -422,25 +625,25 @@ static func _bfs_open_component(grid: SimGridMap, start: Vector2i) -> PackedByte
 
 		if cx > 0:
 			var ni: int = cur - 1
-			if visited[ni] == 0 and grid.is_rock_wall[ni] == 0:
+			if visited[ni] == 0 and _is_land_open(grid, ni):
 				visited[ni] = 1
 				queue[q_tail] = ni
 				q_tail += 1
 		if cx + 1 < w:
 			var ni: int = cur + 1
-			if visited[ni] == 0 and grid.is_rock_wall[ni] == 0:
+			if visited[ni] == 0 and _is_land_open(grid, ni):
 				visited[ni] = 1
 				queue[q_tail] = ni
 				q_tail += 1
 		if cy > 0:
 			var ni: int = cur - w
-			if visited[ni] == 0 and grid.is_rock_wall[ni] == 0:
+			if visited[ni] == 0 and _is_land_open(grid, ni):
 				visited[ni] = 1
 				queue[q_tail] = ni
 				q_tail += 1
 		if cy + 1 < h:
 			var ni: int = cur + w
-			if visited[ni] == 0 and grid.is_rock_wall[ni] == 0:
+			if visited[ni] == 0 and _is_land_open(grid, ni):
 				visited[ni] = 1
 				queue[q_tail] = ni
 				q_tail += 1
@@ -461,6 +664,8 @@ static func _carve_trench(grid: SimGridMap, from_tile: Vector2i, to_tile: Vector
 				var t: Vector2i = Vector2i(px + ox, py + oy)
 				if grid.in_bounds(t):
 					grid.set_rock_wall(t, false)
+					if grid.is_water_navigable(t):
+						grid.set_water_depth(t, false, false)
 
 
 static func _stamp_patch(
@@ -469,7 +674,8 @@ static func _stamp_patch(
 	radius: int,
 	res_id: String,
 	core_center: Vector2,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	allow_water: bool
 ) -> void:
 	var r_sq: int = radius * radius
 	for dy: int in range(-radius, radius + 1):
@@ -483,6 +689,10 @@ static func _stamp_patch(
 			if not grid.in_bounds(t):
 				continue
 			if grid.is_rock_wall_tile(t):
+				continue
+			if not allow_water and grid.is_water_navigable(t):
+				continue
+			if res_id == "seawater" and not grid.is_water_navigable(t):
 				continue
 			if Vector2(float(t.x) + 0.5, float(t.y) + 0.5).distance_to(core_center) < float(CORE_CLEAR_RADIUS):
 				continue
@@ -508,10 +718,11 @@ static func _guarantee_starter_deposits(grid: SimGridMap, core_origin: Vector2i,
 					var t: Vector2i = Vector2i(anchor.x + dx, anchor.y + dy)
 					if grid.in_bounds(t):
 						grid.set_rock_wall(t, false)
+						grid.set_water_depth(t, false, false)
 						grid.set_deposit(t, res_id)
 
 
-static func _guarantee_all_21_deposits(
+static func _guarantee_all_27_deposits(
 	grid: SimGridMap,
 	biomes_data: Array,
 	biome_tiles: Dictionary,
@@ -538,8 +749,22 @@ static func _guarantee_all_21_deposits(
 
 	var main_comp: PackedByteArray = _bfs_open_component(grid, center_tile)
 
-	for res_id: String in BASE_21_DEPOSITS:
+	for res_id: String in BASE_27_DEPOSITS:
 		if int(counts.get(res_id, 0)) > 0:
+			continue
+
+		if res_id == "seawater":
+			# Stamp seawater on navigable water tiles
+			for y: int in range(grid.height):
+				for x: int in range(grid.width):
+					var t_sea: Vector2i = Vector2i(x, y)
+					if grid.is_water_navigable(t_sea):
+						grid.set_deposit(t_sea, "seawater")
+						counts["seawater"] = int(counts.get("seawater", 0)) + 1
+						if int(counts["seawater"]) >= 12:
+							break
+				if int(counts.get("seawater", 0)) >= 12:
+					break
 			continue
 
 		var pref_bid: String = str(preferred_biome_by_res.get(res_id, ""))
@@ -547,22 +772,21 @@ static func _guarantee_all_21_deposits(
 		if not grid.in_bounds(anchor):
 			continue
 
-		# Clear rock within r=2 around anchor and stamp deposit
 		for dy: int in range(-2, 3):
 			for dx: int in range(-2, 3):
 				if dx * dx + dy * dy <= 4:
 					var t: Vector2i = Vector2i(anchor.x + dx, anchor.y + dy)
 					if grid.in_bounds(t):
 						grid.set_rock_wall(t, false)
-						if dx * dx + dy * dy <= 1 and Vector2(float(t.x) + 0.5, float(t.y) + 0.5).distance_to(core_center) >= float(CORE_CLEAR_RADIUS):
+						if not grid.is_water_navigable(t) and dx * dx + dy * dy <= 1 and Vector2(float(t.x) + 0.5, float(t.y) + 0.5).distance_to(core_center) >= float(CORE_CLEAR_RADIUS):
 							grid.set_deposit(t, res_id)
 							counts[res_id] = int(counts.get(res_id, 0)) + 1
 		if int(counts.get(res_id, 0)) == 0:
+			grid.set_water_depth(anchor, false, false)
 			grid.set_deposit(anchor, res_id)
 			counts[res_id] = 1
 
-		# Ensure connectivity back to main open component if anchor wasn't already inside it
-		if main_comp[grid.idx(anchor)] == 0:
+		if main_comp[grid.idx(anchor)] == 0 and not grid.is_water_navigable(anchor):
 			var nearest_main: Vector2i = center_tile
 			var best_d2: int = 1 << 30
 			for y: int in range(grid.height):
@@ -572,7 +796,7 @@ static func _guarantee_all_21_deposits(
 						if d2 < best_d2:
 							best_d2 = d2
 							nearest_main = Vector2i(x, y)
-			_carve_trench(grid, anchor, nearest_main, 4)
+			_carve_trench(grid, anchor, nearest_main, 3)
 			main_comp = _bfs_open_component(grid, center_tile)
 
 
@@ -604,7 +828,7 @@ static func _pick_deposit_anchor(
 			if main_comp[idx] == 1 and d < min_d_open:
 				min_d_open = d
 				best_open_any = t
-			if d < min_d_any:
+			if not grid.is_water_navigable(t) and d < min_d_any:
 				min_d_any = d
 				best_any = t
 		if best_open_empty.x >= 0:
@@ -614,7 +838,6 @@ static func _pick_deposit_anchor(
 		if best_any.x >= 0:
 			return best_any
 
-	# Fallback across whole map outside CORE_CLEAR_RADIUS
 	for y: int in range(grid.height):
 		for x: int in range(grid.width):
 			var t: Vector2i = Vector2i(x, y)
@@ -633,17 +856,76 @@ static func _pick_deposit_anchor(
 	return best_open_any
 
 
+static func _generate_portal_spawns(grid: SimGridMap, center_tile: Vector2i, rng: RandomNumberGenerator) -> void:
+	grid.portal_spawns.clear()
+	var w: int = grid.width
+	var h: int = grid.height
+	var main_comp: PackedByteArray = _bfs_open_component(grid, center_tile)
+
+	var min_land_dist: float = minf(40.0, float(mini(w, h)) * 0.28)
+	var max_land_dist: float = minf(95.0, float(maxi(w, h)) * 0.55)
+	var target_land: int = rng.randi_range(3, 5)
+	var land_candidates: Array[Vector2i] = []
+	for y: int in range(4, h - 4, 2):
+		for x: int in range(4, w - 4, 2):
+			var idx: int = y * w + x
+			if main_comp[idx] == 0:
+				continue
+			var d: float = Vector2(Vector2i(x, y) - center_tile).length()
+			if d >= min_land_dist and d <= max_land_dist:
+				land_candidates.append(Vector2i(x, y))
+
+	var min_sep_sq: float = 22.0 * 22.0
+	var placed_land: int = 0
+	var attempts: int = 0
+	while placed_land < target_land and not land_candidates.is_empty() and attempts < 200:
+		attempts += 1
+		var cand: Vector2i = land_candidates[rng.randi_range(0, land_candidates.size() - 1)]
+		var too_close: bool = false
+		for p: Dictionary in grid.portal_spawns:
+			if Vector2(cand - (p["tile"] as Vector2i)).length_squared() < min_sep_sq:
+				too_close = true
+				break
+		if not too_close:
+			grid.portal_spawns.append({ "tile": cand, "domain": "ground" })
+			placed_land += 1
+
+	# Naval/coastal portals (1-2) on navigable water
+	var target_naval: int = rng.randi_range(1, 2)
+	var naval_candidates: Array[Vector2i] = []
+	for y: int in range(2, h - 2, 2):
+		for x: int in range(2, w - 2, 2):
+			var t: Vector2i = Vector2i(x, y)
+			if grid.is_water_navigable(t):
+				var d: float = Vector2(t - center_tile).length()
+				if d >= min_land_dist * 0.6:
+					naval_candidates.append(t)
+
+	var placed_naval: int = 0
+	attempts = 0
+	while placed_naval < target_naval and not naval_candidates.is_empty() and attempts < 200:
+		attempts += 1
+		var cand: Vector2i = naval_candidates[rng.randi_range(0, naval_candidates.size() - 1)]
+		var too_close: bool = false
+		for p: Dictionary in grid.portal_spawns:
+			if Vector2(cand - (p["tile"] as Vector2i)).length_squared() < (18.0 * 18.0):
+				too_close = true
+				break
+		if not too_close:
+			grid.portal_spawns.append({ "tile": cand, "domain": "naval" })
+			placed_naval += 1
+
+
 static func _balance_rock_coverage_final(
 	grid: SimGridMap,
 	center: Vector2,
-	center_tile: Vector2i,
 	rock_clear_r: int,
 	seed_val: int
 ) -> void:
 	var w: int = grid.width
 	var h: int = grid.height
 	var total: int = w * h
-	var min_rocks: int = int(ceil(float(total) * (MIN_ROCK_RATIO + 0.01)))
+	var min_rocks: int = int(ceil(float(total) * MIN_ROCK_RATIO))
 	var max_rocks: int = int(floor(float(total) * MAX_ROCK_RATIO))
 	var cur: int = _count_rock_tiles(grid)
 	if cur >= min_rocks and cur <= max_rocks:
@@ -660,11 +942,11 @@ static func _balance_rock_coverage_final(
 	for y: int in range(h):
 		for x: int in range(w):
 			var idx: int = y * w + x
+			if grid.is_deep_ocean[idx] == 1 or grid.is_shallow_water[idx] == 1:
+				continue
 			var dx: float = float(x) + 0.5 - center.x
 			var dy: float = float(y) + 0.5 - center.y
 			if dx * dx + dy * dy < clear_r_sq:
-				continue
-			if absf(float(x - center_tile.x)) <= float(AVENUE_HALF_WIDTH) or absf(float(y - center_tile.y)) <= float(AVENUE_HALF_WIDTH):
 				continue
 			if not grid.deposits[idx].is_empty():
 				continue
@@ -680,6 +962,43 @@ static func _count_rock_tiles(grid: SimGridMap) -> int:
 		if grid.is_rock_wall[i] != 0:
 			count += 1
 	return count
+
+
+static func _sphere_fbm(sx: float, sy: float, sz: float, freq: float, seed_val: int) -> float:
+	var v1: float = _value_noise_3d(sx * freq, sy * freq, sz * freq, seed_val)
+	var v2: float = _value_noise_3d(sx * freq * 2.0, sy * freq * 2.0, sz * freq * 2.0, seed_val + 57)
+	var v3: float = _value_noise_3d(sx * freq * 4.0, sy * freq * 4.0, sz * freq * 4.0, seed_val + 131)
+	return v1 * 0.58 + v2 * 0.28 + v3 * 0.14
+
+
+static func _value_noise_3d(x: float, y: float, z: float, seed_val: int) -> float:
+	var ix: int = int(floor(x))
+	var iy: int = int(floor(y))
+	var iz: int = int(floor(z))
+	var fx: float = x - float(ix)
+	var fy: float = y - float(iy)
+	var fz: float = z - float(iz)
+	var ux: float = fx * fx * (3.0 - 2.0 * fx)
+	var uy: float = fy * fy * (3.0 - 2.0 * fy)
+	var uz: float = fz * fz * (3.0 - 2.0 * fz)
+
+	var c000: float = _hash_3d(ix, iy, iz, seed_val)
+	var c100: float = _hash_3d(ix + 1, iy, iz, seed_val)
+	var c010: float = _hash_3d(ix, iy + 1, iz, seed_val)
+	var c110: float = _hash_3d(ix + 1, iy + 1, iz, seed_val)
+	var c001: float = _hash_3d(ix, iy, iz + 1, seed_val)
+	var c101: float = _hash_3d(ix + 1, iy, iz + 1, seed_val)
+	var c011: float = _hash_3d(ix, iy + 1, iz + 1, seed_val)
+	var c111: float = _hash_3d(ix + 1, iy + 1, iz + 1, seed_val)
+
+	var x00: float = lerpf(c000, c100, ux)
+	var x10: float = lerpf(c010, c110, ux)
+	var x01: float = lerpf(c001, c101, ux)
+	var x11: float = lerpf(c011, c111, ux)
+
+	var y0: float = lerpf(x00, x10, uy)
+	var y1: float = lerpf(x01, x11, uy)
+	return lerpf(y0, y1, uz)
 
 
 static func _value_noise(x: float, y: float, seed_val: int) -> float:
@@ -702,6 +1021,13 @@ static func _value_noise(x: float, y: float, seed_val: int) -> float:
 
 static func _hash_2d(x: int, y: int, seed_val: int) -> float:
 	var n: int = (x * 374761393 + y * 668265263 + seed_val * 1442695041) & 0x7FFFFFFF
+	n = ((n ^ (n >> 13)) * 1274126177) & 0x7FFFFFFF
+	n = (n ^ (n >> 16)) & 0x7FFFFFFF
+	return float(n % 10000) / 10000.0
+
+
+static func _hash_3d(x: int, y: int, z: int, seed_val: int) -> float:
+	var n: int = (x * 374761393 + y * 668265263 + z * 2147483647 + seed_val * 1442695041) & 0x7FFFFFFF
 	n = ((n ^ (n >> 13)) * 1274126177) & 0x7FFFFFFF
 	n = (n ^ (n >> 16)) & 0x7FFFFFFF
 	return float(n % 10000) / 10000.0

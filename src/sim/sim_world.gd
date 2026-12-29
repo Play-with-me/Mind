@@ -181,7 +181,7 @@ func register_tech_node(node: Dictionary) -> void:
 		tech_nodes_by_id[tid] = norm
 
 
-func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> void:
+func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(192, 128)) -> void:
 	seed_val = p_seed_val
 	tick_count = 0
 	_next_entity_id = 1
@@ -223,7 +223,7 @@ func init_world(p_seed_val: int, map_size: Vector2i = Vector2i(128, 128)) -> voi
 	core_size = _parse_size(c_def.get("size", [5, 5]))
 	core_origin = Vector2i(
 		maxi(0, (map_size.x - core_size.x) / 2),
-		maxi(0, (map_size.y - core_size.y) / 2)
+		clampi(int(float(map_size.y) * 0.35) - core_size.y / 2, 0, maxi(0, map_size.y - core_size.y))
 	)
 
 	MapGen.generate(grid, biomes_data, seed_val, core_origin, core_size)
@@ -297,9 +297,19 @@ func _can_place_geometry_and_rules(building_id: String, origin: Vector2i, layer_
 
 	var layer: int = _resolve_building_layer(def, layer_override)
 	var size: Vector2i = _parse_size(def.get("size", [1, 1]))
-	var blocked: Array[Vector2i] = grid.check_rect_free(origin, size, layer)
-	if not blocked.is_empty():
-		return { "ok": false, "reason": "TILE_OCCUPIED", "blocked_tiles": blocked }
+	if building_id == "V15":
+		var v15_blocked: Array[Vector2i] = []
+		for dy: int in range(size.y):
+			for dx: int in range(size.x):
+				var vt: Vector2i = Vector2i(origin.x + dx, origin.y + dy)
+				if not grid.in_bounds(vt) or grid.is_pontoon_tile(vt):
+					v15_blocked.append(vt)
+		if not v15_blocked.is_empty():
+			return { "ok": false, "reason": "TILE_OCCUPIED", "blocked_tiles": v15_blocked }
+	else:
+		var blocked: Array[Vector2i] = grid.check_rect_free(origin, size, layer)
+		if not blocked.is_empty():
+			return { "ok": false, "reason": "TILE_OCCUPIED", "blocked_tiles": blocked }
 
 	var blocked_rock: Array[Vector2i] = []
 	for dy: int in range(size.y):
@@ -318,6 +328,9 @@ func _can_place_geometry_and_rules(building_id: String, origin: Vector2i, layer_
 
 	var allow_ground: bool = terrain.is_empty() or terrain.has("ground")
 	var allow_water: bool = terrain.has("water")
+	var allow_shallow_water: bool = terrain.has("shallow_water") or allow_water
+	var allow_deep_ocean: bool = terrain.has("deep_ocean")
+	var allow_coastal: bool = terrain.has("coastal_shallows")
 	var allow_water_edge: bool = terrain.has("water_edge")
 	var allow_lava: bool = terrain.has("lava")
 	var allow_lava_edge: bool = terrain.has("lava_edge")
@@ -329,17 +342,37 @@ func _can_place_geometry_and_rules(building_id: String, origin: Vector2i, layer_
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
 			var t: Vector2i = Vector2i(origin.x + dx, origin.y + dy)
-			var t_water: bool = grid.is_water_tile(t)
+			var t_pontoon: bool = grid.is_pontoon_tile(t) and building_id != "V15"
+			var t_deep: bool = grid.is_deep_ocean_tile(t)
+			var t_shallow: bool = grid.is_shallow_water_tile(t) and not t_pontoon
+			var t_water: bool = (grid.is_water_tile(t) or t_shallow or t_deep) and not t_pontoon
 			var t_lava: bool = grid.is_lava_tile(t)
-			if t_water:
+			var t_biome: String = grid.get_biome_id(t)
+
+			if building_id == "V15":
+				if t_deep:
+					return { "ok": false, "reason": "INVALID_TERRAIN_DEEP_OCEAN", "blocked_tiles": [t] as Array[Vector2i] }
+				if not t_shallow and not grid.is_water_tile(t):
+					return { "ok": false, "reason": "REQUIRES_WATER", "blocked_tiles": [t] as Array[Vector2i] }
+				continue
+
+			if t_deep:
 				has_water_in_footprint = true
-				if not allow_water and not allow_water_edge:
+				if not allow_deep_ocean:
+					return { "ok": false, "reason": "INVALID_TERRAIN_DEEP_OCEAN", "blocked_tiles": [t] as Array[Vector2i] }
+			elif t_shallow:
+				has_water_in_footprint = true
+				if not allow_shallow_water and not allow_coastal and not allow_water_edge:
+					return { "ok": false, "reason": "INVALID_TERRAIN_WATER", "blocked_tiles": [t] as Array[Vector2i] }
+			elif t_water:
+				has_water_in_footprint = true
+				if not allow_water and not allow_water_edge and not (allow_coastal and t_biome == "coastal_shallows"):
 					return { "ok": false, "reason": "INVALID_TERRAIN_WATER", "blocked_tiles": [t] as Array[Vector2i] }
 			elif t_lava:
 				if not allow_lava:
 					return { "ok": false, "reason": "INVALID_TERRAIN_LAVA", "blocked_tiles": [t] as Array[Vector2i] }
 			else:
-				if allow_water and not allow_ground and not allow_water_edge:
+				if (allow_water or allow_shallow_water or allow_deep_ocean) and not allow_ground and not allow_water_edge and not allow_coastal:
 					return { "ok": false, "reason": "REQUIRES_WATER", "blocked_tiles": [t] as Array[Vector2i] }
 
 			for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -603,6 +636,16 @@ func import_state(state: Dictionary) -> Error:
 
 func execute_deconstruct_plan(tile: Vector2i, layer: int) -> bool:
 	var eid: int = grid.get_entity_at(tile, layer)
+	if eid == -1 and layer == Layer.LAYER_GROUND and grid.is_pontoon_tile(tile):
+		grid.set_pontoon(tile, false)
+		var p_def: Dictionary = buildings_by_id.get("V15", {}) as Dictionary
+		var p_cost: Dictionary = p_def.get("cost", {}) as Dictionary
+		for res_id_var: Variant in p_cost.keys():
+			var res_id: String = str(res_id_var)
+			var refund_p: int = int(floor(float(int(p_cost[res_id_var])) * REFUND_RATIO))
+			if refund_p > 0:
+				core_try_insert(res_id, refund_p)
+		return true
 	if eid == -1 or eid == core_entity_id or not entities.has(eid):
 		return false
 	var ent: Dictionary = entities[eid] as Dictionary
@@ -964,6 +1007,46 @@ func get_core_capacity() -> int:
 	return core_capacity
 
 
+func get_ground_move_modifier(tile: Vector2i) -> float:
+	if not grid.in_bounds(tile) or grid.is_rock_wall_tile(tile):
+		return 0.0
+	if grid.is_pontoon_tile(tile):
+		return 1.0
+	if grid.is_gravel_road(tile):
+		return 1.25
+	var b_id: String = grid.get_biome_id(tile)
+	if biomes_by_id.has(b_id):
+		var b_def: Dictionary = biomes_by_id[b_id] as Dictionary
+		var env: Dictionary = b_def.get("environment", {}) as Dictionary
+		return float(env.get("ground_movement_modifier", 1.0))
+	return 1.0
+
+
+func get_biome_env_float(tile: Vector2i, key: String, fallback: float) -> float:
+	if not grid.in_bounds(tile):
+		return fallback
+	var b_id: String = grid.get_biome_id(tile)
+	if biomes_by_id.has(b_id):
+		var b_def: Dictionary = biomes_by_id[b_id] as Dictionary
+		var env: Dictionary = b_def.get("environment", {}) as Dictionary
+		if env.has(key):
+			return float(env[key])
+	return fallback
+
+
+func get_biome_deposit_richness(tile: Vector2i, resource_id: String) -> float:
+	if not grid.in_bounds(tile) or resource_id.is_empty():
+		return 1.0
+	var b_id: String = grid.get_biome_id(tile)
+	if biomes_by_id.has(b_id):
+		var b_def: Dictionary = biomes_by_id[b_id] as Dictionary
+		for dep_var: Variant in (b_def.get("deposits", []) as Array):
+			var dep: Dictionary = dep_var as Dictionary
+			if str(dep.get("resource_id", "")) == resource_id:
+				return clampf(float(dep.get("richness_multiplier", 1.0)), 0.7, 1.5)
+	return 1.0
+
+
 func get_tile_snapshot(tile: Vector2i) -> Dictionary:
 	if not grid.in_bounds(tile):
 		return {}
@@ -975,6 +1058,9 @@ func get_tile_snapshot(tile: Vector2i) -> Dictionary:
 		"gravel_road": grid.is_gravel_road(tile),
 		"is_rock_wall": grid.is_rock_wall_tile(tile),
 		"wall_darkness": grid.get_wall_darkness(tile),
+		"is_shallow_water": grid.is_shallow_water_tile(tile),
+		"is_deep_ocean": grid.is_deep_ocean_tile(tile),
+		"is_pontoon": grid.is_pontoon_tile(tile),
 		"layer_fluid": grid.get_entity_at(tile, Layer.LAYER_FLUID),
 		"layer_ground": grid.get_entity_at(tile, Layer.LAYER_GROUND),
 		"layer_air": grid.get_entity_at(tile, Layer.LAYER_AIR),
@@ -1097,6 +1183,14 @@ func _create_entity(building_id: String, origin: Vector2i, dir: int, layer_overr
 	var def: Dictionary = buildings_by_id[building_id] as Dictionary
 	var layer: int = _resolve_building_layer(def, layer_override)
 	var size: Vector2i = _parse_size(def.get("size", [1, 1]))
+	if building_id == "V15":
+		for dy: int in range(size.y):
+			for dx: int in range(size.x):
+				grid.set_pontoon(Vector2i(origin.x + dx, origin.y + dy), true)
+		_fog_static_dirty = true
+		var p_eid: int = _next_entity_id
+		_next_entity_id += 1
+		return p_eid
 	var eid: int = _next_entity_id
 	_next_entity_id += 1
 

@@ -1,13 +1,14 @@
 class_name RobotStations
 extends RefCounted
 
-# Manages R1-R6 robot factories, R2 rally/repair hubs, R5 recharge/refuel stations,
-# R6 M3 upgrade bay, and total unit cap (base_unit_cap + 6 per R2).
+# Manages R1-R7 robot factories, R2 rally/repair hubs, R5 recharge/refuel stations,
+# R6 M3 upgrade bay, R7 shipyard, and total unit cap (base_unit_cap + 6 per R2).
 # 100% headless Typed GDScript.
 
 const R1_UNITS: Array[String] = ["drone_miner", "drone_builder"]
 const R3_UNITS: Array[String] = ["bot_gunner", "bot_vanguard"]
 const R4_UNITS: Array[String] = ["drone_fighter", "drone_cargo"]
+const R7_UNITS: Array[String] = ["ship_patrol", "ship_destroyer"]
 
 const UPGRADE_MAP: Dictionary = {
 	"bot_vanguard": "tank_t2",
@@ -189,6 +190,8 @@ func step_tick(world: SimWorld, robot_mgr: RefCounted, dt: float) -> void:
 				_step_factory(world, eid, ent, R3_UNITS, total_cap, units_dict, robot_mgr, dt)
 			"R4":
 				_step_factory(world, eid, ent, R4_UNITS, total_cap, units_dict, robot_mgr, dt)
+			"R7":
+				_step_factory(world, eid, ent, R7_UNITS, total_cap, units_dict, robot_mgr, dt)
 			"R2":
 				_step_r2_hub(world, eid, ent, units_dict, dt)
 			"R5":
@@ -264,8 +267,16 @@ func _step_factory(
 		ent["work_progress"] = 0.0
 
 		var spawn_pos: Vector2 = _entity_center_px(ent) + Vector2(0.0, SimWorld.TILE_SIZE)
+		var unit_domain: String = str(locked_def.get("domain", "naval" if locked_unit_id in R7_UNITS else ""))
 		var unit_layer: int = int(locked_def.get("layer", 1))
-		if unit_layer == 1 and world.grid != null:
+		if unit_domain == "naval":
+			var water_tile: Vector2i = _find_adjacent_water_tile(world, ent, 6)
+			if water_tile.x < 0:
+				# Hold at 100% until an adjacent navigable water tile is available
+				_factory_progress[eid] = build_time
+				return
+			spawn_pos = (Vector2(water_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+		elif unit_layer == 1 and world.grid != null:
 			var raw_tile := Vector2i(
 				clampi(int(floor(spawn_pos.x / SimWorld.TILE_SIZE)), 0, world.grid.width - 1),
 				clampi(int(floor(spawn_pos.y / SimWorld.TILE_SIZE)), 0, world.grid.height - 1)
@@ -530,6 +541,54 @@ func _find_safe_ground_tile(world: SimWorld, center_tile: Vector2i, max_radius: 
 		if best_tile.x >= 0:
 			return best_tile
 	return start
+
+
+func _is_navigable_water_tile(world: SimWorld, t: Vector2i) -> bool:
+	if world == null or world.grid == null or not world.grid.in_bounds(t):
+		return false
+	var g: SimGridMap = world.grid
+	if g.is_rock_wall_tile(t):
+		return false
+	if g.has_method("is_deep_ocean_tile") and bool(g.call("is_deep_ocean_tile", t)):
+		return true
+	if g.has_method("is_shallow_water_tile") and bool(g.call("is_shallow_water_tile", t)):
+		return true
+	if g.has_method("is_water_tile") and bool(g.call("is_water_tile", t)):
+		return true
+	return false
+
+
+func _find_adjacent_water_tile(world: SimWorld, ent: Dictionary, max_radius: int = 6) -> Vector2i:
+	if world == null or world.grid == null:
+		return Vector2i(-1, -1)
+	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+	var size: Vector2i = ent.get("size", Vector2i.ONE) as Vector2i
+	var cx: int = origin.x + size.x / 2
+	var cy: int = origin.y + size.y / 2
+
+	for r: int in range(1, max_radius + 1):
+		var best_tile := Vector2i(-1, -1)
+		var best_dist_sq: int = 1 << 30
+		var x0: int = origin.x - r
+		var x1: int = origin.x + size.x - 1 + r
+		var y0: int = origin.y - r
+		var y1: int = origin.y + size.y - 1 + r
+		for ty: int in range(y0, y1 + 1):
+			for tx: int in range(x0, x1 + 1):
+				if tx >= origin.x and tx < origin.x + size.x and ty >= origin.y and ty < origin.y + size.y:
+					continue
+				var t := Vector2i(tx, ty)
+				if not _is_navigable_water_tile(world, t):
+					continue
+				var dx: int = tx - cx
+				var dy: int = ty - cy
+				var d_sq: int = dx * dx + dy * dy
+				if d_sq < best_dist_sq:
+					best_dist_sq = d_sq
+					best_tile = t
+		if best_tile.x >= 0:
+			return best_tile
+	return Vector2i(-1, -1)
 
 
 func _entity_center_px(ent: Dictionary) -> Vector2:

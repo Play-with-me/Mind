@@ -11,10 +11,14 @@ var biome_ids: Array[String] = []
 var biome_indices: PackedByteArray = PackedByteArray()
 var deposits: PackedStringArray = PackedStringArray()
 var is_water: PackedByteArray = PackedByteArray()
+var is_shallow_water: PackedByteArray = PackedByteArray()
+var is_deep_ocean: PackedByteArray = PackedByteArray()
+var is_pontoon: PackedByteArray = PackedByteArray()
 var is_lava: PackedByteArray = PackedByteArray()
 var gravel_roads: PackedByteArray = PackedByteArray()
 var is_rock_wall: PackedByteArray = PackedByteArray()
 var wall_darkness: PackedByteArray = PackedByteArray()
+var portal_spawns: Array[Dictionary] = []
 
 var layer_fluid: PackedInt32Array = PackedInt32Array()
 var layer_ground: PackedInt32Array = PackedInt32Array()
@@ -38,8 +42,19 @@ func setup(map_size: Vector2i, p_biome_ids: Array[String]) -> void:
 	is_water.resize(total)
 	is_water.fill(0)
 
+	is_shallow_water.resize(total)
+	is_shallow_water.fill(0)
+
+	is_deep_ocean.resize(total)
+	is_deep_ocean.fill(0)
+
+	is_pontoon.resize(total)
+	is_pontoon.fill(0)
+
 	is_lava.resize(total)
 	is_lava.fill(0)
+
+	portal_spawns.clear()
 
 	gravel_roads.resize(total)
 	gravel_roads.fill(0)
@@ -96,7 +111,7 @@ func set_deposit(tile: Vector2i, resource_id: String) -> void:
 		return
 	var i: int = idx(tile)
 	deposits[i] = resource_id
-	is_water[i] = 1 if resource_id == "water" else 0
+	is_water[i] = 1 if (resource_id == "water" or resource_id == "seawater" or is_shallow_water[i] == 1 or is_deep_ocean[i] == 1) else 0
 	is_lava[i] = 1 if resource_id == "lava" else 0
 
 
@@ -104,6 +119,58 @@ func is_water_tile(tile: Vector2i) -> bool:
 	if not in_bounds(tile):
 		return false
 	return is_water[idx(tile)] == 1
+
+
+func is_shallow_water_tile(tile: Vector2i) -> bool:
+	if not in_bounds(tile):
+		return false
+	return is_shallow_water[idx(tile)] == 1
+
+
+func is_deep_ocean_tile(tile: Vector2i) -> bool:
+	if not in_bounds(tile):
+		return false
+	return is_deep_ocean[idx(tile)] == 1
+
+
+func is_pontoon_tile(tile: Vector2i) -> bool:
+	if not in_bounds(tile):
+		return false
+	return is_pontoon[idx(tile)] == 1
+
+
+func is_water_navigable(tile: Vector2i) -> bool:
+	if not in_bounds(tile):
+		return false
+	var i: int = idx(tile)
+	return is_shallow_water[i] == 1 or is_deep_ocean[i] == 1
+
+
+func set_water_depth(tile: Vector2i, shallow: bool, deep: bool) -> void:
+	if not in_bounds(tile):
+		return
+	var i: int = idx(tile)
+	var s_val: int = 1 if (shallow and not deep) else 0
+	var d_val: int = 1 if deep else 0
+	var changed: bool = (is_shallow_water[i] != s_val) or (is_deep_ocean[i] != d_val)
+	is_shallow_water[i] = s_val
+	is_deep_ocean[i] = d_val
+	if s_val == 1 or d_val == 1:
+		is_water[i] = 1
+	else:
+		is_water[i] = 1 if (deposits[i] == "water" or deposits[i] == "seawater") else 0
+	if changed:
+		grid_obstacle_version += 1
+
+
+func set_pontoon(tile: Vector2i, v: bool) -> void:
+	if not in_bounds(tile):
+		return
+	var i: int = idx(tile)
+	var val: int = 1 if v else 0
+	if is_pontoon[i] != val:
+		is_pontoon[i] = val
+		grid_obstacle_version += 1
 
 
 func is_lava_tile(tile: Vector2i) -> bool:

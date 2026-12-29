@@ -199,8 +199,8 @@ func _step_d8_reactor(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> 
 			return
 		world.set_building_warning(eid, "NO_POWER", false)
 
-	# Fuel check (power_core)
-	var has_fuel_ready: bool = float(ent.get("fuel_energy", 0.0)) > 0.0001 or int(in_buf.get("power_core", 0)) > 0
+	# Fuel check (power_core or nuclear_fuel)
+	var has_fuel_ready: bool = float(ent.get("fuel_energy", 0.0)) > 0.0001 or int(in_buf.get("power_core", 0)) > 0 or int(in_buf.get("nuclear_fuel", 0)) > 0
 	if not has_fuel_ready:
 		world.set_building_warning(eid, "NO_FUEL", true)
 		ent["active_power_kw"] = 0.0
@@ -275,7 +275,7 @@ func _detonate_d8(world: SimWorld, d8_eid: int, d8_ent: Dictionary) -> void:
 
 
 func _ensure_fuel(world: SimWorld, eid: int, ent: Dictionary, def: Dictionary, dt: float) -> bool:
-	var fuel_types: Array = def.get("fuel_types", []) as Array
+	var fuel_types: Array = def.get("accepted_fuels", def.get("fuel_types", [])) as Array
 	if fuel_types.is_empty():
 		return true
 

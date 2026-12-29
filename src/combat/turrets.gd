@@ -1,7 +1,7 @@
 class_name TurretManager
 extends RefCounted
 
-# Handles all fixed weapon turrets W1-W9 (M1 W1-W4 + M2-M3 W5-W9).
+# Handles all fixed weapon turrets W1-W10 (M1 W1-W4 + M2-M3 W5-W10).
 # Driven 100% by data/combat.json & data/buildings.json.
 # 100% headless Typed GDScript.
 
@@ -26,6 +26,11 @@ func load_from_combat_data(combat_json: Dictionary) -> void:
 		for l_var: Variant in (norm_t.get("target_layers", [1]) as Array):
 			norm_layers.append(int(l_var))
 		norm_t["target_layers"] = norm_layers
+		var norm_domains: Array[String] = []
+		if norm_t.has("target_domains") and norm_t["target_domains"] is Array:
+			for d_var: Variant in (norm_t["target_domains"] as Array):
+				norm_domains.append(str(d_var))
+		norm_t["target_domains"] = norm_domains
 		turret_defs[bid] = norm_t
 		var ammo_opts: Array = norm_t.get("ammo_options", []) as Array
 		for a_var: Variant in ammo_opts:
@@ -186,9 +191,10 @@ func step_tick(
 		else:
 			st["active_ammo_id"] = "energy"
 
-		# 5. Find closest valid enemy matching target_layers ([1], [2], or [1, 2])
+		# 5. Find closest valid enemy matching target_layers ([1], [2], or [1, 2]) and optional target_domains
 		var target_layers: Array = tdef.get("target_layers", [1]) as Array
-		var target_enemy: Dictionary = _find_nearest_enemy(enemy_mgr.enemies, center_px, range_px, target_layers)
+		var target_domains: Array = tdef.get("target_domains", []) as Array
+		var target_enemy: Dictionary = _find_nearest_enemy(enemy_mgr.enemies, center_px, range_px, target_layers, target_domains)
 		if target_enemy.is_empty():
 			continue
 
@@ -332,7 +338,8 @@ func _find_nearest_enemy(
 	enemies: Array[Dictionary],
 	center_px: Vector2,
 	range_px: float,
-	target_layers: Array
+	target_layers: Array,
+	target_domains: Array = []
 ) -> Dictionary:
 	var best: Dictionary = {}
 	var best_dist_sq: float = range_px * range_px
@@ -347,6 +354,16 @@ func _find_nearest_enemy(
 				break
 		if not layer_ok:
 			continue
+		if not target_domains.is_empty():
+			var e_domain: String = str(e.get("domain", "ground" if layer_val == 1 else "air"))
+			if e_domain != "structure":
+				var domain_ok: bool = false
+				for d_var: Variant in target_domains:
+					if str(d_var) == e_domain:
+						domain_ok = true
+						break
+				if not domain_ok:
+					continue
 		var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
 		var d_sq: float = center_px.distance_squared_to(pos)
 		if d_sq <= best_dist_sq:

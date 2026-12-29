@@ -36,6 +36,8 @@ var player_drone_weapon: Dictionary = {
 
 var units: Dictionary = {} # Aliased to robot_manager.units
 var game_result: String = "PLAYING" # "PLAYING" | "VICTORY" | "DEFEAT"
+var initial_portal_count: int = 0
+var _portal_meta: Array[Dictionary] = [] # [{ uid, tile, domain }]
 
 var _world_ref: SimWorld = null
 var _data_loaded: bool = false
@@ -114,6 +116,8 @@ func init(world: SimWorld) -> void:
 	_world_ref = world
 	_state_imported = false
 	game_result = "PLAYING"
+	initial_portal_count = 0
+	_portal_meta.clear()
 	projectile_manager.reset()
 	enemy_manager.reset()
 	defense_blocks.reset()
@@ -132,6 +136,7 @@ func init(world: SimWorld) -> void:
 		_sync_world_entities(world)
 		flow_field.ensure_up_to_date(world, defense_blocks)
 		_last_has_radar = defense_blocks.has_active_radar(world)
+		_spawn_initial_portals(world)
 	wave_manager.init(world)
 
 
@@ -179,10 +184,17 @@ func step_tick(world: SimWorld) -> void:
 		world.game_over.emit("DEFEAT", "C1 Core destroyed")
 		return
 
-	# Check Victory (all configured campaign waves spawned and all enemies eliminated)
-	if wave_manager.all_waves_spawned() and enemy_manager.get_active_count() == 0:
-		game_result = "VICTORY"
-		world.game_over.emit("VICTORY", "All waves cleared")
+	# Dual Victory condition (Campaign only — never prematurely end Sandbox):
+	# (a) All configured campaign waves spawned and 0 non-portal enemies remain
+	# (b) All enemy_portal structures destroyed (when initial_portal_count > 0)
+	if not world.sandbox_mode:
+		if initial_portal_count > 0 and int(get_portal_status().get("remaining", 0)) == 0:
+			game_result = "VICTORY"
+			world.game_over.emit("VICTORY", "All enemy portals destroyed")
+			return
+		if wave_manager.all_waves_spawned() and enemy_manager.get_non_portal_active_count() == 0:
+			game_result = "VICTORY"
+			world.game_over.emit("VICTORY", "All waves cleared")
 
 
 func step_player_drone_combat(world: SimWorld, _dt: float) -> void:
@@ -341,6 +353,10 @@ func call_next_wave_early() -> bool:
 	return wave_manager.call_next_wave_early(_world_ref)
 
 
+func get_portal_status() -> Dictionary:
+	return enemy_manager.get_portal_status(initial_portal_count)
+
+
 func get_combat_snapshot() -> Dictionary:
 	return {
 		"wave_index": wave_manager.current_wave_index,
@@ -350,6 +366,7 @@ func get_combat_snapshot() -> Dictionary:
 		"next_wave_preview": wave_manager.get_next_wave_preview(),
 		"has_radar": _last_has_radar,
 		"game_result": game_result,
+		"portals": get_portal_status(),
 	}
 
 
@@ -537,9 +554,20 @@ func export_state() -> Dictionary:
 		pc["target_pos"] = [ptp.x, ptp.y]
 		projs_out.append(pc)
 
+	var portals_out: Array[Dictionary] = []
+	for pm: Dictionary in _portal_meta:
+		var t: Vector2i = pm.get("tile", Vector2i.ZERO) as Vector2i
+		portals_out.append({
+			"uid": int(pm.get("uid", -1)),
+			"tile": [t.x, t.y],
+			"domain": str(pm.get("domain", "ground")),
+		})
+
 	return {
 		"game_result": game_result,
 		"last_has_radar": _last_has_radar,
+		"initial_portal_count": initial_portal_count,
+		"portal_meta": portals_out,
 		"wave_manager": wave_state,
 		"units": {
 			"next_unit_id": robot_manager._next_unit_id,
@@ -574,6 +602,16 @@ func import_state(state: Dictionary) -> void:
 
 	game_result = str(state.get("game_result", "PLAYING"))
 	_last_has_radar = bool(state.get("last_has_radar", false))
+	initial_portal_count = int(state.get("initial_portal_count", 0))
+	_portal_meta.clear()
+	for pm_var: Variant in (state.get("portal_meta", []) as Array):
+		if pm_var is Dictionary:
+			var pm: Dictionary = pm_var as Dictionary
+			_portal_meta.append({
+				"uid": int(pm.get("uid", -1)),
+				"tile": _parse_vec2i(pm.get("tile", [0, 0]), Vector2i.ZERO),
+				"domain": str(pm.get("domain", "ground")),
+			})
 	flow_field.invalidate()
 	_last_synced_entity_count = -1
 	_last_synced_obstacle_version = -1
@@ -680,6 +718,51 @@ func import_state(state: Dictionary) -> void:
 		defense_blocks.shields[int(eid_key)] = (raw_shields[eid_key] as Dictionary).duplicate(true)
 
 	_state_imported = true
+
+
+func _spawn_initial_portals(world: SimWorld) -> void:
+	if world == null or world.grid == null:
+		return
+	if not ("portal_spawns" in world.grid):
+		return
+	var raw_spawns: Variant = world.grid.get("portal_spawns")
+	if not (raw_spawns is Array):
+		return
+	var spawn_arr: Array = raw_spawns as Array
+	if spawn_arr.is_empty():
+		return
+
+	for item_var: Variant in spawn_arr:
+		var tile := Vector2i(-1, -1)
+		var domain_str: String = ""
+		if item_var is Vector2i:
+			tile = item_var as Vector2i
+		elif item_var is Dictionary:
+			var d: Dictionary = item_var as Dictionary
+			tile = _parse_vec2i(d.get("tile", d.get("pos", [-1, -1])), Vector2i(-1, -1))
+			domain_str = str(d.get("domain", d.get("type", "")))
+		elif item_var is Array:
+			tile = _parse_vec2i(item_var, Vector2i(-1, -1))
+
+		if not world.grid.in_bounds(tile):
+			continue
+		if domain_str.is_empty():
+			var is_w: bool = false
+			if world.grid.has_method("is_deep_ocean_tile") and bool(world.grid.call("is_deep_ocean_tile", tile)):
+				is_w = true
+			elif world.grid.has_method("is_shallow_water_tile") and bool(world.grid.call("is_shallow_water_tile", tile)):
+				is_w = true
+			elif world.grid.has_method("is_water_tile") and bool(world.grid.call("is_water_tile", tile)):
+				is_w = true
+			domain_str = "naval" if is_w else "ground"
+		elif domain_str == "land":
+			domain_str = "ground"
+
+		var pos_px := Vector2((float(tile.x) + 0.5) * SimWorld.TILE_SIZE, (float(tile.y) + 0.5) * SimWorld.TILE_SIZE)
+		var p_uid: int = enemy_manager.spawn_enemy(world, "enemy_portal", pos_px, domain_str)
+		if p_uid != -1:
+			_portal_meta.append({ "uid": p_uid, "tile": tile, "domain": domain_str })
+	initial_portal_count = _portal_meta.size()
 
 
 func _dict_int_keys_to_str(d: Dictionary) -> Dictionary:

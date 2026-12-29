@@ -266,8 +266,8 @@ static func get_accepted_inputs(world: SimWorld, eid: int) -> Dictionary:
 			else:
 				solids[rid] = true
 
-	# 2. Fuel types
-	var fuel_types: Array = def.get("fuel_types", []) as Array
+	# 2. Fuel types (including accepted_fuels like D8 nuclear_fuel)
+	var fuel_types: Array = def.get("accepted_fuels", def.get("fuel_types", [])) as Array
 	for f_var: Variant in fuel_types:
 		var fid: String = str(f_var)
 		if is_resource_fluid(world, fid):
@@ -290,6 +290,12 @@ static func get_accepted_inputs(world: SimWorld, eid: int) -> Dictionary:
 			fluids[rfid] = true
 
 	# 4. Optional boost fluids
+	if def.has("optional_fluid_boost") and def["optional_fluid_boost"] is Dictionary:
+		var ofb: Dictionary = def["optional_fluid_boost"] as Dictionary
+		var ofbid: String = str(ofb.get("resource_id", ""))
+		if not ofbid.is_empty():
+			fluids[ofbid] = true
+
 	var boost_fluids: Array = def.get("optional_boost_fluids", []) as Array
 	for bf_var: Variant in boost_fluids:
 		var bf: Dictionary = bf_var as Dictionary

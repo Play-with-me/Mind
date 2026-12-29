@@ -1,7 +1,7 @@
 class_name RobotManager
 extends RefCounted
 
-# Manages all friendly support & combat robots/drones (R1-R6) and RTS commands.
+# Manages all friendly support & combat robots/drones (R1-R7) and RTS commands.
 # 100% headless Typed GDScript.
 
 const MINE_HARVEST_ORDER: Array[String] = [
@@ -61,12 +61,19 @@ func spawn_unit(world: SimWorld, unit_id_str: String, pos_px: Vector2, stations:
 	var bat_max: float = float(udef.get("battery_max", 100.0))
 	var range_tiles: float = float(udef.get("range_tiles", 0.0))
 	var fire_rate: float = float(udef.get("fire_rate_per_s", 1.0))
+	var layer_val: int = int(udef.get("layer", 1))
+	var default_domain: String = "naval" if unit_id_str in ["ship_patrol", "ship_destroyer"] else ("air" if layer_val == 2 else "ground")
+	var domain_val: String = str(udef.get("domain", default_domain))
+
+	if domain_val == "naval":
+		rally_pos = pos_px
 
 	units[uid] = {
 		"unit_id": uid,
 		"unit_id_str": unit_id_str,
 		"role": str(udef.get("role", "combat_ground")),
-		"layer": int(udef.get("layer", 1)),
+		"domain": domain_val,
+		"layer": layer_val,
 		"position": pos_px,
 		"hp": max_hp,
 		"max_hp": max_hp,
@@ -74,6 +81,7 @@ func spawn_unit(world: SimWorld, unit_id_str: String, pos_px: Vector2, stations:
 		"speed_px_s": float(udef.get("speed_tiles_per_s", 2.4)) * SimWorld.TILE_SIZE,
 		"affected_by_gravel": bool(udef.get("affected_by_gravel", false)),
 		"gravel_speed_mult": float(udef.get("gravel_speed_mult", 1.0)),
+		"can_carry_packaged_fluids": bool(udef.get("can_carry_packaged_fluids", false)),
 		"damage": float(udef.get("damage", 0.0)),
 		"armor_pierce": float(udef.get("armor_pierce", 0.0)),
 		"range_tiles": range_tiles,
@@ -116,6 +124,8 @@ func upgrade_unit(unit_id: int, new_unit_id_str: String) -> bool:
 	u["unit_id_str"] = new_unit_id_str
 	u["role"] = str(udef.get("role", u["role"]))
 	u["layer"] = int(udef.get("layer", u["layer"]))
+	u["domain"] = str(udef.get("domain", u.get("domain", "naval" if new_unit_id_str in ["ship_patrol", "ship_destroyer"] else ("air" if int(u["layer"]) == 2 else "ground"))))
+	u["can_carry_packaged_fluids"] = bool(udef.get("can_carry_packaged_fluids", u.get("can_carry_packaged_fluids", false)))
 	u["hp"] = max_hp
 	u["max_hp"] = max_hp
 	u["armor"] = float(udef.get("armor", 8.0))
@@ -172,6 +182,7 @@ func get_snapshot() -> Array[Dictionary]:
 			"unit_id_str": str(u.get("unit_id_str", "")),
 			"type_id": str(u.get("unit_id_str", "")),
 			"role": str(u.get("role", "")),
+			"domain": str(u.get("domain", "ground")),
 			"layer": layer_val,
 			"is_air": layer_val == 2,
 			"pos": pos,
@@ -361,13 +372,15 @@ func _step_support_builder(world: SimWorld, stations: RobotStations, u: Dictiona
 func _step_logistics_cargo(world: SimWorld, stations: RobotStations, u: Dictionary, dt: float) -> void:
 	var pos: Vector2 = u["position"] as Vector2
 	var carry_amt: int = int(u.get("carry_amt", 0))
-	var carry_cap: int = int(u.get("carry_capacity", 20))
+	var carry_cap: int = int(u.get("carry_capacity", 40))
 	var carry_res: String = str(u.get("carry_res", ""))
+	var allow_fluids: bool = bool(u.get("can_carry_packaged_fluids", false))
 	var core_center := Vector2(
 		(float(world.core_origin.x) + float(world.core_size.x) * 0.5) * SimWorld.TILE_SIZE,
 		(float(world.core_origin.y) + float(world.core_size.y) * 0.5) * SimWorld.TILE_SIZE
 	)
 
+	# Leg 2 of 2-way loop: fly back to C1 Core and unload cargo
 	if carry_amt > 0 and not carry_res.is_empty():
 		if pos.distance_to(core_center) <= 3.5 * SimWorld.TILE_SIZE:
 			var inserted: int = world.core_try_insert(carry_res, carry_amt)
@@ -379,28 +392,33 @@ func _step_logistics_cargo(world: SimWorld, stations: RobotStations, u: Dictiona
 			_drain_battery(u, dt)
 		return
 
-	# Find remote extractor/storage with buffered solid items
+	# Leg 1 of 2-way loop: find distant mine/storage (K1/K2/K4/K5/K9/K10/V2/V14) with solids or packaged fluids
 	var src_eid: int = -1
-	var best_dist: float = INF
+	var best_score: float = INF
 	for eid_var: Variant in world.entities.keys():
 		var eid: int = int(eid_var)
 		var ent: Dictionary = world.entities[eid] as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
-		if not (bid in ["K1", "K2", "K4", "K5", "K9", "V2"]):
+		if not (bid in ["K1", "K2", "K4", "K5", "K9", "K10", "V2", "V14"]):
 			continue
 		var c: Vector2 = _entity_center_px(ent)
-		if c.distance_to(core_center) < 18.0 * SimWorld.TILE_SIZE:
+		var is_storage_bldg: bool = bid in ["V2", "V14"]
+		var min_core_dist: float = (12.0 if is_storage_bldg else 18.0) * SimWorld.TILE_SIZE
+		if c.distance_to(core_center) < min_core_dist:
 			continue
 		var buf: Dictionary = ent.get("storage", ent.get("output_buffer", {})) as Dictionary
-		var has_solid: bool = false
+		var has_cargo: bool = false
 		for k_var: Variant in buf.keys():
-			if not SimPorts.is_resource_fluid(world, str(k_var)) and int(buf[k_var]) > 0:
-				has_solid = true
+			var k: String = str(k_var)
+			var is_fl: bool = SimPorts.is_resource_fluid(world, k)
+			if (not is_fl or allow_fluids) and float(buf[k_var]) >= 1.0:
+				has_cargo = true
 				break
-		if has_solid:
-			var d: float = pos.distance_to(c)
-			if d < best_dist:
-				best_dist = d
+		if has_cargo:
+			# Slight preference for V2/V14 logistics hubs
+			var d: float = pos.distance_to(c) * (0.8 if is_storage_bldg else 1.0)
+			if d < best_score:
+				best_score = d
 				src_eid = eid
 
 	if src_eid != -1:
@@ -414,25 +432,27 @@ func _step_logistics_cargo(world: SimWorld, stations: RobotStations, u: Dictiona
 			var buf: Dictionary = (ent["storage"] if is_storage else ent.get("output_buffer", {})) as Dictionary
 			for k_var: Variant in buf.keys():
 				var k: String = str(k_var)
-				if not SimPorts.is_resource_fluid(world, k) and int(buf[k_var]) > 0:
-					var take: int = mini(carry_cap, int(buf[k_var]))
+				var is_fl: bool = SimPorts.is_resource_fluid(world, k)
+				var avail_i: int = int(floor(float(buf[k_var])))
+				if (not is_fl or allow_fluids) and avail_i >= 1:
+					var take: int = mini(carry_cap, avail_i)
 					u["carry_res"] = k
 					u["carry_amt"] = take
-					var rem: int = int(buf[k_var]) - take
-					if rem <= 0:
+					var rem: float = float(buf[k_var]) - float(take)
+					if rem <= 0.001:
 						buf.erase(k)
 					else:
-						buf[k] = rem
+						buf[k] = rem if is_fl else int(round(rem))
 					if is_storage:
 						ent["storage"] = buf
 						ent["storage_total"] = maxi(0, int(ent.get("storage_total", take)) - take)
 					else:
 						ent["output_buffer"] = buf
 					break
-	elif stations != null:
-		var rp: Vector2 = stations.get_nearest_rally_point(world, pos)
-		if pos.distance_to(rp) > 1.5 * SimWorld.TILE_SIZE:
-			_move_unit_toward(world, u, rp, null, dt)
+		return
+
+	# Fallback to solid-deposit mining when no distant storage/mine needs hauling
+	_step_support_miner(world, stations, u, dt)
 
 
 func _step_combat_or_rts_unit(
@@ -451,7 +471,8 @@ func _step_combat_or_rts_unit(
 	var target_layers: Array = u.get("target_layers", [1]) as Array
 	var can_fight: bool = float(u.get("damage", 0.0)) > 0.0 and enemy_mgr != null
 
-	if cmd == "rally_default" and stations != null:
+	var unit_domain: String = str(u.get("domain", "ground"))
+	if cmd == "rally_default" and stations != null and unit_domain != "naval":
 		target_pos = stations.get_nearest_rally_point(world, pos)
 		u["target_pos"] = target_pos
 
@@ -616,8 +637,36 @@ func _move_unit_toward(
 		u["position"] = next_pos_air
 		return
 
-	# Gravel road bonus (+25% speed for ground units affected_by_gravel)
-	if bool(u.get("affected_by_gravel", false)):
+	# Naval units move ONLY on navigable water tiles (coastal slide along land)
+	var u_id_str: String = str(u.get("unit_id_str", ""))
+	if str(u.get("domain", "ground")) == "naval" or u_id_str in ["ship_patrol", "ship_destroyer"]:
+		var step_dist_nav: float = minf(dist, speed * dt)
+		var dir_nav: Vector2 = delta / dist
+		var next_nav: Vector2 = pos + dir_nav * step_dist_nav
+		next_nav.x = clampf(next_nav.x, 4.0, float(gw) * SimWorld.TILE_SIZE - 4.0)
+		next_nav.y = clampf(next_nav.y, 4.0, float(gh) * SimWorld.TILE_SIZE - 4.0)
+		var nt := Vector2i(
+			clampi(int(floor(next_nav.x / SimWorld.TILE_SIZE)), 0, gw - 1),
+			clampi(int(floor(next_nav.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+		)
+		if _is_navigable_water_tile(world, nt):
+			u["position"] = next_nav
+			return
+		var try_xn := Vector2(next_nav.x, pos.y)
+		var nxt := Vector2i(clampi(int(floor(try_xn.x / SimWorld.TILE_SIZE)), 0, gw - 1), clampi(int(floor(pos.y / SimWorld.TILE_SIZE)), 0, gh - 1))
+		if absf(dir_nav.x) > 0.1 and _is_navigable_water_tile(world, nxt):
+			u["position"] = try_xn
+			return
+		var try_yn := Vector2(pos.x, next_nav.y)
+		var nyt := Vector2i(clampi(int(floor(pos.x / SimWorld.TILE_SIZE)), 0, gw - 1), clampi(int(floor(try_yn.y / SimWorld.TILE_SIZE)), 0, gh - 1))
+		if absf(dir_nav.y) > 0.1 and _is_navigable_water_tile(world, nyt):
+			u["position"] = try_yn
+		return
+
+	# Moderate biome ground speed modifier (with gravel road fallback)
+	if world.has_method("get_ground_move_modifier"):
+		speed *= float(world.call("get_ground_move_modifier", cur_tile))
+	elif bool(u.get("affected_by_gravel", false)):
 		if _is_tile_gravel(world, cur_tile):
 			speed *= float(u.get("gravel_speed_mult", 1.25))
 
@@ -728,6 +777,21 @@ func _can_ground_unit_stand_at(world: SimWorld, pos_px: Vector2, defense_blocks:
 
 func _is_tile_gravel(world: SimWorld, tile: Vector2i) -> bool:
 	return world.grid.is_gravel_road(tile)
+
+
+func _is_navigable_water_tile(world: SimWorld, t: Vector2i) -> bool:
+	if world == null or world.grid == null or not world.grid.in_bounds(t):
+		return false
+	var g: SimGridMap = world.grid
+	if g.is_rock_wall_tile(t):
+		return false
+	if g.has_method("is_deep_ocean_tile") and bool(g.call("is_deep_ocean_tile", t)):
+		return true
+	if g.has_method("is_shallow_water_tile") and bool(g.call("is_shallow_water_tile", t)):
+		return true
+	if g.has_method("is_water_tile") and bool(g.call("is_water_tile", t)):
+		return true
+	return false
 
 
 func _drain_battery(u: Dictionary, dt: float) -> void:
