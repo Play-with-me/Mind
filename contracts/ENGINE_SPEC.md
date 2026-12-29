@@ -68,3 +68,11 @@ c:\MInd\
   powershell -File c:\MInd\tests\validate_data.ps1
   ```
 - **Chế độ Tạm dừng Chiến thuật (`Space`):** Đóng băng `step_tick()` mô phỏng nhưng vẫn cho phép camera di chuyển, soi lớp ống `Tab`, chọn công thức và xếp hàng chờ xây dựng (HUD & input dùng `PROCESS_MODE_ALWAYS`).
+
+---
+
+## 5. Phụ lục Mở rộng `v7.0` — Hành Tinh Trái Đất `192×128` (`feat/v7-earth-planet`)
+- **Bản đồ & Địa lý:** Mặc định `192×128` (tương thích `128×128` trong test cũ), sinh bằng **3D-Sphere Climate Projection** (vĩ độ Bắc→Nam, độ cao, độ ẩm, sông, `coastal_shallows`, `deep_ocean`, `C1 Core` ở `y≈35%` Đới Ôn hòa Bắc, `3–5` Ổ địch đất liền + `1–2` Ổ địch ven đảo phá hủy được).
+- **Quy mô Dữ liệu (`schema_version: 2.0.0`):** `12` Biomes (`biome_atlas_cells = (4, 12)`), `27` mỏ gốc (`deposit_atlas_cells = (6, 5)`), `70` tài nguyên, `90` biến thể công trình (`+K10, V15, M17–M21, R7, W10`), `58` công thức, `34` Tech Nodes, `10` tháp, `11` địch (gồm `raider_boat`, `dreadnought_ship`, `enemy_portal`), `10` đơn vị (gồm `ship_patrol`, `ship_destroyer`, nâng cấp `R4` chở rắn+lỏng 2 chiều), `20` Waves.
+- **Lưu trữ & Chiến thắng:** `SimSaveLoad.SAVE_VERSION = 3` (tương thích ngược `v1/v2`); thắng khi **sống hết 20 sóng HOẶC phá sạch 100% Ổ địch (`enemy_portal`)**.
+- **Ảnh hưởng môi trường mức Vừa:** `ground_movement_modifier` cho bộ binh (bù bởi đường sỏi), `k6_yield_mult` & `k5_yield_mult` theo độ ẩm/nhiệt độ, `richness_multiplier` cho máy khoan; `V5` hỗ trợ chia nhánh ống lỏng Lớp 0; `D6` & `M19` nhận `lava` từ `K7 → V13`.

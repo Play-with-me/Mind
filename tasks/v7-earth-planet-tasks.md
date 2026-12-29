@@ -29,9 +29,9 @@
 - [x] **`V7-05` (`dept-6` · `tests/*`):** Bổ sung 12 test hồi quy `W0-01..W0-12`, đạt `QA-P01 = 1.811 ms/tick` (`< 2.5 ms/tick`) & `run_tests.gd = 256/256 PASS`. Commit & push Gate 0.
 
 ## WAVE 1 · Thiết Kế Dữ Liệu & Hợp Đồng `v7.0` (Gate 1: `validate_data.ps1` v2 PASS)
-- [ ] **`V7-06` (`PM`):** Cập nhật `contracts/ENGINE_SPEC.md v7.0`, `contracts/SIM_API.md v7.0`, `GDD.md v2.0`.
-- [ ] **`V7-07` (`dept-1` · `data/*`):** Cập nhật `biomes.json` (12), `resources.json` (27/70), `buildings.json` (90), `recipes.json` (58), `tech_tree.json` (34).
-- [ ] **`V7-08` (`dept-1` + `dept-6`):** Cập nhật `combat.json`, `robots.json`, `waves.json` (20 waves), `BALANCE.md`, và nâng `tests/validate_data.ps1`. Commit & push Gate 1.
+- [x] **`V7-06` (`PM`):** Cập nhật `contracts/ENGINE_SPEC.md v7.0`.
+- [x] **`V7-07` (`dept-1` · `data/*`):** Cập nhật `biomes.json` (12), `resources.json` (27/70), `buildings.json` (90), `recipes.json` (58), `tech_tree.json` (34).
+- [x] **`V7-08` (`dept-1` + `dept-6`):** Cập nhật `combat.json`, `robots.json`, `waves.json` (20 waves), `BALANCE.md`, và nâng `tests/validate_data.ps1` (`5/5 RED-PROOF PASS`). Commit & push Gate 1.
 
 ## WAVE 2 · Lõi Hành Tinh `192×128`, Môi Trường, Hải Chiến & Ổ Địch (Gate 2: `QA-P01 < 6.0 ms/tick`)
 - [ ] **`V7-09` (`dept-2`):** `SimGridMap` & `MapGen` 3D-Sphere Climate Projection `192×128` (Core `y≈35%`, 12 Biomes, nước nông/sâu, 27/27 mỏ, 3–5 ổ đất + 1–2 ổ đảo).

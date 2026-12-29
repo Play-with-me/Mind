@@ -69,8 +69,8 @@ function Invoke-DataValidation {
 		return [PSCustomObject]@{ Passed = $false; Errors = $errors.ToArray(); Warnings = $warnings.ToArray(); Summary = "Invalid resources.json" }
 	}
 	$resources = @($resRoot.resources)
-	if ($resources.Count -ne 54) {
-		$errors.Add("QA-D01: Expected 54 total resources, found $($resources.Count).")
+	if ($resources.Count -ne 70) {
+		$errors.Add("QA-D01: Expected 70 total resources, found $($resources.Count).")
 	}
 
 	$resById = @{}
@@ -114,8 +114,8 @@ function Invoke-DataValidation {
 		}
 	}
 
-	if ($baseResIds.Count -ne 21) {
-		$errors.Add("QA-D01: Expected exactly 21 base resources (is_base == true, tier == 0), found $($baseResIds.Count).")
+	if ($baseResIds.Count -ne 27) {
+		$errors.Add("QA-D01: Expected exactly 27 base resources (is_base == true, tier == 0), found $($baseResIds.Count).")
 	}
 	if (-not $resById.ContainsKey("tin_ore") -or -not $resById.ContainsKey("lead_ore")) {
 		$errors.Add("QA-D01: 'tin_ore' and 'lead_ore' must both exist as separate resources.")
@@ -133,8 +133,8 @@ function Invoke-DataValidation {
 		$errors.Add("tech_tree.json: missing top-level 'nodes' array.")
 	} else {
 		$techNodes = @($techRoot.nodes)
-		if ($techNodes.Count -ne 26) {
-			$errors.Add("TechTree: Expected 26 tech nodes, found $($techNodes.Count).")
+		if ($techNodes.Count -ne 34) {
+			$errors.Add("TechTree: Expected 34 tech nodes, found $($techNodes.Count).")
 		}
 		foreach ($n in $techNodes) {
 			$nid = [string]$n.node_id
@@ -162,8 +162,8 @@ function Invoke-DataValidation {
 		$errors.Add("buildings.json: missing top-level 'buildings' array.")
 	} else {
 		$buildings = @($bldRoot.buildings)
-		if ($buildings.Count -ne 81) {
-			$errors.Add("QA-D03: Expected 81 building variants (building_id), found $($buildings.Count).")
+		if ($buildings.Count -ne 90) {
+			$errors.Add("QA-D03: Expected 90 building variants (building_id), found $($buildings.Count).")
 		}
 
 		foreach ($b in $buildings) {
@@ -284,8 +284,8 @@ function Invoke-DataValidation {
 			}
 		}
 
-		if ($gddCodes.Count -ne 74) {
-			$errors.Add("QA-D03: Expected 74 unique gdd_code entries, found $($gddCodes.Count).")
+		if ($gddCodes.Count -ne 83) {
+			$errors.Add("QA-D03: Expected 83 unique gdd_code entries, found $($gddCodes.Count).")
 		}
 
 		# Verify all 7 split pairs: V8, T1, T4, D2, T6, T7, T10 -> a/b
@@ -340,8 +340,8 @@ function Invoke-DataValidation {
 		$errors.Add("biomes.json: missing top-level 'biomes' array.")
 	} else {
 		$biomes = @($bioRoot.biomes)
-		if ($biomes.Count -ne 6) {
-			$errors.Add("QA-D02: Expected 6 biomes, found $($biomes.Count).")
+		if ($biomes.Count -ne 12) {
+			$errors.Add("QA-D02: Expected 12 biomes, found $($biomes.Count).")
 		}
 		$biomeIds = New-Object 'System.Collections.Generic.HashSet[string]'
 		$coveredBaseRes = New-Object 'System.Collections.Generic.HashSet[string]'

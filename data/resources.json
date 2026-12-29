@@ -1,10 +1,10 @@
 {
-  "schema_version": "1.0.0",
-  "source_of_truth": "GDD.md v1.0",
+  "schema_version": "2.0.0",
+  "source_of_truth": "GDD.md v1.1 + V7.0 Earth-Planet Plan",
   "summary": {
-    "base_count": 21,
-    "crafted_count": 33,
-    "total_count": 54
+    "base_count": 27,
+    "crafted_count": 43,
+    "total_count": 70
   },
   "resources": [
     {
@@ -31,8 +31,17 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["mineral", "building_material", "ammo_basic"],
-      "sources": ["K1", "K4", "K9", "D6"],
+      "tags": [
+        "mineral",
+        "building_material",
+        "ammo_basic"
+      ],
+      "sources": [
+        "K1",
+        "K4",
+        "K9",
+        "D6"
+      ],
       "notes": "Khoáng sản cơ bản T0; cũng sinh ra như phụ phẩm khi vận hành D6 Trạm Địa nhiệt."
     },
     {
@@ -59,8 +68,15 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["mineral", "ceramic_raw"],
-      "sources": ["K1", "K4", "K9"],
+      "tags": [
+        "mineral",
+        "ceramic_raw"
+      ],
+      "sources": [
+        "K1",
+        "K4",
+        "K9"
+      ],
       "notes": "Nung tại M1 thành Gạch."
     },
     {
@@ -87,8 +103,15 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["mineral", "silica_raw"],
-      "sources": ["K1", "K4", "K9"],
+      "tags": [
+        "mineral",
+        "silica_raw"
+      ],
+      "sources": [
+        "K1",
+        "K4",
+        "K9"
+      ],
       "notes": "Nung thành Thủy tinh (M1), trộn Bê tông (M4) và luyện Silicon (M7)."
     },
     {
@@ -115,8 +138,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["mineral", "hard_deposit"],
-      "sources": ["K4", "K9"],
+      "tags": [
+        "mineral",
+        "hard_deposit"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
       "notes": "Mỏ cứng (yêu cầu K4/K9); nung tại M1 thành Xi măng."
     },
     {
@@ -143,8 +172,16 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["mineral", "fuel_solid", "carbon_source"],
-      "sources": ["K1", "K4", "K9"],
+      "tags": [
+        "mineral",
+        "fuel_solid",
+        "carbon_source"
+      ],
+      "sources": [
+        "K1",
+        "K4",
+        "K9"
+      ],
       "notes": "Nhiên liệu đốt và nguồn carbon luyện Thép (M3), Silicon (M7), Thuốc súng (M11). Có thể thay bằng Than củi."
     },
     {
@@ -171,8 +208,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["ore"],
-      "sources": ["K1", "K4", "K9"],
+      "tags": [
+        "ore"
+      ],
+      "sources": [
+        "K1",
+        "K4",
+        "K9"
+      ],
       "notes": "Luyện tại M1 thành Sắt thỏi."
     },
     {
@@ -199,8 +242,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["ore"],
-      "sources": ["K1", "K4", "K9"],
+      "tags": [
+        "ore"
+      ],
+      "sources": [
+        "K1",
+        "K4",
+        "K9"
+      ],
       "notes": "Luyện tại M1 thành Đồng thỏi."
     },
     {
@@ -227,8 +276,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["ore", "hard_deposit"],
-      "sources": ["K4", "K9"],
+      "tags": [
+        "ore",
+        "hard_deposit"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
       "notes": "Tách riêng khỏi Chì; mỏ cứng (K4/K9); luyện Thiếc thỏi để hợp kim Đồng thanh."
     },
     {
@@ -255,8 +310,15 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["ore", "hard_deposit", "heavy_metal"],
-      "sources": ["K4", "K9"],
+      "tags": [
+        "ore",
+        "hard_deposit",
+        "heavy_metal"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
       "notes": "Tách riêng khỏi Thiếc; mỏ cứng (K4/K9); luyện Chì thỏi cho Ắc quy, Đạn phòng không và Lõi năng lượng."
     },
     {
@@ -283,8 +345,15 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["mineral", "hard_deposit", "chemical_raw"],
-      "sources": ["K4", "K9"],
+      "tags": [
+        "mineral",
+        "hard_deposit",
+        "chemical_raw"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
       "notes": "Mỏ cứng tại Sa mạc & Hồ muối; điện phân thành Hóa chất điện phân (M5) và trộn Thuốc súng (M11)."
     },
     {
@@ -311,8 +380,15 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["mineral", "hard_deposit", "chemical_raw"],
-      "sources": ["K4", "K9"],
+      "tags": [
+        "mineral",
+        "hard_deposit",
+        "chemical_raw"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
       "notes": "Mỏ cứng tại Vành đai Núi lửa; đầu vào cho Axit, Cao su tổng hợp (M5) và Thuốc súng (M11)."
     },
     {
@@ -339,8 +415,15 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["organic", "fuel_solid", "building_material"],
-      "sources": ["K2", "K5"],
+      "tags": [
+        "organic",
+        "fuel_solid",
+        "building_material"
+      ],
+      "sources": [
+        "K2",
+        "K5"
+      ],
       "notes": "Vật liệu xây dựng và nhiên liệu khởi đầu T0; nung thành Than củi hoặc tái tạo công nghiệp bằng K5."
     },
     {
@@ -367,8 +450,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["organic", "textile_raw"],
-      "sources": ["K2", "K5"],
+      "tags": [
+        "organic",
+        "textile_raw"
+      ],
+      "sources": [
+        "K2",
+        "K5"
+      ],
       "notes": "Dệt tại M2 thành Vải sợi cho nhánh Composite nhẹ."
     },
     {
@@ -395,8 +484,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["organic", "polymer_raw"],
-      "sources": ["K2"],
+      "tags": [
+        "organic",
+        "polymer_raw"
+      ],
+      "sources": [
+        "K2"
+      ],
       "notes": "Cán tại M2 thành Cao su tự nhiên và kết hợp Vải sợi tại M9 thành Composite nhẹ."
     },
     {
@@ -423,8 +517,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["organic", "bio_starter"],
-      "sources": ["K2"],
+      "tags": [
+        "organic",
+        "bio_starter"
+      ],
+      "sources": [
+        "K2"
+      ],
       "notes": "Mồi khởi động cho K5 Nhà kính để sản xuất Gỗ và Sợi cây tái tạo."
     },
     {
@@ -451,8 +550,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["organic", "bio_starter"],
-      "sources": ["K2", "K5"],
+      "tags": [
+        "organic",
+        "bio_starter"
+      ],
+      "sources": [
+        "K2",
+        "K5"
+      ],
       "notes": "Nuôi trong K5 Bể tảo thành Sinh khối để chuyển hóa Dầu/Khí sinh học thay thế hóa dầu."
     },
     {
@@ -480,8 +585,16 @@
         "requires_pressure_pipe": false,
         "extinguishes_fire": true
       },
-      "tags": ["fluid", "coolant_basic", "fire_extinguish"],
-      "sources": ["K3", "K6", "M6"],
+      "tags": [
+        "fluid",
+        "coolant_basic",
+        "fire_extinguish"
+      ],
+      "sources": [
+        "K3",
+        "K6",
+        "M6"
+      ],
       "notes": "Bơm từ mặt nước (K3), nước ngầm mọi địa hình (K6, 35% lưu lượng) hoặc làm tan Băng (M6)."
     },
     {
@@ -508,8 +621,15 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["cryogenic", "coolant_raw"],
-      "sources": ["K1", "K4", "K9"],
+      "tags": [
+        "cryogenic",
+        "coolant_raw"
+      ],
+      "sources": [
+        "K1",
+        "K4",
+        "K9"
+      ],
       "notes": "Khai thác tại Vùng Cực lạnh; chế tạo Chất làm mát hoặc làm tan thành Nước tại M6."
     },
     {
@@ -536,8 +656,16 @@
         "requires_glass_or_pressure_pipe": true,
         "requires_pressure_pipe": false
       },
-      "tags": ["fluid", "hydrocarbon", "fuel_fluid", "ammo_flame"],
-      "sources": ["K8", "M9"],
+      "tags": [
+        "fluid",
+        "hydrocarbon",
+        "fuel_fluid",
+        "ammo_flame"
+      ],
+      "sources": [
+        "K8",
+        "M9"
+      ],
       "notes": "Hút tại mỏ Sa mạc (K8) hoặc tổng hợp Dầu sinh học (M9); chưng cất tại M8 ra 3 phân đoạn hoặc nạp W5."
     },
     {
@@ -564,8 +692,15 @@
         "requires_glass_or_pressure_pipe": true,
         "requires_pressure_pipe": true
       },
-      "tags": ["gas", "hydrocarbon", "fuel_gas"],
-      "sources": ["K8", "M9"],
+      "tags": [
+        "gas",
+        "hydrocarbon",
+        "fuel_gas"
+      ],
+      "sources": [
+        "K8",
+        "M9"
+      ],
       "notes": "Hút tại mỏ Sa mạc (K8) hoặc tổng hợp Khí sinh học (M9); dùng cho M3, M5 (Cao su tổng hợp) và D7."
     },
     {
@@ -592,8 +727,13 @@
         "requires_glass_or_pressure_pipe": true,
         "requires_pressure_pipe": true
       },
-      "tags": ["fluid", "thermal_extreme"],
-      "sources": ["K7"],
+      "tags": [
+        "fluid",
+        "thermal_extreme"
+      ],
+      "sources": [
+        "K7"
+      ],
       "notes": "Bơm bằng K7 chịu nhiệt vào ống V13 hoặc đặt sát D6 Trạm Địa nhiệt để phát điện lớn + phụ phẩm Đá."
     },
     {
@@ -621,8 +761,13 @@
         "requires_pressure_pipe": false,
         "road_speed_bonus": 0.25
       },
-      "tags": ["construction", "road_paving"],
-      "sources": ["M2"],
+      "tags": [
+        "construction",
+        "road_paving"
+      ],
+      "sources": [
+        "M2"
+      ],
       "notes": "Nghiền từ Đá (M2); đầu vào bắt buộc cho M4 Trộn bê tông và rải đường +25% tốc độ cho Robot bộ binh."
     },
     {
@@ -649,8 +794,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["construction", "building_material"],
-      "sources": ["M1"],
+      "tags": [
+        "construction",
+        "building_material"
+      ],
+      "sources": [
+        "M1"
+      ],
       "notes": "Nung từ Đất sét (M1); dùng xây lò, ống gốm V8 và tường chống cháy T2."
     },
     {
@@ -677,8 +827,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["construction", "optical", "ammo_aa"],
-      "sources": ["M1"],
+      "tags": [
+        "construction",
+        "optical",
+        "ammo_aa"
+      ],
+      "sources": [
+        "M1"
+      ],
       "notes": "Nung từ Cát (M1); dùng cho ống thủy tinh, bồn lỏng, thiết bị hóa chất/điện tử, đạn W4 và M13 Vi mạch."
     },
     {
@@ -705,8 +861,12 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["construction"],
-      "sources": ["M1"],
+      "tags": [
+        "construction"
+      ],
+      "sources": [
+        "M1"
+      ],
       "notes": "Nung từ Đá vôi (M1); kết hợp Sỏi, Cát và Nước tại M4 thành Bê tông."
     },
     {
@@ -733,8 +893,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["metal", "building_material", "ammo_kinetic"],
-      "sources": ["M1"],
+      "tags": [
+        "metal",
+        "building_material",
+        "ammo_kinetic"
+      ],
+      "sources": [
+        "M1"
+      ],
       "notes": "Kim loại nền tảng T1; luyện Thép tại M3 và dùng làm đạn cho W1/W3."
     },
     {
@@ -761,8 +927,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["metal", "conductive"],
-      "sources": ["M1"],
+      "tags": [
+        "metal",
+        "conductive"
+      ],
+      "sources": [
+        "M1"
+      ],
       "notes": "Kéo thành Dây đồng (M2) hoặc luyện hợp kim Đồng thanh cùng Thiếc thỏi (M3)."
     },
     {
@@ -789,8 +960,12 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["metal"],
-      "sources": ["M1"],
+      "tags": [
+        "metal"
+      ],
+      "sources": [
+        "M1"
+      ],
       "notes": "Tách riêng khỏi Chì; hợp kim với Đồng thỏi tại M3 tạo Đồng thanh."
     },
     {
@@ -817,8 +992,15 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["metal", "heavy_metal", "ammo_aa", "radiation_shield"],
-      "sources": ["M1"],
+      "tags": [
+        "metal",
+        "heavy_metal",
+        "ammo_aa",
+        "radiation_shield"
+      ],
+      "sources": [
+        "M1"
+      ],
       "notes": "Tách riêng khỏi Thiếc; chế tạo Ắc quy (M5), đạn phòng không W4, Lõi năng lượng (M15) và vỏ bọc D8."
     },
     {
@@ -845,9 +1027,16 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["fuel_solid", "carbon_source"],
-      "substitutes_for": ["coal"],
-      "sources": ["M1"],
+      "tags": [
+        "fuel_solid",
+        "carbon_source"
+      ],
+      "substitutes_for": [
+        "coal"
+      ],
+      "sources": [
+        "M1"
+      ],
       "notes": "Nung từ Gỗ (M1); thay thế trực tiếp Than đá cho đốt lò và luyện kim khi bản đồ thiếu mỏ Than."
     },
     {
@@ -874,8 +1063,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["electrical", "component"],
-      "sources": ["M2"],
+      "tags": [
+        "electrical",
+        "component"
+      ],
+      "sources": [
+        "M2"
+      ],
       "notes": "Kéo từ Đồng thỏi (M2); thành phần cốt lõi của lưới điện, Bảng mạch (M10) và Lõi năng lượng (M15)."
     },
     {
@@ -902,8 +1096,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["organic_processed", "composite_raw"],
-      "sources": ["M2"],
+      "tags": [
+        "organic_processed",
+        "composite_raw"
+      ],
+      "sources": [
+        "M2"
+      ],
       "notes": "Dệt từ Sợi cây (M2); kết hợp Nhựa cây tại M9 tạo Composite nhẹ."
     },
     {
@@ -930,9 +1129,16 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["rubber", "insulator"],
-      "substitutes_for": ["synthetic_rubber"],
-      "sources": ["M2"],
+      "tags": [
+        "rubber",
+        "insulator"
+      ],
+      "substitutes_for": [
+        "synthetic_rubber"
+      ],
+      "sources": [
+        "M2"
+      ],
       "notes": "Cán từ Nhựa cây (M2); nhánh tự nhiên thay thế Cao su tổng hợp cho Bảng mạch (M10), V12 và M9."
     },
     {
@@ -959,8 +1165,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["organic_processed", "biofuel_raw", "fuel_solid"],
-      "sources": ["K5"],
+      "tags": [
+        "organic_processed",
+        "biofuel_raw",
+        "fuel_solid"
+      ],
+      "sources": [
+        "K5"
+      ],
       "notes": "Nuôi từ Tảo/Nấm + Nước tại K5; đầu vào cho M9 chuyển hóa thành Dầu thô (sinh học) hoặc Khí tự nhiên (sinh học)."
     },
     {
@@ -987,8 +1199,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["alloy", "mechanical"],
-      "sources": ["M3"],
+      "tags": [
+        "alloy",
+        "mechanical"
+      ],
+      "sources": [
+        "M3"
+      ],
       "notes": "Hợp kim Đồng thỏi + Thiếc thỏi (M3); vật liệu trục/van/bánh răng chống mòn cho hạ tầng T1 và giàn khoan."
     },
     {
@@ -1015,8 +1232,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["alloy", "structural", "ammo_kinetic"],
-      "sources": ["M3"],
+      "tags": [
+        "alloy",
+        "structural",
+        "ammo_kinetic"
+      ],
+      "sources": [
+        "M3"
+      ],
       "notes": "Hợp kim Sắt thỏi + Than (M3); xương sống cho toàn bộ máy móc T2–T3, đạn W3 cấp cao, M14 và M16."
     },
     {
@@ -1043,8 +1266,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["construction", "structural"],
-      "sources": ["M4"],
+      "tags": [
+        "construction",
+        "structural"
+      ],
+      "sources": [
+        "M4"
+      ],
       "notes": "Trộn từ Xi măng + Cát + Sỏi + Nước (M4); xây tường T6, nền công nghiệp nặng và M14 Khung siêu bền."
     },
     {
@@ -1072,8 +1300,13 @@
         "requires_pressure_pipe": false,
         "extinguishes_fire": true
       },
-      "tags": ["fluid", "coolant_advanced"],
-      "sources": ["M6"],
+      "tags": [
+        "fluid",
+        "coolant_advanced"
+      ],
+      "sources": [
+        "M6"
+      ],
       "notes": "Chế từ Băng + Nước (M6); bắt buộc cho toàn bộ nhà máy T3 (M13–M16), Lò D8, Khiên T11 và Pháo W9."
     },
     {
@@ -1100,8 +1333,14 @@
         "requires_glass_or_pressure_pipe": true,
         "requires_pressure_pipe": false
       },
-      "tags": ["fluid", "chemical", "corrosive"],
-      "sources": ["M5"],
+      "tags": [
+        "fluid",
+        "chemical",
+        "corrosive"
+      ],
+      "sources": [
+        "M5"
+      ],
       "notes": "Điều chế từ Lưu huỳnh + Nước tại M5; yêu cầu ống thủy tinh (V8) hoặc ống áp suất (V13); đầu vào làm Ắc quy."
     },
     {
@@ -1128,8 +1367,14 @@
         "requires_glass_or_pressure_pipe": true,
         "requires_pressure_pipe": false
       },
-      "tags": ["fluid", "chemical", "corrosive"],
-      "sources": ["M5"],
+      "tags": [
+        "fluid",
+        "chemical",
+        "corrosive"
+      ],
+      "sources": [
+        "M5"
+      ],
       "notes": "Điện phân từ Muối + Nước tại M5; nguyên liệu bắt buộc cho M13 Vi mạch và M16 Đạn hạng nặng."
     },
     {
@@ -1156,8 +1401,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["electrical", "energy_storage"],
-      "sources": ["M5"],
+      "tags": [
+        "electrical",
+        "energy_storage"
+      ],
+      "sources": [
+        "M5"
+      ],
       "notes": "Lắp từ Chì thỏi + Axit tại M5; xây D3, D7, R1, R2, R5 và chế tạo M15 Lõi năng lượng."
     },
     {
@@ -1184,8 +1434,12 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["semiconductor"],
-      "sources": ["M7"],
+      "tags": [
+        "semiconductor"
+      ],
+      "sources": [
+        "M7"
+      ],
       "notes": "Luyện từ Cát + Than tại M7 Lò hồ quang; nguyên liệu gốc cho M10 Bảng mạch."
     },
     {
@@ -1212,8 +1466,15 @@
         "requires_glass_or_pressure_pipe": true,
         "requires_pressure_pipe": false
       },
-      "tags": ["fluid", "petrochemical", "fuel_fluid", "ammo_flame"],
-      "sources": ["M8"],
+      "tags": [
+        "fluid",
+        "petrochemical",
+        "fuel_fluid",
+        "ammo_flame"
+      ],
+      "sources": [
+        "M8"
+      ],
       "notes": "Phân đoạn 1/3 từ M8 (Lớp 0); đốt D1/D7, nạp R5, phun W5, chế Thuốc nổ mạnh (M11) và Đạn nặng (M16)."
     },
     {
@@ -1240,8 +1501,14 @@
         "requires_glass_or_pressure_pipe": true,
         "requires_pressure_pipe": false
       },
-      "tags": ["fluid", "petrochemical", "lubricant"],
-      "sources": ["M8"],
+      "tags": [
+        "fluid",
+        "petrochemical",
+        "lubricant"
+      ],
+      "sources": [
+        "M8"
+      ],
       "notes": "Phân đoạn 2/3 từ M8 (Lớp 0); tăng tốc K4/M9/V12 và bắt buộc vận hành K9, M14 Khung siêu bền."
     },
     {
@@ -1268,8 +1535,14 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["petrochemical", "polymer", "insulator"],
-      "sources": ["M8"],
+      "tags": [
+        "petrochemical",
+        "polymer",
+        "insulator"
+      ],
+      "sources": [
+        "M8"
+      ],
       "notes": "Phân đoạn 3/3 từ M8 (Lớp 1); dùng cho V12, V13, Bảng mạch (M10) và bắt buộc cho M13 Vi mạch."
     },
     {
@@ -1296,9 +1569,16 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["rubber", "insulator"],
-      "substitutes_for": ["natural_rubber"],
-      "sources": ["M5"],
+      "tags": [
+        "rubber",
+        "insulator"
+      ],
+      "substitutes_for": [
+        "natural_rubber"
+      ],
+      "sources": [
+        "M5"
+      ],
       "notes": "Tổng hợp từ Khí tự nhiên + Lưu huỳnh tại M5; sản lượng công nghiệp lớn thay thế Cao su tự nhiên."
     },
     {
@@ -1325,8 +1605,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["structural", "aerospace"],
-      "sources": ["M9"],
+      "tags": [
+        "structural",
+        "aerospace"
+      ],
+      "sources": [
+        "M9"
+      ],
       "notes": "Ép từ Vải sợi + Nhựa cây tại M9; dùng cho R4 Xưởng Robot Bay và M14 Khung siêu bền."
     },
     {
@@ -1353,8 +1638,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["electronics", "component"],
-      "sources": ["M10"],
+      "tags": [
+        "electronics",
+        "component"
+      ],
+      "sources": [
+        "M10"
+      ],
       "notes": "Lắp từ Silicon + Dây đồng + Nhựa/Cao su tại M10; thành phần cốt lõi của máy T2–T3, tháp cao cấp và M13."
     },
     {
@@ -1381,8 +1671,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["ordnance", "explosive_basic"],
-      "sources": ["M11"],
+      "tags": [
+        "ordnance",
+        "explosive_basic"
+      ],
+      "sources": [
+        "M11"
+      ],
       "notes": "Trộn từ Than + Lưu huỳnh + Muối tại M11; chế T4 Mìn mặt đất và tinh chế thành Thuốc nổ mạnh."
     },
     {
@@ -1409,8 +1704,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["ordnance", "ammo_explosive"],
-      "sources": ["M11"],
+      "tags": [
+        "ordnance",
+        "ammo_explosive"
+      ],
+      "sources": [
+        "M11"
+      ],
       "notes": "Trộn Thuốc súng + Nhiên liệu lỏng tại M11; đạn cho W6 Tháp pháo thuốc nổ và đầu vào M16 Đạn nặng."
     },
     {
@@ -1437,8 +1737,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["t3_convergence", "electronics"],
-      "sources": ["M13"],
+      "tags": [
+        "t3_convergence",
+        "electronics"
+      ],
+      "sources": [
+        "M13"
+      ],
       "notes": "Sản phẩm hội tụ T3 từ M13; bắt buộc cho D8, T11, W9 và R6."
     },
     {
@@ -1465,8 +1770,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["t3_convergence", "structural"],
-      "sources": ["M14"],
+      "tags": [
+        "t3_convergence",
+        "structural"
+      ],
+      "sources": [
+        "M14"
+      ],
       "notes": "Sản phẩm hội tụ T3 từ M14; dùng xây T10, T11, D8, W9 và R6."
     },
     {
@@ -1493,8 +1803,13 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["t3_convergence", "fuel_core"],
-      "sources": ["M15"],
+      "tags": [
+        "t3_convergence",
+        "fuel_core"
+      ],
+      "sources": [
+        "M15"
+      ],
       "notes": "Sản phẩm hội tụ T3 từ M15; nhiên liệu vận hành D8 Lò Lõi năng lượng và vật liệu chế tạo T11, R6."
     },
     {
@@ -1521,9 +1836,548 @@
         "requires_glass_or_pressure_pipe": false,
         "requires_pressure_pipe": false
       },
-      "tags": ["t3_convergence", "ammo_heavy"],
-      "sources": ["M16"],
+      "tags": [
+        "t3_convergence",
+        "ammo_heavy"
+      ],
+      "sources": [
+        "M16"
+      ],
       "notes": "Sản phẩm hội tụ T3 từ M16; đạn xuyên giáp/tên lửa chuyên dụng cho W9 Pháo hạng nặng diệt Boss."
+    },
+    {
+      "id": "quartz",
+      "code": "R22",
+      "name_vi": "Thạch anh",
+      "name_en": "Quartz",
+      "tier": 0,
+      "is_base": true,
+      "category": "mineral_earth",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 100,
+      "color_hex": "#E2E8F0",
+      "physics": {
+        "mine_hardness": 1,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "ore",
+        "optical"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
+      "notes": "Tinh thể quang học vùng lạnh/đồi đá; luyện Tinh thể Quang học tại M18."
+    },
+    {
+      "id": "bauxite",
+      "code": "R23",
+      "name_vi": "Quặng Bauxite",
+      "name_en": "Bauxite",
+      "tier": 0,
+      "is_base": true,
+      "category": "mineral_earth",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 100,
+      "color_hex": "#C26D4A",
+      "physics": {
+        "mine_hardness": 1,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "ore",
+        "aluminum"
+      ],
+      "sources": [
+        "K1",
+        "K4",
+        "K9"
+      ],
+      "notes": "Quặng nhôm dồi dào ở Savanna & Rừng nhiệt đới; luyện tại M18."
+    },
+    {
+      "id": "titanium_ore",
+      "code": "R24",
+      "name_vi": "Quặng Titan",
+      "name_en": "Titanium Ore",
+      "tier": 0,
+      "is_base": true,
+      "category": "mineral_earth",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 100,
+      "color_hex": "#8DA2B5",
+      "physics": {
+        "mine_hardness": 2,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "ore",
+        "titanium"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
+      "notes": "Quặng siêu bền vùng núi lửa/cực lạnh; luyện tại M19."
+    },
+    {
+      "id": "uranium_ore",
+      "code": "R25",
+      "name_vi": "Quặng Uranium",
+      "name_en": "Uranium Ore",
+      "tier": 0,
+      "is_base": true,
+      "category": "mineral_earth",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 50,
+      "color_hex": "#6EE7B7",
+      "physics": {
+        "mine_hardness": 2,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "ore",
+        "radioactive"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
+      "notes": "Nguyên liệu hạt nhân ở sa mạc & vành đai núi lửa; làm giàu tại M20."
+    },
+    {
+      "id": "seawater",
+      "code": "R26",
+      "name_vi": "Nước biển",
+      "name_en": "Seawater",
+      "tier": 0,
+      "is_base": true,
+      "category": "fluid_gas",
+      "state": "liquid",
+      "transport_layer": 0,
+      "stack_size": 0,
+      "color_hex": "#1D70A2",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.5,
+        "lubricant_factor": 0.0,
+        "corrosive": true,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "fluid",
+        "coastal"
+      ],
+      "sources": [
+        "K3"
+      ],
+      "notes": "Bơm từ bờ biển/đại dương; khử mặn tại M17 thành Nước & Muối."
+    },
+    {
+      "id": "rare_earth",
+      "code": "R27",
+      "name_vi": "Đất hiếm",
+      "name_en": "Rare Earth",
+      "tier": 0,
+      "is_base": true,
+      "category": "mineral_earth",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 50,
+      "color_hex": "#A78BFA",
+      "physics": {
+        "mine_hardness": 2,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "ore",
+        "rare_earth"
+      ],
+      "sources": [
+        "K4",
+        "K9"
+      ],
+      "notes": "Khoáng sản chiến lược vùng băng cực & bờ biển; tinh chế tại M21."
+    },
+    {
+      "id": "optical_crystal",
+      "code": "P21",
+      "name_vi": "Tinh thể Quang học",
+      "name_en": "Optical Crystal",
+      "tier": 2,
+      "is_base": false,
+      "category": "electronics",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 100,
+      "color_hex": "#BAE6FD",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "optics",
+        "electronics"
+      ],
+      "sources": [
+        "M18"
+      ],
+      "notes": "Chế từ Thạch anh tại M18; nguyên liệu cho Chip Lượng tử (M21) & pháo năng lượng."
+    },
+    {
+      "id": "aluminum_ingot",
+      "code": "P22",
+      "name_vi": "Thỏi Nhôm",
+      "name_en": "Aluminum Ingot",
+      "tier": 2,
+      "is_base": false,
+      "category": "metallurgy",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 100,
+      "color_hex": "#CBD5E1",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "metal",
+        "lightweight"
+      ],
+      "sources": [
+        "M18"
+      ],
+      "notes": "Chế từ Bauxite tại M18; dùng rèn Khung Nhôm."
+    },
+    {
+      "id": "aluminum_frame",
+      "code": "P23",
+      "name_vi": "Khung Nhôm",
+      "name_en": "Aluminum Frame",
+      "tier": 2,
+      "is_base": false,
+      "category": "construction",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 50,
+      "color_hex": "#94A3B8",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "structural",
+        "lightweight"
+      ],
+      "sources": [
+        "M18"
+      ],
+      "notes": "Kết cấu nhẹ cho Xưởng tàu R7, Giàn khoan K10, Pháo bờ biển W10 và tàu hải quân."
+    },
+    {
+      "id": "titanium_ingot",
+      "code": "P24",
+      "name_vi": "Thỏi Titan",
+      "name_en": "Titanium Ingot",
+      "tier": 2,
+      "is_base": false,
+      "category": "metallurgy",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 100,
+      "color_hex": "#64748B",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "metal",
+        "heavy"
+      ],
+      "sources": [
+        "M19"
+      ],
+      "notes": "Luyện từ Quặng Titan tại M19 (tăng tốc +40% khi cấp Dung nham)."
+    },
+    {
+      "id": "titanium_armor",
+      "code": "P25",
+      "name_vi": "Giáp Titan",
+      "name_en": "Titanium Armor",
+      "tier": 2,
+      "is_base": false,
+      "category": "advanced_material",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 50,
+      "color_hex": "#475569",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "armor",
+        "structural"
+      ],
+      "sources": [
+        "M19"
+      ],
+      "notes": "Giáp siêu cứng dùng xây M20, M21, D8, T11, R7 và Tàu khu trục."
+    },
+    {
+      "id": "uranium_powder",
+      "code": "P26",
+      "name_vi": "Bột Uranium",
+      "name_en": "Uranium Powder",
+      "tier": 3,
+      "is_base": false,
+      "category": "chemical",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 50,
+      "color_hex": "#34D399",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": true,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "radioactive",
+        "nuclear"
+      ],
+      "sources": [
+        "M20"
+      ],
+      "notes": "Tinh chế tại M20 (bắt buộc Chất làm mát); dùng chế Nhiên liệu & Đạn Uranium."
+    },
+    {
+      "id": "nuclear_fuel",
+      "code": "F05",
+      "name_vi": "Nhiên liệu Hạt nhân",
+      "name_en": "Nuclear Fuel",
+      "tier": 3,
+      "is_base": false,
+      "category": "energy_fuel",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 20,
+      "color_hex": "#10B981",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.25,
+        "fuel_value_mj": 120.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 65,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "fuel_nuclear",
+        "t3_convergence"
+      ],
+      "sources": [
+        "M20"
+      ],
+      "notes": "Mật độ năng lượng cực cao (120 MJ); nạp cho Lò D8."
+    },
+    {
+      "id": "uranium_ammo",
+      "code": "F06",
+      "name_vi": "Đạn Uranium",
+      "name_en": "Uranium Ammo",
+      "tier": 3,
+      "is_base": false,
+      "category": "ordnance",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 20,
+      "color_hex": "#059669",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.75,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "ammo_heavy",
+        "t3_convergence"
+      ],
+      "sources": [
+        "M20"
+      ],
+      "notes": "Đạn xuyên giáp phóng xạ cho W9 Pháo hạng nặng & W10 Pháo bờ biển."
+    },
+    {
+      "id": "rare_oxide",
+      "code": "P27",
+      "name_vi": "Oxide Đất hiếm",
+      "name_en": "Rare Oxide",
+      "tier": 3,
+      "is_base": false,
+      "category": "chemical",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 50,
+      "color_hex": "#C4B5FD",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": true,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "rare_earth",
+        "electronics"
+      ],
+      "sources": [
+        "M21"
+      ],
+      "notes": "Chiết xuất từ Đất hiếm + Axit tại M21 (bắt buộc Chất làm mát)."
+    },
+    {
+      "id": "quantum_chip",
+      "code": "F07",
+      "name_vi": "Chip Lượng tử",
+      "name_en": "Quantum Chip",
+      "tier": 3,
+      "is_base": false,
+      "category": "convergence_t3",
+      "state": "solid",
+      "transport_layer": 1,
+      "stack_size": 50,
+      "color_hex": "#7C3AED",
+      "physics": {
+        "mine_hardness": 0,
+        "flammability": 0.0,
+        "explosiveness": 0.0,
+        "fuel_value_mj": 0.0,
+        "coolant_factor": 0.0,
+        "lubricant_factor": 0.0,
+        "corrosive": false,
+        "temperature_c": 20,
+        "requires_glass_or_pressure_pipe": false,
+        "requires_pressure_pipe": false
+      },
+      "tags": [
+        "t3_convergence",
+        "electronics"
+      ],
+      "sources": [
+        "M21"
+      ],
+      "notes": "Vi mạch đỉnh cao T3 từ M21; dùng xây M21, T11, D8 và Tàu khu trục."
     }
   ]
 }

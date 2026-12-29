@@ -81,3 +81,22 @@
 ### 5.3. Quy mô M2–M3 (`Waves 11–15`) & Robot
 - **Sóng 11–13 (`M2`):** Đưa vào `artillery_ground` (`projectile_interceptable: true`, tầm `12` ô), `heavy_tank_ground` (`850 HP`, giáp `9`), `bomber_air` (`420 HP`, giáp `4`) → ép người chơi lên `T6` Bê tông, `W5–W8`, `T9` Dập lửa/Sửa và đội Robot `R3/R4` (`affected_by_gravel: true`, `+25%` tốc trên đường Sỏi).
 - **Sóng 14–15 (`M3`):** Sóng 15 có `boss_juggernaut` (`9,500 HP`, giáp `18`, đạn đánh chặn được bởi `W8`) + hộ tống; đối trọng bằng `W9` (`heavy_ammo`: `420 dmg`, xuyên giáp `24`, `273 DPS`), `T10` (`8,800 HP`), `T11` (`3,500` khiên) và Robot bậc 2–3 nâng cấp từ `R6` (`tank_t2`, `gunship_t3`).
+
+---
+
+## 6. Mở rộng V7.0 — Hành tinh Trái Đất (12 Biomes · 70 Tài nguyên · 90 Công trình · 20 Sóng)
+
+- **Biomes (`data/biomes.json` v2.0.0 — 6 → 12):** Bổ sung 6 hệ sinh thái khí hậu Trái Đất (`polar_ice_cap`, `boreal_taiga`, `savanna_steppe`, `tropical_jungle`, `coastal_shallows`, `deep_ocean`), đồng bộ `k6_yield_mult` và `k5_yield_mult` cho toàn bộ 12 biome (vùng khô cằn giảm mạch nước ngầm `K6`, vùng ẩm tăng năng suất sinh học `K5`, `deep_ocean` chỉ cho hải quân/đơn vị bay).
+- **Tài nguyên (`data/resources.json` v2.0.0 — 54 → 70):**
+  - `+6` tài nguyên gốc T0 (`21 → 27`): `quartz`, `bauxite`, `titanium_ore`, `uranium_ore`, `seawater` (Lớp 0), `rare_earth`.
+  - `+10` tài nguyên chế tạo (`33 → 43`): `optical_crystal`, `aluminum_ingot`, `aluminum_frame`, `titanium_ingot`, `titanium_armor`, `uranium_powder`, `nuclear_fuel` (`120 MJ`), `uranium_ammo`, `rare_oxide`, `quantum_chip`.
+  - **0 tài nguyên cụt đường (`0 ZERO-SINK`):** mọi tài nguyên mới đều có đầu ra thực tế trong công thức, chi phí xây dựng, tech tree, đạn, nhiên liệu lò `D8`, hoặc đóng tàu `R7`.
+- **Công trình (`data/buildings.json` v2.0.0 — 81 → 90 biến thể / 83 mã GDD):**
+  - Thêm 9 công trình mới tuân thủ quy tắc cổng `≤50%`: `K10` (giàn khoan dầu ngoài khơi), `V15` (cầu phao nước nông), `M17` (khử mặn), `M18` (quang học & nhôm), `M19` (lò hồ quang titan, boost `lava +40%`), `M20` (ly tâm hạt nhân, bắt buộc `coolant`), `M21` (bán dẫn đất hiếm, bắt buộc `coolant`), `R7` (xưởng đóng tàu), `W10` (pháo bờ biển/ngư lôi).
+  - Nâng cấp `D6` (`terrain: ["ground", "lava_edge"]` cho phép dẫn `lava` qua ống `K7 → V13 → D6`) và `D8` (chấp nhận `nuclear_fuel`).
+- **Công thức (`data/recipes.json` v2.0.0 — 40 → 58) & Tech Tree (`data/tech_tree.json` v2.0.0 — 26 → 34 nút):** Thêm `18` công thức sạch DAG và `8` nút công nghệ liên thông từ `t0_starter`, phủ kín `90/90` công trình (`0` vòng lặp, `0` nút mồ côi).
+- **Chiến đấu, Hải quân & 20 Sóng (`combat.json`, `robots.json`, `waves.json` v2.0.0):**
+  - `W10` phòng thủ bờ biển/hải quân (`explosive` / `heavy_ammo` / `uranium_ammo`); `W9` mở thêm tùy chọn `uranium_ammo` (`640 dmg`, xuyên giáp `38`).
+  - Địch mới: `raider_boat` (naval), `dreadnought_ship` (naval heavy/boss), `enemy_portal` (cấu trúc sinh địch `2,400 HP`, phá hủy được).
+  - Buff `drone_cargo` (`R4`: tải `40`, tốc `6.2`, chở chất lỏng đóng gói); thêm 2 tàu `R7`: `ship_patrol` (T2) và `ship_destroyer` (T3).
+  - Mở rộng `waves.json` từ `15 → 20` sóng với Sóng 16–20 phối hợp Lục quân + Không quân + Hải quân.

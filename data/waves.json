@@ -1,7 +1,7 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "2.0.0",
   "source_of_truth": "GDD.md v1.1 + data/combat.json",
-  "total_campaign_waves": 15,
+  "total_campaign_waves": 20,
   "waves": [
     {
       "wave_index": 1,
@@ -9,7 +9,11 @@
       "prep_time_s": 150,
       "spawn_edge": "east",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 5, "interval_s": 2.5 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 5,
+          "interval_s": 2.5
+        }
       ]
     },
     {
@@ -18,8 +22,16 @@
       "prep_time_s": 90,
       "spawn_edge": "north",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 8, "interval_s": 2.0 },
-        { "enemy_id": "bruiser_ground", "count": 2, "interval_s": 4.0 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 8,
+          "interval_s": 2.0
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 2,
+          "interval_s": 4.0
+        }
       ]
     },
     {
@@ -28,9 +40,21 @@
       "prep_time_s": 95,
       "spawn_edge": "east",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 10, "interval_s": 1.6 },
-        { "enemy_id": "bruiser_ground", "count": 3, "interval_s": 3.5 },
-        { "enemy_id": "ranger_ground", "count": 2, "interval_s": 3.5 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 10,
+          "interval_s": 1.6
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 3,
+          "interval_s": 3.5
+        },
+        {
+          "enemy_id": "ranger_ground",
+          "count": 2,
+          "interval_s": 3.5
+        }
       ]
     },
     {
@@ -39,9 +63,21 @@
       "prep_time_s": 105,
       "spawn_edge": "south",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 8, "interval_s": 1.8 },
-        { "enemy_id": "bruiser_ground", "count": 3, "interval_s": 3.2 },
-        { "enemy_id": "flier_scout", "count": 4, "interval_s": 2.2 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 8,
+          "interval_s": 1.8
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 3,
+          "interval_s": 3.2
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 4,
+          "interval_s": 2.2
+        }
       ]
     },
     {
@@ -50,10 +86,26 @@
       "prep_time_s": 110,
       "spawn_edge": "west",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 10, "interval_s": 1.5 },
-        { "enemy_id": "bruiser_ground", "count": 4, "interval_s": 3.0 },
-        { "enemy_id": "ranger_ground", "count": 4, "interval_s": 2.5 },
-        { "enemy_id": "flier_scout", "count": 5, "interval_s": 2.0 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 10,
+          "interval_s": 1.5
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 4,
+          "interval_s": 3.0
+        },
+        {
+          "enemy_id": "ranger_ground",
+          "count": 4,
+          "interval_s": 2.5
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 5,
+          "interval_s": 2.0
+        }
       ]
     },
     {
@@ -62,10 +114,26 @@
       "prep_time_s": 115,
       "spawn_edge": "east",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 12, "interval_s": 1.3 },
-        { "enemy_id": "bruiser_ground", "count": 6, "interval_s": 2.5 },
-        { "enemy_id": "ranger_ground", "count": 5, "interval_s": 2.2 },
-        { "enemy_id": "flier_scout", "count": 6, "interval_s": 1.8 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 12,
+          "interval_s": 1.3
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 6,
+          "interval_s": 2.5
+        },
+        {
+          "enemy_id": "ranger_ground",
+          "count": 5,
+          "interval_s": 2.2
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 6,
+          "interval_s": 1.8
+        }
       ]
     },
     {
@@ -74,10 +142,26 @@
       "prep_time_s": 120,
       "spawn_edge": "north",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 14, "interval_s": 1.2 },
-        { "enemy_id": "bruiser_ground", "count": 7, "interval_s": 2.3 },
-        { "enemy_id": "ranger_ground", "count": 6, "interval_s": 2.0 },
-        { "enemy_id": "flier_scout", "count": 8, "interval_s": 1.6 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 14,
+          "interval_s": 1.2
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 7,
+          "interval_s": 2.3
+        },
+        {
+          "enemy_id": "ranger_ground",
+          "count": 6,
+          "interval_s": 2.0
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 8,
+          "interval_s": 1.6
+        }
       ]
     },
     {
@@ -86,10 +170,26 @@
       "prep_time_s": 125,
       "spawn_edge": "south",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 16, "interval_s": 1.1 },
-        { "enemy_id": "bruiser_ground", "count": 9, "interval_s": 2.0 },
-        { "enemy_id": "ranger_ground", "count": 8, "interval_s": 1.8 },
-        { "enemy_id": "flier_scout", "count": 10, "interval_s": 1.4 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 16,
+          "interval_s": 1.1
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 9,
+          "interval_s": 2.0
+        },
+        {
+          "enemy_id": "ranger_ground",
+          "count": 8,
+          "interval_s": 1.8
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 10,
+          "interval_s": 1.4
+        }
       ]
     },
     {
@@ -98,10 +198,26 @@
       "prep_time_s": 130,
       "spawn_edge": "west",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 20, "interval_s": 0.9 },
-        { "enemy_id": "bruiser_ground", "count": 10, "interval_s": 1.8 },
-        { "enemy_id": "ranger_ground", "count": 10, "interval_s": 1.6 },
-        { "enemy_id": "flier_scout", "count": 12, "interval_s": 1.2 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 20,
+          "interval_s": 0.9
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 10,
+          "interval_s": 1.8
+        },
+        {
+          "enemy_id": "ranger_ground",
+          "count": 10,
+          "interval_s": 1.6
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 12,
+          "interval_s": 1.2
+        }
       ]
     },
     {
@@ -110,10 +226,26 @@
       "prep_time_s": 140,
       "spawn_edge": "east",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 24, "interval_s": 0.8 },
-        { "enemy_id": "bruiser_ground", "count": 12, "interval_s": 1.6 },
-        { "enemy_id": "ranger_ground", "count": 12, "interval_s": 1.5 },
-        { "enemy_id": "flier_scout", "count": 14, "interval_s": 1.1 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 24,
+          "interval_s": 0.8
+        },
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 12,
+          "interval_s": 1.6
+        },
+        {
+          "enemy_id": "ranger_ground",
+          "count": 12,
+          "interval_s": 1.5
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 14,
+          "interval_s": 1.1
+        }
       ]
     },
     {
@@ -122,10 +254,26 @@
       "prep_time_s": 150,
       "spawn_edge": "north",
       "groups": [
-        { "enemy_id": "bruiser_ground", "count": 10, "interval_s": 1.6 },
-        { "enemy_id": "heavy_tank_ground", "count": 2, "interval_s": 4.5 },
-        { "enemy_id": "artillery_ground", "count": 2, "interval_s": 5.0 },
-        { "enemy_id": "flier_scout", "count": 12, "interval_s": 1.2 }
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 10,
+          "interval_s": 1.6
+        },
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 2,
+          "interval_s": 4.5
+        },
+        {
+          "enemy_id": "artillery_ground",
+          "count": 2,
+          "interval_s": 5.0
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 12,
+          "interval_s": 1.2
+        }
       ]
     },
     {
@@ -134,10 +282,26 @@
       "prep_time_s": 150,
       "spawn_edge": "south",
       "groups": [
-        { "enemy_id": "swarmer_ground", "count": 20, "interval_s": 0.8 },
-        { "enemy_id": "heavy_tank_ground", "count": 3, "interval_s": 4.0 },
-        { "enemy_id": "artillery_ground", "count": 3, "interval_s": 4.2 },
-        { "enemy_id": "bomber_air", "count": 3, "interval_s": 3.5 }
+        {
+          "enemy_id": "swarmer_ground",
+          "count": 20,
+          "interval_s": 0.8
+        },
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 3,
+          "interval_s": 4.0
+        },
+        {
+          "enemy_id": "artillery_ground",
+          "count": 3,
+          "interval_s": 4.2
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 3,
+          "interval_s": 3.5
+        }
       ]
     },
     {
@@ -146,10 +310,26 @@
       "prep_time_s": 160,
       "spawn_edge": "west",
       "groups": [
-        { "enemy_id": "bruiser_ground", "count": 14, "interval_s": 1.4 },
-        { "enemy_id": "heavy_tank_ground", "count": 5, "interval_s": 3.2 },
-        { "enemy_id": "artillery_ground", "count": 4, "interval_s": 3.5 },
-        { "enemy_id": "bomber_air", "count": 5, "interval_s": 2.8 }
+        {
+          "enemy_id": "bruiser_ground",
+          "count": 14,
+          "interval_s": 1.4
+        },
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 5,
+          "interval_s": 3.2
+        },
+        {
+          "enemy_id": "artillery_ground",
+          "count": 4,
+          "interval_s": 3.5
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 5,
+          "interval_s": 2.8
+        }
       ]
     },
     {
@@ -158,10 +338,26 @@
       "prep_time_s": 170,
       "spawn_edge": "east",
       "groups": [
-        { "enemy_id": "heavy_tank_ground", "count": 6, "interval_s": 2.8 },
-        { "enemy_id": "artillery_ground", "count": 5, "interval_s": 3.0 },
-        { "enemy_id": "bomber_air", "count": 6, "interval_s": 2.4 },
-        { "enemy_id": "flier_scout", "count": 16, "interval_s": 0.9 }
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 6,
+          "interval_s": 2.8
+        },
+        {
+          "enemy_id": "artillery_ground",
+          "count": 5,
+          "interval_s": 3.0
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 6,
+          "interval_s": 2.4
+        },
+        {
+          "enemy_id": "flier_scout",
+          "count": 16,
+          "interval_s": 0.9
+        }
       ]
     },
     {
@@ -170,10 +366,171 @@
       "prep_time_s": 180,
       "spawn_edge": "east",
       "groups": [
-        { "enemy_id": "boss_juggernaut", "count": 1, "interval_s": 1.0 },
-        { "enemy_id": "heavy_tank_ground", "count": 6, "interval_s": 3.0 },
-        { "enemy_id": "artillery_ground", "count": 4, "interval_s": 3.5 },
-        { "enemy_id": "bomber_air", "count": 6, "interval_s": 2.5 }
+        {
+          "enemy_id": "boss_juggernaut",
+          "count": 1,
+          "interval_s": 1.0
+        },
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 6,
+          "interval_s": 3.0
+        },
+        {
+          "enemy_id": "artillery_ground",
+          "count": 4,
+          "interval_s": 3.5
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 6,
+          "interval_s": 2.5
+        }
+      ]
+    },
+    {
+      "wave_index": 16,
+      "milestone": "M3",
+      "prep_time_s": 170,
+      "spawn_edge": "south",
+      "groups": [
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 6,
+          "interval_s": 2.8
+        },
+        {
+          "enemy_id": "raider_boat",
+          "count": 6,
+          "interval_s": 2.2
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 6,
+          "interval_s": 2.5
+        }
+      ]
+    },
+    {
+      "wave_index": 17,
+      "milestone": "M3",
+      "prep_time_s": 175,
+      "spawn_edge": "west",
+      "groups": [
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 7,
+          "interval_s": 2.6
+        },
+        {
+          "enemy_id": "artillery_ground",
+          "count": 5,
+          "interval_s": 3.0
+        },
+        {
+          "enemy_id": "raider_boat",
+          "count": 8,
+          "interval_s": 2.0
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 8,
+          "interval_s": 2.2
+        }
+      ]
+    },
+    {
+      "wave_index": 18,
+      "milestone": "M3",
+      "prep_time_s": 180,
+      "spawn_edge": "north",
+      "groups": [
+        {
+          "enemy_id": "dreadnought_ship",
+          "count": 1,
+          "interval_s": 1.0
+        },
+        {
+          "enemy_id": "raider_boat",
+          "count": 8,
+          "interval_s": 1.9
+        },
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 8,
+          "interval_s": 2.4
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 8,
+          "interval_s": 2.0
+        }
+      ]
+    },
+    {
+      "wave_index": 19,
+      "milestone": "M3",
+      "prep_time_s": 185,
+      "spawn_edge": "east",
+      "groups": [
+        {
+          "enemy_id": "dreadnought_ship",
+          "count": 2,
+          "interval_s": 6.0
+        },
+        {
+          "enemy_id": "boss_juggernaut",
+          "count": 1,
+          "interval_s": 1.0
+        },
+        {
+          "enemy_id": "raider_boat",
+          "count": 10,
+          "interval_s": 1.8
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 10,
+          "interval_s": 1.9
+        }
+      ]
+    },
+    {
+      "wave_index": 20,
+      "milestone": "M3",
+      "prep_time_s": 200,
+      "spawn_edge": "south",
+      "groups": [
+        {
+          "enemy_id": "boss_juggernaut",
+          "count": 2,
+          "interval_s": 8.0
+        },
+        {
+          "enemy_id": "dreadnought_ship",
+          "count": 2,
+          "interval_s": 5.0
+        },
+        {
+          "enemy_id": "raider_boat",
+          "count": 12,
+          "interval_s": 1.5
+        },
+        {
+          "enemy_id": "heavy_tank_ground",
+          "count": 10,
+          "interval_s": 2.0
+        },
+        {
+          "enemy_id": "artillery_ground",
+          "count": 6,
+          "interval_s": 2.8
+        },
+        {
+          "enemy_id": "bomber_air",
+          "count": 12,
+          "interval_s": 1.6
+        }
       ]
     }
   ]

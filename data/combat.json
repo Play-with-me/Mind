@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "2.0.0",
   "source_of_truth": "GDD.md v1.1 + data/buildings.json + data/resources.json",
   "damage_formula": "max(1.0, damage - max(0.0, target_armor - armor_pierce))",
   "turrets": [
@@ -14,7 +14,9 @@
       "coolant_rate_per_s": 0.0,
       "coolant_speed_mult": 1.0,
       "coolant_mandatory": false,
-      "target_layers": [1],
+      "target_layers": [
+        1
+      ],
       "splash_radius_tiles": 0.0,
       "ammo_capacity": 20,
       "ammo_options": [
@@ -66,7 +68,9 @@
       "coolant_rate_per_s": 2.0,
       "coolant_speed_mult": 1.45,
       "coolant_mandatory": false,
-      "target_layers": [1],
+      "target_layers": [
+        1
+      ],
       "splash_radius_tiles": 0.0,
       "ammo_capacity": 30,
       "ammo_options": [
@@ -99,7 +103,9 @@
       "coolant_rate_per_s": 2.0,
       "coolant_speed_mult": 1.4,
       "coolant_mandatory": false,
-      "target_layers": [2],
+      "target_layers": [
+        2
+      ],
       "splash_radius_tiles": 1.8,
       "ammo_capacity": 30,
       "ammo_options": [
@@ -132,7 +138,9 @@
       "coolant_rate_per_s": 0.0,
       "coolant_speed_mult": 1.0,
       "coolant_mandatory": false,
-      "target_layers": [1],
+      "target_layers": [
+        1
+      ],
       "splash_radius_tiles": 1.4,
       "ammo_capacity": 40,
       "ammo_options": [
@@ -165,7 +173,9 @@
       "coolant_rate_per_s": 2.0,
       "coolant_speed_mult": 1.35,
       "coolant_mandatory": false,
-      "target_layers": [1],
+      "target_layers": [
+        1
+      ],
       "splash_radius_tiles": 2.8,
       "ammo_capacity": 20,
       "ammo_options": [
@@ -201,7 +211,10 @@
       "coolant_rate_per_s": 1.0,
       "coolant_speed_mult": 1.5,
       "coolant_mandatory": false,
-      "target_layers": [1, 2],
+      "target_layers": [
+        1,
+        2
+      ],
       "splash_radius_tiles": 0.0,
       "ammo_capacity": 0,
       "ammo_options": []
@@ -218,7 +231,9 @@
       "coolant_rate_per_s": 1.0,
       "coolant_speed_mult": 1.4,
       "coolant_mandatory": false,
-      "target_layers": [2],
+      "target_layers": [
+        2
+      ],
       "intercepts_projectiles": true,
       "intercept_damage": 60.0,
       "splash_radius_tiles": 0.5,
@@ -236,7 +251,10 @@
       "coolant_rate_per_s": 2.0,
       "coolant_speed_mult": 1.0,
       "coolant_mandatory": true,
-      "target_layers": [1, 2],
+      "target_layers": [
+        1,
+        2
+      ],
       "splash_radius_tiles": 2.5,
       "ammo_capacity": 12,
       "ammo_options": [
@@ -246,6 +264,61 @@
           "armor_pierce": 24.0,
           "slow_factor": 0.15,
           "burn_dps": 20.0,
+          "burst_count": 1
+        },
+        {
+          "ammo_id": "uranium_ammo",
+          "damage": 640.0,
+          "armor_pierce": 38.0,
+          "slow_factor": 0.25,
+          "burn_dps": 40.0,
+          "burst_count": 1
+        }
+      ]
+    },
+    {
+      "building_id": "W10",
+      "tier": 2,
+      "milestone": "M2",
+      "range_tiles": 22.0,
+      "fire_rate_per_s": 0.75,
+      "power_kw": -95,
+      "coolant_resource_id": "water",
+      "coolant_rate_per_s": 2.0,
+      "coolant_speed_mult": 1.35,
+      "coolant_mandatory": false,
+      "target_layers": [
+        1
+      ],
+      "target_domains": [
+        "ground",
+        "naval"
+      ],
+      "splash_radius_tiles": 2.4,
+      "ammo_capacity": 20,
+      "ammo_options": [
+        {
+          "ammo_id": "explosive",
+          "damage": 165.0,
+          "armor_pierce": 10.0,
+          "slow_factor": 0.0,
+          "burn_dps": 15.0,
+          "burst_count": 1
+        },
+        {
+          "ammo_id": "heavy_ammo",
+          "damage": 290.0,
+          "armor_pierce": 20.0,
+          "slow_factor": 0.1,
+          "burn_dps": 20.0,
+          "burst_count": 1
+        },
+        {
+          "ammo_id": "uranium_ammo",
+          "damage": 430.0,
+          "armor_pierce": 32.0,
+          "slow_factor": 0.2,
+          "burn_dps": 35.0,
           "burst_count": 1
         }
       ]
@@ -530,6 +603,59 @@
       "size_px": 72,
       "attacks_buildings_in_path": true,
       "projectile_interceptable": true
+    },
+    {
+      "enemy_id": "raider_boat",
+      "name_vi": "Xuồng Đột Kích Hải Quân",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "domain": "naval",
+      "hp": 480.0,
+      "armor": 5.0,
+      "speed_tiles_per_s": 2.6,
+      "attack_damage": 38.0,
+      "attack_range_tiles": 8.5,
+      "attack_rate_per_s": 1.2,
+      "size_px": 28,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": false
+    },
+    {
+      "enemy_id": "dreadnought_ship",
+      "name_vi": "Thiết Giáp Hạm Hủy Diệt",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "domain": "naval",
+      "hp": 4200.0,
+      "armor": 14.0,
+      "speed_tiles_per_s": 1.15,
+      "attack_damage": 125.0,
+      "attack_range_tiles": 14.0,
+      "attack_rate_per_s": 0.65,
+      "size_px": 56,
+      "attacks_buildings_in_path": true,
+      "projectile_interceptable": true
+    },
+    {
+      "enemy_id": "enemy_portal",
+      "name_vi": "Cổng Không Gian Địch",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "domain": "structure",
+      "is_stationary": true,
+      "destructible": true,
+      "hp": 2400.0,
+      "armor": 8.0,
+      "speed_tiles_per_s": 0.0,
+      "attack_damage": 0.0,
+      "attack_range_tiles": 0.0,
+      "attack_rate_per_s": 0.0,
+      "size_px": 64,
+      "attacks_buildings_in_path": false,
+      "projectile_interceptable": false
     }
   ]
 }

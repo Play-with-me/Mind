@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "2.0.0",
   "source_of_truth": "GDD.md v1.1 + DESIGN.md v1.1 + data/buildings.json + data/resources.json",
   "base_unit_cap": 4,
   "player_drone": {
@@ -11,7 +11,10 @@
     "armor_pierce": 1.0,
     "range_tiles": 7.5,
     "fire_rate_per_s": 3.5,
-    "target_layers": [1, 2],
+    "target_layers": [
+      1,
+      2
+    ],
     "projectile_speed_px_s": 640.0,
     "speed_px_s": 220.0,
     "hp": 120.0,
@@ -40,9 +43,18 @@
       "size_px": 18,
       "build_time_s": 6.0,
       "cost_resources": [
-        { "resource_id": "iron_ingot", "amount": 10 },
-        { "resource_id": "bronze", "amount": 6 },
-        { "resource_id": "battery", "amount": 2 }
+        {
+          "resource_id": "iron_ingot",
+          "amount": 10
+        },
+        {
+          "resource_id": "bronze",
+          "amount": 6
+        },
+        {
+          "resource_id": "battery",
+          "amount": 2
+        }
       ]
     },
     {
@@ -63,9 +75,18 @@
       "size_px": 18,
       "build_time_s": 6.0,
       "cost_resources": [
-        { "resource_id": "iron_ingot", "amount": 10 },
-        { "resource_id": "copper_wire", "amount": 8 },
-        { "resource_id": "battery", "amount": 2 }
+        {
+          "resource_id": "iron_ingot",
+          "amount": 10
+        },
+        {
+          "resource_id": "copper_wire",
+          "amount": 8
+        },
+        {
+          "resource_id": "battery",
+          "amount": 2
+        }
       ]
     },
     {
@@ -85,15 +106,27 @@
       "armor_pierce": 2.0,
       "range_tiles": 7.5,
       "fire_rate_per_s": 3.0,
-      "target_layers": [1, 2],
+      "target_layers": [
+        1,
+        2
+      ],
       "battery_max": 140.0,
       "battery_drain_per_s": 1.0,
       "size_px": 20,
       "build_time_s": 8.0,
       "cost_resources": [
-        { "resource_id": "steel", "amount": 14 },
-        { "resource_id": "circuit_board", "amount": 4 },
-        { "resource_id": "copper_wire", "amount": 8 }
+        {
+          "resource_id": "steel",
+          "amount": 14
+        },
+        {
+          "resource_id": "circuit_board",
+          "amount": 4
+        },
+        {
+          "resource_id": "copper_wire",
+          "amount": 8
+        }
       ]
     },
     {
@@ -113,15 +146,26 @@
       "armor_pierce": 4.0,
       "range_tiles": 2.2,
       "fire_rate_per_s": 1.6,
-      "target_layers": [1],
+      "target_layers": [
+        1
+      ],
       "battery_max": 160.0,
       "battery_drain_per_s": 1.1,
       "size_px": 20,
       "build_time_s": 9.0,
       "cost_resources": [
-        { "resource_id": "steel", "amount": 18 },
-        { "resource_id": "concrete", "amount": 10 },
-        { "resource_id": "circuit_board", "amount": 4 }
+        {
+          "resource_id": "steel",
+          "amount": 18
+        },
+        {
+          "resource_id": "concrete",
+          "amount": 10
+        },
+        {
+          "resource_id": "circuit_board",
+          "amount": 4
+        }
       ]
     },
     {
@@ -139,15 +183,27 @@
       "armor_pierce": 3.0,
       "range_tiles": 6.5,
       "fire_rate_per_s": 2.5,
-      "target_layers": [1, 2],
+      "target_layers": [
+        1,
+        2
+      ],
       "battery_max": 150.0,
       "battery_drain_per_s": 1.2,
       "size_px": 20,
       "build_time_s": 8.5,
       "cost_resources": [
-        { "resource_id": "steel", "amount": 12 },
-        { "resource_id": "composite", "amount": 8 },
-        { "resource_id": "circuit_board", "amount": 5 }
+        {
+          "resource_id": "steel",
+          "amount": 12
+        },
+        {
+          "resource_id": "composite",
+          "amount": 8
+        },
+        {
+          "resource_id": "circuit_board",
+          "amount": 5
+        }
       ]
     },
     {
@@ -160,17 +216,27 @@
       "milestone": "M2",
       "hp": 260.0,
       "armor": 3.0,
-      "speed_tiles_per_s": 4.0,
-      "carry_capacity": 20,
+      "speed_tiles_per_s": 6.2,
+      "carry_capacity": 40,
       "battery_max": 220.0,
       "battery_drain_per_s": 1.0,
       "size_px": 24,
       "build_time_s": 9.0,
       "cost_resources": [
-        { "resource_id": "steel", "amount": 14 },
-        { "resource_id": "composite", "amount": 10 },
-        { "resource_id": "battery", "amount": 4 }
-      ]
+        {
+          "resource_id": "steel",
+          "amount": 14
+        },
+        {
+          "resource_id": "composite",
+          "amount": 10
+        },
+        {
+          "resource_id": "battery",
+          "amount": 4
+        }
+      ],
+      "can_carry_packaged_fluids": true
     },
     {
       "unit_id": "tank_t2",
@@ -191,15 +257,27 @@
       "range_tiles": 9.5,
       "fire_rate_per_s": 1.1,
       "splash_radius_tiles": 1.5,
-      "target_layers": [1, 2],
+      "target_layers": [
+        1,
+        2
+      ],
       "battery_max": 280.0,
       "battery_drain_per_s": 1.5,
       "size_px": 40,
       "build_time_s": 12.0,
       "upgrade_cost": [
-        { "resource_id": "super_frame", "amount": 6 },
-        { "resource_id": "microchip", "amount": 4 },
-        { "resource_id": "heavy_ammo", "amount": 4 }
+        {
+          "resource_id": "super_frame",
+          "amount": 6
+        },
+        {
+          "resource_id": "microchip",
+          "amount": 4
+        },
+        {
+          "resource_id": "heavy_ammo",
+          "amount": 4
+        }
       ]
     },
     {
@@ -219,15 +297,110 @@
       "range_tiles": 10.0,
       "fire_rate_per_s": 1.8,
       "splash_radius_tiles": 1.4,
-      "target_layers": [1, 2],
+      "target_layers": [
+        1,
+        2
+      ],
       "battery_max": 300.0,
       "battery_drain_per_s": 1.6,
       "size_px": 40,
       "build_time_s": 12.0,
       "upgrade_cost": [
-        { "resource_id": "super_frame", "amount": 6 },
-        { "resource_id": "microchip", "amount": 5 },
-        { "resource_id": "power_core", "amount": 1 }
+        {
+          "resource_id": "super_frame",
+          "amount": 6
+        },
+        {
+          "resource_id": "microchip",
+          "amount": 5
+        },
+        {
+          "resource_id": "power_core",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "unit_id": "ship_patrol",
+      "name_vi": "Tàu Tuần tra Hải quân",
+      "role": "combat_naval",
+      "domain": "naval",
+      "factory_building_id": "R7",
+      "layer": 1,
+      "tier": 2,
+      "milestone": "M2",
+      "hp": 680.0,
+      "armor": 6.0,
+      "speed_tiles_per_s": 3.1,
+      "damage": 48.0,
+      "armor_pierce": 6.0,
+      "range_tiles": 11.0,
+      "fire_rate_per_s": 2.0,
+      "target_layers": [
+        1,
+        2
+      ],
+      "battery_max": 220.0,
+      "battery_drain_per_s": 1.1,
+      "size_px": 34,
+      "build_time_s": 11.0,
+      "cost_resources": [
+        {
+          "resource_id": "steel",
+          "amount": 20
+        },
+        {
+          "resource_id": "aluminum_frame",
+          "amount": 10
+        },
+        {
+          "resource_id": "circuit_board",
+          "amount": 6
+        }
+      ]
+    },
+    {
+      "unit_id": "ship_destroyer",
+      "name_vi": "Tàu Khu trục Hạng nặng",
+      "role": "combat_naval",
+      "domain": "naval",
+      "factory_building_id": "R7",
+      "layer": 1,
+      "tier": 3,
+      "milestone": "M3",
+      "hp": 2400.0,
+      "armor": 14.0,
+      "speed_tiles_per_s": 2.3,
+      "damage": 165.0,
+      "armor_pierce": 18.0,
+      "range_tiles": 16.5,
+      "fire_rate_per_s": 1.1,
+      "splash_radius_tiles": 2.0,
+      "target_layers": [
+        1,
+        2
+      ],
+      "battery_max": 360.0,
+      "battery_drain_per_s": 1.6,
+      "size_px": 52,
+      "build_time_s": 18.0,
+      "cost_resources": [
+        {
+          "resource_id": "titanium_armor",
+          "amount": 14
+        },
+        {
+          "resource_id": "aluminum_frame",
+          "amount": 16
+        },
+        {
+          "resource_id": "quantum_chip",
+          "amount": 2
+        },
+        {
+          "resource_id": "uranium_ammo",
+          "amount": 4
+        }
       ]
     }
   ],

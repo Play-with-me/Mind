@@ -1,7 +1,7 @@
 {
-  "schema_version": "1.0.0",
-  "source_of_truth": "GDD.md v1.0",
-  "biome_count": 6,
+  "schema_version": "2.0.0",
+  "source_of_truth": "GDD.md v1.1 + V7.0 Earth-Planet Plan",
+  "biome_count": 12,
   "biomes": [
     {
       "id": "plains_forest",
@@ -21,7 +21,9 @@
         "solar_efficiency": 1.0,
         "wind_efficiency": 0.9,
         "ground_movement_modifier": 1.0,
-        "hazards": []
+        "hazards": [],
+        "k6_yield_mult": 0.35,
+        "k5_yield_mult": 1.0
       },
       "palette_hint_hex": {
         "ground_primary": "#5C7A4B",
@@ -40,16 +42,130 @@
         "water"
       ],
       "deposits": [
-        { "resource_id": "stone", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.0, "min_patches": 3, "max_patches": 5, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "clay", "is_signature": true, "spawn_weight": 0.8, "richness_multiplier": 1.0, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "iron_ore", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.0, "min_patches": 3, "max_patches": 5, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "copper_ore", "is_signature": true, "spawn_weight": 0.95, "richness_multiplier": 1.0, "min_patches": 3, "max_patches": 5, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "wood", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.0, "min_patches": 4, "max_patches": 7, "extraction_buildings": ["K2", "K5"] },
-        { "resource_id": "plant_fiber", "is_signature": true, "spawn_weight": 0.85, "richness_multiplier": 1.0, "min_patches": 3, "max_patches": 5, "extraction_buildings": ["K2", "K5"] },
-        { "resource_id": "resin", "is_signature": true, "spawn_weight": 0.65, "richness_multiplier": 0.9, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K2"] },
-        { "resource_id": "seeds", "is_signature": true, "spawn_weight": 0.7, "richness_multiplier": 1.0, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K2"] },
-        { "resource_id": "water", "is_signature": true, "spawn_weight": 0.9, "richness_multiplier": 1.0, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K3", "K6"] },
-        { "resource_id": "sand", "is_signature": false, "spawn_weight": 0.25, "richness_multiplier": 0.5, "min_patches": 1, "max_patches": 2, "extraction_buildings": ["K1", "K4", "K9"], "notes": "Bãi cát nhỏ ven sông/bờ nước giúp chế Thủy tinh T1 (V8, W4) ở M1 trước khi mở Sa mạc." }
+        {
+          "resource_id": "stone",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.0,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "clay",
+          "is_signature": true,
+          "spawn_weight": 0.8,
+          "richness_multiplier": 1.0,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "iron_ore",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.0,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "copper_ore",
+          "is_signature": true,
+          "spawn_weight": 0.95,
+          "richness_multiplier": 1.0,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "wood",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.0,
+          "min_patches": 4,
+          "max_patches": 7,
+          "extraction_buildings": [
+            "K2",
+            "K5"
+          ]
+        },
+        {
+          "resource_id": "plant_fiber",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.0,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K2",
+            "K5"
+          ]
+        },
+        {
+          "resource_id": "resin",
+          "is_signature": true,
+          "spawn_weight": 0.65,
+          "richness_multiplier": 0.9,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K2"
+          ]
+        },
+        {
+          "resource_id": "seeds",
+          "is_signature": true,
+          "spawn_weight": 0.7,
+          "richness_multiplier": 1.0,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K2"
+          ]
+        },
+        {
+          "resource_id": "water",
+          "is_signature": true,
+          "spawn_weight": 0.9,
+          "richness_multiplier": 1.0,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K3",
+            "K6"
+          ]
+        },
+        {
+          "resource_id": "sand",
+          "is_signature": false,
+          "spawn_weight": 0.25,
+          "richness_multiplier": 0.5,
+          "min_patches": 1,
+          "max_patches": 2,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ],
+          "notes": "Bãi cát nhỏ ven sông/bờ nước giúp chế Thủy tinh T1 (V8, W4) ở M1 trước khi mở Sa mạc."
+        }
       ]
     },
     {
@@ -66,11 +182,15 @@
         "temperature_c": 16,
         "surface_water_coverage": 0.03,
         "groundwater_available": true,
-        "k6_yield_ratio_vs_k3": 0.35,
+        "k6_yield_ratio_vs_k3": 0.25,
         "solar_efficiency": 0.95,
         "wind_efficiency": 1.25,
         "ground_movement_modifier": 0.9,
-        "hazards": ["uneven_terrain"]
+        "hazards": [
+          "uneven_terrain"
+        ],
+        "k6_yield_mult": 0.25,
+        "k5_yield_mult": 0.8
       },
       "palette_hint_hex": {
         "ground_primary": "#6E6A67",
@@ -84,14 +204,133 @@
         "lead_ore"
       ],
       "deposits": [
-        { "resource_id": "limestone", "is_signature": true, "spawn_weight": 0.9, "richness_multiplier": 1.2, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K4", "K9"] },
-        { "resource_id": "coal", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.25, "min_patches": 3, "max_patches": 5, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "tin_ore", "is_signature": true, "spawn_weight": 0.85, "richness_multiplier": 1.1, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K4", "K9"] },
-        { "resource_id": "lead_ore", "is_signature": true, "spawn_weight": 0.85, "richness_multiplier": 1.1, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K4", "K9"] },
-        { "resource_id": "iron_ore", "is_signature": false, "spawn_weight": 0.7, "richness_multiplier": 1.3, "min_patches": 2, "max_patches": 3, "extraction_buildings": ["K1", "K4", "K9"], "notes": "Khớp GDD Mục 2.1: Quặng Sắt có ở Đồng bằng & Đồi đá." },
-        { "resource_id": "copper_ore", "is_signature": false, "spawn_weight": 0.65, "richness_multiplier": 1.3, "min_patches": 2, "max_patches": 3, "extraction_buildings": ["K1", "K4", "K9"], "notes": "Khớp GDD Mục 2.1: Quặng Đồng có ở Đồng bằng & Đồi đá." },
-        { "resource_id": "stone", "is_signature": false, "spawn_weight": 0.6, "richness_multiplier": 1.4, "min_patches": 2, "max_patches": 3, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "sulfur", "is_signature": false, "spawn_weight": 0.2, "richness_multiplier": 0.45, "min_patches": 1, "max_patches": 2, "extraction_buildings": ["K4", "K9"], "notes": "Khe phụ trữ lượng nhỏ tại Đồi đá giúp chế Axit → Ắc quy (D3/R1/R2) trong M1 mà không khóa tiến trình." }
+        {
+          "resource_id": "limestone",
+          "is_signature": true,
+          "spawn_weight": 0.9,
+          "richness_multiplier": 1.2,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "coal",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.25,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "tin_ore",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.1,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "lead_ore",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.1,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "iron_ore",
+          "is_signature": false,
+          "spawn_weight": 0.7,
+          "richness_multiplier": 1.3,
+          "min_patches": 2,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ],
+          "notes": "Khớp GDD Mục 2.1: Quặng Sắt có ở Đồng bằng & Đồi đá."
+        },
+        {
+          "resource_id": "copper_ore",
+          "is_signature": false,
+          "spawn_weight": 0.65,
+          "richness_multiplier": 1.3,
+          "min_patches": 2,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ],
+          "notes": "Khớp GDD Mục 2.1: Quặng Đồng có ở Đồng bằng & Đồi đá."
+        },
+        {
+          "resource_id": "stone",
+          "is_signature": false,
+          "spawn_weight": 0.6,
+          "richness_multiplier": 1.4,
+          "min_patches": 2,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "sulfur",
+          "is_signature": false,
+          "spawn_weight": 0.2,
+          "richness_multiplier": 0.45,
+          "min_patches": 1,
+          "max_patches": 2,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ],
+          "notes": "Khe phụ trữ lượng nhỏ tại Đồi đá giúp chế Axit → Ắc quy (D3/R1/R2) trong M1 mà không khóa tiến trình."
+        },
+        {
+          "resource_id": "quartz",
+          "is_signature": false,
+          "spawn_weight": 0.45,
+          "richness_multiplier": 0.85,
+          "min_patches": 1,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "titanium_ore",
+          "is_signature": false,
+          "spawn_weight": 0.35,
+          "richness_multiplier": 0.75,
+          "min_patches": 1,
+          "max_patches": 2,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        }
       ]
     },
     {
@@ -108,11 +347,16 @@
         "temperature_c": 42,
         "surface_water_coverage": 0.0,
         "groundwater_available": true,
-        "k6_yield_ratio_vs_k3": 0.35,
+        "k6_yield_ratio_vs_k3": 0.15,
         "solar_efficiency": 1.4,
         "wind_efficiency": 0.85,
         "ground_movement_modifier": 0.95,
-        "hazards": ["water_scarcity", "heat_stress"]
+        "hazards": [
+          "water_scarcity",
+          "heat_stress"
+        ],
+        "k6_yield_mult": 0.15,
+        "k5_yield_mult": 0.6
       },
       "palette_hint_hex": {
         "ground_primary": "#7D6B52",
@@ -126,10 +370,65 @@
         "natural_gas"
       ],
       "deposits": [
-        { "resource_id": "sand", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.5, "min_patches": 4, "max_patches": 6, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "salt", "is_signature": true, "spawn_weight": 0.9, "richness_multiplier": 1.2, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K4", "K9"] },
-        { "resource_id": "crude_oil", "is_signature": true, "spawn_weight": 0.85, "richness_multiplier": 1.2, "min_patches": 2, "max_patches": 4, "extraction_buildings": ["K8"] },
-        { "resource_id": "natural_gas", "is_signature": true, "spawn_weight": 0.8, "richness_multiplier": 1.2, "min_patches": 2, "max_patches": 3, "extraction_buildings": ["K8"] }
+        {
+          "resource_id": "sand",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.5,
+          "min_patches": 4,
+          "max_patches": 6,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "salt",
+          "is_signature": true,
+          "spawn_weight": 0.9,
+          "richness_multiplier": 1.2,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "crude_oil",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.2,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K8"
+          ]
+        },
+        {
+          "resource_id": "natural_gas",
+          "is_signature": true,
+          "spawn_weight": 0.8,
+          "richness_multiplier": 1.2,
+          "min_patches": 2,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K8"
+          ]
+        },
+        {
+          "resource_id": "uranium_ore",
+          "is_signature": false,
+          "spawn_weight": 0.35,
+          "richness_multiplier": 0.8,
+          "min_patches": 1,
+          "max_patches": 2,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        }
       ]
     },
     {
@@ -146,11 +445,15 @@
         "temperature_c": 26,
         "surface_water_coverage": 0.38,
         "groundwater_available": true,
-        "k6_yield_ratio_vs_k3": 0.35,
+        "k6_yield_ratio_vs_k3": 0.6,
         "solar_efficiency": 0.75,
         "wind_efficiency": 0.7,
         "ground_movement_modifier": 0.78,
-        "hazards": ["mud_slow"]
+        "hazards": [
+          "mud_slow"
+        ],
+        "k6_yield_mult": 0.6,
+        "k5_yield_mult": 1.3
       },
       "palette_hint_hex": {
         "ground_primary": "#495E47",
@@ -163,10 +466,54 @@
         "water"
       ],
       "deposits": [
-        { "resource_id": "clay", "is_signature": true, "spawn_weight": 0.95, "richness_multiplier": 1.3, "min_patches": 3, "max_patches": 5, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "algae", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.4, "min_patches": 3, "max_patches": 6, "extraction_buildings": ["K2", "K5"] },
-        { "resource_id": "water", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.5, "min_patches": 4, "max_patches": 6, "extraction_buildings": ["K3", "K6"] },
-        { "resource_id": "wood", "is_signature": false, "spawn_weight": 0.4, "richness_multiplier": 0.8, "min_patches": 1, "max_patches": 2, "extraction_buildings": ["K2"] }
+        {
+          "resource_id": "clay",
+          "is_signature": true,
+          "spawn_weight": 0.95,
+          "richness_multiplier": 1.3,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "algae",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.4,
+          "min_patches": 3,
+          "max_patches": 6,
+          "extraction_buildings": [
+            "K2",
+            "K5"
+          ]
+        },
+        {
+          "resource_id": "water",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.5,
+          "min_patches": 4,
+          "max_patches": 6,
+          "extraction_buildings": [
+            "K3",
+            "K6"
+          ]
+        },
+        {
+          "resource_id": "wood",
+          "is_signature": false,
+          "spawn_weight": 0.4,
+          "richness_multiplier": 0.8,
+          "min_patches": 1,
+          "max_patches": 2,
+          "extraction_buildings": [
+            "K2"
+          ]
+        }
       ]
     },
     {
@@ -183,11 +530,17 @@
         "temperature_c": 68,
         "surface_water_coverage": 0.0,
         "groundwater_available": true,
-        "k6_yield_ratio_vs_k3": 0.35,
+        "k6_yield_ratio_vs_k3": 0.12,
         "solar_efficiency": 0.7,
         "wind_efficiency": 1.0,
         "ground_movement_modifier": 0.9,
-        "hazards": ["lava_pools", "high_fire_risk", "remote_logistics"]
+        "hazards": [
+          "lava_pools",
+          "high_fire_risk",
+          "remote_logistics"
+        ],
+        "k6_yield_mult": 0.12,
+        "k5_yield_mult": 0.5
       },
       "palette_hint_hex": {
         "ground_primary": "#332B2B",
@@ -199,9 +552,66 @@
         "lava"
       ],
       "deposits": [
-        { "resource_id": "sulfur", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.4, "min_patches": 3, "max_patches": 5, "extraction_buildings": ["K4", "K9"] },
-        { "resource_id": "lava", "is_signature": true, "spawn_weight": 0.95, "richness_multiplier": 1.5, "min_patches": 2, "max_patches": 5, "extraction_buildings": ["K7"] },
-        { "resource_id": "stone", "is_signature": false, "spawn_weight": 0.6, "richness_multiplier": 1.2, "min_patches": 2, "max_patches": 3, "extraction_buildings": ["K1", "K4", "K9"] }
+        {
+          "resource_id": "sulfur",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.4,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "lava",
+          "is_signature": true,
+          "spawn_weight": 0.95,
+          "richness_multiplier": 1.5,
+          "min_patches": 2,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K7"
+          ]
+        },
+        {
+          "resource_id": "stone",
+          "is_signature": false,
+          "spawn_weight": 0.6,
+          "richness_multiplier": 1.2,
+          "min_patches": 2,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "titanium_ore",
+          "is_signature": false,
+          "spawn_weight": 0.55,
+          "richness_multiplier": 1.15,
+          "min_patches": 1,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "uranium_ore",
+          "is_signature": false,
+          "spawn_weight": 0.45,
+          "richness_multiplier": 1.05,
+          "min_patches": 1,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        }
       ]
     },
     {
@@ -218,11 +628,16 @@
         "temperature_c": -28,
         "surface_water_coverage": 0.02,
         "groundwater_available": true,
-        "k6_yield_ratio_vs_k3": 0.35,
+        "k6_yield_ratio_vs_k3": 0.25,
         "solar_efficiency": 0.55,
         "wind_efficiency": 1.35,
         "ground_movement_modifier": 0.85,
-        "hazards": ["subzero_cold", "remote_logistics"]
+        "hazards": [
+          "subzero_cold",
+          "remote_logistics"
+        ],
+        "k6_yield_mult": 0.25,
+        "k5_yield_mult": 0.65
       },
       "palette_hint_hex": {
         "ground_primary": "#6C7E8C",
@@ -230,11 +645,649 @@
         "accent": "#8CA0AE"
       },
       "signature_resources": [
-        "ice"
+        "ice",
+        "titanium_ore"
       ],
       "deposits": [
-        { "resource_id": "ice", "is_signature": true, "spawn_weight": 1.0, "richness_multiplier": 1.6, "min_patches": 4, "max_patches": 7, "extraction_buildings": ["K1", "K4", "K9"] },
-        { "resource_id": "stone", "is_signature": false, "spawn_weight": 0.4, "richness_multiplier": 0.9, "min_patches": 1, "max_patches": 2, "extraction_buildings": ["K1", "K4", "K9"] }
+        {
+          "resource_id": "ice",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.6,
+          "min_patches": 4,
+          "max_patches": 7,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "stone",
+          "is_signature": false,
+          "spawn_weight": 0.4,
+          "richness_multiplier": 0.9,
+          "min_patches": 1,
+          "max_patches": 2,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "titanium_ore",
+          "is_signature": true,
+          "spawn_weight": 0.65,
+          "richness_multiplier": 1.25,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "polar_ice_cap",
+      "index": 7,
+      "name_vi": "Chỏm Băng Cực",
+      "name_en": "Polar Ice Cap",
+      "progression_tier": "T2-T3",
+      "milestone": "M3",
+      "role_vi": "Khai thác Băng, Thạch anh & Đất hiếm vùng băng vĩnh cửu",
+      "environment": {
+        "moisture": 0.3,
+        "aridity": "glacial",
+        "temperature_c": -42,
+        "surface_water_coverage": 0.0,
+        "groundwater_available": true,
+        "k6_yield_ratio_vs_k3": 0.18,
+        "k6_yield_mult": 0.18,
+        "k5_yield_mult": 0.55,
+        "solar_efficiency": 0.45,
+        "wind_efficiency": 1.45,
+        "ground_movement_modifier": 0.78,
+        "hazards": [
+          "subzero_cold",
+          "blizzard_drag",
+          "remote_logistics"
+        ]
+      },
+      "palette_hint_hex": {
+        "ground_primary": "#B8CBD6",
+        "ground_secondary": "#8EA9BA",
+        "accent": "#DCEBF2"
+      },
+      "signature_resources": [
+        "ice",
+        "quartz",
+        "rare_earth"
+      ],
+      "deposits": [
+        {
+          "resource_id": "ice",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.7,
+          "min_patches": 4,
+          "max_patches": 7,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "quartz",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.3,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "rare_earth",
+          "is_signature": true,
+          "spawn_weight": 0.65,
+          "richness_multiplier": 1.15,
+          "min_patches": 1,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boreal_taiga",
+      "index": 8,
+      "name_vi": "Rừng lá kim Taiga",
+      "name_en": "Boreal Taiga",
+      "progression_tier": "T1-T2",
+      "milestone": "M1",
+      "role_vi": "Lâm nghiệp lạnh giàu Gỗ, Nhựa thông, Than & Quặng Thiếc/Thạch anh",
+      "environment": {
+        "moisture": 0.55,
+        "aridity": "cool_humid",
+        "temperature_c": 4,
+        "surface_water_coverage": 0.1,
+        "groundwater_available": true,
+        "k6_yield_ratio_vs_k3": 0.35,
+        "k6_yield_mult": 0.35,
+        "k5_yield_mult": 0.9,
+        "solar_efficiency": 0.75,
+        "wind_efficiency": 1.15,
+        "ground_movement_modifier": 0.92,
+        "hazards": [
+          "cold_snap"
+        ]
+      },
+      "palette_hint_hex": {
+        "ground_primary": "#3E5641",
+        "ground_secondary": "#546A56",
+        "accent": "#7C9082"
+      },
+      "signature_resources": [
+        "wood",
+        "resin",
+        "coal",
+        "iron_ore",
+        "tin_ore",
+        "quartz"
+      ],
+      "deposits": [
+        {
+          "resource_id": "wood",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.25,
+          "min_patches": 4,
+          "max_patches": 7,
+          "extraction_buildings": [
+            "K2",
+            "K5"
+          ]
+        },
+        {
+          "resource_id": "resin",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.2,
+          "min_patches": 2,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K2"
+          ]
+        },
+        {
+          "resource_id": "coal",
+          "is_signature": true,
+          "spawn_weight": 0.9,
+          "richness_multiplier": 1.15,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "iron_ore",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.1,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "tin_ore",
+          "is_signature": true,
+          "spawn_weight": 0.75,
+          "richness_multiplier": 1.05,
+          "min_patches": 2,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "quartz",
+          "is_signature": true,
+          "spawn_weight": 0.7,
+          "richness_multiplier": 1.0,
+          "min_patches": 1,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "savanna_steppe",
+      "index": 9,
+      "name_vi": "Thảo nguyên Savanna",
+      "name_en": "Savanna & Steppe",
+      "progression_tier": "T1-T2",
+      "milestone": "M2",
+      "role_vi": "Đồng cỏ khô nhiều nắng, mỏ Bauxite lớn cho Nhôm & Dầu thô",
+      "environment": {
+        "moisture": 0.28,
+        "aridity": "semi_arid",
+        "temperature_c": 31,
+        "surface_water_coverage": 0.04,
+        "groundwater_available": true,
+        "k6_yield_ratio_vs_k3": 0.22,
+        "k6_yield_mult": 0.22,
+        "k5_yield_mult": 0.85,
+        "solar_efficiency": 1.25,
+        "wind_efficiency": 1.15,
+        "ground_movement_modifier": 1.0,
+        "hazards": [
+          "dry_season"
+        ]
+      },
+      "palette_hint_hex": {
+        "ground_primary": "#9E8B52",
+        "ground_secondary": "#7F6F42",
+        "accent": "#C2A65D"
+      },
+      "signature_resources": [
+        "bauxite",
+        "copper_ore",
+        "iron_ore",
+        "clay",
+        "plant_fiber",
+        "crude_oil"
+      ],
+      "deposits": [
+        {
+          "resource_id": "bauxite",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.4,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "copper_ore",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.15,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "iron_ore",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.1,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "clay",
+          "is_signature": true,
+          "spawn_weight": 0.75,
+          "richness_multiplier": 1.0,
+          "min_patches": 2,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "plant_fiber",
+          "is_signature": true,
+          "spawn_weight": 0.8,
+          "richness_multiplier": 1.05,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K2",
+            "K5"
+          ]
+        },
+        {
+          "resource_id": "crude_oil",
+          "is_signature": true,
+          "spawn_weight": 0.65,
+          "richness_multiplier": 1.0,
+          "min_patches": 1,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K8"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tropical_jungle",
+      "index": 10,
+      "name_vi": "Rừng rậm Nhiệt đới",
+      "name_en": "Tropical Jungle",
+      "progression_tier": "T1-T2",
+      "milestone": "M2",
+      "role_vi": "Sinh khối dồi dào, Bauxite phong hóa & nguồn Nước mặt lớn",
+      "environment": {
+        "moisture": 0.92,
+        "aridity": "tropical_wet",
+        "temperature_c": 29,
+        "surface_water_coverage": 0.28,
+        "groundwater_available": true,
+        "k6_yield_ratio_vs_k3": 0.55,
+        "k6_yield_mult": 0.55,
+        "k5_yield_mult": 1.35,
+        "solar_efficiency": 0.8,
+        "wind_efficiency": 0.75,
+        "ground_movement_modifier": 0.82,
+        "hazards": [
+          "dense_canopy",
+          "heavy_rain"
+        ]
+      },
+      "palette_hint_hex": {
+        "ground_primary": "#2D5A3D",
+        "ground_secondary": "#20402C",
+        "accent": "#4A8B5C"
+      },
+      "signature_resources": [
+        "bauxite",
+        "wood",
+        "resin",
+        "plant_fiber",
+        "seeds",
+        "algae",
+        "water"
+      ],
+      "deposits": [
+        {
+          "resource_id": "bauxite",
+          "is_signature": true,
+          "spawn_weight": 0.95,
+          "richness_multiplier": 1.35,
+          "min_patches": 2,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "wood",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.4,
+          "min_patches": 4,
+          "max_patches": 7,
+          "extraction_buildings": [
+            "K2",
+            "K5"
+          ]
+        },
+        {
+          "resource_id": "resin",
+          "is_signature": true,
+          "spawn_weight": 0.9,
+          "richness_multiplier": 1.3,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K2"
+          ]
+        },
+        {
+          "resource_id": "plant_fiber",
+          "is_signature": true,
+          "spawn_weight": 0.95,
+          "richness_multiplier": 1.35,
+          "min_patches": 3,
+          "max_patches": 6,
+          "extraction_buildings": [
+            "K2",
+            "K5"
+          ]
+        },
+        {
+          "resource_id": "seeds",
+          "is_signature": true,
+          "spawn_weight": 0.9,
+          "richness_multiplier": 1.35,
+          "min_patches": 2,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K2"
+          ]
+        },
+        {
+          "resource_id": "algae",
+          "is_signature": true,
+          "spawn_weight": 0.8,
+          "richness_multiplier": 1.2,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K2",
+            "K5"
+          ]
+        },
+        {
+          "resource_id": "water",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.4,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K3",
+            "K6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coastal_shallows",
+      "index": 11,
+      "name_vi": "Bờ biển & Đảo San hô",
+      "name_en": "Coastal Shallows & Reefs",
+      "progression_tier": "T1-T3",
+      "milestone": "M2",
+      "role_vi": "Cửa ngõ hải quân, khử mặn M17, khai thác Đất hiếm & Dầu thềm lục địa",
+      "environment": {
+        "moisture": 0.85,
+        "aridity": "maritime",
+        "temperature_c": 24,
+        "surface_water_coverage": 0.6,
+        "groundwater_available": true,
+        "k6_yield_ratio_vs_k3": 0.6,
+        "k6_yield_mult": 0.6,
+        "k5_yield_mult": 1.0,
+        "solar_efficiency": 1.1,
+        "wind_efficiency": 1.25,
+        "ground_movement_modifier": 0.88,
+        "hazards": [
+          "tidal_shallows",
+          "coastal_raids"
+        ]
+      },
+      "palette_hint_hex": {
+        "ground_primary": "#C7B28E",
+        "ground_secondary": "#3E8E9E",
+        "accent": "#5BC0BE"
+      },
+      "signature_resources": [
+        "seawater",
+        "sand",
+        "salt",
+        "rare_earth",
+        "crude_oil"
+      ],
+      "deposits": [
+        {
+          "resource_id": "seawater",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 1.6,
+          "min_patches": 4,
+          "max_patches": 7,
+          "extraction_buildings": [
+            "K3"
+          ]
+        },
+        {
+          "resource_id": "sand",
+          "is_signature": true,
+          "spawn_weight": 0.95,
+          "richness_multiplier": 1.35,
+          "min_patches": 3,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K1",
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "salt",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.2,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "rare_earth",
+          "is_signature": true,
+          "spawn_weight": 0.65,
+          "richness_multiplier": 1.1,
+          "min_patches": 1,
+          "max_patches": 3,
+          "extraction_buildings": [
+            "K4",
+            "K9"
+          ]
+        },
+        {
+          "resource_id": "crude_oil",
+          "is_signature": true,
+          "spawn_weight": 0.75,
+          "richness_multiplier": 1.25,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deep_ocean",
+      "index": 12,
+      "name_vi": "Đại dương Sâu",
+      "name_en": "Deep Ocean",
+      "progression_tier": "T2-T3",
+      "milestone": "M2",
+      "role_vi": "Chỉ cho phép hải quân & đơn vị bay; mỏ Dầu khí ngoài khơi bằng K10",
+      "environment": {
+        "moisture": 1.0,
+        "aridity": "oceanic",
+        "temperature_c": 18,
+        "surface_water_coverage": 1.0,
+        "groundwater_available": false,
+        "naval_air_only": true,
+        "k6_yield_ratio_vs_k3": 0.0,
+        "k6_yield_mult": 0.0,
+        "k5_yield_mult": 0.0,
+        "solar_efficiency": 1.1,
+        "wind_efficiency": 1.35,
+        "ground_movement_modifier": 0.0,
+        "hazards": [
+          "deep_water",
+          "naval_only",
+          "storm_surge"
+        ]
+      },
+      "palette_hint_hex": {
+        "ground_primary": "#163A59",
+        "ground_secondary": "#0F2940",
+        "accent": "#28668F"
+      },
+      "signature_resources": [
+        "seawater",
+        "crude_oil",
+        "natural_gas"
+      ],
+      "deposits": [
+        {
+          "resource_id": "seawater",
+          "is_signature": true,
+          "spawn_weight": 1.0,
+          "richness_multiplier": 2.0,
+          "min_patches": 5,
+          "max_patches": 8,
+          "extraction_buildings": [
+            "K3"
+          ]
+        },
+        {
+          "resource_id": "crude_oil",
+          "is_signature": true,
+          "spawn_weight": 0.9,
+          "richness_multiplier": 1.5,
+          "min_patches": 2,
+          "max_patches": 5,
+          "extraction_buildings": [
+            "K10"
+          ]
+        },
+        {
+          "resource_id": "natural_gas",
+          "is_signature": true,
+          "spawn_weight": 0.85,
+          "richness_multiplier": 1.4,
+          "min_patches": 2,
+          "max_patches": 4,
+          "extraction_buildings": [
+            "K10"
+          ]
+        }
       ]
     }
   ]
