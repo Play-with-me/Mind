@@ -18,8 +18,8 @@ uniform int water_dep_idx = 17;
 uniform int lava_dep_idx = 21;
 uniform int wood_dep_idx = -1;
 
-uniform vec2 biome_atlas_cells = vec2(4.0, 6.0);
-uniform vec2 deposit_atlas_cells = vec2(6.0, 4.0);
+uniform vec2 biome_atlas_cells = vec2(4.0, 12.0);
+uniform vec2 deposit_atlas_cells = vec2(6.0, 5.0);
 uniform float biome_pad_frac = 0.0555556;
 uniform float deposit_pad_frac = 0.0555556;
 
@@ -430,16 +430,16 @@ void fragment() {
 				vec2 crust_p = tile_pos + lava_warp * 0.45;
 				float crust_fbm = fbm2(crust_p * 4.2);
 				float crack_n = abs(value_noise(crust_p * 9.6) - 0.5) * 2.0;
-				float crust_n = (crust_fbm - 0.5) * 0.14 + (value_noise(tile_pos * 12.0) - 0.5) * 0.04;
+				float crust_n = (crust_fbm - 0.5) * 0.16 + (value_noise(tile_pos * 10.0) - 0.5) * 0.04;
 				float sd = s_dist + crust_n;
-				float land_mask = 1.0 - smoothstep(-0.025, 0.018, sd);
-				float outer = 1.0 - smoothstep(0.015, 0.14, sd);
-				float inner_rim = (1.0 - smoothstep(0.11, 0.24, sd)) * (1.0 - outer);
-				float fissure = (1.0 - smoothstep(0.04, 0.16, crack_n)) * outer;
-				l_col = mix(l_col, COL_LAVA_THERMAL, inner_rim * 0.80);
-				l_col = mix(l_col, COL_LAVA_SHORE, outer * (1.0 - fissure * 0.65) * 0.90);
-				l_col = mix(l_col, COL_LAVA_THERMAL, fissure * 0.72);
-				l_col = mix(l_col, col * 0.72, land_mask);
+				float land_mask = 1.0 - smoothstep(-0.04, 0.035, sd);
+				float outer = 1.0 - smoothstep(0.0, 0.22, sd);
+				float inner_rim = (1.0 - smoothstep(0.14, 0.34, sd)) * (1.0 - outer);
+				float fissure = (1.0 - smoothstep(0.04, 0.18, crack_n)) * outer;
+				l_col = mix(l_col, COL_LAVA_THERMAL, inner_rim * 0.62);
+				l_col = mix(l_col, COL_LAVA_SHORE, outer * (1.0 - fissure * 0.65) * 0.68);
+				l_col = mix(l_col, COL_LAVA_THERMAL, fissure * 0.58);
+				l_col = mix(l_col, col * 0.82, land_mask);
 			}
 			col = l_col;
 		} else if (wood_dep_idx > 0 && dep_idx == wood_dep_idx) {

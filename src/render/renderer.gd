@@ -25,17 +25,31 @@ const TERRAIN_BIOME_IDS: Array[String] = [
 	"swamp_wetlands",
 	"volcanic_belt",
 	"polar_tundra",
+	"polar_ice_cap",
+	"boreal_taiga",
+	"savanna_steppe",
+	"tropical_jungle",
+	"coastal_shallows",
+	"deep_ocean",
 ]
 const TERRAIN_DEPOSIT_IDS: Array[String] = [
 	"stone", "clay", "sand", "limestone", "coal",
 	"iron_ore", "copper_ore", "tin_ore", "lead_ore", "salt",
 	"sulfur", "wood", "plant_fiber", "resin", "seeds",
 	"algae", "water", "ice", "crude_oil", "natural_gas", "lava",
+	"quartz", "bauxite", "titanium_ore", "uranium_ore",
+	"seawater", "rare_earth",
 ]
 const WATER_DEP_IDX: int = 17
 const LAVA_DEP_IDX: int = 21
 const TERRAIN_DEPOSIT_ATLAS_COLS: int = 6
-const TERRAIN_DEPOSIT_ATLAS_ROWS: int = 4
+const TERRAIN_DEPOSIT_ATLAS_ROWS: int = 5
+const NAVAL_UNIT_IDS: Array[String] = [
+	"ship_patrol",
+	"ship_destroyer",
+	"raider_boat",
+	"dreadnought_ship",
+]
 
 const LOGICAL_TURRET_PX: Dictionary = {
 	"W1": 20.0,
@@ -81,6 +95,7 @@ const COL_COPPER_WIRE_HI := Color("#E8A080")
 const COL_FLUID := Color("#4A8CAD")
 const COL_WATER_PIPE := Color("#4A8CAD")
 const COL_WATER_PIPE_PULSE := Color("#86C3DE")
+const COL_WATER_FOAM := Color("#86C3DE")
 const COL_OK := Color("#4E8E87")
 const COL_WARN := Color("#EB9C49")
 const COL_ERR := Color("#C85E54")
@@ -96,6 +111,12 @@ const BIOME_PALETTE: Dictionary = {
 	"swamp_wetlands": { "a": Color("#4B6769"), "b": Color("#5E7D7F"), "accent": Color("#4E8E87") },
 	"volcanic_belt": { "a": Color("#524B4D"), "b": Color("#665E60"), "accent": Color("#EB9C49") },
 	"polar_tundra": { "a": Color("#A4B4BE"), "b": Color("#BAC9D2"), "accent": Color("#86C3DE") },
+	"polar_ice_cap": { "a": Color("#C9D9E4"), "b": Color("#DCE8F0"), "accent": Color("#86C3DE") },
+	"boreal_taiga": { "a": Color("#4A615B"), "b": Color("#5B746D"), "accent": Color("#4E8E87") },
+	"savanna_steppe": { "a": Color("#9A9573"), "b": Color("#AEA884"), "accent": Color("#C8A254") },
+	"tropical_jungle": { "a": Color("#385E50"), "b": Color("#487362"), "accent": Color("#4E8E87") },
+	"coastal_shallows": { "a": Color("#2E5F78"), "b": Color("#3A738F"), "accent": Color("#86C3DE") },
+	"deep_ocean": { "a": Color("#182C3C"), "b": Color("#1E3648"), "accent": Color("#4A8CAD") },
 }
 
 const GROUP_ACCENTS: Dictionary = {
@@ -799,6 +820,34 @@ func rebuild_terrain_cache() -> void:
 			"res://assets/tiles/prop_polar_tundra_c.png",
 			"res://assets/tiles/prop_ice_crystal_a.png",
 		],
+		"polar_ice_cap": [
+			"res://assets/tiles/prop_polar_ice_cap_a.png",
+			"res://assets/tiles/prop_polar_ice_cap_b.png",
+			"res://assets/tiles/prop_ice_crystal_a.png",
+		],
+		"boreal_taiga": [
+			"res://assets/tiles/prop_boreal_taiga_a.png",
+			"res://assets/tiles/prop_boreal_taiga_b.png",
+			"res://assets/tiles/prop_tree_a.png",
+			"res://assets/tiles/prop_tree_b.png",
+		],
+		"savanna_steppe": [
+			"res://assets/tiles/prop_savanna_steppe_a.png",
+			"res://assets/tiles/prop_savanna_steppe_b.png",
+			"res://assets/tiles/prop_rock_a.png",
+		],
+		"tropical_jungle": [
+			"res://assets/tiles/prop_tropical_jungle_a.png",
+			"res://assets/tiles/prop_tropical_jungle_b.png",
+			"res://assets/tiles/prop_tree_a.png",
+			"res://assets/tiles/prop_swamp_moss_a.png",
+		],
+		"coastal_shallows": [
+			"res://assets/tiles/prop_coastal_shallows_a.png",
+		],
+		"deep_ocean": [
+			"res://assets/tiles/prop_deep_ocean_a.png",
+		],
 	}
 	var props_by_biome: Dictionary = {}
 	for b_key: Variant in prop_candidates.keys():
@@ -841,7 +890,7 @@ func rebuild_terrain_cache() -> void:
 			var g_val: int = int(dep_idx_lookup.get(dep, 0)) if (not is_rock and not dep.is_empty()) else 0
 
 			var shore_mask: int = 0
-			if not is_rock and dep == "water":
+			if not is_rock and (dep == "water" or dep == "seawater"):
 				if not world.grid.is_water_tile(tile + Vector2i(0, -1)): shore_mask |= 1
 				if not world.grid.is_water_tile(tile + Vector2i(1, 0)): shore_mask |= 2
 				if not world.grid.is_water_tile(tile + Vector2i(0, 1)): shore_mask |= 4
@@ -1718,27 +1767,32 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 		return
 	var cull: Rect2 = _get_cull_rect()
 
-	# Gravel roads decal on terrain (PackedByteArray queried via is_gravel_road)
-	if world.grid != null and world.grid.width > 0 and world.grid.height > 0 and world.grid.gravel_roads.size() == world.grid.width * world.grid.height:
+	# Gravel roads & V15 pontoon deck tiles on terrain (under belts/ground units)
+	if world.grid != null and world.grid.width > 0 and world.grid.height > 0:
 		var min_tx: int = clampi(int(floor(cull.position.x / TILE_SIZE)), 0, world.grid.width - 1)
 		var max_tx: int = clampi(int(floor(cull.end.x / TILE_SIZE)), 0, world.grid.width - 1)
 		var min_ty: int = clampi(int(floor(cull.position.y / TILE_SIZE)), 0, world.grid.height - 1)
 		var max_ty: int = clampi(int(floor(cull.end.y / TILE_SIZE)), 0, world.grid.height - 1)
-		var g_atlas: Texture2D = _load_optional_texture("res://assets/tiles/gravel_road_atlas.png")
-		var g_tex: Texture2D = _load_optional_texture("res://assets/tiles/gravel_road.png") if g_atlas == null else null
+		var has_gravel: bool = world.grid.gravel_roads.size() == world.grid.width * world.grid.height
+		var g_atlas: Texture2D = _load_optional_texture("res://assets/tiles/gravel_road_atlas.png") if has_gravel else null
+		var g_tex: Texture2D = _load_optional_texture("res://assets/tiles/gravel_road.png") if (has_gravel and g_atlas == null) else null
+		var has_pontoon_fn: bool = world.grid.has_method("is_pontoon_tile")
 		for ty: int in range(min_ty, max_ty + 1):
 			for tx: int in range(min_tx, max_tx + 1):
 				var gt := Vector2i(tx, ty)
-				if not world.grid.is_gravel_road(gt) or not _is_tile_explored_or_visible(gt):
+				if not _is_tile_explored_or_visible(gt):
 					continue
 				var gr := Rect2(Vector2(gt) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
-				if g_atlas != null:
-					var g_mask: int = TopologyResolver.resolve_gravel_mask(world, gt)
-					_draw_4x4_atlas_cell(canvas, g_atlas, g_mask, gr, Color.WHITE)
-				elif g_tex != null:
-					canvas.draw_texture_rect(g_tex, gr, false)
-				else:
-					canvas.draw_rect(gr.grow(-4.0), Color("#5D6E7C", 0.72))
+				if has_gravel and world.grid.is_gravel_road(gt):
+					if g_atlas != null:
+						var g_mask: int = TopologyResolver.resolve_gravel_mask(world, gt)
+						_draw_4x4_atlas_cell(canvas, g_atlas, g_mask, gr, Color.WHITE)
+					elif g_tex != null:
+						canvas.draw_texture_rect(g_tex, gr, false)
+					else:
+						canvas.draw_rect(gr.grow(-4.0), Color("#5D6E7C", 0.72))
+				if has_pontoon_fn and bool(world.grid.call("is_pontoon_tile", gt)):
+					_draw_pontoon_tile(canvas, gr)
 
 	if capture_hide_entities:
 		return
@@ -1774,6 +1828,54 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 
 		for u_item: Dictionary in underpass_ents:
 			_draw_ground_building(canvas, u_item["ent"] as Dictionary, u_item["rect"] as Rect2)
+
+
+func _draw_pontoon_tile(canvas: CanvasItem, rect: Rect2) -> void:
+	# V15 pontoon deck: dark rim + steel-floats + weathered slatted decking + copper bolts
+	canvas.draw_rect(rect, Color(0.08, 0.11, 0.14, 0.55))
+	var deck: Rect2 = rect.grow(-1.0)
+	canvas.draw_rect(deck, Color("#3B4854"))
+	var plank_h: float = 5.0
+	for py_i: int in range(5):
+		var py: float = deck.position.y + 1.5 + float(py_i) * (plank_h + 1.0)
+		if py + plank_h > deck.end.y:
+			break
+		var plank_col: Color = Color("#5A6570") if (py_i % 2 == 0) else Color("#4E5B66")
+		canvas.draw_rect(Rect2(deck.position.x + 1.0, py, deck.size.x - 2.0, plank_h), plank_col)
+	# Steel rim rails & corner copper rivets
+	canvas.draw_rect(deck, Color("#26313B"), false, 1.0)
+	var bolt_col := Color("#C87654")
+	canvas.draw_rect(Rect2(deck.position + Vector2(2.0, 2.0), Vector2(2.0, 2.0)), bolt_col)
+	canvas.draw_rect(Rect2(Vector2(deck.end.x - 4.0, deck.position.y + 2.0), Vector2(2.0, 2.0)), bolt_col)
+	canvas.draw_rect(Rect2(Vector2(deck.position.x + 2.0, deck.end.y - 4.0), Vector2(2.0, 2.0)), bolt_col)
+	canvas.draw_rect(Rect2(deck.end - Vector2(4.0, 4.0), Vector2(2.0, 2.0)), bolt_col)
+
+
+func _draw_naval_wake(canvas: CanvasItem, pos: Vector2, angle: float, size_px: float, uid: int) -> void:
+	var back := Vector2.from_angle(angle + PI)
+	var side := Vector2.from_angle(angle + PI * 0.5)
+	var phase: float = fposmod(_anim_time * 1.8 + float(uid) * 0.37, 1.0)
+	var base_off: float = size_px * 0.35
+	for i: int in range(3):
+		var t: float = fposmod(phase + float(i) * 0.33, 1.0)
+		var dist: float = base_off + t * (size_px * 0.95)
+		var spread: float = size_px * (0.20 + t * 0.42)
+		var alpha: float = (1.0 - t) * 0.52
+		var wake_col := Color(COL_WATER_FOAM.r, COL_WATER_FOAM.g, COL_WATER_FOAM.b, alpha)
+		var p_l: Vector2 = pos + back * dist + side * spread
+		var p_r: Vector2 = pos + back * dist - side * spread
+		canvas.draw_rect(Rect2(p_l - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), wake_col)
+		canvas.draw_rect(Rect2(p_r - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), wake_col)
+
+
+func _draw_enemy_portal_ring(canvas: CanvasItem, pos: Vector2, radius: float, uid: int) -> void:
+	var pulse: float = 0.5 + 0.5 * sin(_anim_time * 2.8 + float(uid) * 1.1)
+	var outer_r: float = radius + 2.5 + pulse * 3.5
+	var crimson := Color("#C85E54")
+	var amber := Color("#EB9C49")
+	canvas.draw_arc(pos, outer_r, 0.0, TAU, 24, Color(crimson.r, crimson.g, crimson.b, 0.42 + 0.28 * pulse), 2.2)
+	canvas.draw_arc(pos, radius + 1.0, _anim_time * 1.2, _anim_time * 1.2 + PI * 1.35, 18, Color(amber.r, amber.g, amber.b, 0.55 + 0.30 * pulse), 1.6)
+	canvas.draw_arc(pos, maxf(4.0, radius * 0.72), -_anim_time * 1.6, -_anim_time * 1.6 + PI * 1.15, 14, Color(crimson.r, crimson.g, crimson.b, 0.48), 1.2)
 
 
 func _draw_ground_building(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
@@ -2051,6 +2153,9 @@ func _draw_ground_building_procedural(canvas: CanvasItem, ent: Dictionary, rect:
 	var accent: Color = GROUP_ACCENTS.get(group, Color("#94A3B8")) as Color
 
 	# Specialized silhouettes for Belts, Split Pairs & Key Buildings
+	if bid == "V15":
+		_draw_pontoon_tile(canvas, rect)
+		return
 	if bid in ["V1", "V3", "V12"]:
 		_draw_conveyor_belt(canvas, bid, rect, dir)
 		return
@@ -2890,6 +2995,22 @@ func _draw_emissive_layer(canvas: CanvasItem) -> void:
 							canvas.draw_line(pt, pt + inward * 12.0, ray_col, 1.5)
 							canvas.draw_circle(pt, 2.2, ray_col)
 
+		var enemies_emissive: Array = _get_combat_array(cs, "get_enemies_snapshot", "enemies")
+		for e_var: Variant in enemies_emissive:
+			var e: Dictionary = e_var as Dictionary
+			if str(e.get("enemy_id", "")) != "enemy_portal":
+				continue
+			var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_visible(tile):
+				continue
+			var p_rad: float = maxf(16.0, float(e.get("size_px", 28.0)) * 0.65)
+			var p_pulse: float = 0.65 + 0.35 * sin(_anim_time * 2.8 + float(int(e.get("uid", 0))) * 1.1)
+			canvas.draw_arc(pos, p_rad + 2.0, 0.0, TAU, 24, Color(0.92, 0.42, 0.28, 0.32 * p_pulse), 3.0)
+			canvas.draw_circle(pos, p_rad * 0.36, Color(0.95, 0.62, 0.30, 0.26 * p_pulse))
+
 		var projs: Array = _get_combat_array(cs, "get_projectiles_snapshot", "projectiles")
 		for p_var: Variant in projs:
 			var p: Dictionary = p_var as Dictionary
@@ -3315,13 +3436,15 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		var uid: int = int(u.get("unit_id", u.get("id", -1)))
 		var u_flash: float = _get_unit_flash_ratio(uid)
 		var uid_str: String = str(u.get("unit_id_str", u.get("type_id", "")))
+		var u_ang: float = float(_unit_angles.get(uid, 0.0))
+		var u_base: float = float(u.get("size_px", 20.0))
+		if uid_str in NAVAL_UNIT_IDS:
+			_draw_naval_wake(canvas, pos, u_ang, u_base, uid)
 		var u_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % uid_str) if not uid_str.is_empty() else null
 		if u_tex != null:
-			var ang: float = float(_unit_angles.get(uid, 0.0))
-			var u_base: float = float(u.get("size_px", 20.0))
 			var sz: Vector2 = _get_logical_draw_size(u_tex, Vector2(u_base, u_base))
 			var ur := Rect2(-sz * 0.5, sz)
-			canvas.draw_set_transform(pos, ang, Vector2.ONE)
+			canvas.draw_set_transform(pos, u_ang, Vector2.ONE)
 			canvas.draw_texture_rect(u_tex, ur, false)
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			continue
@@ -3349,15 +3472,28 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		var eid_str: String = str(e.get("enemy_id", ""))
 		var e_uid: int = int(e.get("uid", -1))
 		var e_flash: float = _get_enemy_flash_ratio(e_uid)
+		var e_ang: float = float(_enemy_angles.get(e_uid, 0.0))
+		var e_base: float = float(e.get("size_px", 18.0))
+		if eid_str in NAVAL_UNIT_IDS:
+			_draw_naval_wake(canvas, pos, e_ang, e_base, e_uid)
+		elif eid_str == "enemy_portal":
+			_draw_enemy_portal_ring(canvas, pos, maxf(14.0, e_base * 0.58), e_uid)
 		var e_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % eid_str) if not eid_str.is_empty() else null
 		if e_tex != null:
-			var ang: float = float(_enemy_angles.get(e_uid, 0.0))
-			var e_base: float = float(e.get("size_px", 18.0))
 			var esz: Vector2 = _get_logical_draw_size(e_tex, Vector2(e_base, e_base))
 			var er := Rect2(-esz * 0.5, esz)
-			canvas.draw_set_transform(pos, ang, Vector2.ONE)
+			canvas.draw_set_transform(pos, e_ang, Vector2.ONE)
 			canvas.draw_texture_rect(e_tex, er, false)
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			continue
+		if eid_str == "enemy_portal":
+			var p_half: float = maxf(12.0, e_base * 0.5)
+			canvas.draw_circle(pos, p_half + 1.5, COL_OUTLINE)
+			canvas.draw_circle(pos, p_half, Color("#3A1A22"))
+			canvas.draw_circle(pos, p_half * 0.62, Color("#C85E54"))
+			canvas.draw_circle(pos, p_half * 0.30, Color("#EB9C49"))
+			if e_flash > 0.0:
+				canvas.draw_circle(pos, p_half, Color(HIT_FLASH_TINT.r, HIT_FLASH_TINT.g, HIT_FLASH_TINT.b, HIT_FLASH_MAX_ALPHA * e_flash))
 			continue
 		var size_px: float = float(e.get("size_px", 18.0))
 		var half: float = size_px * 0.5
@@ -3415,6 +3551,22 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 							var t0: float = scan_phase * 0.65
 							var t1: float = minf(1.0, t0 + 0.28)
 							canvas.draw_line(p_outer.lerp(p_next, t0), p_outer.lerp(p_next, t1), edge_pulse_col, 2.2)
+
+		var enemies_emissive: Array = _get_combat_array(cs, "get_enemies_snapshot", "enemies")
+		for e_var: Variant in enemies_emissive:
+			var e: Dictionary = e_var as Dictionary
+			if str(e.get("enemy_id", "")) != "enemy_portal":
+				continue
+			var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			if not cull.has_point(pos):
+				continue
+			var tile := Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+			if not _is_tile_visible(tile):
+				continue
+			var p_rad: float = maxf(16.0, float(e.get("size_px", 28.0)) * 0.65)
+			var p_pulse: float = 0.65 + 0.35 * sin(_anim_time * 2.8 + float(int(e.get("uid", 0))) * 1.1)
+			canvas.draw_arc(pos, p_rad + 2.0, 0.0, TAU, 24, Color(0.92, 0.42, 0.28, 0.32 * p_pulse), 3.0)
+			canvas.draw_circle(pos, p_rad * 0.36, Color(0.95, 0.62, 0.30, 0.26 * p_pulse))
 
 		var projs: Array = _get_combat_array(cs, "get_projectiles_snapshot", "projectiles")
 		for p_var: Variant in projs:

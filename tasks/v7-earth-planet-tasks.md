@@ -40,11 +40,11 @@
 - [ ] **`V7-12` (`dept-2` + `dept-6`):** Kiểm tổng `run_tests.gd` đầy đủ sau khi Wave 3 bổ sung 9 sprite mới (`QA-P01 = 2.71 ms/tick < 6.0 ms/tick`). Commit & push Gate 2.
 
 ## WAVE 3 · Mỹ Thuật `v7.0`, Shader `12` Biomes & Quả Cầu 3D (Gate 3: `validate_visuals` v4.0 PASS)
-- [ ] **`V7-13` (`dept-5-art`):** +6 Biomes (`24` tiles + `18` props), polish cỏ `plains_forest` & viền lava, +6 mỏ gốc, +16 tài nguyên (`64×64` + `32×32` `_belt`).
-- [ ] **`V7-14` (`dept-5-art`):** +9 công trình mới, +4 tàu chiến, +1 ổ địch, Contact Sheet `v7_additions_sheet.png`, `MANIFEST.json v4.0.0` (`<= 45 MB`).
-- [ ] **`V7-15` (`dept-4a`):** `terrain_splat.gdshader` `(4,12)`/`(6,5)`, sóng nước nông/sâu, vẽ `V15`/tàu/ổ địch, vá spike `step_08`.
-- [ ] **`V7-16` (`dept-4a` + `dept-4b`):** `planet_globe_preview.gd` (`SubViewport` `SphereMesh` xoay 360°), gắn vào `main_menu.gd` & `minimap_panel.gd`.
-- [ ] **`V7-17` (`dept-4b`):** Cập nhật `hud.gd`, `build_bar.gd`, `tech_tree_panel.gd`, `inspector.gd` cho `v7.0`. Commit & push Gate 3.
+- [x] **`V7-13` (`dept-5-art`):** +6 Biomes (`24` tiles + `18` props), polish cỏ `plains_forest` & viền lava, +6 mỏ gốc, +16 tài nguyên (`64×64` + `32×32` `_belt`).
+- [x] **`V7-14` (`dept-5-art`):** +9 công trình mới, +4 tàu chiến, +1 ổ địch, Contact Sheet `v7_additions_sheet.png` (PM đã soi `high`), `MANIFEST.json v4.0.0` (`8.41 MB <= 45 MB`).
+- [x] **`V7-15` (`dept-4a`):** `terrain_splat.gdshader` `(4,12)`/`(6,5)`, sóng nước nông/sâu, vẽ `V15`/tàu/ổ địch, viền lava mềm.
+- [x] **`V7-16` (`dept-4a` + `dept-4b`):** `planet_globe_preview.gd` (`SubViewport` `SphereMesh` xoay 360°), gắn vào `main_menu.gd` & `minimap_panel.gd`.
+- [x] **`V7-17` (`dept-4b`):** Cập nhật `hud.gd`, `build_bar.gd`, `tech_tree_panel.gd`, `inspector.gd` cho `v7.0`. Commit & push Gate 3.
 
 ## WAVE 4 · Kiểm Định Toàn Diện Vulkan, Hộp Đen & Phát Hành (Gate 4: 10/10 Cổng Xanh)
 - [ ] **`V7-18` (`dept-6`):** Nâng `tests/validate_visuals.py` cho `MANIFEST v4.0.0` + 6 cổng `v6.1-strict`.

@@ -13,16 +13,23 @@ signal transfer_feedback(message: String, color: Color)
 const WARNING_LABELS: Dictionary = {
 	"NO_POWER": "[ĐIỆN] Thiếu điện (Kiểm tra cột điện D2 / công suất)",
 	"NO_WATER": "[NƯỚC] Thiếu Nước / Làm mát",
+	"NO_COOLANT": "[LÀM MÁT] Thiếu Chất làm mát (Coolant)",
 	"NO_FUEL": "[NHIỆT] Thiếu nhiên liệu đốt (Gỗ/Than/Xăng)",
+	"NO_BELT_INPUT": "[ĐẦU VÀO] Thiếu băng chuyền / nguồn nguyên liệu đầu vào",
+	"NO_INPUT": "[ĐẦU VÀO] Thiếu nguyên liệu đầu vào",
 	"OUTPUT_FULL": "[ĐẦY] Đầu ra đầy — tắc băng chuyền / ống",
 	"OVERHEAT": "[QUÁ NHIỆT] KHẨN CẤP (Sắp phát nổ!)",
 	"ACID_DAMAGE": "[AXIT] Ăn mòn ống V8a — nâng lên V8b/V13",
+	"INVALID_TERRAIN_WATER": "[ĐỊA HÌNH] Không thể đặt trên mặt Nước",
+	"INVALID_TERRAIN_LAVA": "[ĐỊA HÌNH] Không thể đặt trên Dung nham",
+	"INVALID_TERRAIN_ROCK": "[ĐỊA HÌNH] Không thể đặt trên vách núi đá",
 }
 
 const FACTORY_UNITS: Dictionary = {
 	"R1": ["drone_miner", "drone_builder"],
 	"R3": ["bot_gunner", "bot_vanguard"],
 	"R4": ["drone_fighter", "drone_cargo"],
+	"R7": ["ship_patrol", "ship_destroyer"],
 }
 
 const CANDIDATE_AMMO_IDS: Array[String] = [
@@ -789,6 +796,14 @@ func _refresh_live_stats() -> void:
 	var fuel_e: float = float(ent.get("fuel_energy", 0.0))
 	if fuel_e > 0.01:
 		lines.append("Nhiệt dự trữ: %.1fs" % fuel_e)
+
+	if bid == "M19":
+		var in_b: Dictionary = ent.get("input_buffer", {}) as Dictionary
+		var lava_amt: float = float(in_b.get("lava", 0.0))
+		if lava_amt > 0.01:
+			lines.append("Tăng tốc Dung nham: +40%% (%.1f)" % lava_amt)
+		else:
+			lines.append("Tăng tốc tùy chọn: +40% khi cấp Dung nham")
 
 	_live_stats_lbl.text = " · ".join(lines) if not lines.is_empty() else "Trạng thái: Bình thường"
 

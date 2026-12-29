@@ -19,6 +19,8 @@ var _ui_built: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _backdrop_canvas: _CyberBackdropCanvas = null
+var _planet_preview: Control = null
+var _planet_preview_wrap: PanelContainer = null
 var _card: PanelContainer = null
 var _seed_spin: SpinBox = null
 var _btn_campaign: Button = null
@@ -80,6 +82,8 @@ func _ensure_built() -> void:
 	_backdrop_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_backdrop_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_backdrop_canvas)
+
+	_try_mount_planet_preview()
 
 	_card = PanelContainer.new()
 	_card.name = "MainMenuCard"
@@ -168,6 +172,9 @@ func _ensure_built() -> void:
 	if spin_le != null:
 		UITheme.apply_mono_font(spin_le)
 		spin_le.add_theme_font_size_override("font_size", 12)
+	_seed_spin.value_changed.connect(func(new_val: float) -> void:
+		_sync_planet_preview_seed(int(new_val))
+	)
 	seed_hb.add_child(_seed_spin)
 
 	var btn_rand := Button.new()
@@ -291,6 +298,53 @@ func _update_responsive_layout() -> void:
 	if _backdrop_canvas != null:
 		_backdrop_canvas.menu_card_right_px = left_pad + target_w
 		_backdrop_canvas.queue_redraw()
+
+	if _planet_preview_wrap != null and is_instance_valid(_planet_preview_wrap):
+		var dio_left: float = left_pad + target_w + 20.0
+		var dio_w: float = maxf(240.0, vp.x - dio_left - 24.0)
+		var g_sz: float = clampf(minf(dio_w, vp.y - 80.0), 220.0, 560.0)
+		var gx: float = dio_left + (dio_w - g_sz) * 0.5
+		var gy: float = (vp.y - g_sz) * 0.5
+		_planet_preview_wrap.position = Vector2(gx, gy)
+		_planet_preview_wrap.size = Vector2(g_sz, g_sz)
+		if _planet_preview != null and is_instance_valid(_planet_preview):
+			_planet_preview.custom_minimum_size = Vector2(g_sz - 12.0, g_sz - 12.0)
+
+
+func _try_mount_planet_preview() -> void:
+	const GLOBE_PATH: String = "res://src/render/planet_globe_preview.gd"
+	if not ResourceLoader.exists(GLOBE_PATH):
+		return
+	var g_script: Script = ResourceLoader.load(GLOBE_PATH) as Script
+	if g_script == null:
+		return
+	var g_inst: Variant = g_script.new()
+	if not (g_inst is Control):
+		return
+	_planet_preview = g_inst as Control
+	_planet_preview.name = "PlanetGlobePreview"
+	_planet_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_planet_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	_planet_preview_wrap = PanelContainer.new()
+	_planet_preview_wrap.name = "PlanetGlobePreviewWrap"
+	_planet_preview_wrap.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_planet_preview_wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	_planet_preview_wrap.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color(UITheme.COL_BG_PANEL, 0.38), UITheme.COL_BORDER_TECH, 1, 6, 6))
+	_planet_preview_wrap.add_child(_planet_preview)
+	add_child(_planet_preview_wrap)
+	_sync_planet_preview_seed(get_seed_value())
+
+
+func _sync_planet_preview_seed(seed_val: int) -> void:
+	if _planet_preview == null or not is_instance_valid(_planet_preview):
+		return
+	if _planet_preview.has_method("set_seed"):
+		_planet_preview.call("set_seed", seed_val)
+	elif _planet_preview.has_method("generate_from_seed"):
+		_planet_preview.call("generate_from_seed", seed_val)
+	elif _planet_preview.has_method("set_preview_seed"):
+		_planet_preview.call("set_preview_seed", seed_val)
 
 
 class _CyberBackdropCanvas extends Control:

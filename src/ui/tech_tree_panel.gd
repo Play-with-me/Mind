@@ -1,7 +1,7 @@
 class_name TechTreePanel
 extends PanelContainer
 
-# 26-Node Tech Tree Graph (Discovery Reveal + Core Spend Unlock) & Core Database Encyclopedia (UI v6.0)
+# 34-Node Tech Tree Graph (Discovery Reveal + Core Spend Unlock) & Core Database Encyclopedia (UI v7.0)
 # Fullscreen dim backdrop, flat S0 #121820 graph canvas, 4 distinct node card states,
 # clean lane-separated connectors, WCAG AA/AAA text colors, standalone DB mode when world==null.
 

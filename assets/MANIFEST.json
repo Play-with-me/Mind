@@ -1,21 +1,21 @@
 {
-  "schema_version": "3.1.0",
-  "source_of_truth": "DESIGN.md v6.0 + data/biomes.json + data/resources.json + data/buildings.json + data/combat.json + data/robots.json",
+  "schema_version": "4.0.0",
+  "source_of_truth": "DESIGN.md v6.0 + data/biomes.json + data/resources.json + data/buildings.json + data/combat.json + data/robots.json (V7 Earth Planet)",
   "base_tile_px": 64,
   "texture_filter": "nearest",
   "bayer_dithering": false,
   "palette_spec": "nordic_palette.py",
   "palette_colors": 85,
   "summary": {
-    "biome_count": 6,
-    "resource_count": 54,
-    "building_count": 81,
-    "unit_count": 17,
+    "biome_count": 12,
+    "resource_count": 70,
+    "building_count": 90,
+    "unit_count": 22,
     "sfx_count": 53,
     "bgm_count": 5,
     "font_count": 4,
-    "prop_count": 18,
-    "deposit_count": 19,
+    "prop_count": 36,
+    "deposit_count": 25,
     "ui_nine_slice_count": 7,
     "ui_hud_icon_count": 5
   },
@@ -163,6 +163,150 @@
         "gravel_road": "assets/tiles/gravel_road.png",
         "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
       }
+    },
+    {
+      "id": "polar_ice_cap",
+      "index": 7,
+      "name_vi": "Chỏm Băng Cực",
+      "name_en": "Polar Ice Cap",
+      "milestone": "M3",
+      "size_px": [
+        64,
+        64
+      ],
+      "palette_hex": {
+        "ground_a": "#9FB3C0",
+        "ground_b": "#B2C4D0",
+        "accent": "#7A98AC"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_polar_ice_cap_a.png",
+        "ground_b": "assets/tiles/biome_polar_ice_cap_b.png",
+        "ground_c": "assets/tiles/biome_polar_ice_cap_c.png",
+        "ground_d": "assets/tiles/biome_polar_ice_cap_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
+      }
+    },
+    {
+      "id": "boreal_taiga",
+      "index": 8,
+      "name_vi": "Rừng lá kim Taiga",
+      "name_en": "Boreal Taiga",
+      "milestone": "M1",
+      "size_px": [
+        64,
+        64
+      ],
+      "palette_hex": {
+        "ground_a": "#4E6359",
+        "ground_b": "#5B7166",
+        "accent": "#6A7D70"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_boreal_taiga_a.png",
+        "ground_b": "assets/tiles/biome_boreal_taiga_b.png",
+        "ground_c": "assets/tiles/biome_boreal_taiga_c.png",
+        "ground_d": "assets/tiles/biome_boreal_taiga_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
+      }
+    },
+    {
+      "id": "savanna_steppe",
+      "index": 9,
+      "name_vi": "Thảo nguyên Savanna",
+      "name_en": "Savanna & Steppe",
+      "milestone": "M2",
+      "size_px": [
+        64,
+        64
+      ],
+      "palette_hex": {
+        "ground_a": "#9E9472",
+        "ground_b": "#ABA280",
+        "accent": "#B5AC8B"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_savanna_steppe_a.png",
+        "ground_b": "assets/tiles/biome_savanna_steppe_b.png",
+        "ground_c": "assets/tiles/biome_savanna_steppe_c.png",
+        "ground_d": "assets/tiles/biome_savanna_steppe_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
+      }
+    },
+    {
+      "id": "tropical_jungle",
+      "index": 10,
+      "name_vi": "Rừng rậm Nhiệt đới",
+      "name_en": "Tropical Jungle",
+      "milestone": "M2",
+      "size_px": [
+        64,
+        64
+      ],
+      "palette_hex": {
+        "ground_a": "#3F614E",
+        "ground_b": "#4B6F5A",
+        "accent": "#5B7D66"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_tropical_jungle_a.png",
+        "ground_b": "assets/tiles/biome_tropical_jungle_b.png",
+        "ground_c": "assets/tiles/biome_tropical_jungle_c.png",
+        "ground_d": "assets/tiles/biome_tropical_jungle_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
+      }
+    },
+    {
+      "id": "coastal_shallows",
+      "index": 11,
+      "name_vi": "Bờ biển & Đảo San hô",
+      "name_en": "Coastal Shallows & Reefs",
+      "milestone": "M2",
+      "size_px": [
+        64,
+        64
+      ],
+      "palette_hex": {
+        "ground_a": "#39738E",
+        "ground_b": "#43809C",
+        "accent": "#6CA4BC"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_coastal_shallows_a.png",
+        "ground_b": "assets/tiles/biome_coastal_shallows_b.png",
+        "ground_c": "assets/tiles/biome_coastal_shallows_c.png",
+        "ground_d": "assets/tiles/biome_coastal_shallows_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
+      }
+    },
+    {
+      "id": "deep_ocean",
+      "index": 12,
+      "name_vi": "Đại dương Sâu",
+      "name_en": "Deep Ocean",
+      "milestone": "M2",
+      "size_px": [
+        64,
+        64
+      ],
+      "palette_hex": {
+        "ground_a": "#1E4158",
+        "ground_b": "#254C66",
+        "accent": "#336280"
+      },
+      "tiles": {
+        "ground_a": "assets/tiles/biome_deep_ocean_a.png",
+        "ground_b": "assets/tiles/biome_deep_ocean_b.png",
+        "ground_c": "assets/tiles/biome_deep_ocean_c.png",
+        "ground_d": "assets/tiles/biome_deep_ocean_d.png",
+        "gravel_road": "assets/tiles/gravel_road.png",
+        "gravel_road_atlas": "assets/tiles/gravel_road_atlas.png"
+      }
     }
   ],
   "world_tiles": {
@@ -202,7 +346,25 @@
       "assets/tiles/prop_volcanic_belt_c.png",
       "assets/tiles/prop_polar_tundra_a.png",
       "assets/tiles/prop_polar_tundra_b.png",
-      "assets/tiles/prop_polar_tundra_c.png"
+      "assets/tiles/prop_polar_tundra_c.png",
+      "assets/tiles/prop_polar_ice_cap_a.png",
+      "assets/tiles/prop_polar_ice_cap_b.png",
+      "assets/tiles/prop_polar_ice_cap_c.png",
+      "assets/tiles/prop_boreal_taiga_a.png",
+      "assets/tiles/prop_boreal_taiga_b.png",
+      "assets/tiles/prop_boreal_taiga_c.png",
+      "assets/tiles/prop_savanna_steppe_a.png",
+      "assets/tiles/prop_savanna_steppe_b.png",
+      "assets/tiles/prop_savanna_steppe_c.png",
+      "assets/tiles/prop_tropical_jungle_a.png",
+      "assets/tiles/prop_tropical_jungle_b.png",
+      "assets/tiles/prop_tropical_jungle_c.png",
+      "assets/tiles/prop_coastal_shallows_a.png",
+      "assets/tiles/prop_coastal_shallows_b.png",
+      "assets/tiles/prop_coastal_shallows_c.png",
+      "assets/tiles/prop_deep_ocean_a.png",
+      "assets/tiles/prop_deep_ocean_b.png",
+      "assets/tiles/prop_deep_ocean_c.png"
     ],
     "deposits": [
       "assets/tiles/deposit_algae.png",
@@ -223,7 +385,13 @@
       "assets/tiles/deposit_stone.png",
       "assets/tiles/deposit_sulfur.png",
       "assets/tiles/deposit_tin_ore.png",
-      "assets/tiles/deposit_wood.png"
+      "assets/tiles/deposit_wood.png",
+      "assets/tiles/deposit_quartz.png",
+      "assets/tiles/deposit_bauxite.png",
+      "assets/tiles/deposit_titanium_ore.png",
+      "assets/tiles/deposit_uranium_ore.png",
+      "assets/tiles/deposit_seawater.png",
+      "assets/tiles/deposit_rare_earth.png"
     ]
   },
   "ui": {
@@ -1514,6 +1682,390 @@
       ],
       "belt_sprite_path": "assets/icons/resources/heavy_ammo_belt.png",
       "ui_icon_path": "assets/icons/resources/heavy_ammo.png"
+    },
+    {
+      "id": "quartz",
+      "code": "R22",
+      "name_vi": "Thạch anh",
+      "name_en": "Quartz",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#E2E8F0",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_quartz",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/quartz_belt.png",
+      "ui_icon_path": "assets/icons/resources/quartz.png",
+      "deposit_path": "assets/tiles/deposit_quartz.png"
+    },
+    {
+      "id": "bauxite",
+      "code": "R23",
+      "name_vi": "Quặng Bauxite",
+      "name_en": "Bauxite",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#C26D4A",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_bauxite",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/bauxite_belt.png",
+      "ui_icon_path": "assets/icons/resources/bauxite.png",
+      "deposit_path": "assets/tiles/deposit_bauxite.png"
+    },
+    {
+      "id": "titanium_ore",
+      "code": "R24",
+      "name_vi": "Quặng Titan",
+      "name_en": "Titanium Ore",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#8DA2B5",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_titanium_ore",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/titanium_ore_belt.png",
+      "ui_icon_path": "assets/icons/resources/titanium_ore.png",
+      "deposit_path": "assets/tiles/deposit_titanium_ore.png"
+    },
+    {
+      "id": "uranium_ore",
+      "code": "R25",
+      "name_vi": "Quặng Uranium",
+      "name_en": "Uranium Ore",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#6EE7B7",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_uranium_ore",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/uranium_ore_belt.png",
+      "ui_icon_path": "assets/icons/resources/uranium_ore.png",
+      "deposit_path": "assets/tiles/deposit_uranium_ore.png"
+    },
+    {
+      "id": "seawater",
+      "code": "R26",
+      "name_vi": "Nước biển",
+      "name_en": "Seawater",
+      "tier": 0,
+      "state": "liquid",
+      "transport_layer": 0,
+      "color_hex": "#1D70A2",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_seawater",
+      "pipe_pattern": "north_sea_wave",
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/seawater_belt.png",
+      "ui_icon_path": "assets/icons/resources/seawater.png",
+      "deposit_path": "assets/tiles/deposit_seawater.png"
+    },
+    {
+      "id": "rare_earth",
+      "code": "R27",
+      "name_vi": "Đất hiếm",
+      "name_en": "Rare Earth",
+      "tier": 0,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#A78BFA",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_rare_earth",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/rare_earth_belt.png",
+      "ui_icon_path": "assets/icons/resources/rare_earth.png",
+      "deposit_path": "assets/tiles/deposit_rare_earth.png"
+    },
+    {
+      "id": "optical_crystal",
+      "code": "P21",
+      "name_vi": "Tinh thể Quang học",
+      "name_en": "Optical Crystal",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#BAE6FD",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_optical_crystal",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/optical_crystal_belt.png",
+      "ui_icon_path": "assets/icons/resources/optical_crystal.png",
+      "deposit_path": null
+    },
+    {
+      "id": "aluminum_ingot",
+      "code": "P22",
+      "name_vi": "Thỏi Nhôm",
+      "name_en": "Aluminum Ingot",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#CBD5E1",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_aluminum_ingot",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/aluminum_ingot_belt.png",
+      "ui_icon_path": "assets/icons/resources/aluminum_ingot.png",
+      "deposit_path": null
+    },
+    {
+      "id": "aluminum_frame",
+      "code": "P23",
+      "name_vi": "Khung Nhôm",
+      "name_en": "Aluminum Frame",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#94A3B8",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_aluminum_frame",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/aluminum_frame_belt.png",
+      "ui_icon_path": "assets/icons/resources/aluminum_frame.png",
+      "deposit_path": null
+    },
+    {
+      "id": "titanium_ingot",
+      "code": "P24",
+      "name_vi": "Thỏi Titan",
+      "name_en": "Titanium Ingot",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#64748B",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_titanium_ingot",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/titanium_ingot_belt.png",
+      "ui_icon_path": "assets/icons/resources/titanium_ingot.png",
+      "deposit_path": null
+    },
+    {
+      "id": "titanium_armor",
+      "code": "P25",
+      "name_vi": "Giáp Titan",
+      "name_en": "Titanium Armor",
+      "tier": 2,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#475569",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_titanium_armor",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/titanium_armor_belt.png",
+      "ui_icon_path": "assets/icons/resources/titanium_armor.png",
+      "deposit_path": null
+    },
+    {
+      "id": "uranium_powder",
+      "code": "P26",
+      "name_vi": "Bột Uranium",
+      "name_en": "Uranium Powder",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#34D399",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_uranium_powder",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/uranium_powder_belt.png",
+      "ui_icon_path": "assets/icons/resources/uranium_powder.png",
+      "deposit_path": null
+    },
+    {
+      "id": "nuclear_fuel",
+      "code": "F05",
+      "name_vi": "Nhiên liệu Hạt nhân",
+      "name_en": "Nuclear Fuel",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#10B981",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_nuclear_fuel",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/nuclear_fuel_belt.png",
+      "ui_icon_path": "assets/icons/resources/nuclear_fuel.png",
+      "deposit_path": null
+    },
+    {
+      "id": "uranium_ammo",
+      "code": "F06",
+      "name_vi": "Đạn Uranium",
+      "name_en": "Uranium Ammo",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#059669",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_uranium_ammo",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/uranium_ammo_belt.png",
+      "ui_icon_path": "assets/icons/resources/uranium_ammo.png",
+      "deposit_path": null
+    },
+    {
+      "id": "rare_oxide",
+      "code": "P27",
+      "name_vi": "Oxide Đất hiếm",
+      "name_en": "Rare Oxide",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#C4B5FD",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_rare_oxide",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/rare_oxide_belt.png",
+      "ui_icon_path": "assets/icons/resources/rare_oxide.png",
+      "deposit_path": null
+    },
+    {
+      "id": "quantum_chip",
+      "code": "F07",
+      "name_vi": "Chip Lượng tử",
+      "name_en": "Quantum Chip",
+      "tier": 3,
+      "state": "solid",
+      "transport_layer": 1,
+      "color_hex": "#7C3AED",
+      "accent_hex": "#4E5B69",
+      "silhouette": "v7_quantum_chip",
+      "pipe_pattern": null,
+      "belt_size_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "belt_sprite_path": "assets/icons/resources/quantum_chip_belt.png",
+      "ui_icon_path": "assets/icons/resources/quantum_chip.png",
+      "deposit_path": null
     }
   ],
   "buildings": [
@@ -3954,6 +4506,263 @@
         "emissive": "assets/sprites/buildings/R6_emissive.png",
         "warning": "assets/sprites/buildings/warning_overlay.png"
       }
+    },
+    {
+      "building_id": "K10",
+      "gdd_code": "K10",
+      "group": "K",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 192,
+      "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
+        96,
+        96
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/K10.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/K10_idle.png",
+        "emissive": "assets/sprites/buildings/K10_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "V15",
+      "gdd_code": "V15",
+      "group": "V",
+      "tier": 1,
+      "milestone": "M1",
+      "layer": 1,
+      "size_tiles": 1,
+      "canvas_px": 64,
+      "size_px": [
+        64,
+        64
+      ],
+      "pivot_px": [
+        32,
+        32
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/V15.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/V15_idle.png",
+        "emissive": "assets/sprites/buildings/V15_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M17",
+      "gdd_code": "M17",
+      "group": "M",
+      "tier": 1,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 192,
+      "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
+        96,
+        96
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/M17.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/M17_idle.png",
+        "emissive": "assets/sprites/buildings/M17_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M18",
+      "gdd_code": "M18",
+      "group": "M",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 192,
+      "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
+        96,
+        96
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/M18.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/M18_idle.png",
+        "emissive": "assets/sprites/buildings/M18_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M19",
+      "gdd_code": "M19",
+      "group": "M",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 192,
+      "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
+        96,
+        96
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/M19.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/M19_idle.png",
+        "emissive": "assets/sprites/buildings/M19_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M20",
+      "gdd_code": "M20",
+      "group": "M",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 192,
+      "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
+        96,
+        96
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/M20.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/M20_idle.png",
+        "emissive": "assets/sprites/buildings/M20_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "M21",
+      "gdd_code": "M21",
+      "group": "M",
+      "tier": 3,
+      "milestone": "M3",
+      "layer": 1,
+      "size_tiles": 4,
+      "canvas_px": 256,
+      "size_px": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128,
+        128
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/M21.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/M21_idle.png",
+        "emissive": "assets/sprites/buildings/M21_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "R7",
+      "gdd_code": "R7",
+      "group": "R",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 4,
+      "canvas_px": 256,
+      "size_px": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128,
+        128
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/R7.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/R7_idle.png",
+        "emissive": "assets/sprites/buildings/R7_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png"
+      }
+    },
+    {
+      "building_id": "W10",
+      "gdd_code": "W10",
+      "group": "W",
+      "tier": 2,
+      "milestone": "M2",
+      "layer": 1,
+      "size_tiles": 3,
+      "canvas_px": 192,
+      "size_px": [
+        192,
+        192
+      ],
+      "pivot_px": [
+        96,
+        96
+      ],
+      "icon_size_px": [
+        64,
+        64
+      ],
+      "ui_icon_path": "assets/icons/buildings/W10.png",
+      "layers": {
+        "idle": "assets/sprites/buildings/W10_idle.png",
+        "emissive": "assets/sprites/buildings/W10_emissive.png",
+        "warning": "assets/sprites/buildings/warning_overlay.png",
+        "turret": "assets/sprites/buildings/W10_turret.png"
+      },
+      "turret_size_px": [
+        112,
+        112
+      ]
     }
   ],
   "units": [
@@ -4338,6 +5147,118 @@
       "layers": {
         "idle": "assets/sprites/units/boss_juggernaut.png",
         "emissive": "assets/sprites/units/boss_juggernaut_emissive.png"
+      }
+    },
+    {
+      "unit_id": "ship_patrol",
+      "faction": "ally",
+      "milestone": "M2",
+      "layer": 1,
+      "size_px": [
+        96,
+        96
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/ship_patrol.png",
+      "silhouette": "sleek_nordic_patrol_boat_bow_gun",
+      "emissive_path": "assets/sprites/units/ship_patrol_emissive.png",
+      "logical_size_px": [
+        48,
+        48
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/ship_patrol.png",
+        "emissive": "assets/sprites/units/ship_patrol_emissive.png"
+      },
+      "source_building": "R7"
+    },
+    {
+      "unit_id": "ship_destroyer",
+      "faction": "ally",
+      "milestone": "M2",
+      "layer": 1,
+      "size_px": [
+        128,
+        128
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/ship_destroyer.png",
+      "silhouette": "allied_destroyer_twin_turrets_copper_stack",
+      "emissive_path": "assets/sprites/units/ship_destroyer_emissive.png",
+      "logical_size_px": [
+        64,
+        64
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/ship_destroyer.png",
+        "emissive": "assets/sprites/units/ship_destroyer_emissive.png"
+      },
+      "source_building": "R7"
+    },
+    {
+      "unit_id": "raider_boat",
+      "faction": "enemy",
+      "milestone": "M2",
+      "layer": 1,
+      "size_px": [
+        80,
+        80
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/raider_boat.png",
+      "silhouette": "enemy_raider_angular_crimson_wedge",
+      "emissive_path": "assets/sprites/units/raider_boat_emissive.png",
+      "logical_size_px": [
+        40,
+        40
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/raider_boat.png",
+        "emissive": "assets/sprites/units/raider_boat_emissive.png"
+      }
+    },
+    {
+      "unit_id": "dreadnought_ship",
+      "faction": "enemy",
+      "milestone": "M3",
+      "layer": 1,
+      "size_px": [
+        144,
+        144
+      ],
+      "has_weapon": true,
+      "sprite_path": "assets/sprites/units/dreadnought_ship.png",
+      "silhouette": "boss_enemy_dreadnought_triple_bow_cannon",
+      "emissive_path": "assets/sprites/units/dreadnought_ship_emissive.png",
+      "logical_size_px": [
+        72,
+        72
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/dreadnought_ship.png",
+        "emissive": "assets/sprites/units/dreadnought_ship_emissive.png"
+      }
+    },
+    {
+      "unit_id": "enemy_portal",
+      "faction": "enemy",
+      "milestone": "M2",
+      "layer": 1,
+      "size_px": [
+        160,
+        160
+      ],
+      "has_weapon": false,
+      "sprite_path": "assets/sprites/units/enemy_portal.png",
+      "silhouette": "ominous_crimson_copper_crystalline_rift",
+      "emissive_path": "assets/sprites/units/enemy_portal_emissive.png",
+      "logical_size_px": [
+        80,
+        80
+      ],
+      "layers": {
+        "idle": "assets/sprites/units/enemy_portal.png",
+        "emissive": "assets/sprites/units/enemy_portal_emissive.png"
       }
     }
   ],

@@ -8,7 +8,7 @@ extends Node
 # MainMenu, InputController, AudioManager, PauseMenu, and Victory/Defeat screens.
 
 const SAVE_PATH: String = "user://savegame.json"
-const MAP_SIZE := Vector2i(128, 128)
+const MAP_SIZE := Vector2i(192, 128)
 const MAX_TICKS_PER_FRAME: int = 6
 
 var world: SimWorld = null

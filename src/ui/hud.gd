@@ -74,6 +74,7 @@ var _brownout_pill: PanelContainer = null
 var _center_sep1: ColorRect = null
 var _wave_label: Label = null
 var _wave_dir_label: Label = null
+var _portal_label: Label = null
 var _center_dot_sep: Label = null
 var _call_wave_btn: Button = null
 var _unit_cap_label: Label = null
@@ -317,7 +318,13 @@ func refresh_dynamic_status() -> void:
 			var cd: float = float(snap.get("wave_countdown", 0.0))
 			var active_e: int = int(snap.get("active_enemies", 0))
 			var has_radar: bool = bool(snap.get("has_radar", false))
-			var max_w: int = 15
+			var max_w: int = int(snap.get("total_campaign_waves", 0))
+			if max_w <= 0:
+				var wm_var: Variant = (world.combat_system as Object).get("wave_manager")
+				if wm_var is Object:
+					max_w = int((wm_var as Object).get("total_campaign_waves"))
+			if max_w <= 0:
+				max_w = 20
 			if active_e > 0:
 				_wave_label.text = "Sóng %d/%d · Địch: %d" % [maxi(1, w_idx), max_w, active_e]
 				_wave_label.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
@@ -341,6 +348,24 @@ func refresh_dynamic_status() -> void:
 				_wave_dir_label.visible = false
 				layout_dirty = true
 
+			if _portal_label != null:
+				var show_portals: bool = false
+				var p_txt: String = ""
+				if world.combat_system.has_method("get_portal_status"):
+					var ps_var: Variant = world.combat_system.call("get_portal_status")
+					if ps_var is Dictionary:
+						var ps: Dictionary = ps_var as Dictionary
+						var p_rem: int = int(ps.get("remaining", 0))
+						var p_tot: int = int(ps.get("total", 0))
+						if p_tot > 0 and (active_e > 0 or w_idx > 0 or has_radar):
+							show_portals = true
+							p_txt = "Ổ địch: %d/%d" % [p_rem, p_tot]
+				if _portal_label.visible != show_portals or (show_portals and _portal_label.text != p_txt):
+					_portal_label.visible = show_portals
+					if show_portals:
+						_portal_label.text = p_txt
+					layout_dirty = true
+
 		if world.combat_system.has_method("get_unit_cap_summary"):
 			var u_sum: Dictionary = world.combat_system.call("get_unit_cap_summary") as Dictionary
 			var u_cnt: int = int(u_sum.get("count", 0))
@@ -359,7 +384,8 @@ func refresh_dynamic_status() -> void:
 
 func _sync_center_dot_separator() -> void:
 	if _center_dot_sep != null:
-		_center_dot_sep.visible = _wave_dir_label.visible and (_unit_cap_label.visible or _rts_sel_label.visible)
+		var has_right: bool = (_portal_label != null and _portal_label.visible) or _unit_cap_label.visible or _rts_sel_label.visible
+		_center_dot_sep.visible = _wave_dir_label.visible and has_right
 
 
 func _ensure_built() -> void:
@@ -451,7 +477,7 @@ func _ensure_built() -> void:
 	_expand_btn = Button.new()
 	_expand_btn.text = "Kho [+]"
 	_expand_btn.custom_minimum_size = Vector2(0, 26)
-	_expand_btn.tooltip_text = "Mở kho tổng hợp toàn bộ 54 tài nguyên trong C1 Core"
+	_expand_btn.tooltip_text = "Mở kho tổng hợp toàn bộ tài nguyên trong C1 Core"
 	UITheme.style_button(_expand_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
 	_apply_compact_toolbar_padding(_expand_btn)
 	_expand_btn.pressed.connect(_toggle_core_popup)
@@ -501,7 +527,7 @@ func _ensure_built() -> void:
 	center_row1.add_child(_center_sep1)
 
 	_wave_label = Label.new()
-	_wave_label.text = "Sóng 1/15 · 01:00"
+	_wave_label.text = "Sóng 1/20 · 01:00"
 	_wave_label.add_theme_font_size_override("font_size", 11)
 	_wave_label.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	UITheme.apply_mono_font(_wave_label)
@@ -527,6 +553,14 @@ func _ensure_built() -> void:
 	_wave_dir_label.add_theme_color_override("font_color", UITheme.COL_WARN)
 	_wave_dir_label.visible = false
 	center_row2.add_child(_wave_dir_label)
+
+	_portal_label = Label.new()
+	_portal_label.text = ""
+	_portal_label.add_theme_font_size_override("font_size", 11)
+	_portal_label.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
+	_portal_label.visible = false
+	UITheme.apply_mono_font(_portal_label)
+	center_row2.add_child(_portal_label)
 
 	_center_dot_sep = Label.new()
 	_center_dot_sep.text = "·"
@@ -708,7 +742,7 @@ func _ensure_built() -> void:
 
 	var pop_hdr := HBoxContainer.new()
 	_core_popup_title = Label.new()
-	_core_popup_title.text = "Kho Trung Tâm (C1 Core · 54 Tài nguyên)"
+	_core_popup_title.text = "Kho Trung Tâm (C1 Core · 70 Tài nguyên)"
 	_core_popup_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_core_popup_title.add_theme_font_size_override("font_size", 14)
 	_core_popup_title.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
@@ -962,11 +996,12 @@ func _refresh_core_display() -> void:
 
 	_cap_label.text = "/%d" % cap
 
+	var total_res: int = world.resources_by_id.size() if (world != null and not world.resources_by_id.is_empty()) else 70
 	if world.sandbox_mode:
 		if _core_popup_title != null:
-			_core_popup_title.text = "Kho Trung Tâm (C1 Core · 54 Tài nguyên)"
+			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Tài nguyên)" % total_res
 		if _expand_btn != null:
-			_expand_btn.tooltip_text = "Mở kho tổng hợp toàn bộ 54 tài nguyên trong C1 Core"
+			_expand_btn.tooltip_text = "Mở kho tổng hợp toàn bộ %d tài nguyên trong C1 Core" % total_res
 	else:
 		var disc_cnt: int = _get_filtered_core_keys(inv).size()
 		if _core_popup_title != null:
@@ -991,7 +1026,7 @@ func _refresh_core_popup() -> void:
 	var all_keys: Array[String] = _get_filtered_core_keys(inv)
 	if _core_popup_title != null:
 		if world.sandbox_mode:
-			_core_popup_title.text = "Kho Trung Tâm (C1 Core · 54 Tài nguyên)"
+			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Tài nguyên)" % (world.resources_by_id.size() if not world.resources_by_id.is_empty() else 70)
 		else:
 			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Đã Khám Phá)" % all_keys.size()
 

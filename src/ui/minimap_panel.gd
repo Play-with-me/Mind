@@ -28,6 +28,12 @@ const BIOME_COLORS: Dictionary = {
 	"swamp_wetlands": Color("#476264"),
 	"volcanic_belt": Color("#4D4648"),
 	"polar_tundra": Color("#95A6B0"),
+	"polar_ice_cap": Color("#DCE6EE"),
+	"boreal_taiga": Color("#3D5E52"),
+	"savanna_steppe": Color("#9A9565"),
+	"tropical_jungle": Color("#36614A"),
+	"coastal_shallows": Color("#3D7A94"),
+	"deep_ocean": Color("#1E3C54"),
 }
 
 var world: SimWorld = null
@@ -45,9 +51,12 @@ var _card: PanelContainer = null
 var _accent_strip: ColorRect = null
 var _hdr_row: HBoxContainer = null
 var _title_lbl: Label = null
+var _mode_toggle_btn: Button = null
 var _toggle_btn: Button = null
 var _floating_expand_btn: Button = null
 var _canvas: _MinimapCanvas = null
+var _globe_preview: Control = null
+var _globe_mode: bool = false
 var _legend_row: HBoxContainer = null
 
 var _map_image: Image = null
@@ -115,6 +124,9 @@ func set_world(p_world: SimWorld) -> void:
 	_map_dirty = true
 	_ensure_built()
 	_refresh_acc = 0.0
+	if world != null:
+		if _globe_preview != null and is_instance_valid(_globe_preview) and _globe_preview.has_method("set_world"):
+			_globe_preview.call("set_world", world)
 	if visible and world != null:
 		_rebuild_map_image()
 
@@ -138,6 +150,9 @@ func set_expanded(exp: bool) -> void:
 	_expanded = exp
 	_apply_mode_layout(_get_vp_size())
 	_map_dirty = true
+	if world != null:
+		if _globe_preview != null and is_instance_valid(_globe_preview) and _globe_preview.has_method("set_world"):
+			_globe_preview.call("set_world", world)
 	if visible and world != null:
 		_rebuild_map_image()
 	expand_toggled.emit(_expanded)
@@ -229,6 +244,16 @@ func _ensure_built() -> void:
 	UITheme.apply_mono_font(_title_lbl)
 	_hdr_row.add_child(_title_lbl)
 
+	_mode_toggle_btn = Button.new()
+	_mode_toggle_btn.text = "2D / 3D"
+	_mode_toggle_btn.tooltip_text = "Chuyển đổi bản đồ phẳng 2D và địa cầu 3D"
+	_mode_toggle_btn.custom_minimum_size = Vector2(58, 22)
+	UITheme.style_button(_mode_toggle_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
+	_mode_toggle_btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 6, 0))
+	_mode_toggle_btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 6, 0))
+	_mode_toggle_btn.pressed.connect(_toggle_globe_mode)
+	_hdr_row.add_child(_mode_toggle_btn)
+
 	_toggle_btn = Button.new()
 	_toggle_btn.text = "✕"
 	_toggle_btn.tooltip_text = "Thu gọn Bản đồ [M]"
@@ -247,6 +272,12 @@ func _ensure_built() -> void:
 	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas.pan_callback = Callable(self, "_on_canvas_pan")
 	vb.add_child(_canvas)
+
+	_try_build_globe_preview(vb)
+	if _mode_toggle_btn != null:
+		_mode_toggle_btn.disabled = (_globe_preview == null)
+		if _globe_preview == null:
+			_mode_toggle_btn.tooltip_text = "Chế độ địa cầu 3D chưa khả dụng"
 
 	_floating_expand_btn = Button.new()
 	_floating_expand_btn.name = "FloatingExpandBtn"
@@ -331,6 +362,13 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		if sq + 66.0 > vp.y - 16.0:
 			sq = maxf(180.0, vp.y - 82.0)
 		_canvas.custom_minimum_size = Vector2(sq, sq)
+		if _globe_preview != null and is_instance_valid(_globe_preview):
+			_globe_preview.custom_minimum_size = Vector2(sq, sq)
+			_globe_preview.visible = _globe_mode
+			_canvas.visible = not _globe_mode
+		else:
+			_globe_mode = false
+			_canvas.visible = true
 		_card.custom_minimum_size = Vector2(sq + 22.0, sq + 68.0)
 	else:
 		_backdrop.visible = false
@@ -338,6 +376,10 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		_hdr_row.visible = false
 		_accent_strip.visible = false
 		_floating_expand_btn.visible = true
+		_globe_mode = false
+		if _globe_preview != null and is_instance_valid(_globe_preview):
+			_globe_preview.visible = false
+		_canvas.visible = true
 		_card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 3, 3))
 		UITheme.attach_cyber_brackets(_card, UITheme.COL_BORDER, 0.0, 0.0, 0.0)
 
@@ -365,6 +407,39 @@ func _on_backdrop_gui_input(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			set_expanded(false)
+
+
+func _try_build_globe_preview(parent: VBoxContainer) -> void:
+	const GLOBE_PATH: String = "res://src/render/planet_globe_preview.gd"
+	if not ResourceLoader.exists(GLOBE_PATH):
+		return
+	var g_script: Script = ResourceLoader.load(GLOBE_PATH) as Script
+	if g_script == null:
+		return
+	var g_inst: Variant = g_script.new()
+	if not (g_inst is Control):
+		return
+	_globe_preview = g_inst as Control
+	_globe_preview.name = "PlanetGlobePreview"
+	_globe_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_globe_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_globe_preview.visible = false
+	parent.add_child(_globe_preview)
+	if world != null and _globe_preview.has_method("set_world"):
+		_globe_preview.call("set_world", world)
+
+
+func _toggle_globe_mode() -> void:
+	if _globe_preview == null or not is_instance_valid(_globe_preview):
+		_globe_mode = false
+		return
+	_globe_mode = not _globe_mode
+	_globe_preview.visible = _globe_mode
+	_canvas.visible = not _globe_mode
+	if _globe_mode and world != null and _globe_preview.has_method("set_world"):
+		_globe_preview.call("set_world", world)
+	if _mode_toggle_btn != null:
+		_mode_toggle_btn.text = "3D ✓" if _globe_mode else "2D / 3D"
 
 
 func _on_canvas_pan(world_pos: Vector2) -> void:
@@ -659,18 +734,46 @@ class _MinimapCanvas extends Control:
 			var d_pt := Vector2(clampf(d_norm.x, 0.0, 1.0) * size.x, clampf(d_norm.y, 0.0, 1.0) * size.y)
 			draw_rect(Rect2(d_pt - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), UITheme.COL_FOCUS_LIGHT, true)
 
-		# Wave radar ping indicator on edge if active or radar online
-		if world.combat_system != null and world.combat_system.has_method("get_combat_snapshot"):
-			var snap_var: Variant = world.combat_system.call("get_combat_snapshot")
-			if snap_var is Dictionary:
-				var snap: Dictionary = snap_var as Dictionary
-				var active_e: int = int(snap.get("active_enemies", 0))
-				var has_radar: bool = bool(snap.get("has_radar", false))
-				var dir_v: Variant = snap.get("next_wave_direction", Vector2i.ZERO)
-				if (has_radar or active_e > 0) and dir_v is Vector2i and (dir_v as Vector2i) != Vector2i.ZERO:
-					var dv: Vector2 = Vector2(dir_v as Vector2i).normalized()
-					var ping_pt: Vector2 = size * 0.5 + dv * (minf(size.x, size.y) * 0.45)
-					draw_circle(ping_pt, 3.5, UITheme.COL_ERR_ICON)
+		# Wave radar ping indicator & living enemy_portal markers
+		if world.combat_system != null:
+			var has_radar: bool = false
+			var active_e: int = 0
+			var dir_v: Variant = Vector2i.ZERO
+			if world.combat_system.has_method("get_combat_snapshot"):
+				var snap_var: Variant = world.combat_system.call("get_combat_snapshot")
+				if snap_var is Dictionary:
+					var snap: Dictionary = snap_var as Dictionary
+					active_e = int(snap.get("active_enemies", 0))
+					has_radar = bool(snap.get("has_radar", false))
+					dir_v = snap.get("next_wave_direction", Vector2i.ZERO)
+					if (has_radar or active_e > 0) and dir_v is Vector2i and (dir_v as Vector2i) != Vector2i.ZERO:
+						var dv: Vector2 = Vector2(dir_v as Vector2i).normalized()
+						var ping_pt: Vector2 = size * 0.5 + dv * (minf(size.x, size.y) * 0.45)
+						draw_circle(ping_pt, 3.5, UITheme.COL_ERR_ICON)
+
+			if world.combat_system.has_method("get_enemies_snapshot"):
+				var en_var: Variant = world.combat_system.call("get_enemies_snapshot")
+				if en_var is Array:
+					var fog_g: PackedByteArray = world.get_fog_grid()
+					var gw: int = world.grid.width
+					var gh: int = world.grid.height
+					var has_fog_g: bool = fog_g.size() == gw * gh
+					var crimson := Color("#E03E36")
+					for e_item: Variant in en_var as Array:
+						var e: Dictionary = e_item as Dictionary
+						if str(e.get("enemy_id", "")) != "enemy_portal" or float(e.get("hp", 0.0)) <= 0.0:
+							continue
+						var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+						var etx: int = clampi(int(floor(epos.x / SimWorld.TILE_SIZE)), 0, gw - 1)
+						var ety: int = clampi(int(floor(epos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+						var efog: int = int(fog_g[ety * gw + etx]) if has_fog_g else SimWorld.FogState.VISIBLE
+						if efog == SimWorld.FogState.VISIBLE or has_radar:
+							var p_pt := Vector2(
+								clampf(epos.x / map_px.x, 0.0, 1.0) * size.x,
+								clampf(epos.y / map_px.y, 0.0, 1.0) * size.y
+							)
+							draw_arc(p_pt, 4.5, 0.0, TAU, 16, crimson, 1.5)
+							draw_circle(p_pt, 2.0, Color("#FF8A80"))
 
 		# Camera viewport rectangle (burnished brass 1px)
 		if camera != null and is_instance_valid(camera):
