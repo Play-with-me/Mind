@@ -317,6 +317,9 @@ func refresh_dynamic_status() -> void:
 			var w_idx: int = int(snap.get("wave_index", 0))
 			var cd: float = float(snap.get("wave_countdown", 0.0))
 			var active_e: int = int(snap.get("active_enemies", 0))
+			var em_var: Variant = (world.combat_system as Object).get("enemy_manager")
+			if em_var is Object and (em_var as Object).has_method("get_non_portal_active_count"):
+				active_e = int((em_var as Object).call("get_non_portal_active_count"))
 			var has_radar: bool = bool(snap.get("has_radar", false))
 			var max_w: int = int(snap.get("total_campaign_waves", 0))
 			if max_w <= 0:
@@ -527,7 +530,7 @@ func _ensure_built() -> void:
 	center_row1.add_child(_center_sep1)
 
 	_wave_label = Label.new()
-	_wave_label.text = "Sóng 1/20 · 01:00"
+	_wave_label.text = "Sóng 1 · 01:00"
 	_wave_label.add_theme_font_size_override("font_size", 11)
 	_wave_label.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	UITheme.apply_mono_font(_wave_label)
@@ -742,7 +745,7 @@ func _ensure_built() -> void:
 
 	var pop_hdr := HBoxContainer.new()
 	_core_popup_title = Label.new()
-	_core_popup_title.text = "Kho Trung Tâm (C1 Core · 70 Tài nguyên)"
+	_core_popup_title.text = "Kho Trung Tâm (C1 Core)"
 	_core_popup_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_core_popup_title.add_theme_font_size_override("font_size", 14)
 	_core_popup_title.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)

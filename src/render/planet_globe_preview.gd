@@ -104,8 +104,7 @@ func _ensure_scene() -> void:
 
 	_camera = Camera3D.new()
 	_camera.fov = 42.0
-	_camera.position = Vector3(0.0, 0.0, CAMERA_DISTANCE)
-	_camera.look_at(Vector3.ZERO, Vector3.UP)
+	_camera.look_at_from_position(Vector3(0.0, 0.0, CAMERA_DISTANCE), Vector3.ZERO, Vector3.UP)
 	_viewport.add_child(_camera)
 
 	_sun_light = DirectionalLight3D.new()

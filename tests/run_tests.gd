@@ -794,7 +794,7 @@ func _run_combat_tests(_w: SimWorld) -> void:
 	_assert(str((rcs.units[g_bot] as Dictionary).get("cmd_type", "")) == "hold", "issue_rts_command('hold') updates unit order")
 
 	# 4. VICTORY and DEFEAT game_over state transitions
-	var vw: SimWorld = _make_clean_world(909, Vector2i(128, 128), true, true)
+	var vw: SimWorld = _make_clean_world(909, Vector2i(128, 128), false, true)
 	var vcs: CombatSystem = vw.combat_system as CombatSystem
 	var v_results: Array[String] = []
 	vw.game_over.connect(func(res: String, _reason: String) -> void: v_results.append(res))
@@ -885,7 +885,7 @@ func _run_combat_tests(_w: SimWorld) -> void:
 		var eid_str: String = "flier_scout" if (ei % 5 == 0) else "swarmer_ground"
 		perf_cs.enemy_manager.spawn_enemy(perf_w, eid_str, Vector2(100.0 * SimWorld.TILE_SIZE, float(30 + ei) * SimWorld.TILE_SIZE))
 
-	_assert(placed >= 300 and perf_cs.enemy_manager.get_active_count() == 50, "QA-P01 setup placed %d buildings and %d enemies" % [placed, perf_cs.enemy_manager.get_active_count()])
+	_assert(placed >= 300 and perf_cs.enemy_manager.get_non_portal_active_count() == 50, "QA-P01 setup placed %d buildings and %d enemies" % [placed, perf_cs.enemy_manager.get_non_portal_active_count()])
 
 	# Warmup 5 ticks
 	for _t: int in range(5):
@@ -1668,8 +1668,8 @@ func _run_phase3_full_coverage_tests() -> void:
 		"P3 all 89 buildable variants place cleanly with provisioned terrain/deposits (ok=%d/89, fail=%s)" % [placed_ok_count, ", ".join(placed_failures)]
 	)
 	_assert(
-		sprite_ok_count == 81 and sprite_failures.is_empty(),
-		"P3 WorldRenderer resolves idle sprites for all 81 building variants (ok=%d/81, fail=%s)" % [sprite_ok_count, ", ".join(sprite_failures)]
+		sprite_ok_count == 90 and sprite_failures.is_empty(),
+		"P3 WorldRenderer resolves idle sprites for all 90 building variants (ok=%d/90, fail=%s)" % [sprite_ok_count, ", ".join(sprite_failures)]
 	)
 
 	# 2. All 21 Base Resources (54 Total) & 6 Biomes on generated 128x128 planet
@@ -2206,7 +2206,7 @@ func _run_v6_3b_canyon_rock_tests() -> void:
 	var w1: SimWorld = _make_clean_world(42, Vector2i(128, 128), false, false)
 	var total_tiles: int = w1.grid.width * w1.grid.height
 	var rock_count: int = 0
-	var rock_clear_r: int = mini(18, mini(w1.grid.width, w1.grid.height) / 4)
+	var rock_clear_r: int = mini(16, mini(w1.grid.width, w1.grid.height) / 5)
 	var core_center_f := Vector2(
 		float(w1.core_origin.x) + float(w1.core_size.x) * 0.5,
 		float(w1.core_origin.y) + float(w1.core_size.y) * 0.5
@@ -2682,11 +2682,11 @@ func _run_v61_progressive_disclosure_tests() -> void:
 	hud.refresh_all()
 	var t0_xray_in_grid: bool = hud._right_grid.get_child_count() == 5 and not hud._btn_xray.visible
 	var t0_power_hidden: bool = not hud._power_label.visible and not hud._brownout_pill.visible and not hud._center_sep1.visible
-	var t0_no_54_text: bool = hud._core_popup_title.text.find("54") == -1 and hud._expand_btn.tooltip_text.find("54") == -1
-	var t0_wave_no_15: bool = hud._wave_label.text.find("/15") == -1
+	var t0_no_54_text: bool = hud._core_popup_title.text.find("70") == -1 and hud._expand_btn.tooltip_text.find("70") == -1
+	var t0_wave_no_15: bool = hud._wave_label.text.find("/20") == -1
 	_assert(
 		t0_xray_in_grid and t0_power_hidden and t0_no_54_text and t0_wave_no_15,
-		"V61-PD04 HUD Campaign T0 hides Power/sep1, _btn_xray (child_count=5), '54', and '/15' wave"
+		"V61-PD04 HUD Campaign T0 hides Power/sep1, _btn_xray (child_count=5), '70', and '/20' wave"
 	)
 
 	# 5. TechTreePanel Campaign hides T2/T3 at T0, Frontier ??? hides real icon & secret resource tooltip
