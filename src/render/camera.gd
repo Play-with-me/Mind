@@ -14,7 +14,7 @@ const ZOOM_STEPS: Array[float] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5]
 const DEFAULT_ZOOM_INDEX: int = 2 # 1.0x
 const DRAG_THRESHOLD_PX: float = 5.0
 const PAN_SPEED_PX: float = 680.0
-const FOLLOW_LERP_SPEED: float = 12.0
+const FOLLOW_LERP_SPEED: float = 16.0
 const ZOOM_LERP_SPEED: float = 16.0
 
 @export var follow_drone: bool = true
@@ -256,13 +256,17 @@ func _process(delta: float) -> void:
 			else:
 				_anchor_pos += pan_step
 
+	var drone_pos: Vector2 = _get_drone_pos()
+	if follow_drone and not tactical_paused and not _is_dragging_pan and world != null and world.drone.move_dir.length_squared() > 0.001:
+		_free_pan_offset = _free_pan_offset.lerp(Vector2.ZERO, clampf(8.0 * delta, 0.0, 1.0))
+
 	var desired_pos: Vector2
 	if follow_drone and world != null:
-		desired_pos = _get_drone_pos() + _free_pan_offset
+		desired_pos = _clamp_world_pos(drone_pos + _free_pan_offset)
+		_free_pan_offset = desired_pos - drone_pos
 	else:
-		desired_pos = _anchor_pos + _free_pan_offset
+		desired_pos = _clamp_world_pos(_anchor_pos + _free_pan_offset)
 
-	desired_pos = _clamp_world_pos(desired_pos)
 	if follow_drone:
 		var t: float = clampf(FOLLOW_LERP_SPEED * delta, 0.0, 1.0)
 		position = position.lerp(desired_pos, t)
@@ -270,10 +274,8 @@ func _process(delta: float) -> void:
 		position = desired_pos
 	position = _clamp_world_pos(position)
 
-	# Clamp free pan offset so it doesn't drift outside map bounds
-	if follow_drone and world != null:
-		_free_pan_offset = position - _get_drone_pos()
-	else:
+	# Anchor sync when detached from drone
+	if not (follow_drone and world != null):
 		_anchor_pos = position
 		_free_pan_offset = Vector2.ZERO
 

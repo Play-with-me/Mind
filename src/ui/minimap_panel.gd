@@ -125,8 +125,8 @@ func set_world(p_world: SimWorld) -> void:
 	_ensure_built()
 	_refresh_acc = 0.0
 	if world != null:
-		if _globe_preview != null and is_instance_valid(_globe_preview) and _globe_preview.has_method("set_world"):
-			_globe_preview.call("set_world", world)
+		if _globe_preview != null and is_instance_valid(_globe_preview) and _globe_preview.has_method("set_preview_world"):
+			_globe_preview.call("set_preview_world", world)
 	if visible and world != null:
 		_rebuild_map_image()
 
@@ -151,8 +151,8 @@ func set_expanded(exp: bool) -> void:
 	_apply_mode_layout(_get_vp_size())
 	_map_dirty = true
 	if world != null:
-		if _globe_preview != null and is_instance_valid(_globe_preview) and _globe_preview.has_method("set_world"):
-			_globe_preview.call("set_world", world)
+		if _globe_preview != null and is_instance_valid(_globe_preview) and _globe_preview.has_method("set_preview_world"):
+			_globe_preview.call("set_preview_world", world)
 	if visible and world != null:
 		_rebuild_map_image()
 	expand_toggled.emit(_expanded)
@@ -358,18 +358,20 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 10, 8))
 		UITheme.attach_cyber_brackets(_card, UITheme.COL_FOCUS, 6.0, 1.0, 2.0)
 
-		var sq: float = clampf(minf(620.0, minf(vp.y - 120.0, vp.x - 80.0)), 200.0, 620.0)
-		if sq + 66.0 > vp.y - 16.0:
-			sq = maxf(180.0, vp.y - 82.0)
-		_canvas.custom_minimum_size = Vector2(sq, sq)
+		var max_w: float = minf(900.0, vp.x - 80.0)
+		var max_h: float = minf(560.0, vp.y - 120.0)
+		var exp_h: float = maxf(180.0, minf(max_h, max_w / 1.5))
+		var exp_w: float = exp_h * 1.5
+		_canvas.custom_minimum_size = Vector2(exp_w, exp_h)
 		if _globe_preview != null and is_instance_valid(_globe_preview):
-			_globe_preview.custom_minimum_size = Vector2(sq, sq)
+			_globe_preview.custom_minimum_size = Vector2(exp_h, exp_h)
 			_globe_preview.visible = _globe_mode
 			_canvas.visible = not _globe_mode
 		else:
 			_globe_mode = false
 			_canvas.visible = true
-		_card.custom_minimum_size = Vector2(sq + 22.0, sq + 68.0)
+		var card_w: float = (exp_h if _globe_mode else exp_w) + 22.0
+		_card.custom_minimum_size = Vector2(card_w, exp_h + 68.0)
 	else:
 		_backdrop.visible = false
 		_legend_row.visible = false
@@ -383,9 +385,10 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		_card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 3, 3))
 		UITheme.attach_cyber_brackets(_card, UITheme.COL_BORDER, 0.0, 0.0, 0.0)
 
-		var sq_c: float = 144.0
-		var corner_w: float = sq_c + 6.0
-		var corner_h: float = sq_c + 6.0
+		var map_w_c: float = 144.0
+		var map_h_c: float = 96.0
+		var corner_w: float = map_w_c + 6.0
+		var corner_h: float = map_h_c + 6.0
 
 		anchor_left = 1.0
 		anchor_right = 1.0
@@ -397,7 +400,7 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		offset_bottom = _top_inset + corner_h
 
 		_card.custom_minimum_size = Vector2(corner_w, corner_h)
-		_canvas.custom_minimum_size = Vector2(sq_c, sq_c)
+		_canvas.custom_minimum_size = Vector2(map_w_c, map_h_c)
 
 
 func _on_backdrop_gui_input(event: InputEvent) -> void:
@@ -425,8 +428,8 @@ func _try_build_globe_preview(parent: VBoxContainer) -> void:
 	_globe_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_globe_preview.visible = false
 	parent.add_child(_globe_preview)
-	if world != null and _globe_preview.has_method("set_world"):
-		_globe_preview.call("set_world", world)
+	if world != null and _globe_preview.has_method("set_preview_world"):
+		_globe_preview.call("set_preview_world", world)
 
 
 func _toggle_globe_mode() -> void:
@@ -436,8 +439,10 @@ func _toggle_globe_mode() -> void:
 	_globe_mode = not _globe_mode
 	_globe_preview.visible = _globe_mode
 	_canvas.visible = not _globe_mode
-	if _globe_mode and world != null and _globe_preview.has_method("set_world"):
-		_globe_preview.call("set_world", world)
+	if _globe_mode and world != null and _globe_preview.has_method("set_preview_world"):
+		_globe_preview.call("set_preview_world", world)
+	if _expanded:
+		_apply_mode_layout(_get_vp_size())
 	if _mode_toggle_btn != null:
 		_mode_toggle_btn.text = "3D ✓" if _globe_mode else "2D / 3D"
 

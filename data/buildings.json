@@ -1325,6 +1325,9 @@
         "terrain": [
           "ground",
           "water_edge",
+          "shallow_water",
+          "water",
+          "deep_ocean",
           "lava_edge"
         ],
         "requires_deposit": false
@@ -2774,7 +2777,7 @@
         "output_mode": "none",
         "outputs": []
       },
-      "notes": "Lò phản ứng T3 chấp nhận power_core hoặc nuclear_fuel (120 MJ); bắt buộc Chất làm mát.",
+      "notes": "Lò phản ứng T3 chấp nhận Lõi năng lượng hoặc Nhiên liệu Hạt nhân (120 MJ); bắt buộc Chất làm mát.",
       "accepted_fuels": [
         "power_core",
         "nuclear_fuel"
@@ -3974,7 +3977,8 @@
       "requires_power": true,
       "requires_coolant_mandatory": true,
       "accepted_ammo": [
-        "heavy_ammo"
+        "heavy_ammo",
+        "uranium_ammo"
       ],
       "placement": {
         "terrain": [
@@ -4363,7 +4367,7 @@
           }
         ]
       },
-      "notes": "Khai thác crude_oil và natural_gas trực tiếp trên mặt biển / đại dương sâu."
+      "notes": "Khai thác Dầu thô và Khí tự nhiên trực tiếp trên mặt biển / đại dương sâu."
     },
     {
       "building_id": "V15",
@@ -4478,7 +4482,7 @@
           }
         ]
       },
-      "notes": "Tách seawater (Lớp 0) thành water (Lớp 0) + salt (Lớp 1)."
+      "notes": "Tách Nước biển (Lớp 0) thành Nước (Lớp 0) + Muối (Lớp 1)."
     },
     {
       "building_id": "M18",
@@ -4535,7 +4539,7 @@
           }
         ]
       },
-      "notes": "Chế aluminum_ingot, aluminum_frame và optical_crystal."
+      "notes": "Chế Thỏi Nhôm, Khung Nhôm và Tinh thể Quang học."
     },
     {
       "building_id": "M19",
@@ -4592,7 +4596,7 @@
           }
         ]
       },
-      "notes": "Luyện titanium_ingot và titanium_armor; cấp tùy chọn lava tăng tốc +40%.",
+      "notes": "Luyện Thỏi Titan và Giáp Titan; cấp tùy chọn Dung nham tăng tốc +40%.",
       "optional_fluid_boost": {
         "resource_id": "lava",
         "speed_bonus_ratio": 0.4
@@ -4653,7 +4657,7 @@
           }
         ]
       },
-      "notes": "Làm giàu uranium_powder, nuclear_fuel và uranium_ammo; bắt buộc coolant.",
+      "notes": "Làm giàu Bột Uranium, Nhiên liệu Hạt nhân và Đạn Uranium; bắt buộc Chất làm mát.",
       "mandatory_fluid": "coolant"
     },
     {
@@ -4715,7 +4719,7 @@
           }
         ]
       },
-      "notes": "Chiết xuất rare_oxide và chế quantum_chip; bắt buộc coolant.",
+      "notes": "Chiết xuất Oxide Đất hiếm và chế Chip Lượng tử; bắt buộc Chất làm mát.",
       "mandatory_fluid": "coolant"
     },
     {
@@ -4762,7 +4766,7 @@
       "core_backpressure": false,
       "placement": {
         "terrain": [
-          "ground",
+          "water_edge",
           "shallow_water",
           "water"
         ],
@@ -4774,7 +4778,7 @@
         "output_mode": "none",
         "outputs": []
       },
-      "notes": "Đóng tàu tuần tra (ship_patrol) và tàu khu trục (ship_destroyer)."
+      "notes": "Đóng Tàu Tuần tra Hải quân và Tàu Khu trục Hạng nặng."
     },
     {
       "building_id": "W10",
@@ -4812,6 +4816,11 @@
       "power_kw": -95,
       "power_role": "consumer",
       "requires_power": true,
+      "accepted_ammo": [
+        "explosive",
+        "heavy_ammo",
+        "uranium_ammo"
+      ],
       "storage_capacity": 20,
       "core_backpressure": false,
       "placement": {

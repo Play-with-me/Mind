@@ -61,6 +61,7 @@ var _drag_l_horizontal_first: bool = true
 var _drag_l_locked_by_f: bool = false
 var _drag_first_axis_chosen: bool = false
 var _drag_preview_plans: Array[Dictionary] = []
+var _last_range_toast_ms: int = -10000
 
 
 func _ready() -> void:
@@ -76,6 +77,8 @@ func set_paused(p_paused: bool) -> void:
 func set_active_building(bid: String) -> void:
 	if _drag_building_line:
 		_cancel_drag_build_line()
+	if bid != active_building_id and hud != null and hud.has_method("clear_toast"):
+		hud.call("clear_toast")
 	active_building_id = bid
 	if not bid.is_empty():
 		deconstruct_mode = false
@@ -88,6 +91,8 @@ func set_active_building(bid: String) -> void:
 func set_deconstruct_mode(active: bool) -> void:
 	if _drag_building_line:
 		_cancel_drag_build_line()
+	if active != deconstruct_mode and hud != null and hud.has_method("clear_toast"):
+		hud.call("clear_toast")
 	deconstruct_mode = active
 	if active:
 		active_building_id = ""
@@ -320,7 +325,9 @@ func _handle_key_press(kev: InputEventKey) -> bool:
 
 	if kev.keycode == KEY_TAB or (InputMap.has_action("toggle_layer_xray") and kev.is_action_pressed("toggle_layer_xray")):
 		if world != null and not world.sandbox_mode and not _has_unlocked_pipes():
-			return false
+			if hud != null:
+				hud.show_toast("Cần mở khóa nhánh Điện & Nước [T] để soi Lớp 0 Ngầm", UITheme.COL_WARN)
+			return true
 		toggle_xray()
 		return true
 
@@ -688,7 +695,8 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 					"replace_eid": replace_eid,
 					"replace_plan_id": replace_pid,
 				})
-			else:
+				continue
+			elif not v4_affordable:
 				plans.append({
 					"building_id": active_building_id,
 					"origin": tile,
@@ -701,7 +709,7 @@ func _rebuild_drag_path_preview(end_tile: Vector2i) -> void:
 					"replace_eid": -1,
 					"replace_plan_id": -1,
 				})
-			continue
+				continue
 
 		var check: Dictionary = world.can_place_building(active_building_id, tile, seg_dir, target_layer)
 		var is_ok: bool = bool(check.get("ok", false))
@@ -875,7 +883,8 @@ func _try_place_at(tile: Vector2i) -> void:
 						hud.show_toast("Không thể rải sỏi (Cần 1 Sỏi trong Core & ô đất trống)", GameHUD.COL_ERR_TEXT)
 		return
 
-	var check: Dictionary = world.can_place_building(active_building_id, tile, placement_dir)
+	var layer_override: int = _resolve_active_layer_override()
+	var check: Dictionary = world.can_place_building(active_building_id, tile, placement_dir, layer_override)
 	if not bool(check.get("ok", false)):
 		if audio != null:
 			audio.play_sfx("ui_error")
@@ -883,13 +892,23 @@ func _try_place_at(tile: Vector2i) -> void:
 			hud.show_toast(_translate_place_error(str(check.get("reason", ""))), GameHUD.COL_ERR_TEXT)
 		return
 
-	var pid: int = world.queue_build(active_building_id, tile, placement_dir)
-	if pid > 0 and audio != null:
-		audio.play_sfx("build_place", Vector2(tile) * TILE_SIZE)
+	var pid: int = world.queue_build(active_building_id, tile, placement_dir, layer_override)
+	if pid > 0:
+		if audio != null:
+			audio.play_sfx("build_place", Vector2(tile) * TILE_SIZE)
+		if world.drone != null and not world.drone.is_in_build_range(tile):
+			var now_ms: int = Time.get_ticks_msec()
+			if now_ms - _last_range_toast_ms >= 4000:
+				_last_range_toast_ms = now_ms
+				if hud != null:
+					hud.show_toast("Đã xếp hàng xây — bay Drone lại gần (≤ 10 ô) để thi công", UITheme.COL_WARN)
 
 
 func _try_deconstruct_at(tile: Vector2i) -> void:
-	for lyr: int in [SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_AIR]:
+	var order: Array[int] = [SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_AIR]
+	if xray_active:
+		order = [SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR]
+	for lyr: int in order:
 		if world.queue_deconstruct(tile, lyr):
 			if audio != null:
 				audio.play_sfx("deconstruct_start", Vector2(tile) * TILE_SIZE)
@@ -958,13 +977,19 @@ func _cancel_tools() -> void:
 		overlay.clear_placement_preview()
 
 
+func _resolve_active_layer_override() -> int:
+	if xray_active and active_building_id in ["V4", "V5", "V6"]:
+		return SimWorld.Layer.LAYER_FLUID
+	return -1
+
+
 func _sync_overlay_preview() -> void:
 	if overlay == null:
 		return
 	if _drag_building_line:
 		return
 	if not active_building_id.is_empty() and _hover_tile.x >= 0 and _hover_tile.y >= 0:
-		overlay.set_placement_preview(active_building_id, _hover_tile, placement_dir, placement_flipped)
+		overlay.set_placement_preview(active_building_id, _hover_tile, placement_dir, placement_flipped, _resolve_active_layer_override())
 	else:
 		overlay.clear_placement_preview()
 
@@ -998,9 +1023,18 @@ func _translate_place_error(reason: String) -> String:
 		"TECH_LOCKED": return "Công trình chưa mở khóa trên Cây Công nghệ [T]"
 		"INSUFFICIENT_RESOURCES": return "Không đủ tài nguyên trong C1 Core"
 		"TILE_OCCUPIED": return "Vị trí bị vướng công trình khác"
-		"REQUIRES_WATER", "REQUIRES_WATER_EDGE": return "Phải đặt trên hoặc sát mặt Nước"
+		"BLUEPRINT_OCCUPIED": return "Vị trí đang có bản thiết kế chờ xây"
+		"REQUIRES_WATER": return "Phải đặt trên mặt Nước / Biển"
+		"REQUIRES_WATER_EDGE": return "Phải đặt sát mép Biển / Nước nông ven bờ"
 		"REQUIRES_LAVA_EDGE": return "Phải đặt sát hồ Dung nham"
-		"REQUIRES_DEPOSIT": return "Phải đặt trực tiếp lên mỏ tài nguyên phù hợp"
+		"REQUIRES_DEPOSIT":
+			if world != null and world.grid != null and world.grid.in_bounds(_hover_tile):
+				var dep_id: String = world.grid.get_deposit(_hover_tile)
+				if not dep_id.is_empty():
+					var dep_name: String = str((world.resources_by_id.get(dep_id, {}) as Dictionary).get("name_vi", dep_id))
+					return "Mỏ %s không phù hợp với công trình này" % dep_name
+			return "Phải đặt trực tiếp lên mỏ tài nguyên phù hợp (ô này không có mỏ)"
+		"INVALID_TERRAIN_DEEP_OCEAN": return "Không thể xây công trình này ngoài Đại dương sâu"
 		"INVALID_TERRAIN_WATER", "INVALID_TERRAIN_LAVA": return "Không thể xây trên mặt Nước / Dung nham"
 		"INVALID_TERRAIN_ROCK": return "Không thể xây trên vách núi đá"
 		_: return "Không thể đặt tại vị trí này (%s)" % reason

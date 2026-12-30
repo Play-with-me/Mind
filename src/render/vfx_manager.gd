@@ -1,22 +1,23 @@
 class_name VfxManager
 extends Node2D
 
-# Pooled Tactical Neo-Cyber VFX Manager (CY-02, MAX_PARTICLES = 420, MAX_SMOKE_PARTICLES = 140)
+# Pooled Tactical Neo-Cyber VFX Manager (CY-02, MAX_PARTICLES = 420, MAX_SMOKE_PARTICLES = 110, MAX_AMBIENT_PARTICLES = 36)
 # Sits at Z=62 (above Layer 2 Air at Z=60, under Fog of War at Z=65).
-# Smoke quota guard ensures ambient factory smoke NEVER overwrites combat streaks/rings/sparks.
+# Smoke/ambient quota guards ensure ambient VFX NEVER overwrite combat streaks/rings/sparks.
 
 const TILE_SIZE: float = 32.0
 const MAX_PARTICLES: int = 420
-const MAX_SMOKE_PARTICLES: int = 140
+const MAX_SMOKE_PARTICLES: int = 110
+const MAX_AMBIENT_PARTICLES: int = 36
 const SMOKE_POWER_BUILDINGS: Array[String] = ["D1", "D5", "D6", "D8"]
 
-const COL_NORDIC_AMBER := Color("#EB9C49")
-const COL_NORDIC_COPPER := Color("#C87654")
-const COL_NORDIC_PATINA := Color("#4E8E87")
-const COL_NORDIC_BLUE := Color("#4A8CAD")
-const COL_NORDIC_BLUE_LT := Color("#86C3DE")
-const COL_NORDIC_CORAL := Color("#C85E54")
-const COL_NORDIC_POWER := Color("#E8B878")
+const COL_NORDIC_AMBER := Color(1.55, 0.96, 0.42, 1.0)
+const COL_NORDIC_COPPER := Color(1.42, 0.78, 0.52, 1.0)
+const COL_NORDIC_PATINA := Color(0.50, 1.44, 1.32, 1.0)
+const COL_NORDIC_BLUE := Color(0.52, 1.24, 1.62, 1.0)
+const COL_NORDIC_BLUE_LT := Color(0.82, 1.45, 1.82, 1.0)
+const COL_NORDIC_CORAL := Color(1.65, 0.62, 0.52, 1.0)
+const COL_NORDIC_POWER := Color(1.58, 1.24, 0.72, 1.0)
 const SMOKE_TONES: Array[Color] = [
 	Color("#82919E", 0.68),
 	Color("#4E5B69", 0.64),
@@ -36,10 +37,13 @@ var _pool: Array[Dictionary] = []
 var _cursor: int = 0
 var _active_count: int = 0
 var _smoke_count: int = 0
+var _ambient_count: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _smoke_timer: float = 0.0
 var _drone_spark_timer: float = 0.0
+var _drone_thruster_timer: float = 0.0
+var _biome_ambient_timer: float = 0.0
 
 # Previous-frame trackers for automatic combat & destruction VFX
 var _has_prev_combat_snapshot: bool = false
@@ -65,6 +69,7 @@ func _init() -> void:
 			"gravity_y": 0.0,
 			"shape": SHAPE_SQUARE,
 			"is_smoke": false,
+			"is_ambient": false,
 		}
 
 
@@ -102,11 +107,14 @@ func spawn_particle(
 	life_s: float,
 	gravity_y: float = 0.0,
 	shape: int = SHAPE_SQUARE,
-	is_smoke: bool = false
+	is_smoke: bool = false,
+	is_ambient: bool = false
 ) -> void:
 	if not vfx_enabled or life_s <= 0.0:
 		return
 	if is_smoke and _smoke_count >= MAX_SMOKE_PARTICLES:
+		return
+	if is_ambient and _ambient_count >= MAX_AMBIENT_PARTICLES:
 		return
 
 	var slot_idx: int = -1
@@ -118,21 +126,23 @@ func spawn_particle(
 			break
 
 	if slot_idx == -1:
-		# Pool full: prefer overwriting a smoke particle so smoke never kills combat VFX.
-		if not is_smoke:
+		# Pool full: prefer overwriting an ambient/smoke particle so they never kill combat VFX.
+		if not is_smoke and not is_ambient:
 			for attempt: int in range(MAX_PARTICLES):
 				var idx: int = (_cursor + attempt) % MAX_PARTICLES
 				var item: Dictionary = _pool[idx]
-				if bool(item["is_smoke"]):
+				if bool(item["is_ambient"]) or bool(item["is_smoke"]):
 					slot_idx = idx
 					break
 		if slot_idx == -1:
-			if is_smoke:
+			if is_smoke or is_ambient:
 				return
 			slot_idx = _cursor
 		var old_p: Dictionary = _pool[slot_idx]
 		if bool(old_p["is_smoke"]):
 			_smoke_count = maxi(0, _smoke_count - 1)
+		if bool(old_p["is_ambient"]):
+			_ambient_count = maxi(0, _ambient_count - 1)
 	else:
 		_active_count += 1
 
@@ -148,8 +158,11 @@ func spawn_particle(
 	p["gravity_y"] = gravity_y
 	p["shape"] = clampi(shape, SHAPE_SQUARE, SHAPE_HOLO)
 	p["is_smoke"] = is_smoke
+	p["is_ambient"] = is_ambient
 	if is_smoke:
 		_smoke_count += 1
+	if is_ambient:
+		_ambient_count += 1
 
 
 func spawn_smoke(pos: Vector2) -> void:
@@ -174,42 +187,75 @@ func spawn_smoke(pos: Vector2) -> void:
 func spawn_spark(pos: Vector2, base_col: Color, count: int = 3) -> void:
 	if not vfx_enabled:
 		return
-	var n: int = clampi(count, 1, 12)
+	var n: int = clampi(count, 1, 14)
 	for i: int in range(n):
 		var ang: float = _rng.randf_range(0.0, TAU)
-		var spd: float = _rng.randf_range(48.0, 130.0)
+		var spd: float = _rng.randf_range(58.0, 145.0)
 		var vel := Vector2(cos(ang), sin(ang)) * spd
-		var col: Color = base_col.lightened(_rng.randf_range(0.0, 0.28))
+		var col := Color(
+			clampf(base_col.r * _rng.randf_range(1.05, 1.30), 0.0, 1.85),
+			clampf(base_col.g * _rng.randf_range(1.05, 1.25), 0.0, 1.85),
+			clampf(base_col.b * _rng.randf_range(1.0, 1.20), 0.0, 1.85),
+			1.0
+		)
 		var shp: int = SHAPE_STREAK if (i % 2 == 0) else SHAPE_SQUARE
-		spawn_particle(pos, vel, col, _rng.randf_range(2.0, 3.0), _rng.randf_range(0.14, 0.30), 110.0, shp, false)
+		spawn_particle(pos, vel, col, _rng.randf_range(2.8, 4.2), _rng.randf_range(0.22, 0.42), 110.0, shp, false)
+
+
+func spawn_ore_chips(pos: Vector2, base_col: Color, count: int = 6) -> void:
+	if not vfx_enabled:
+		return
+	var n: int = clampi(count, 2, 12)
+	for i: int in range(n):
+		var ang: float = _rng.randf_range(-PI * 0.95, -PI * 0.05) if (i % 2 == 0) else _rng.randf_range(0.0, TAU)
+		var spd: float = _rng.randf_range(38.0, 108.0)
+		var vel := Vector2(cos(ang), sin(ang)) * spd
+		var hdr_boost: float = _rng.randf_range(1.0, 1.35) if (i % 3 == 0) else 1.0
+		var col := Color(
+			clampf(base_col.r * hdr_boost, 0.0, 1.65),
+			clampf(base_col.g * hdr_boost, 0.0, 1.65),
+			clampf(base_col.b * hdr_boost, 0.0, 1.65),
+			0.95
+		)
+		var shp: int = SHAPE_STREAK if (i % 3 == 0) else SHAPE_SQUARE
+		spawn_particle(pos, vel, col, _rng.randf_range(2.6, 4.4), _rng.randf_range(0.24, 0.46), 165.0, shp, false)
+
+
+func spawn_build_complete(center: Vector2, size_px: float) -> void:
+	if not vfx_enabled:
+		return
+	var ring_sz: float = clampf(size_px * 0.48, 10.0, 32.0)
+	spawn_particle(center, Vector2.ZERO, COL_NORDIC_PATINA, ring_sz, 0.38, 0.0, SHAPE_RING, false)
+	spawn_spark(center, COL_NORDIC_PATINA, 6)
+	spawn_smoke(center + Vector2(_rng.randf_range(-6.0, 6.0), size_px * 0.18))
 
 
 func spawn_muzzle_flash(pos: Vector2, angle: float, col: Color) -> void:
 	if not vfx_enabled:
 		return
 	var fwd := Vector2(cos(angle), sin(angle))
-	spawn_particle(pos + fwd * 3.0, fwd * 22.0, Color(col.r, col.g, col.b, 0.85), 5.0, 0.09, 0.0, SHAPE_RING, false)
-	spawn_particle(pos + fwd * 4.0, fwd * 145.0, Color(1.12, 1.08, 0.98, 0.90), 2.2, 0.075, 0.0, SHAPE_STREAK, false)
+	spawn_particle(pos + fwd * 3.0, fwd * 22.0, Color(col.r, col.g, col.b, 0.90), 5.6, 0.11, 0.0, SHAPE_RING, false)
+	spawn_particle(pos + fwd * 4.0, fwd * 165.0, Color(1.65, 1.52, 1.18, 0.95), 3.0, 0.09, 0.0, SHAPE_STREAK, false)
 	for i: int in range(2):
 		var spread: float = angle + _rng.randf_range(-0.42, 0.42)
-		var v := Vector2(cos(spread), sin(spread)) * _rng.randf_range(75.0, 135.0)
-		spawn_particle(pos + fwd * 3.0, v, col, 2.0, 0.11, 0.0, SHAPE_STREAK, false)
+		var v := Vector2(cos(spread), sin(spread)) * _rng.randf_range(85.0, 150.0)
+		spawn_particle(pos + fwd * 3.0, v, col, 2.8, 0.14, 0.0, SHAPE_STREAK, false)
 
 
 func spawn_explosion(pos: Vector2, radius: float, col: Color) -> void:
 	if not vfx_enabled:
 		return
 	# Expanding shockwave energy ring
-	spawn_particle(pos, Vector2.ZERO, col.lightened(0.25), clampf(radius * 0.45, 7.0, 18.0), 0.30, 0.0, SHAPE_RING, false)
-	var count: int = clampi(int(roundf(radius * 0.50)), 8, 22)
-	var base_spd: float = clampf(radius * 3.6, 58.0, 210.0)
+	spawn_particle(pos, Vector2.ZERO, Color(clampf(col.r * 1.15, 0.0, 1.85), clampf(col.g * 1.15, 0.0, 1.85), clampf(col.b * 1.15, 0.0, 1.85), 1.0), clampf(radius * 0.48, 8.0, 20.0), 0.36, 0.0, SHAPE_RING, false)
+	var count: int = clampi(int(roundf(radius * 0.55)), 8, 24)
+	var base_spd: float = clampf(radius * 3.8, 64.0, 220.0)
 	for i: int in range(count):
 		var ang: float = _rng.randf_range(0.0, TAU)
 		var spd: float = _rng.randf_range(base_spd * 0.35, base_spd)
 		var vel := Vector2(cos(ang), sin(ang)) * spd
 		var p_col: Color = COL_NORDIC_AMBER if (i % 3 == 0) else (col.lightened(0.18) if (i % 2 == 0) else col)
 		var shp: int = SHAPE_STREAK if (i % 2 == 0) else SHAPE_SQUARE
-		spawn_particle(pos, vel, p_col, _rng.randf_range(2.2, 4.2), _rng.randf_range(0.20, 0.48), 75.0, shp, false)
+		spawn_particle(pos, vel, p_col, _rng.randf_range(2.8, 5.5), _rng.randf_range(0.24, 0.55), 75.0, shp, false)
 	spawn_smoke(pos)
 	spawn_smoke(pos + Vector2(_rng.randf_range(-4.0, 4.0), _rng.randf_range(-4.0, 4.0)))
 
@@ -243,6 +289,9 @@ func _process(delta: float) -> void:
 				if bool(p["is_smoke"]):
 					_smoke_count = maxi(0, _smoke_count - 1)
 					p["is_smoke"] = false
+				if bool(p["is_ambient"]):
+					_ambient_count = maxi(0, _ambient_count - 1)
+					p["is_ambient"] = false
 				continue
 			var vel: Vector2 = p["vel"] as Vector2
 			vel.y += float(p["gravity_y"]) * delta
@@ -254,7 +303,9 @@ func _process(delta: float) -> void:
 	if world != null and vfx_enabled:
 		var cull: Rect2 = _get_cull_rect()
 		_step_ambient_building_smoke(delta, cull)
+		_step_drone_thruster(delta, cull)
 		_step_drone_action_sparks(delta, cull)
+		_step_biome_ambience(delta, cull)
 		_step_combat_vfx(cull)
 
 	if had_active or _active_count > 0:
@@ -352,9 +403,11 @@ func _step_ambient_building_smoke(delta: float, cull: Rect2) -> void:
 			break
 		var ent: Dictionary = ent_var as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
-		if not (bid.begins_with("M") or (bid in SMOKE_POWER_BUILDINGS)):
+		var is_extractor: bool = bid.begins_with("K")
+		var is_industrial: bool = bid.begins_with("M") or (bid in SMOKE_POWER_BUILDINGS)
+		if not (is_industrial or is_extractor):
 			continue
-		var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
+		var is_active: bool = bool(ent.get("active", false)) if is_extractor else bool(ent.get("is_crafting", ent.get("active", false)))
 		if not is_active:
 			continue
 		var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
@@ -364,8 +417,78 @@ func _step_ambient_building_smoke(delta: float, cull: Rect2) -> void:
 			continue
 		if not _is_tile_visible(origin):
 			continue
-		if _rng.randf() <= 0.35:
+		if is_extractor:
+			if _rng.randf() <= 0.42:
+				var m_res: String = str(ent.get("mining_resource", ""))
+				var chip_col := Color("#A8A29E")
+				if not m_res.is_empty() and world.resources_by_id.has(m_res):
+					var rdef: Dictionary = world.resources_by_id[m_res] as Dictionary
+					var hex: String = str(rdef.get("color", ""))
+					if not hex.is_empty():
+						chip_col = Color.from_string(hex, chip_col)
+				spawn_ore_chips(rect.get_center() + Vector2(_rng.randf_range(-5.0, 5.0), _rng.randf_range(-4.0, 4.0)), chip_col, 2)
+		elif _rng.randf() <= 0.50:
 			spawn_smoke(rect.get_center() + Vector2(0.0, -rect.size.y * 0.18))
+			if bid.begins_with("M") and _rng.randf() <= 0.35:
+				spawn_spark(rect.get_center() + Vector2(_rng.randf_range(-6.0, 6.0), -rect.size.y * 0.22), COL_NORDIC_AMBER, 1)
+
+
+func _step_drone_thruster(delta: float, cull: Rect2) -> void:
+	if world.drone == null or not world.drone.alive:
+		return
+	if world.drone.move_dir.length_squared() <= 0.01:
+		return
+	_drone_thruster_timer += delta
+	if _drone_thruster_timer < 0.035:
+		return
+	_drone_thruster_timer = 0.0
+
+	var move_n: Vector2 = world.drone.move_dir.normalized()
+	var back_pos: Vector2 = world.drone.position - move_n * 11.0
+	if not cull.has_point(back_pos):
+		return
+	var perp := Vector2(-move_n.y, move_n.x)
+	var jitter: Vector2 = perp * _rng.randf_range(-3.0, 3.0)
+	var vel: Vector2 = -move_n * _rng.randf_range(38.0, 72.0) + perp * _rng.randf_range(-14.0, 14.0)
+	spawn_particle(
+		back_pos + jitter,
+		vel,
+		COL_NORDIC_BLUE_LT,
+		_rng.randf_range(2.8, 4.2),
+		_rng.randf_range(0.14, 0.24),
+		0.0,
+		SHAPE_SQUARE,
+		false
+	)
+
+
+func _step_biome_ambience(delta: float, cull: Rect2) -> void:
+	if _ambient_count >= MAX_AMBIENT_PARTICLES or world.grid == null:
+		return
+	_biome_ambient_timer += delta
+	if _biome_ambient_timer < 0.16:
+		return
+	_biome_ambient_timer = 0.0
+
+	var px := _rng.randf_range(cull.position.x, cull.end.x)
+	var py := _rng.randf_range(cull.position.y, cull.end.y)
+	var tile := Vector2i(int(floor(px / TILE_SIZE)), int(floor(py / TILE_SIZE)))
+	if not world.grid.in_bounds(tile):
+		return
+	if not _is_tile_visible(tile):
+		return
+
+	var bid: String = world.grid.get_biome_id(tile)
+	var pos := Vector2(px, py)
+	if bid.begins_with("polar_") or bid == "boreal_taiga":
+		spawn_particle(pos, Vector2(_rng.randf_range(-14.0, -4.0), _rng.randf_range(16.0, 28.0)), Color(0.92, 0.96, 1.0, 0.58), _rng.randf_range(2.0, 3.2), _rng.randf_range(1.6, 2.8), 0.0, SHAPE_SQUARE, false, true)
+	elif bid == "volcanic_belt":
+		spawn_particle(pos, Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-24.0, -10.0)), Color(1.45, 0.72, 0.36, 0.62), _rng.randf_range(1.8, 2.8), _rng.randf_range(1.2, 2.2), -4.0, SHAPE_SQUARE, false, true)
+	elif bid in ["plains_forest", "tropical_jungle", "swamp_wetlands"]:
+		if _rng.randf() <= 0.45:
+			spawn_particle(pos, Vector2(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-10.0, 6.0)), Color(1.32, 1.38, 0.78, 0.55), _rng.randf_range(2.0, 2.8), _rng.randf_range(1.8, 3.0), 0.0, SHAPE_SQUARE, false, true)
+	elif bid in ["desert_salt_flats", "savanna_steppe"]:
+		spawn_particle(pos, Vector2(_rng.randf_range(14.0, 30.0), _rng.randf_range(-4.0, 4.0)), Color(0.84, 0.78, 0.64, 0.38), _rng.randf_range(1.8, 2.6), _rng.randf_range(1.1, 2.0), 0.0, SHAPE_SQUARE, false, true)
 
 
 func _step_drone_action_sparks(delta: float, cull: Rect2) -> void:
@@ -557,8 +680,10 @@ func _clear_all_particles() -> void:
 		var p: Dictionary = _pool[i] as Dictionary
 		p["active"] = false
 		p["is_smoke"] = false
+		p["is_ambient"] = false
 	_active_count = 0
 	_smoke_count = 0
+	_ambient_count = 0
 	queue_redraw()
 
 

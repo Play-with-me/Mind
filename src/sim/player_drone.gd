@@ -220,6 +220,7 @@ func step(dt: float, world_bounds_px: Vector2, world: SimWorld) -> void:
 			if mine_cooldown <= 0.0:
 				var inserted: int = world.core_try_insert(res_id, 1)
 				if inserted > 0:
+					world.drone_mined_resource.emit(res_id, mine_tile, inserted)
 					mine_cooldown = MINE_INTERVAL_SEC
 					mine_progress = 0.0
 				else:

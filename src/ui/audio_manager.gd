@@ -78,6 +78,27 @@ func cleanup_audio() -> void:
 		_bgm_b.stream = null
 	_pool_tags.clear()
 	_streams_cache.clear()
+	_ambience_lpf = null
+
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		for i: int in range(AudioServer.get_bus_effect_count(master_idx) - 1, -1, -1):
+			var fx: AudioEffect = AudioServer.get_bus_effect(master_idx, i)
+			if fx is AudioEffectLimiter:
+				AudioServer.remove_bus_effect(master_idx, i)
+
+	for bname: String in ["SFX", "Ambience"]:
+		var bidx: int = AudioServer.get_bus_index(bname)
+		if bidx >= 0:
+			for i: int in range(AudioServer.get_bus_effect_count(bidx) - 1, -1, -1):
+				AudioServer.remove_bus_effect(bidx, i)
+
+	for custom_bus: String in ["UI", "Ambience", "SFX"]:
+		var cidx: int = AudioServer.get_bus_index(custom_bus)
+		if cidx > 0:
+			AudioServer.remove_bus(cidx)
+
+	_initialized = false
 
 
 func _ensure_initialized() -> void:

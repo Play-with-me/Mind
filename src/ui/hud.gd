@@ -285,6 +285,12 @@ func show_toast(msg: String, col: Color = UITheme.COL_FOCUS_LIGHT) -> void:
 	_update_overlay_anchors(_last_vp_size)
 
 
+func clear_toast() -> void:
+	_toast_ttl = 0.0
+	if _toast_panel != null:
+		_toast_panel.visible = false
+
+
 func _process(delta: float) -> void:
 	if _toast_ttl > 0.0:
 		_toast_ttl -= delta
@@ -701,7 +707,7 @@ func _ensure_built() -> void:
 	sys_vb.add_child(_btn_freecam)
 
 	_btn_menu = Button.new()
-	_btn_menu.text = "Về Menu Chính [Esc]"
+	_btn_menu.text = "Menu Tạm Dừng [Esc]"
 	_btn_menu.tooltip_text = "Mở Menu tạm dừng / hệ thống [Esc]"
 	_btn_menu.custom_minimum_size = Vector2(180, 28)
 	UITheme.style_danger_button(_btn_menu, 11)
@@ -775,6 +781,7 @@ func _ensure_built() -> void:
 	# 5. Toast feedback panel
 	_toast_panel = PanelContainer.new()
 	_toast_panel.name = "ToastPanel"
+	_toast_panel.z_index = 90
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 12, 5))

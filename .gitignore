@@ -25,6 +25,11 @@ __pycache__/
 *.pyc
 assets/_raw/
 
+# Serena local caches & LSP daemon PID/logs (keep project.yml tracked)
+.serena/cache/
+.serena/lsp_pid.txt
+.serena/*.log
+
 # Superseded intermediate Gate 0 visual dumps (keep final approved milestones & reports)
 qa-reports/screenshots/gate0_hd/
 qa-reports/screenshots/gate0_cyber/

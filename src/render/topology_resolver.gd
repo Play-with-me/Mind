@@ -12,7 +12,7 @@ const MASK_WEST: int = 8
 const SOLID_BELT_IDS: Array[String] = ["V1", "V3", "V12"]
 const SOLID_TRANSPORT_IDS: Array[String] = ["V1", "V3", "V12", "V4", "V5", "V6", "V7", "T8", "W2"]
 const FLUID_PIPE_IDS: Array[String] = ["V8a", "V8b", "V13"]
-const FLUID_NODE_IDS: Array[String] = ["V8a", "V8b", "V13", "V9", "V4", "T8", "V6"]
+const FLUID_NODE_IDS: Array[String] = ["V8a", "V8b", "V13", "V9", "V4", "T8", "V6", "V5", "V11"]
 const WALL_GROUP_IDS: Array[String] = [
 	"T1a", "T1b", "T2", "T3", "T6a", "T6b", "T7a", "T7b", "T8", "T10a", "T10b"
 ]
@@ -364,11 +364,17 @@ static func _inspect_fluid_neighbor(
 		if is_front_target:
 			if bid == "V9":
 				connects = (d == move_dir)
+			elif bid == "V11" or bid == "V5":
+				connects = true
 			elif bid in FLUID_NODE_IDS:
 				connects = (d != SimPorts.opposite_dir(move_dir))
 		else:
 			if bid == "V4" or bid == "T8":
 				connects = true
+			elif bid == "V11":
+				connects = false
+			elif bid == "V5":
+				connects = (move_dir != SimPorts.opposite_dir(d))
 			elif bid == "V6":
 				connects = (d == move_dir and _find_v6_target_from_tile(world, nb_tile, d, SimWorld.Layer.LAYER_FLUID).x < 0)
 			elif bid in FLUID_NODE_IDS:
@@ -383,9 +389,21 @@ static func _inspect_fluid_neighbor(
 			var q_dir: int = posmod(int(q.get("dir", 0)), 4)
 			var connects_q: bool = false
 			if is_front_target:
-				connects_q = (q_dir == move_dir) if q_bid == "V9" else (q_dir != SimPorts.opposite_dir(move_dir))
+				if q_bid == "V9":
+					connects_q = (q_dir == move_dir)
+				elif q_bid == "V11" or q_bid == "V5":
+					connects_q = true
+				else:
+					connects_q = (q_dir != SimPorts.opposite_dir(move_dir))
 			else:
-				connects_q = true if (q_bid == "V4" or q_bid == "T8") else (q_dir == move_dir)
+				if q_bid == "V4" or q_bid == "T8":
+					connects_q = true
+				elif q_bid == "V11":
+					connects_q = false
+				elif q_bid == "V5":
+					connects_q = (move_dir != SimPorts.opposite_dir(q_dir))
+				else:
+					connects_q = (q_dir == move_dir)
 			return { "connects": connects_q, "is_endpoint": false, "fluid_id": str(q.get("fluid_id", "")), "building_id": q_bid }
 
 	# 3. Check Layer 1 fluid endpoint (V10, V11, M*, K4/5/7, D1/6/7/8)

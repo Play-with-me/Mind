@@ -24,6 +24,8 @@ signal tech_node_revealed(node_id: String)
 signal tech_node_unlocked(node_id: String)
 signal wave_state_changed(wave_index: int, countdown: float, warning_dir: Vector2i)
 signal building_warning_changed(entity_id: int, warnings: Array)
+signal drone_mined_resource(resource_id: String, tile: Vector2i, amount: int)
+signal building_constructed(entity_id: int, building_id: String, origin: Vector2i, size: Vector2i)
 signal game_over(result: String, reason: String)
 
 # --- Loaded Data (100% data-driven from data/*.json) ---
@@ -337,11 +339,14 @@ func _can_place_geometry_and_rules(building_id: String, origin: Vector2i, layer_
 
 	var has_water_in_footprint: bool = false
 	var has_water_adj: bool = false
+	var has_navigable_water: bool = false
 	var has_lava_adj: bool = false
 
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
 			var t: Vector2i = Vector2i(origin.x + dx, origin.y + dy)
+			if grid.is_water_navigable(t):
+				has_navigable_water = true
 			var t_pontoon: bool = grid.is_pontoon_tile(t) and building_id != "V15"
 			var t_deep: bool = grid.is_deep_ocean_tile(t)
 			var t_shallow: bool = grid.is_shallow_water_tile(t) and not t_pontoon
@@ -379,8 +384,13 @@ func _can_place_geometry_and_rules(building_id: String, origin: Vector2i, layer_
 				var nt: Vector2i = t + off
 				if grid.is_water_tile(nt):
 					has_water_adj = true
+				if grid.is_water_navigable(nt):
+					has_navigable_water = true
 				if grid.is_lava_tile(nt):
 					has_lava_adj = true
+
+	if building_id == "R7" and not has_navigable_water:
+		return { "ok": false, "reason": "REQUIRES_WATER_EDGE", "blocked_tiles": [] as Array[Vector2i] }
 
 	if allow_water_edge and not allow_ground and not has_water_in_footprint and not has_water_adj:
 		return { "ok": false, "reason": "REQUIRES_WATER_EDGE", "blocked_tiles": [] as Array[Vector2i] }
@@ -482,6 +492,9 @@ func _commit_prepaid_build_plan(plan: Dictionary) -> int:
 
 	var eid: int = _create_entity(building_id, origin, dir, layer_override)
 	_recompute_core_capacity()
+	if eid > 0:
+		var ent_size: Vector2i = (entities[eid] as Dictionary).get("size", Vector2i.ONE) as Vector2i
+		building_constructed.emit(eid, building_id, origin, ent_size)
 	return eid
 
 

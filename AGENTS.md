@@ -57,3 +57,13 @@ Mỗi phiên AI chỉ chỉnh sửa các tệp trong phạm vi sở hữu của 
 
 ### 5.3. Chính sách Kiểm thử Tích hợp (Swarm Execution)
 - Trong quá trình triển khai từng task, các phòng ưu tiên hoàn thiện code/data/asset sạch cú pháp theo hợp đồng; **bỏ qua cổng test lặp lại sau từng task lẻ** và chạy **kiểm thử tích hợp toàn dự án** (`tests/validate_data.ps1`, `godot --headless --path c:\MInd --script res://tests/run_tests.gd`, đối chiếu `contracts/ENGINE_SPEC.md` & `contracts/SIM_API.md`) khi bản dựng tích hợp hoàn chỉnh.
+
+## 6. Giao thức Serena REPL & Godot 4.8 LSP (Tiết kiệm Token & Chống Sửa Vạ Lây)
+- **Tài liệu bắt buộc:** `.agents/rules/serena-code-protocol.md` (tự động nạp trong mọi phiên tại `c:\MInd`).
+- **Tóm tắt nhanh cho cả 6 phòng ban:**
+  - Tra cứu tệp `.gd` lớn (>500 dòng) bằng `serena_repl` (`get_symbols_overview`, `find_symbol`) trước khi đọc; không đọc tràn lan toàn file.
+  - Trước khi đổi/xóa hàm hoặc signal, bắt buộc chạy cả `find_referencing_symbols` (tĩnh) và `search_for_pattern` (động: `call("...")`, `has_method`, `connect`, `data/*.json`).
+  - Không nhồi thêm hàm lớn mới vào tệp vượt `800` dòng (`renderer.gd`, `sim_world.gd`, `hud.gd`, `inspector.gd`).
+- **Quản lý 1 tiến trình Godot LSP `6008` duy nhất (chỉ PM/Sếp bật tắt):**
+  - `powershell -File c:\MInd\tools\godot_lsp.ps1 -Action start | status | stop`
+  - **Bắt buộc `stop`** trước khi chạy `--import` hoặc ghi đè asset PNG để tránh khóa `.godot/` trên Windows. Nếu LSP `OFF`, tự fallback về `Select-String` + `read_file` theo khoảng dòng hẹp.

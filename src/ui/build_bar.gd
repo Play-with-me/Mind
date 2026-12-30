@@ -51,6 +51,11 @@ var _ui_built: bool = false
 var _tab_buttons: Dictionary = {} # group_id -> Button
 var _tab_hb: HBoxContainer = null
 var _tabs_scroll: ScrollContainer = null
+var _tabs_inner: HBoxContainer = null
+var _tabs_div: ColorRect = null
+var _items_row: HBoxContainer = null
+var _btn_scroll_left: Button = null
+var _btn_scroll_right: Button = null
 var _items_scroll: ScrollContainer = null
 var _items_box: HBoxContainer = null
 var _slot_entries: Array[Dictionary] = []
@@ -165,11 +170,18 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	if _btn_deconstruct != null:
 		_btn_deconstruct.text = "Phá [X]"
 
-	var slots_w: float = float(_slot_entries.size()) * 70.0 + 16.0
+	var slots_w: float = float(_slot_entries.size()) * 70.0 + 48.0 + 16.0
 	var tabs_w: float = 420.0
-	if _tab_hb != null:
-		tabs_w = maxf(tabs_w, _tab_hb.get_combined_minimum_size().x + 16.0)
-	var desired_w: float = clampf(maxf(tabs_w, slots_w), 420.0, minf(980.0, max_bar_w))
+	if _tabs_inner != null:
+		var inner_w: float = _tabs_inner.get_combined_minimum_size().x
+		var tools_w: float = 0.0
+		if _tabs_div != null and _tabs_div.visible:
+			tools_w += _tabs_div.custom_minimum_size.x + 4.0
+		for tbtn: Button in [_btn_rotate, _btn_flip, _btn_gravel, _btn_deconstruct]:
+			if tbtn != null and tbtn.visible:
+				tools_w += maxf(tbtn.custom_minimum_size.x, tbtn.get_combined_minimum_size().x) + 4.0
+		tabs_w = maxf(tabs_w, inner_w + tools_w + 20.0)
+	var desired_w: float = clampf(maxf(tabs_w, slots_w), 620.0, minf(980.0, max_bar_w))
 	var bar_w: float = minf(max_bar_w, desired_w)
 
 	var min_sz: Vector2 = get_combined_minimum_size()
@@ -178,6 +190,8 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	custom_minimum_size = Vector2(0.0, actual_h)
 	position = Vector2(maxf(8.0, (vp.x - bar_w) * 0.5), vp.y - bottom_margin - actual_h)
 	size = Vector2(bar_w, actual_h)
+
+	call_deferred("_update_scroll_buttons")
 
 	if _tooltip_panel != null and _tooltip_panel.visible:
 		_clamp_tooltip_to_viewport()
@@ -213,9 +227,9 @@ func _ensure_built() -> void:
 	_tabs_scroll.custom_minimum_size = Vector2(0.0, 22.0)
 	_tab_hb.add_child(_tabs_scroll)
 
-	var tabs_inner := HBoxContainer.new()
-	tabs_inner.add_theme_constant_override("separation", 2)
-	_tabs_scroll.add_child(tabs_inner)
+	_tabs_inner = HBoxContainer.new()
+	_tabs_inner.add_theme_constant_override("separation", 2)
+	_tabs_scroll.add_child(_tabs_inner)
 
 	for g: Dictionary in GROUPS:
 		var gid: String = str(g["id"])
@@ -227,7 +241,7 @@ func _ensure_built() -> void:
 		btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, Color(0, 0, 0, 0), 0, 6, 2))
 		btn.add_theme_stylebox_override("pressed", UITheme.make_tab_style(true, 6, 2))
 		btn.pressed.connect(func() -> void: _select_group(gid))
-		tabs_inner.add_child(btn)
+		_tabs_inner.add_child(btn)
 		_tab_buttons[gid] = btn
 
 	# Hidden orientation text alias preserved for automated tests (P2:1435)
@@ -237,12 +251,12 @@ func _ensure_built() -> void:
 	_tab_hb.add_child(_orient_lbl)
 
 	# 1px vertical separator between tabs and tools
-	var div := ColorRect.new()
-	div.color = UITheme.COL_BORDER_TECH
-	div.custom_minimum_size = Vector2(1, 16)
-	div.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tab_hb.add_child(div)
+	_tabs_div = ColorRect.new()
+	_tabs_div.color = UITheme.COL_BORDER_TECH
+	_tabs_div.custom_minimum_size = Vector2(1, 16)
+	_tabs_div.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tabs_div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tab_hb.add_child(_tabs_div)
 
 	# 4 flat 22px tool buttons
 	_btn_rotate = _make_tool_btn("Đông [R]", "Xoay hướng đầu ra công trình [R]", UITheme.COL_BORDER)
@@ -276,21 +290,44 @@ func _ensure_built() -> void:
 	)
 	_tab_hb.add_child(_btn_deconstruct)
 
-	# Row 2: Building slots for selected group (64x60 crisp cards inside locked <= 100px BuildBar)
+	# Row 2: Sibling scroll arrows + Building slots (64x60 crisp cards inside locked <= 100px BuildBar)
+	_items_row = HBoxContainer.new()
+	_items_row.add_theme_constant_override("separation", 3)
+	_items_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_items_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_items_row.custom_minimum_size = Vector2(0.0, 62.0)
+	outer_vb.add_child(_items_row)
+
+	_btn_scroll_left = _make_tool_btn("◀", "Cuộn trái danh sách công trình", UITheme.COL_BORDER)
+	_btn_scroll_left.custom_minimum_size = Vector2(20, 56)
+	_btn_scroll_left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_btn_scroll_left.focus_mode = Control.FOCUS_NONE
+	_btn_scroll_left.pressed.connect(func() -> void: _scroll_items_by(-210))
+	_items_row.add_child(_btn_scroll_left)
+
 	_items_scroll = ScrollContainer.new()
 	_items_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_items_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_items_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_items_scroll.custom_minimum_size = Vector2(0.0, 62.0)
+	_items_scroll.gui_input.connect(_on_items_scroll_gui_input)
 	var hsb: HScrollBar = _items_scroll.get_h_scroll_bar()
 	if hsb != null:
 		hsb.custom_minimum_size = Vector2(0.0, 4.0)
-	outer_vb.add_child(_items_scroll)
+		hsb.value_changed.connect(func(_v: float) -> void: _update_scroll_buttons())
+	_items_row.add_child(_items_scroll)
 
 	_items_box = HBoxContainer.new()
 	_items_box.add_theme_constant_override("separation", 4)
 	_items_scroll.add_child(_items_box)
+
+	_btn_scroll_right = _make_tool_btn("▶", "Cuộn phải danh sách công trình", UITheme.COL_BORDER)
+	_btn_scroll_right.custom_minimum_size = Vector2(20, 56)
+	_btn_scroll_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_btn_scroll_right.focus_mode = Control.FOCUS_NONE
+	_btn_scroll_right.pressed.connect(func() -> void: _scroll_items_by(210))
+	_items_row.add_child(_btn_scroll_right)
 
 	# Top-Level Anti-Overflow Floating Tooltip (never inflates BuildBar height!)
 	_tooltip_panel = PanelContainer.new()
@@ -399,7 +436,11 @@ func _rebuild_items() -> void:
 		var tb: int = int(b.get("tier", 0))
 		if ta != tb:
 			return ta < tb
-		return str(a.get("building_id", "")) < str(b.get("building_id", ""))
+		var ga: String = str(a.get("group", ""))
+		var gb: String = str(b.get("group", ""))
+		if ga != gb:
+			return ga < gb
+		return _compare_natural_id(str(a.get("building_id", "")), str(b.get("building_id", "")))
 	)
 
 	var slot_idx: int = 0
@@ -777,3 +818,81 @@ func _make_tool_btn(txt: String, tip: String, border: Color) -> Button:
 	b.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 5, 1))
 	b.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FOCUS, 2, 5, 1))
 	return b
+
+
+func _scroll_items_by(dx: int) -> void:
+	if _items_scroll == null:
+		return
+	var hsb: HScrollBar = _items_scroll.get_h_scroll_bar()
+	var max_scroll: int = maxi(0, int(hsb.max_value - hsb.page)) if hsb != null else 9999
+	_items_scroll.scroll_horizontal = clampi(_items_scroll.scroll_horizontal + dx, 0, max_scroll)
+	_update_scroll_buttons()
+
+
+func _on_items_scroll_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_scroll_items_by(-105)
+			accept_event()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_scroll_items_by(105)
+			accept_event()
+
+
+func _update_scroll_buttons() -> void:
+	if _items_scroll == null or _btn_scroll_left == null or _btn_scroll_right == null:
+		return
+	var hsb: HScrollBar = _items_scroll.get_h_scroll_bar()
+	var can_scroll: bool = (hsb != null and hsb.max_value > hsb.page + 1.0)
+	var cur: float = float(_items_scroll.scroll_horizontal)
+	var at_start: bool = (not can_scroll) or (cur <= 1.0)
+	var at_end: bool = (not can_scroll) or (hsb != null and cur >= hsb.max_value - hsb.page - 1.0)
+	_btn_scroll_left.disabled = at_start
+	_btn_scroll_left.modulate.a = 0.40 if at_start else 1.0
+	_btn_scroll_right.disabled = at_end
+	_btn_scroll_right.modulate.a = 0.40 if at_end else 1.0
+
+
+func _parse_natural_id(id_str: String) -> Array:
+	var prefix: String = ""
+	var num_str: String = ""
+	var suffix: String = ""
+	var phase: int = 0
+	for i: int in range(id_str.length()):
+		var ch: String = id_str.substr(i, 1)
+		var code: int = ch.unicode_at(0)
+		var is_digit: bool = (code >= 48 and code <= 57)
+		if phase == 0:
+			if is_digit:
+				phase = 1
+				num_str += ch
+			else:
+				prefix += ch
+		elif phase == 1:
+			if is_digit:
+				num_str += ch
+			else:
+				phase = 2
+				suffix += ch
+		else:
+			suffix += ch
+	return [prefix, int(num_str) if not num_str.is_empty() else 0, suffix]
+
+
+func _compare_natural_id(a: String, b: String) -> bool:
+	var pa: Array = _parse_natural_id(a)
+	var pb: Array = _parse_natural_id(b)
+	var pref_a: String = str(pa[0])
+	var pref_b: String = str(pb[0])
+	if pref_a != pref_b:
+		return pref_a < pref_b
+	var na: int = int(pa[1])
+	var nb: int = int(pb[1])
+	if na != nb:
+		return na < nb
+	var sa: String = str(pa[2])
+	var sb: String = str(pb[2])
+	if sa != sb:
+		return sa < sb
+	return a < b

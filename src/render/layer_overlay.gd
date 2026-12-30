@@ -36,6 +36,7 @@ var preview_building_id: String = ""
 var preview_origin: Vector2i = Vector2i(-1, -1)
 var preview_dir: int = 0
 var preview_flipped: bool = false
+var preview_layer_override: int = -1
 var deconstruct_mode_active: bool = false
 var drag_build_plans: Array[Dictionary] = []
 var drag_cost_summary: Dictionary = {}
@@ -73,16 +74,18 @@ func set_camera(p_camera: GameCamera) -> void:
 	camera = p_camera
 
 
-func set_placement_preview(building_id: String, origin: Vector2i, dir: int, flipped: bool = false) -> void:
+func set_placement_preview(building_id: String, origin: Vector2i, dir: int, flipped: bool = false, layer_override: int = -1) -> void:
 	preview_building_id = building_id
 	preview_origin = origin
 	preview_dir = posmod(dir, 4)
 	preview_flipped = flipped
+	preview_layer_override = layer_override
 
 
 func clear_placement_preview() -> void:
 	preview_building_id = ""
 	preview_origin = Vector2i(-1, -1)
+	preview_layer_override = -1
 
 
 func set_drag_build_path(plans: Array[Dictionary], cost_summary: Dictionary = {}) -> void:
@@ -184,7 +187,8 @@ func _draw_placement_preview() -> void:
 
 	var def: Dictionary = world.buildings_by_id[preview_building_id] as Dictionary
 	var size: Vector2i = _parse_size(def.get("size", 1))
-	var check: Dictionary = world.can_place_building(preview_building_id, preview_origin, preview_dir)
+	var resolved_layer: int = preview_layer_override if preview_layer_override >= 0 else int(def.get("layer", SimWorld.Layer.LAYER_GROUND))
+	var check: Dictionary = world.can_place_building(preview_building_id, preview_origin, preview_dir, preview_layer_override)
 	var ok: bool = bool(check.get("ok", false))
 	var blocked_list: Array = check.get("blocked_tiles", []) as Array
 	var blocked_set: Dictionary = {}
@@ -216,8 +220,8 @@ func _draw_placement_preview() -> void:
 	var out_mode: String = str(ports.get("output_mode", ""))
 	if not out_mode.is_empty() and out_mode != "none" and out_mode != "pass_through_orthogonal":
 		var outputs: Array = ports.get("outputs", []) as Array
-		var is_fluid_out: bool = false
-		if not outputs.is_empty():
+		var is_fluid_out: bool = (resolved_layer == SimWorld.Layer.LAYER_FLUID)
+		if not is_fluid_out and not outputs.is_empty():
 			var o0: Dictionary = outputs[0] as Dictionary
 			is_fluid_out = int(o0.get("layer", 1)) == SimWorld.Layer.LAYER_FLUID
 		var dv: Vector2 = _dir_to_vec(preview_dir)
@@ -225,11 +229,15 @@ func _draw_placement_preview() -> void:
 		var edge_pt: Vector2 = center + dv * (total_rect.size.x * 0.5 + 8.0)
 		_draw_filled_arrow(edge_pt, dv, 8.0, arrow_col)
 
-		# Secondary indicator when flipped / multi-output
-		if out_mode == "multi_directional_out":
-			var side_dir: int = (preview_dir + (3 if preview_flipped else 1)) % 4
-			var s_dv: Vector2 = _dir_to_vec(side_dir)
-			_draw_filled_arrow(center + s_dv * (total_rect.size.x * 0.5 + 6.0), s_dv, 6.0, arrow_col)
+	if preview_layer_override == SimWorld.Layer.LAYER_FLUID:
+		var lbl_font: Font = _ui_font if _ui_font != null else ThemeDB.fallback_font
+		if lbl_font != null:
+			var l_txt: String = "L0 NGẦM"
+			var l_sz: Vector2 = lbl_font.get_string_size(l_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+			var l_pos := Vector2(center.x - l_sz.x * 0.5, total_rect.position.y - 6.0)
+			draw_rect(Rect2(l_pos - Vector2(3.0, l_sz.y + 1.0), l_sz + Vector2(6.0, 4.0)), Color(0.071, 0.094, 0.125, 0.92))
+			draw_rect(Rect2(l_pos - Vector2(3.0, l_sz.y + 1.0), l_sz + Vector2(6.0, 4.0)), COL_SUPPORT, false, 1.0)
+			draw_string(lbl_font, l_pos, l_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_SUPPORT)
 
 	# Functional dashed radius circles
 	var group: String = str(def.get("group", preview_building_id.substr(0, 1)))
@@ -257,7 +265,7 @@ func _draw_placement_preview() -> void:
 		_draw_dashed_circle(center, u_rad, Color(COL_SUPPORT, 0.75), 1.5, 6.0, 5.0)
 
 	# Strict-Omni-In slot hints on adjacent machines/pipes/belts
-	_draw_omni_in_slot_hints(def, preview_origin, size)
+	_draw_omni_in_slot_hints(def, preview_origin, size, resolved_layer)
 
 
 func _draw_drag_build_path() -> void:
@@ -444,8 +452,8 @@ func _draw_preview_v6_span(origin: Vector2i, dir: int, layer: int, queue_lookup:
 		dist += 10.0
 
 
-func _draw_omni_in_slot_hints(preview_def: Dictionary, origin: Vector2i, size: Vector2i) -> void:
-	var p_layer: int = int(preview_def.get("layer", SimWorld.Layer.LAYER_GROUND))
+func _draw_omni_in_slot_hints(preview_def: Dictionary, origin: Vector2i, size: Vector2i, resolved_layer: int = -1) -> void:
+	var p_layer: int = resolved_layer if resolved_layer >= 0 else int(preview_def.get("layer", SimWorld.Layer.LAYER_GROUND))
 	var seen_neighbors: Dictionary = {}
 
 	for side_dir: int in range(4):
@@ -483,17 +491,18 @@ func _draw_omni_in_slot_hints(preview_def: Dictionary, origin: Vector2i, size: V
 				continue
 			seen_neighbors[key] = true
 
-			var compatible: bool = _check_port_compatibility(preview_def, nb_def, nb_ent)
+			var compatible: bool = _check_port_compatibility(preview_def, nb_def, nb_ent, p_layer)
 			var boundary_px: Vector2 = (Vector2(edge_tile) + Vector2(0.5, 0.5)) * TILE_SIZE + Vector2(step) * (TILE_SIZE * 0.5)
 			if compatible:
-				_draw_filled_arrow(boundary_px, Vector2(step), 5.0, COL_RADAR)
+				var hint_col: Color = COL_SUPPORT if p_layer == SimWorld.Layer.LAYER_FLUID else COL_RADAR
+				_draw_filled_arrow(boundary_px, Vector2(step), 5.0, hint_col)
 			else:
 				draw_line(boundary_px - Vector2(4, 4), boundary_px + Vector2(4, 4), COL_INVALID_BORDER, 2.0)
 				draw_line(boundary_px + Vector2(-4, 4), boundary_px + Vector2(4, -4), COL_INVALID_BORDER, 2.0)
 
 
-func _check_port_compatibility(preview_def: Dictionary, nb_def: Dictionary, nb_ent: Dictionary) -> bool:
-	var p_layer: int = int(preview_def.get("layer", SimWorld.Layer.LAYER_GROUND))
+func _check_port_compatibility(preview_def: Dictionary, nb_def: Dictionary, nb_ent: Dictionary, resolved_layer: int = -1) -> bool:
+	var p_layer: int = resolved_layer if resolved_layer >= 0 else int(preview_def.get("layer", SimWorld.Layer.LAYER_GROUND))
 	var nb_layer: int = int(nb_def.get("layer", SimWorld.Layer.LAYER_GROUND))
 	if p_layer == SimWorld.Layer.LAYER_FLUID:
 		if nb_layer == SimWorld.Layer.LAYER_FLUID:

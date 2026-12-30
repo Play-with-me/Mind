@@ -20,6 +20,7 @@ func step_tick(world: SimWorld, dt: float) -> void:
 		if not world.entities.has(eid):
 			continue
 		var ent: Dictionary = world.entities[eid] as Dictionary
+		ent["active"] = false
 		var bid: String = str(ent.get("building_id", ""))
 
 		if bid == "K2":
@@ -103,6 +104,8 @@ func _step_drill(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> void:
 		world.notify_resource_discovered(target_res)
 	ent["work_progress"] = prog
 	ent["output_buffer"] = out_buf
+	ent["active"] = true
+	ent["mining_resource"] = target_res
 	_update_single_fill_ratio(ent, float(out_buf.get(target_res, 0)) / float(MAX_SOLID_OUT_BUFFER))
 
 
@@ -178,6 +181,8 @@ func _step_harvester(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> v
 	ent["k2_cycle"] = cycle
 	ent["work_progress"] = prog
 	ent["output_buffer"] = out_buf
+	ent["active"] = true
+	ent["mining_resource"] = primary_res
 	ent["output_fill_ratios"] = [
 		float(out_buf.get(primary_res, 0)) / float(MAX_SOLID_OUT_BUFFER),
 		float(out_buf.get(secondary_res, 0)) / float(MAX_SOLID_OUT_BUFFER) if not secondary_res.is_empty() else 0.0,
@@ -228,6 +233,8 @@ func _step_water_pump(world: SimWorld, eid: int, ent: Dictionary, dt: float, is_
 	out_buf[out_res] = new_amt
 	world.notify_resource_discovered(out_res)
 	ent["output_buffer"] = out_buf
+	ent["active"] = true
+	ent["mining_resource"] = out_res
 	_update_single_fill_ratio(ent, new_amt / MAX_FLUID_OUT_BUFFER)
 
 
@@ -250,6 +257,8 @@ func _step_lava_pump(world: SimWorld, eid: int, ent: Dictionary, dt: float) -> v
 	out_buf["lava"] = new_amt
 	world.notify_resource_discovered("lava")
 	ent["output_buffer"] = out_buf
+	ent["active"] = true
+	ent["mining_resource"] = "lava"
 	_update_single_fill_ratio(ent, new_amt / MAX_FLUID_OUT_BUFFER)
 
 
@@ -288,6 +297,8 @@ func _step_oil_gas_rig(world: SimWorld, eid: int, ent: Dictionary, dt: float, ri
 	out_buf[target_fluid] = new_amt
 	world.notify_resource_discovered(target_fluid)
 	ent["output_buffer"] = out_buf
+	ent["active"] = true
+	ent["mining_resource"] = target_fluid
 	_update_single_fill_ratio(ent, new_amt / MAX_FLUID_OUT_BUFFER)
 
 

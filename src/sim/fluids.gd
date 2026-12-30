@@ -291,6 +291,41 @@ func _step_fluid_splitter(world: SimWorld, eid: int, ent: Dictionary, dt: float)
 	if valid_dirs.is_empty():
 		return
 
+	var mode: String = str(ent.get("mode", ""))
+	if mode == "overflow":
+		var total_pushed: float = 0.0
+		if valid_dirs.has(ent_dir):
+			var front_tile: Vector2i = origin + SimPorts.dir_to_vec(ent_dir)
+			total_pushed += _deliver_fluid_to_tile(world, eid, front_tile, fluid_id, max_push, ent_dir)
+
+		var rem_push: float = max_push - total_pushed
+		if rem_push > 0.0001:
+			var side_dirs: Array[int] = []
+			for d: int in valid_dirs:
+				if d != ent_dir:
+					side_dirs.append(d)
+			if not side_dirs.is_empty():
+				var side_share: float = rem_push / float(side_dirs.size())
+				for out_d: int in side_dirs:
+					var dst_tile: Vector2i = origin + SimPorts.dir_to_vec(out_d)
+					var pushed: float = _deliver_fluid_to_tile(world, eid, dst_tile, fluid_id, minf(side_share, max_push - total_pushed), out_d)
+					total_pushed += pushed
+				rem_push = max_push - total_pushed
+				if rem_push > 0.0001:
+					for out_d: int in side_dirs:
+						var dst_tile: Vector2i = origin + SimPorts.dir_to_vec(out_d)
+						var pushed: float = _deliver_fluid_to_tile(world, eid, dst_tile, fluid_id, rem_push, out_d)
+						total_pushed += pushed
+						rem_push -= pushed
+						if rem_push <= 0.0001:
+							break
+
+		if total_pushed > 0.0:
+			state["amount"] = maxf(0.0, amount - total_pushed)
+			pipes[eid] = state
+			ent["fluid_amount"] = state["amount"]
+		return
+
 	var count: int = valid_dirs.size()
 	var rr: int = int(splitter_rr.get(eid, 0)) % count
 	var share: float = max_push / float(count)

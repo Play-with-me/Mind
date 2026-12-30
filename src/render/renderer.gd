@@ -71,8 +71,8 @@ enum ViewMode { DEFAULT = 0, PIPE_XRAY = 1, POWER_GRID = 2 }
 const COL_OUTLINE := Color("#1A2129")
 const COL_LAVA_SHORE := Color("#262122")
 const COL_LAVA_THERMAL := Color("#7D3B26")
-const HIT_FLASH_DURATION_S: float = 0.08
-const HIT_FLASH_MAX_ALPHA: float = 0.32
+const HIT_FLASH_DURATION_S: float = 0.10
+const HIT_FLASH_MAX_ALPHA: float = 0.68
 const HIT_FLASH_TINT := Color(1.0, 0.96, 0.92, 1.0)
 const COL_L1_SHADOW := Color(0.082, 0.114, 0.141, 0.36)
 const COL_L1_SHADOW_PENUMBRA := Color(0.082, 0.114, 0.141, 0.16)
@@ -2786,27 +2786,44 @@ func _draw_queued_blueprints(canvas: CanvasItem, cull: Rect2) -> void:
 
 
 func _draw_multi_gauge_bars(canvas: CanvasItem, rect: Rect2, ent: Dictionary, specs: Array[Dictionary]) -> void:
+	if specs.is_empty():
+		return
 	var out_buf: Dictionary = ent.get("output_buffer", {}) as Dictionary
 	var fill_ratios: Array = ent.get("output_fill_ratios", []) as Array
 	var max_buf: float = maxf(1.0, float(ent.get("output_capacity", 20.0)))
-	var bar_w: float = 5.0
-	var bar_h: float = 16.0
-	var base_pos := Vector2(rect.position.x + 6.0, rect.position.y + 6.0)
+	var has_any: bool = false
+	var ratios: Array[float] = []
 	for i: int in range(specs.size()):
 		var sp: Dictionary = specs[i]
 		var key: String = str(sp["key"])
 		var ratio: float = clampf(float(fill_ratios[i]), 0.0, 1.0) if i < fill_ratios.size() else clampf(float(out_buf.get(key, 0.0)) / max_buf, 0.0, 1.0)
-		var r := Rect2(base_pos + Vector2(float(i) * 7.0, 0.0), Vector2(bar_w, bar_h))
+		ratios.append(ratio)
+		if ratio > 0.001:
+			has_any = true
+	if not has_any:
+		return
+
+	var count: int = specs.size()
+	var gap: float = 2.0
+	var inner_w: float = maxf(6.0, rect.size.x - 6.0)
+	var seg_w: float = maxf(4.0, (inner_w - gap * float(count - 1)) / float(count))
+	var bar_h: float = 3.0
+	var base_y: float = rect.end.y - bar_h - 2.0
+	var base_x: float = rect.position.x + 3.0
+	for i: int in range(count):
+		var sp: Dictionary = specs[i]
+		var ratio: float = ratios[i]
+		var r := Rect2(base_x + float(i) * (seg_w + gap), base_y, seg_w, bar_h)
 		canvas.draw_rect(r.grow(1.0), COL_OUTLINE)
 		canvas.draw_rect(r, Color("#121821"))
-		if ratio > 0.0:
-			var fill_h: float = bar_h * ratio
+		if ratio > 0.001:
+			var fill_w: float = seg_w * ratio
 			var col: Color = sp["col"] as Color
 			if ratio >= 1.0:
 				col = COL_ERR
 			elif ratio >= 0.85:
 				col = COL_WARN
-			canvas.draw_rect(Rect2(r.position.x, r.end.y - fill_h, bar_w, fill_h), col)
+			canvas.draw_rect(Rect2(r.position.x, r.position.y, fill_w, bar_h), col)
 
 
 func _draw_warning_pill(canvas: CanvasItem, center: Vector2, w_code: String) -> void:
@@ -3333,17 +3350,7 @@ func _draw_player_drone(canvas: CanvasItem) -> void:
 	var fwd: Vector2 = Vector2.from_angle(rot)
 	var perp := Vector2(-fwd.y, fwd.x)
 
-	# 1. Mining beam (#FFE047) + progress ring
-	if world.drone.mine_tile.x >= 0 and world.drone.mine_tile.y >= 0 and world.drone.is_in_mine_range(world.drone.mine_tile):
-		var dep_id: String = world.grid.get_deposit(world.drone.mine_tile)
-		if world.can_drone_mine_resource(dep_id):
-			var target_px := Vector2((float(world.drone.mine_tile.x) + 0.5) * TILE_SIZE, (float(world.drone.mine_tile.y) + 0.5) * TILE_SIZE)
-			canvas.draw_line(pos + fwd * 8.0, target_px, Color(COL_POWER, 0.80), 2.0)
-			canvas.draw_circle(target_px, 4.0 + sin(_anim_time * 12.0) * 1.5, Color(COL_POWER, 0.65))
-			var mine_prog: float = clampf(world.drone.mine_progress, 0.0, 1.0)
-			canvas.draw_arc(target_px, 10.0, 0.0, TAU, 16, Color(COL_POWER, 0.25), 1.5)
-			if mine_prog > 0.01:
-				canvas.draw_arc(target_px, 10.0, -PI * 0.5, -PI * 0.5 + TAU * mine_prog, 16, Color(COL_POWER, 0.95), 2.0)
+	# 1. Mining beam is rendered by MiningOrbVfx (Z=63) with 3-layer HDR laser & energy packets.
 
 	# 2. Welding / Deconstruct beam (#38BDF8 / #FF6B6B) to active_build_plan_id when in range
 	var active_pid: int = world.drone.active_build_plan_id

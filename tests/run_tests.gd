@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_run_v6_3b_canyon_rock_tests()
 	await _run_v61_progressive_disclosure_tests()
 	_run_v7_wave0_regression_tests()
+	await _test_v701_stabilize_and_vfx()
 	print("=== Summary: %d passed, 0 failed ===" % _passed if _failed == 0 else "=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -2996,3 +2997,166 @@ func _run_v7_wave0_regression_tests() -> void:
 		w.step_tick()
 	var count_after: int = cs.robot_manager.get_unit_count()
 	_assert(count_after == count_before, "W0-12 R1 factory ignores Core inventory when input_buffer empty (r1=%d)" % r1_no_belt)
+
+
+# ---------------------------------------------------------------------------
+# v7.0.1 Stabilize & VFX Regression Suite (P0-01..03, P1-01..10, P-01, U-05)
+# ---------------------------------------------------------------------------
+
+func _test_v701_stabilize_and_vfx() -> void:
+	var w: SimWorld = _make_clean_world(7010, Vector2i(128, 128), true, true)
+	var cs: CombatSystem = w.combat_system as CombatSystem
+	var base: Vector2i = w.core_origin + Vector2i(10, 0)
+	_clear_terrain_rect(w, base - Vector2i(6, 12), Vector2i(36, 36))
+
+	# V701-CAM (P0-01): follow_drone decays stale _free_pan_offset when moving; pause keeps pan
+	var cam := GameCamera.new()
+	cam.set_world(w)
+	cam.follow_drone = true
+	cam.tactical_paused = false
+	cam._free_pan_offset = Vector2(150.0, 0.0)
+	w.drone.move_dir = Vector2.RIGHT
+	for _i: int in range(60):
+		w.drone.position += Vector2(4.0, 0.0)
+		cam._process(1.0 / 60.0)
+	var follow_dist: float = cam.position.distance_to(w.drone.position)
+	cam.tactical_paused = true
+	cam.focus_world_pos(w.drone.position + Vector2(120.0, 0.0), false)
+	for _i: int in range(60):
+		cam._process(1.0 / 60.0)
+	var pause_pan_dist: float = cam.position.distance_to(w.drone.position)
+	cam.free()
+	_assert(
+		follow_dist < 12.0 and pause_pan_dist > 80.0,
+		"V701-CAM follow_drone tracks drone (dist=%.2f) and tactical_paused preserves pan (dist=%.2f)" % [follow_dist, pause_pan_dist]
+	)
+
+	# V701-ROBOT (P0-02, P0-03): R1/R7 accept craft ingredients & transfer; W10/W9 accept ammo
+	var r1_eid: int = _place_or_fail(w, "R1", base + Vector2i(0, 0), SimWorld.Direction.EAST)
+	var r1_acc: Dictionary = SimPorts.get_accepted_inputs(w, r1_eid)
+	var r1_solids: Dictionary = r1_acc.get("solids", {}) as Dictionary
+	var r1_fluids: Dictionary = r1_acc.get("fluids", {}) as Dictionary
+	var dm_cost_var: Variant = (cs.robot_definitions.get("drone_miner", {}) as Dictionary).get("cost_resources", {})
+	var dm_keys: Array[String] = []
+	if dm_cost_var is Dictionary:
+		for k_var: Variant in (dm_cost_var as Dictionary).keys():
+			dm_keys.append(str(k_var))
+	elif dm_cost_var is Array:
+		for item_var: Variant in (dm_cost_var as Array):
+			if item_var is Dictionary:
+				dm_keys.append(str((item_var as Dictionary).get("resource_id", "")))
+	var r1_ok: bool = r1_eid > 0 and not dm_keys.is_empty()
+	var r1_first_ing: String = ""
+	for k: String in dm_keys:
+		if k.is_empty():
+			continue
+		if r1_first_ing.is_empty() and r1_solids.has(k):
+			r1_first_ing = k
+		if not r1_solids.has(k) and not r1_fluids.has(k):
+			r1_ok = false
+	var transferred: int = 0
+	if not r1_first_ing.is_empty():
+		w.core_try_insert(r1_first_ing, 20)
+		transferred = w.transfer_core_to_entity(r1_eid, r1_first_ing, 1)
+
+	var sh_pos: Vector2i = base + Vector2i(8, 0)
+	for dy: int in range(4):
+		w.grid.set_water_depth(Vector2i(sh_pos.x - 1, sh_pos.y + dy), true, false)
+	var r7_eid: int = _place_or_fail(w, "R7", sh_pos, SimWorld.Direction.EAST)
+	var r7_acc: Dictionary = SimPorts.get_accepted_inputs(w, r7_eid)
+	var r7_solids: Dictionary = r7_acc.get("solids", {}) as Dictionary
+	var r7_fluids: Dictionary = r7_acc.get("fluids", {}) as Dictionary
+	var sp_cost_var: Variant = (cs.robot_definitions.get("ship_patrol", {}) as Dictionary).get("cost_resources", {})
+	var sp_keys: Array[String] = []
+	if sp_cost_var is Dictionary:
+		for k_var: Variant in (sp_cost_var as Dictionary).keys():
+			sp_keys.append(str(k_var))
+	elif sp_cost_var is Array:
+		for item_var: Variant in (sp_cost_var as Array):
+			if item_var is Dictionary:
+				sp_keys.append(str((item_var as Dictionary).get("resource_id", "")))
+	var r7_ok: bool = r7_eid > 0 and not sp_keys.is_empty()
+	for k: String in sp_keys:
+		if not k.is_empty() and not r7_solids.has(k) and not r7_fluids.has(k):
+			r7_ok = false
+
+	var w10_eid: int = _place_or_fail(w, "W10", base + Vector2i(0, 6), SimWorld.Direction.EAST)
+	var w9_eid: int = _place_or_fail(w, "W9", base + Vector2i(5, 6), SimWorld.Direction.EAST)
+	var w10_solids: Dictionary = SimPorts.get_accepted_inputs(w, w10_eid).get("solids", {}) as Dictionary
+	var w9_solids: Dictionary = SimPorts.get_accepted_inputs(w, w9_eid).get("solids", {}) as Dictionary
+	var ammo_ok: bool = (
+		w10_eid > 0 and w9_eid > 0
+		and w10_solids.has("explosive") and w10_solids.has("heavy_ammo") and w10_solids.has("uranium_ammo")
+		and w9_solids.has("uranium_ammo")
+	)
+	_assert(
+		r1_ok and transferred >= 1 and r7_ok and ammo_ok,
+		"V701-ROBOT R1/R7 craft inputs + Core transfer (%d) & W10/W9 ammo inputs" % transferred
+	)
+
+	# V701-NAVAL (P1-06, P1-10): R7 rejected on land & inland pond, accepted on shallow; V13 on deep
+	var land_pos: Vector2i = base + Vector2i(16, 0)
+	var pond_pos: Vector2i = base + Vector2i(16, 8)
+	var pond_t: Vector2i = Vector2i(pond_pos.x - 1, pond_pos.y)
+	for dy: int in range(4):
+		w.grid.set_deposit(Vector2i(pond_pos.x - 1, pond_pos.y + dy), "water")
+	var deep_t: Vector2i = base + Vector2i(16, 16)
+	w.grid.set_water_depth(deep_t, false, true)
+	var r7_land_ok: bool = bool(w.can_place_building("R7", land_pos, SimWorld.Direction.EAST).get("ok", false))
+	var r7_pond_ok: bool = bool(w.can_place_building("R7", pond_pos, SimWorld.Direction.EAST).get("ok", false))
+	var sh_check_pos: Vector2i = base + Vector2i(22, 0)
+	for dy: int in range(4):
+		w.grid.set_water_depth(Vector2i(sh_check_pos.x - 1, sh_check_pos.y + dy), true, false)
+	var r7_shallow_ok: bool = bool(w.can_place_building("R7", sh_check_pos, SimWorld.Direction.EAST).get("ok", false))
+	var v13_deep_ok: bool = bool(w.can_place_building("V13", deep_t, SimWorld.Direction.EAST).get("ok", false))
+	_assert(
+		not r7_land_ok and not r7_pond_ok and not w.grid.is_water_navigable(pond_t) and r7_shallow_ok and v13_deep_ok,
+		"V701-NAVAL R7 rejects land/pond, accepts shallow_water; V13 accepts deep_ocean"
+	)
+
+	# V701-L0 (P1-09): InputController Layer 0 override & TopologyResolver FLUID_NODE_IDS
+	var ic := InputController.new()
+	ic.xray_active = true
+	ic.active_building_id = "V5"
+	var ov_on: int = ic._resolve_active_layer_override()
+	ic.xray_active = false
+	var ov_off: int = ic._resolve_active_layer_override()
+	ic.free()
+	_assert(
+		ov_on == SimWorld.Layer.LAYER_FLUID and ov_off == -1 and ("V5" in TopologyResolver.FLUID_NODE_IDS) and ("V11" in TopologyResolver.FLUID_NODE_IDS),
+		"V701-L0 X-Ray override for V5 returns LAYER_FLUID (-1 when off) & FLUID_NODE_IDS includes V5/V11"
+	)
+
+	# V701-VFX (P1-01, P1-02, P-01) & V701-UI (P1-03, P1-04, P1-05, P1-07, U-05)
+	var mine_cnt: Array[int] = [0]
+	w.drone_mined_resource.connect(func(_r: String, _t: Vector2i, _a: int) -> void: mine_cnt[0] = int(mine_cnt[0]) + 1)
+	w.core_try_insert("stone", 5)
+	var main_node: MainGame = MainGame.new()
+	get_root().add_child(main_node)
+	main_node.start_new_game(true, 42)
+	await process_frame
+	await process_frame
+	var env_bloom: float = 99.0
+	if main_node._world_env != null and main_node._world_env.environment != null:
+		env_bloom = main_node._world_env.environment.glow_bloom
+	var bb: BuildBar = main_node.build_bar
+	var mm: MinimapPanel = main_node.minimap
+	var bb_h: float = bb.size.y if bb != null else 999.0
+	var nat_sort_ok: bool = bb != null and bb._compare_natural_id("V3", "V10")
+	var mm_w: float = mm.size.x if mm != null else 999.0
+	var mm_h: float = mm.size.y if mm != null else 999.0
+	get_root().remove_child(main_node)
+	main_node.free()
+	var pg := PlanetGlobePreview.new()
+	var pg_ok: bool = pg.has_method("set_preview_world")
+	pg.free()
+	_assert(
+		VfxManager.MAX_PARTICLES <= 420
+		and w.has_signal("drone_mined_resource") and w.has_signal("building_constructed")
+		and int(mine_cnt[0]) == 0 and env_bloom <= 0.01,
+		"V701-VFX MAX_PARTICLES<=420, signals present, core_try_insert silent, bloom=%.3f" % env_bloom
+	)
+	_assert(
+		bb_h <= 100.0 and nat_sort_ok and mm_w <= 152.0 and mm_h <= 108.0 and pg_ok,
+		"V701-UI BuildBar h=%.1f<=100, V3<V10 sort, Minimap=%.0fx%.0f, PlanetGlobePreview API" % [bb_h, mm_w, mm_h]
+	)

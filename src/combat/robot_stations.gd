@@ -260,11 +260,6 @@ func _step_factory(
 			# Hold at 100% until unit cap slot opens
 			_factory_progress[eid] = build_time
 			return
-		_factory_progress[eid] = 0.0
-		_factory_paid[eid] = false
-		_factory_alt_idx[eid] = int(_factory_alt_idx.get(eid, 0)) + 1
-		ent["is_crafting"] = false
-		ent["work_progress"] = 0.0
 
 		var spawn_pos: Vector2 = _entity_center_px(ent) + Vector2(0.0, SimWorld.TILE_SIZE)
 		var unit_domain: String = str(locked_def.get("domain", "naval" if locked_unit_id in R7_UNITS else ""))
@@ -285,6 +280,12 @@ func _step_factory(
 				var safe_tile: Vector2i = _find_safe_ground_tile(world, raw_tile, 5)
 				if _is_safe_ground_tile(world, safe_tile):
 					spawn_pos = (Vector2(safe_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
+
+		_factory_progress[eid] = 0.0
+		_factory_paid[eid] = false
+		_factory_alt_idx[eid] = int(_factory_alt_idx.get(eid, 0)) + 1
+		ent["is_crafting"] = false
+		ent["work_progress"] = 0.0
 		if robot_mgr.has_method("spawn_unit"):
 			robot_mgr.call("spawn_unit", world, locked_unit_id, spawn_pos, self)
 	else:
@@ -549,11 +550,11 @@ func _is_navigable_water_tile(world: SimWorld, t: Vector2i) -> bool:
 	var g: SimGridMap = world.grid
 	if g.is_rock_wall_tile(t):
 		return false
-	if g.has_method("is_deep_ocean_tile") and bool(g.call("is_deep_ocean_tile", t)):
-		return true
+	if g.has_method("is_water_navigable"):
+		return bool(g.call("is_water_navigable", t))
 	if g.has_method("is_shallow_water_tile") and bool(g.call("is_shallow_water_tile", t)):
 		return true
-	if g.has_method("is_water_tile") and bool(g.call("is_water_tile", t)):
+	if g.has_method("is_deep_ocean_tile") and bool(g.call("is_deep_ocean_tile", t)):
 		return true
 	return false
 
@@ -566,7 +567,7 @@ func _find_adjacent_water_tile(world: SimWorld, ent: Dictionary, max_radius: int
 	var cx: int = origin.x + size.x / 2
 	var cy: int = origin.y + size.y / 2
 
-	for r: int in range(1, max_radius + 1):
+	for r: int in range(0, max_radius + 1):
 		var best_tile := Vector2i(-1, -1)
 		var best_dist_sq: int = 1 << 30
 		var x0: int = origin.x - r
@@ -575,7 +576,7 @@ func _find_adjacent_water_tile(world: SimWorld, ent: Dictionary, max_radius: int
 		var y1: int = origin.y + size.y - 1 + r
 		for ty: int in range(y0, y1 + 1):
 			for tx: int in range(x0, x1 + 1):
-				if tx >= origin.x and tx < origin.x + size.x and ty >= origin.y and ty < origin.y + size.y:
+				if r > 0 and tx >= origin.x and tx < origin.x + size.x and ty >= origin.y and ty < origin.y + size.y:
 					continue
 				var t := Vector2i(tx, ty)
 				if not _is_navigable_water_tile(world, t):

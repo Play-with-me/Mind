@@ -33,7 +33,7 @@ const FACTORY_UNITS: Dictionary = {
 }
 
 const CANDIDATE_AMMO_IDS: Array[String] = [
-	"stone", "iron_ingot", "steel", "glass", "lead_ingot", "gunpowder", "explosive", "heavy_ammo"
+	"stone", "iron_ingot", "steel", "glass", "lead_ingot", "gunpowder", "explosive", "heavy_ammo", "uranium_ammo"
 ]
 
 var world: SimWorld = null
@@ -108,7 +108,7 @@ func update_layout_for_viewport(vp_size: Vector2, top_offset: float, bottom_offs
 	var vp: Vector2 = vp_size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		vp = Vector2(1920.0, 1080.0)
-	var panel_w: float = clampf(316.0 if vp.x >= 1400.0 else 284.0, 240.0, maxf(240.0, vp.x * 0.28))
+	var panel_w: float = clampf(328.0 if vp.x >= 1400.0 else 296.0, 260.0, maxf(260.0, vp.x * 0.28))
 	var max_top: float = maxf(52.0, vp.y - bottom_offset - 130.0)
 	var clamped_top: float = clampf(top_offset, 52.0, max_top)
 	var clamped_bottom: float = maxf(clamped_top + 120.0, vp.y - bottom_offset)
@@ -431,7 +431,7 @@ func _rebuild_static_controls() -> void:
 			)
 			_controls_box.add_child(db)
 
-	# 5. R1 / R3 / R4 Robot Production Selector
+	# 5. R1 / R3 / R4 / R6 / R7 Robot Production Selector
 	if FACTORY_UNITS.has(bid):
 		var f_hdr := Label.new()
 		f_hdr.text = "Chọn Loại Robot Sản xuất:"
@@ -443,10 +443,20 @@ func _rebuild_static_controls() -> void:
 		for uid_var: Variant in allowed:
 			var uid: String = str(uid_var)
 			var u_label: String = uid
+			var u_cost_txt: String = ""
 			if world.combat_system != null:
 				var rdefs: Variant = (world.combat_system as Object).get("robot_definitions")
 				if rdefs is Dictionary and (rdefs as Dictionary).has(uid):
-					u_label = str(((rdefs as Dictionary)[uid] as Dictionary).get("name_vi", uid))
+					var rdef: Dictionary = (rdefs as Dictionary)[uid] as Dictionary
+					u_label = str(rdef.get("name_vi", uid))
+					var c_dict: Dictionary = rdef.get("cost_resources", rdef.get("upgrade_cost", {})) as Dictionary
+					if not c_dict.is_empty():
+						var c_parts: PackedStringArray = []
+						for ck_var: Variant in c_dict.keys():
+							var c_rid: String = str(ck_var)
+							var c_name: String = str((world.resources_by_id.get(c_rid, {}) as Dictionary).get("name_vi", c_rid))
+							c_parts.append("%d %s" % [int(c_dict[ck_var]), c_name])
+						u_cost_txt = " · ".join(c_parts)
 			var is_u: bool = (cur_u == uid)
 			var ub := _make_btn(("✓ " + u_label) if is_u else u_label, UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_u else UITheme.COL_BORDER)
 			_style_selectable_btn(ub, is_u, 8, 5)
@@ -456,6 +466,13 @@ func _rebuild_static_controls() -> void:
 				_rebuild_static_controls()
 			)
 			_controls_box.add_child(ub)
+			if not u_cost_txt.is_empty():
+				var uc_lbl := Label.new()
+				uc_lbl.text = "   Nguyên liệu: %s" % u_cost_txt
+				uc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				uc_lbl.add_theme_font_size_override("font_size", 11)
+				uc_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+				_controls_box.add_child(uc_lbl)
 
 	# 6. R2 Set Rally Point
 	if bid == "R2":
@@ -485,7 +502,7 @@ func _rebuild_transfer_controls() -> void:
 		return
 
 	var sec := PanelContainer.new()
-	sec.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 0, 8, 6))
+	sec.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 0, 6, 6))
 	_transfer_box.add_child(sec)
 
 	var vb := VBoxContainer.new()
@@ -550,13 +567,13 @@ func _rebuild_transfer_controls() -> void:
 		var r_name: String = str(r_def.get("name_vi", rid))
 
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 4)
+		row.add_theme_constant_override("separation", 3)
 		vb.add_child(row)
 
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.custom_minimum_size = Vector2(18, 18)
+		ic.custom_minimum_size = Vector2(16, 16)
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -575,15 +592,17 @@ func _rebuild_transfer_controls() -> void:
 		_core_count_labels[rid] = lbl
 
 		var b1 := _make_btn("+1", UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER)
-		b1.custom_minimum_size = Vector2(32, 22)
-		b1.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 4, 1))
+		b1.custom_minimum_size = Vector2(34, 22)
+		b1.size_flags_horizontal = Control.SIZE_SHRINK_END
+		b1.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 3, 1))
 		b1.tooltip_text = "Nạp 1 %s từ C1 Core vào máy" % r_name
 		b1.pressed.connect(func() -> void: _do_transfer_to_entity(rid, 1))
 		row.add_child(b1)
 
 		var b5 := _make_btn("+5", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
-		b5.custom_minimum_size = Vector2(32, 22)
-		b5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 4, 1))
+		b5.custom_minimum_size = Vector2(34, 22)
+		b5.size_flags_horizontal = Control.SIZE_SHRINK_END
+		b5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 3, 1))
 		b5.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 		b5.tooltip_text = "Nạp 5 %s từ C1 Core vào máy" % r_name
 		b5.pressed.connect(func() -> void: _do_transfer_to_entity(rid, 5))
@@ -633,6 +652,27 @@ func _get_transfer_input_candidates(ent: Dictionary) -> Array[String]:
 			if not rid.is_empty() and not seen.has(rid) and not SimPorts.is_resource_fluid(world, rid) and _is_resource_known(rid):
 				seen[rid] = true
 				out.append(rid)
+
+	if bid in ["R1", "R3", "R4", "R6", "R7"] and world.combat_system != null:
+		var rdefs_var: Variant = (world.combat_system as Object).get("robot_definitions")
+		if rdefs_var is Dictionary:
+			var rdefs: Dictionary = rdefs_var as Dictionary
+			var unit_ids: Array = []
+			if not rec_id.is_empty() and rdefs.has(rec_id):
+				unit_ids.append(rec_id)
+			elif FACTORY_UNITS.has(bid):
+				unit_ids = FACTORY_UNITS[bid] as Array
+			for uid_var: Variant in unit_ids:
+				var uid: String = str(uid_var)
+				if not rdefs.has(uid):
+					continue
+				var rdef: Dictionary = rdefs[uid] as Dictionary
+				var c_dict: Dictionary = rdef.get("cost_resources", rdef.get("upgrade_cost", {})) as Dictionary
+				for ck_var: Variant in c_dict.keys():
+					var rid: String = str(ck_var)
+					if not rid.is_empty() and not seen.has(rid) and not SimPorts.is_resource_fluid(world, rid) and _is_resource_known(rid):
+						seen[rid] = true
+						out.append(rid)
 
 	if bid.begins_with("W"):
 		for aid: String in CANDIDATE_AMMO_IDS:
@@ -805,7 +845,12 @@ func _refresh_live_stats() -> void:
 		else:
 			lines.append("Tăng tốc tùy chọn: +40% khi cấp Dung nham")
 
-	_live_stats_lbl.text = " · ".join(lines) if not lines.is_empty() else "Trạng thái: Bình thường"
+	if not lines.is_empty():
+		_live_stats_lbl.text = " · ".join(lines)
+	elif not warnings.is_empty():
+		_live_stats_lbl.text = "Trạng thái: Đang tạm dừng (xem cảnh báo trên)"
+	else:
+		_live_stats_lbl.text = "Trạng thái: Bình thường"
 
 	# Live Input / Output / Storage icon slots
 	var in_buf: Dictionary = ent.get("input_buffer", {}) as Dictionary

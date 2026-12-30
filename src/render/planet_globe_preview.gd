@@ -211,17 +211,27 @@ func set_preview_world(p_world: SimWorld) -> void:
 	var gh: int = p_world.grid.height
 	var img: Image = Image.create(gw, gh, false, Image.FORMAT_RGBA8)
 
+	var use_fow: bool = (not p_world.sandbox_mode) and (p_world.fog != null)
 	for y: int in range(gh):
 		for x: int in range(gw):
 			var tile := Vector2i(x, y)
 			var col: Color
+			if use_fow:
+				var f_state: int = p_world.fog.get_state(tile)
+				if f_state == FogOfWar.UNEXPLORED:
+					img.set_pixel(x, y, Color("#0C1015"))
+					continue
 			if p_world.grid.is_rock_wall_tile(tile):
 				col = Color("#3A4550")
+			elif p_world.grid.is_water_tile(tile):
+				col = Color("#2E5F78")
 			elif p_world.grid.is_lava_tile(tile):
 				col = Color("#C85E54")
 			else:
 				var bid: String = p_world.grid.get_biome_id(tile)
 				col = BIOME_COLORS.get(bid, Color("#60766D")) as Color
+			if use_fow and p_world.fog.get_state(tile) == FogOfWar.EXPLORED:
+				col = col.darkened(0.42)
 			img.set_pixel(x, y, col)
 
 	var pins: Array = []
@@ -242,6 +252,9 @@ func set_preview_world(p_world: SimWorld) -> void:
 				continue
 			found_living_portal = true
 			var pos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+			var ptile := Vector2i(int(floor(pos.x / 32.0)), int(floor(pos.y / 32.0)))
+			if use_fow and p_world.fog.get_state(ptile) != FogOfWar.VISIBLE:
+				continue
 			var p_uv := Vector2(
 				clampf(pos.x / (float(gw) * 32.0), 0.0, 1.0),
 				clampf(pos.y / (float(gh) * 32.0), 0.0, 1.0)
@@ -252,6 +265,8 @@ func set_preview_world(p_world: SimWorld) -> void:
 		for ps_var: Variant in p_world.grid.portal_spawns:
 			var ps: Dictionary = ps_var as Dictionary
 			var pt: Vector2i = ps.get("tile", Vector2i.ZERO) as Vector2i
+			if use_fow and p_world.fog.get_state(pt) != FogOfWar.VISIBLE:
+				continue
 			pins.append({
 				"uv": Vector2((float(pt.x) + 0.5) / float(gw), (float(pt.y) + 0.5) / float(gh)),
 				"type": "portal",

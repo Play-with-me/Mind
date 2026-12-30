@@ -320,6 +320,55 @@ static func get_accepted_inputs(world: SimWorld, eid: int) -> Dictionary:
 	if bid == "D6":
 		fluids["lava"] = true
 
+	# 8. Robot & Shipyard factories (R1, R3, R4, R6, R7)
+	if bid in ["R1", "R3", "R4", "R6", "R7"] and world.combat_system != null:
+		var robot_defs_var: Variant = world.combat_system.get("robot_definitions")
+		if robot_defs_var is Dictionary:
+			var robot_defs: Dictionary = robot_defs_var as Dictionary
+			var station_units: Dictionary = {
+				"R1": ["drone_miner", "drone_builder"],
+				"R3": ["bot_gunner", "bot_vanguard"],
+				"R4": ["drone_fighter", "drone_cargo"],
+				"R7": ["ship_patrol", "ship_destroyer"],
+				"R6": ["tank_t2", "gunship_t3"],
+			}
+			var allowed_units: Array = station_units.get(bid, []) as Array
+			var selected_unit: String = str(ent.get("recipe_id", ""))
+			var target_units: Array = []
+			if not selected_unit.is_empty() and robot_defs.has(selected_unit):
+				target_units.append(selected_unit)
+			else:
+				target_units = allowed_units
+			for u_var: Variant in target_units:
+				var uid: String = str(u_var)
+				if not robot_defs.has(uid):
+					continue
+				var udef: Dictionary = robot_defs[uid] as Dictionary
+				var cost_var: Variant = udef.get("upgrade_cost", udef.get("cost_resources", {})) if bid == "R6" else udef.get("cost_resources", {})
+				if bid == "R6" and not udef.has("upgrade_cost"):
+					cost_var = udef.get("cost_resources", {})
+				if cost_var is Array:
+					for item_var: Variant in (cost_var as Array):
+						if item_var is Dictionary:
+							var item: Dictionary = item_var as Dictionary
+							var rid: String = str(item.get("resource_id", ""))
+							if rid.is_empty():
+								continue
+							if is_resource_fluid(world, rid):
+								fluids[rid] = true
+							else:
+								solids[rid] = true
+				elif cost_var is Dictionary:
+					var cost_dict: Dictionary = cost_var as Dictionary
+					for rid_var: Variant in cost_dict.keys():
+						var rid: String = str(rid_var)
+						if rid.is_empty():
+							continue
+						if is_resource_fluid(world, rid):
+							fluids[rid] = true
+						else:
+							solids[rid] = true
+
 	return { "solids": solids, "fluids": fluids }
 
 

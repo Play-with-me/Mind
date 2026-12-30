@@ -18,6 +18,7 @@ var camera: GameCamera = null
 var renderer: WorldRenderer = null
 var overlay: LayerOverlay = null
 var vfx_manager: Node2D = null
+var mining_orb_vfx: Node2D = null
 var audio: AudioManager = null
 var _world_env: WorldEnvironment = null
 var hud: GameHUD = null
@@ -230,6 +231,21 @@ func _bind_world_to_subsystems() -> void:
 			vfx_manager.call("set_world", world)
 		if vfx_manager.has_method("set_camera"):
 			vfx_manager.call("set_camera", camera)
+	if mining_orb_vfx != null:
+		if mining_orb_vfx.has_method("set_world"):
+			mining_orb_vfx.call("set_world", world)
+		if mining_orb_vfx.has_method("set_camera"):
+			mining_orb_vfx.call("set_camera", camera)
+		if mining_orb_vfx.has_method("set_vfx_manager"):
+			mining_orb_vfx.call("set_vfx_manager", vfx_manager)
+		if world.has_signal("drone_mined_resource") and mining_orb_vfx.has_method("on_drone_mined_resource"):
+			var mined_cb := Callable(mining_orb_vfx, "on_drone_mined_resource")
+			if not world.is_connected("drone_mined_resource", mined_cb):
+				world.connect("drone_mined_resource", mined_cb)
+		if world.has_signal("building_constructed") and mining_orb_vfx.has_method("on_building_constructed"):
+			var built_cb := Callable(mining_orb_vfx, "on_building_constructed")
+			if not world.is_connected("building_constructed", built_cb):
+				world.connect("building_constructed", built_cb)
 
 	hud.set_world(world)
 	build_bar.set_world(world)
@@ -266,9 +282,9 @@ func _build_scene_graph() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CANVAS
 	env.glow_enabled = true
-	env.glow_hdr_threshold = 1.32
-	env.glow_intensity = 0.22
-	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.20
+	env.glow_intensity = 0.45
+	env.glow_bloom = 0.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	_world_env.environment = env
 	add_child(_world_env)
@@ -295,6 +311,16 @@ func _build_scene_graph() -> void:
 				vfx_manager.name = "VfxManager"
 				vfx_manager.z_index = 62
 				add_child(vfx_manager)
+
+	if ResourceLoader.exists("res://src/render/mining_orb_vfx.gd"):
+		var orb_script: Script = ResourceLoader.load("res://src/render/mining_orb_vfx.gd") as Script
+		if orb_script != null:
+			var orb_inst: Variant = orb_script.new()
+			if orb_inst is Node2D:
+				mining_orb_vfx = orb_inst as Node2D
+				mining_orb_vfx.name = "MiningOrbVfx"
+				mining_orb_vfx.z_index = 63
+				add_child(mining_orb_vfx)
 
 	audio = AudioManager.new()
 	audio.name = "AudioManager"
@@ -643,8 +669,6 @@ func _on_settings_applied(cfg: Dictionary) -> void:
 	var glow_on: bool = bool(cfg.get("glow_enabled", true))
 	if _world_env != null and _world_env.environment != null:
 		_world_env.environment.glow_enabled = glow_on
-	if vfx_manager != null and vfx_manager.has_method("set_vfx_enabled"):
-		vfx_manager.call("set_vfx_enabled", glow_on)
 	if renderer != null and renderer.has_method("set_dynamic_lights_enabled"):
 		renderer.call("set_dynamic_lights_enabled", glow_on)
 
