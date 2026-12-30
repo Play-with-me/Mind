@@ -893,8 +893,9 @@ func can_drone_mine_resource(resource_id: String) -> bool:
 	var res: Dictionary = resources_by_id[resource_id] as Dictionary
 	if str(res.get("state", "solid")) != "solid":
 		return false
-	var phys: Dictionary = res.get("physics", {}) as Dictionary
-	return int(phys.get("mine_hardness", 1)) <= 1
+	if res.has("drone_mineable"):
+		return bool(res.get("drone_mineable", false))
+	return resource_id in ["wood", "stone", "clay"]
 
 
 func core_try_insert(resource_id: String, amount: int) -> int:

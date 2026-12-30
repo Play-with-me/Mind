@@ -706,6 +706,7 @@ static func _guarantee_starter_deposits(grid: SimGridMap, core_origin: Vector2i,
 		{ "res": "iron_ore", "offset": Vector2i(10, -8), "r": 2 },
 		{ "res": "copper_ore", "offset": Vector2i(-10, 8), "r": 2 },
 		{ "res": "wood", "offset": Vector2i(10, 8), "r": 2 },
+		{ "res": "clay", "offset": Vector2i(0, -10), "r": 2 },
 		{ "res": "water", "offset": Vector2i(0, 12), "r": 2 },
 	]
 	for s: Dictionary in starters:

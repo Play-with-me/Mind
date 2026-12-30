@@ -25,6 +25,37 @@ const COL_WARN := UITheme.COL_WARN
 const COL_ERR := UITheme.COL_ERR
 
 const FLIPPABLE_BUILDINGS: Array[String] = ["M8", "D6", "K2", "V8a", "V8b", "V13", "V1", "V3", "V12", "V5"]
+const NON_DIRECTIONAL_BUILDINGS: Array[String] = ["C1", "gravel_road", "T1a", "T1b", "T2", "T3", "T4a", "T4b", "T5", "T6a", "T6b", "T7a", "T7b", "T9", "T10a", "T10b", "T11", "D2a", "D2b", "D3", "D5", "V2", "V10", "V11", "V14", "V15", "K5"]
+
+const SHORT_NAMES_VI: Dictionary = {
+	"C1": "Nhà chính",
+	"K1": "Khoan thô", "K2": "Thu hoạch", "K3": "Bơm cơ", "K4": "Khoan điện",
+	"K5": "Nhà kính", "K6": "Giếng ngầm", "K7": "Bơm nham", "K8": "Giàn dầu",
+	"K9": "Khoan CN", "K10": "Giàn biển",
+	"V1": "Băng gỗ", "V2": "Kho thô", "V3": "Băng sắt", "V4": "Giao cắt",
+	"V5": "Chia/Lọc", "V6": "Cầu vượt", "V7": "Rút hàng", "V8a": "Ống gốm",
+	"V8b": "Ống kính", "V9": "Van bơm", "V10": "Bồn lỏng", "V11": "Lò hủy",
+	"V12": "Băng tốc", "V13": "Ống áp", "V14": "Kho CN", "V15": "Cầu phao",
+	"gravel_road": "Rải sỏi",
+	"M1": "Lò nung", "M2": "X.Nghiền", "M3": "Lò cao", "M4": "Trộn BT",
+	"M5": "Hóa chất", "M6": "Làm lạnh", "M7": "Silicon", "M8": "Chưng dầu",
+	"M9": "Sinh khối", "M10": "Bảng mạch", "M11": "Thuốc nổ", "M12": "Giải nhiệt",
+	"M13": "Vi mạch", "M14": "Khung bền", "M15": "Lõi NL", "M16": "X.Đạn",
+	"M17": "Khử mặn", "M18": "Quang học", "M19": "Lò Titan", "M20": "Ly tâm",
+	"M21": "Bán dẫn",
+	"D1": "Hơi nước", "D2a": "Cột điện", "D2b": "Tháp điện", "D3": "Trạm Pin",
+	"D4": "Công tắc", "D5": "Gió/M.Trời", "D6": "Địa nhiệt", "D7": "Phát Dầu",
+	"D8": "Lò Lõi",
+	"T1a": "Tường gỗ", "T1b": "Tường đá", "T2": "Tường sắt", "T3": "Cổng cơ",
+	"T4a": "Bẫy nhựa", "T4b": "Mìn đất", "T5": "Radar", "T6a": "T.Bê tông",
+	"T6b": "T.BT lớn", "T7a": "T.Thép", "T7b": "T.Thép 2x", "T8": "T.Luồn",
+	"T9": "Sửa chữa", "T10a": "T.Khung", "T10b": "T.Khung2", "T11": "Khiên NL",
+	"W1": "Tháp cơ", "W2": "Nạp đạn", "W3": "Liên thanh", "W4": "Phòng KG",
+	"W5": "Phun lửa", "W6": "Pháo nổ", "W7": "Laser", "W8": "Đánh chặn",
+	"W9": "Tên lửa", "W10": "Ngư lôi",
+	"R1": "X.Hỗ trợ", "R2": "Tập kết", "R3": "X.Bộ binh", "R4": "X.Bay",
+	"R5": "Trạm sạc", "R6": "Nâng cấp", "R7": "Đóng tàu",
+}
 
 const GROUPS: Array[Dictionary] = [
 	{ "id": "K", "label": "K · Khai thác", "short": "K·Khai" },
@@ -74,6 +105,7 @@ var _tooltip_notes: Label = null
 var _hovered_bid: String = ""
 var _hovered_global_x: float = 0.0
 var _clamping_tooltip: bool = false
+var _ui_scale: float = 1.0
 
 
 func _ready() -> void:
@@ -148,6 +180,14 @@ func set_orientation_state(dir: int, flipped: bool) -> void:
 	_refresh_orientation_label()
 
 
+func set_ui_scale(s: float) -> void:
+	_ui_scale = maxf(0.5, s)
+	if _tooltip_panel != null:
+		_tooltip_panel.scale = Vector2(_ui_scale, _ui_scale)
+		if _tooltip_panel.visible:
+			_clamp_tooltip_to_viewport()
+
+
 func update_layout_for_viewport(vp_size: Vector2) -> void:
 	_ensure_built()
 	var vp: Vector2 = vp_size if (vp_size.x > 0.0 and vp_size.y > 0.0) else Vector2(1920.0, 1080.0)
@@ -155,7 +195,7 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	_compact_mode = vp.x <= 1360.0
 
 	var bottom_margin: float = 6.0
-	var bar_h: float = 96.0
+	var bar_h: float = 116.0
 	var max_bar_w: float = maxf(320.0, vp.x - 16.0)
 
 	for g: Dictionary in GROUPS:
@@ -167,11 +207,12 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	_refresh_orientation_label()
 	if _btn_gravel != null:
 		_btn_gravel.text = "Rải Sỏi"
+		_btn_gravel.visible = false
 	if _btn_deconstruct != null:
 		_btn_deconstruct.text = "Phá [X]"
 
-	var slots_w: float = float(_slot_entries.size()) * 70.0 + 48.0 + 16.0
-	var tabs_w: float = 420.0
+	var slots_w: float = float(_slot_entries.size()) * 92.0 + 62.0 + 18.0
+	var tabs_w: float = 480.0
 	if _tabs_inner != null:
 		var inner_w: float = _tabs_inner.get_combined_minimum_size().x
 		var tools_w: float = 0.0
@@ -181,11 +222,11 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 			if tbtn != null and tbtn.visible:
 				tools_w += maxf(tbtn.custom_minimum_size.x, tbtn.get_combined_minimum_size().x) + 4.0
 		tabs_w = maxf(tabs_w, inner_w + tools_w + 20.0)
-	var desired_w: float = clampf(maxf(tabs_w, slots_w), 620.0, minf(980.0, max_bar_w))
+	var desired_w: float = clampf(maxf(tabs_w, slots_w), 680.0, minf(1140.0, max_bar_w))
 	var bar_w: float = minf(max_bar_w, desired_w)
 
 	var min_sz: Vector2 = get_combined_minimum_size()
-	var actual_h: float = minf(100.0, maxf(bar_h, min_sz.y))
+	var actual_h: float = minf(128.0, maxf(bar_h, min_sz.y))
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	custom_minimum_size = Vector2(0.0, actual_h)
 	position = Vector2(maxf(8.0, (vp.x - bar_w) * 0.5), vp.y - bottom_margin - actual_h)
@@ -203,11 +244,11 @@ func _ensure_built() -> void:
 	_ui_built = true
 
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	custom_minimum_size = Vector2(0.0, 96.0)
-	add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 6, 3))
+	custom_minimum_size = Vector2(0.0, 116.0)
+	add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 6, 4))
 
 	var outer_vb := VBoxContainer.new()
-	outer_vb.add_theme_constant_override("separation", 3)
+	outer_vb.add_theme_constant_override("separation", 4)
 	outer_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	outer_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer_vb.custom_minimum_size = Vector2.ZERO
@@ -224,22 +265,22 @@ func _ensure_built() -> void:
 	_tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_tabs_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tabs_scroll.custom_minimum_size = Vector2(0.0, 22.0)
+	_tabs_scroll.custom_minimum_size = Vector2(0.0, 28.0)
 	_tab_hb.add_child(_tabs_scroll)
 
 	_tabs_inner = HBoxContainer.new()
-	_tabs_inner.add_theme_constant_override("separation", 2)
+	_tabs_inner.add_theme_constant_override("separation", 3)
 	_tabs_scroll.add_child(_tabs_inner)
 
 	for g: Dictionary in GROUPS:
 		var gid: String = str(g["id"])
 		var btn := Button.new()
 		btn.text = str(g["short"])
-		btn.custom_minimum_size = Vector2(0, 22)
-		UITheme.style_button(btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
-		btn.add_theme_stylebox_override("normal", UITheme.make_tab_style(gid == active_group, 6, 2))
-		btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, Color(0, 0, 0, 0), 0, 6, 2))
-		btn.add_theme_stylebox_override("pressed", UITheme.make_tab_style(true, 6, 2))
+		btn.custom_minimum_size = Vector2(0, 28)
+		UITheme.style_button(btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 13)
+		btn.add_theme_stylebox_override("normal", UITheme.make_tab_style(gid == active_group, 8, 2))
+		btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, Color(0, 0, 0, 0), 0, 8, 2))
+		btn.add_theme_stylebox_override("pressed", UITheme.make_tab_style(true, 8, 2))
 		btn.pressed.connect(func() -> void: _select_group(gid))
 		_tabs_inner.add_child(btn)
 		_tab_buttons[gid] = btn
@@ -253,24 +294,27 @@ func _ensure_built() -> void:
 	# 1px vertical separator between tabs and tools
 	_tabs_div = ColorRect.new()
 	_tabs_div.color = UITheme.COL_BORDER_TECH
-	_tabs_div.custom_minimum_size = Vector2(1, 16)
+	_tabs_div.custom_minimum_size = Vector2(1, 18)
 	_tabs_div.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_tabs_div.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tab_hb.add_child(_tabs_div)
 
-	# 4 flat 22px tool buttons
+	# Contextual flat 26px tool buttons
 	_btn_rotate = _make_tool_btn("Đông [R]", "Xoay hướng đầu ra công trình [R]", UITheme.COL_BORDER)
-	_btn_rotate.custom_minimum_size = Vector2(64, 22)
+	_btn_rotate.custom_minimum_size = Vector2(72, 26)
+	_btn_rotate.visible = false
 	_btn_rotate.pressed.connect(func() -> void: rotate_requested.emit())
 	_tab_hb.add_child(_btn_rotate)
 
 	_btn_flip = _make_tool_btn("Lật: Tắt [F]", "Lật gương máy đa đầu ra / bẻ góc ống [F]", UITheme.COL_BORDER)
-	_btn_flip.custom_minimum_size = Vector2(76, 22)
+	_btn_flip.custom_minimum_size = Vector2(84, 26)
+	_btn_flip.visible = false
 	_btn_flip.pressed.connect(func() -> void: flip_requested.emit())
 	_tab_hb.add_child(_btn_flip)
 
 	_btn_gravel = _make_tool_btn("Rải Sỏi", "Rải đường Sỏi tăng +25% tốc độ Robot trên Lớp 1", UITheme.COL_BORDER)
-	_btn_gravel.custom_minimum_size = Vector2(54, 22)
+	_btn_gravel.custom_minimum_size = Vector2(54, 26)
+	_btn_gravel.visible = false
 	_btn_gravel.pressed.connect(func() -> void:
 		deconstruct_active = false
 		selected_building_id = "" if selected_building_id == "gravel_road" else "gravel_road"
@@ -280,7 +324,7 @@ func _ensure_built() -> void:
 	_tab_hb.add_child(_btn_gravel)
 
 	_btn_deconstruct = _make_tool_btn("Phá [X]", "Chế độ phá hủy công trình (hoàn 70% chi phí) [X]", UITheme.COL_ERR)
-	_btn_deconstruct.custom_minimum_size = Vector2(54, 22)
+	_btn_deconstruct.custom_minimum_size = Vector2(64, 26)
 	_btn_deconstruct.pressed.connect(func() -> void:
 		deconstruct_active = not deconstruct_active
 		if deconstruct_active:
@@ -290,19 +334,19 @@ func _ensure_built() -> void:
 	)
 	_tab_hb.add_child(_btn_deconstruct)
 
-	# Row 2: Sibling scroll arrows + Building slots (64x60 crisp cards inside locked <= 100px BuildBar)
+	# Row 2: Sibling scroll arrows + Building slots (88x76 crisp cards with short Vietnamese name)
 	_items_row = HBoxContainer.new()
-	_items_row.add_theme_constant_override("separation", 3)
+	_items_row.add_theme_constant_override("separation", 4)
 	_items_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_items_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_items_row.custom_minimum_size = Vector2(0.0, 62.0)
+	_items_row.custom_minimum_size = Vector2(0.0, 78.0)
 	outer_vb.add_child(_items_row)
 
 	_btn_scroll_left = _make_tool_btn("◀", "Cuộn trái danh sách công trình", UITheme.COL_BORDER)
-	_btn_scroll_left.custom_minimum_size = Vector2(20, 56)
+	_btn_scroll_left.custom_minimum_size = Vector2(26, 68)
 	_btn_scroll_left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_btn_scroll_left.focus_mode = Control.FOCUS_NONE
-	_btn_scroll_left.pressed.connect(func() -> void: _scroll_items_by(-210))
+	_btn_scroll_left.pressed.connect(func() -> void: _scroll_items_by(-264))
 	_items_row.add_child(_btn_scroll_left)
 
 	_items_scroll = ScrollContainer.new()
@@ -310,7 +354,7 @@ func _ensure_built() -> void:
 	_items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_items_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_items_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_items_scroll.custom_minimum_size = Vector2(0.0, 62.0)
+	_items_scroll.custom_minimum_size = Vector2(0.0, 78.0)
 	_items_scroll.gui_input.connect(_on_items_scroll_gui_input)
 	var hsb: HScrollBar = _items_scroll.get_h_scroll_bar()
 	if hsb != null:
@@ -323,10 +367,10 @@ func _ensure_built() -> void:
 	_items_scroll.add_child(_items_box)
 
 	_btn_scroll_right = _make_tool_btn("▶", "Cuộn phải danh sách công trình", UITheme.COL_BORDER)
-	_btn_scroll_right.custom_minimum_size = Vector2(20, 56)
+	_btn_scroll_right.custom_minimum_size = Vector2(26, 68)
 	_btn_scroll_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_btn_scroll_right.focus_mode = Control.FOCUS_NONE
-	_btn_scroll_right.pressed.connect(func() -> void: _scroll_items_by(210))
+	_btn_scroll_right.pressed.connect(func() -> void: _scroll_items_by(264))
 	_items_row.add_child(_btn_scroll_right)
 
 	# Top-Level Anti-Overflow Floating Tooltip (never inflates BuildBar height!)
@@ -404,6 +448,10 @@ func _rebuild_items() -> void:
 		if not is_campaign or _is_building_unlocked(def_cnt):
 			unlocked_counts[gid_cnt] = int(unlocked_counts.get(gid_cnt, 0)) + 1
 
+	var show_gravel_card: bool = (world.sandbox_mode or world.discovered_resources.has("gravel"))
+	if show_gravel_card:
+		unlocked_counts["V"] = int(unlocked_counts.get("V", 0)) + 1
+
 	var first_visible_gid: String = ""
 	for g: Dictionary in GROUPS:
 		var gid: String = str(g["id"])
@@ -443,19 +491,32 @@ func _rebuild_items() -> void:
 		return _compare_natural_id(str(a.get("building_id", "")), str(b.get("building_id", "")))
 	)
 
+	if active_group == "V" and show_gravel_card:
+		list.append({
+			"building_id": "gravel_road",
+			"name_vi": "Đường Sỏi",
+			"group": "V",
+			"tier": 0,
+			"size": 1,
+			"layer": 1,
+			"buildable": true,
+			"cost": { "gravel": 1 },
+			"notes": "Rải đường Sỏi tăng +25% tốc độ Robot trên Lớp 1 Mặt đất.",
+		})
+
 	var slot_idx: int = 0
 	for def: Dictionary in list:
 		var bid: String = str(def.get("building_id", ""))
 		var tier: int = int(def.get("tier", 0))
 		var tier_col: Color = UITheme.get_tier_color(tier)
-		var unlocked: bool = _is_building_unlocked(def)
+		var unlocked: bool = true if bid == "gravel_road" else _is_building_unlocked(def)
 		var buildable: bool = bool(def.get("buildable", true))
 		var can_afford: bool = _can_afford(def)
 
 		var slot_btn := Button.new()
 		slot_btn.focus_mode = Control.FOCUS_NONE
 		slot_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		slot_btn.custom_minimum_size = Vector2(66, 60)
+		slot_btn.custom_minimum_size = Vector2(88, 76)
 		slot_btn.set_meta("bid", bid)
 		slot_btn.set_meta("unlocked", unlocked)
 		slot_btn.set_meta("affordable", can_afford or not buildable)
@@ -466,11 +527,11 @@ func _rebuild_items() -> void:
 		slot_btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 2, 4, 3))
 
 		var card_vb := VBoxContainer.new()
-		card_vb.add_theme_constant_override("separation", 0)
+		card_vb.add_theme_constant_override("separation", 1)
 		card_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		card_vb.offset_left = 2.0
-		card_vb.offset_right = -2.0
+		card_vb.offset_left = 3.0
+		card_vb.offset_right = -3.0
 		card_vb.offset_top = 2.0
 		card_vb.offset_bottom = -2.0
 		slot_btn.add_child(card_vb)
@@ -482,20 +543,22 @@ func _rebuild_items() -> void:
 		tier_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_vb.add_child(tier_strip)
 
-		# Dedicated non-overlapping row: [hk_lbl | 36x36 icon_wrap | st_lbl] (0px sprite overlap, G13)
+		# Dedicated non-overlapping row: [hk_lbl | 38x38 icon_wrap | st_lbl] (0px sprite overlap)
 		var mid_hb := HBoxContainer.new()
 		mid_hb.add_theme_constant_override("separation", 1)
 		mid_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mid_hb.custom_minimum_size = Vector2(0, 36)
+		mid_hb.custom_minimum_size = Vector2(0, 44)
 		mid_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_vb.add_child(mid_hb)
 
 		var hk_lbl := Label.new()
-		hk_lbl.text = str(slot_idx + 1) if slot_idx < 9 else ""
-		hk_lbl.custom_minimum_size = Vector2(12, 36)
+		var short_code: String = "Sỏi" if bid == "gravel_road" else bid
+		hk_lbl.text = ("%d·%s" % [slot_idx + 1, short_code]) if slot_idx < 9 else short_code
+		hk_lbl.custom_minimum_size = Vector2(26, 44)
 		hk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		hk_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		hk_lbl.add_theme_font_size_override("font_size", 11)
+		hk_lbl.clip_text = true
+		hk_lbl.add_theme_font_size_override("font_size", 10)
 		hk_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT if unlocked else UITheme.COL_TEXT_MUTED)
 		hk_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.88))
 		hk_lbl.add_theme_constant_override("shadow_offset_x", 1)
@@ -504,9 +567,9 @@ func _rebuild_items() -> void:
 		UITheme.apply_mono_font(hk_lbl)
 		mid_hb.add_child(hk_lbl)
 
-		# 36x36 Crisp Pixel Building Icon (icons/ first, fallback to sprites/)
+		# 38x38 Crisp Pixel Building Icon (icons/ first, fallback to sprites/)
 		var icon_wrap := Control.new()
-		icon_wrap.custom_minimum_size = Vector2(36, 36)
+		icon_wrap.custom_minimum_size = Vector2(38, 38)
 		icon_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -518,13 +581,17 @@ func _rebuild_items() -> void:
 		tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tex_rect.set_anchors_preset(Control.PRESET_CENTER)
-		tex_rect.offset_left = -17.0
-		tex_rect.offset_right = 17.0
-		tex_rect.offset_top = -17.0
-		tex_rect.offset_bottom = 17.0
-		var b_icon: Texture2D = UITheme.load_icon("res://assets/icons/buildings/%s.png" % bid)
-		if b_icon == null:
-			b_icon = UITheme.load_icon("res://assets/sprites/buildings/%s_idle.png" % bid)
+		tex_rect.offset_left = -19.0
+		tex_rect.offset_right = 19.0
+		tex_rect.offset_top = -19.0
+		tex_rect.offset_bottom = 19.0
+		var b_icon: Texture2D = null
+		if bid == "gravel_road":
+			b_icon = UITheme.load_icon("res://assets/icons/resources/gravel.png")
+		else:
+			b_icon = UITheme.load_icon("res://assets/icons/buildings/%s.png" % bid)
+			if b_icon == null:
+				b_icon = UITheme.load_icon("res://assets/sprites/buildings/%s_idle.png" % bid)
 		tex_rect.texture = b_icon
 		if not unlocked:
 			tex_rect.modulate = Color(0.44, 0.50, 0.56, 0.45)
@@ -535,7 +602,7 @@ func _rebuild_items() -> void:
 		icon_wrap.add_child(tex_rect)
 
 		var st_lbl := Label.new()
-		st_lbl.custom_minimum_size = Vector2(12, 36)
+		st_lbl.custom_minimum_size = Vector2(12, 44)
 		st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		st_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		st_lbl.add_theme_font_size_override("font_size", 11)
@@ -558,21 +625,20 @@ func _rebuild_items() -> void:
 			st_lbl.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
 		mid_hb.add_child(st_lbl)
 
-		# Code + Size footer (>= 11px)
-		var code_lbl := Label.new()
-		var sz_v: int = int(def.get("size", 1))
-		code_lbl.text = "%s·%dx%d" % [bid, sz_v, sz_v]
-		code_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		code_lbl.add_theme_font_size_override("font_size", 11)
-		var code_col: Color = UITheme.COL_TEXT_PRIMARY
+		# Crisp 12px short Vietnamese name footer
+		var name_lbl := Label.new()
+		name_lbl.text = _get_short_name_vi(bid, str(def.get("name_vi", bid)))
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.clip_text = true
+		name_lbl.add_theme_font_size_override("font_size", 12)
+		var name_col: Color = UITheme.COL_TEXT_PRIMARY
 		if not unlocked:
-			code_col = UITheme.COL_TEXT_MUTED
+			name_col = UITheme.COL_TEXT_MUTED
 		elif not can_afford and buildable:
-			code_col = UITheme.COL_ERR_TEXT
-		code_lbl.add_theme_color_override("font_color", code_col)
-		code_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		UITheme.apply_mono_font(code_lbl)
-		card_vb.add_child(code_lbl)
+			name_col = UITheme.COL_ERR_TEXT
+		name_lbl.add_theme_color_override("font_color", name_col)
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_vb.add_child(name_lbl)
 
 		slot_btn.pressed.connect(func() -> void: _on_slot_pressed(bid, def))
 		slot_btn.mouse_entered.connect(func() -> void: _show_tooltip(bid, def, slot_btn.global_position.x))
@@ -648,14 +714,37 @@ func _is_selected_flippable() -> bool:
 	return false
 
 
+func _is_selected_rotatable() -> bool:
+	if selected_building_id.is_empty():
+		return false
+	if selected_building_id in NON_DIRECTIONAL_BUILDINGS:
+		return false
+	if world != null and world.buildings_by_id.has(selected_building_id):
+		var def: Dictionary = world.buildings_by_id[selected_building_id] as Dictionary
+		var ports: Dictionary = def.get("ports", {}) as Dictionary
+		var out_mode: String = str(ports.get("output_mode", ""))
+		if out_mode in ["directional_out", "multi_directional_out"]:
+			return true
+		if not (ports.get("outputs", []) as Array).is_empty():
+			return true
+	return true
+
+
+func _get_short_name_vi(bid: String, fallback: String) -> String:
+	if SHORT_NAMES_VI.has(bid):
+		return str(SHORT_NAMES_VI[bid])
+	if fallback.length() > 11:
+		return fallback.substr(0, 10) + "…"
+	return fallback
+
+
 func _refresh_tool_visibility() -> void:
 	if not _ui_built:
 		return
-	var show_gravel: bool = true
-	if world != null and not world.sandbox_mode:
-		show_gravel = world.discovered_resources.has("gravel")
 	if _btn_gravel != null:
-		_btn_gravel.visible = show_gravel
+		_btn_gravel.visible = false
+	if _btn_rotate != null:
+		_btn_rotate.visible = _is_selected_rotatable()
 	if _btn_flip != null:
 		_btn_flip.visible = _is_selected_flippable()
 
@@ -755,9 +844,9 @@ func _clamp_tooltip_to_viewport() -> void:
 		_tooltip_panel.size = target_sz
 
 	var desired_gx: float = _hovered_global_x
-	var desired_gy: float = global_position.y - tip_h - 8.0
-	var clamped_gx: float = clampf(desired_gx, 8.0, maxf(8.0, vp.x - tip_w - 8.0))
-	var clamped_gy: float = clampf(desired_gy, 8.0, maxf(8.0, vp.y - tip_h - 8.0))
+	var desired_gy: float = global_position.y - tip_h * _ui_scale - 8.0
+	var clamped_gx: float = clampf(desired_gx, 8.0, maxf(8.0, vp.x - tip_w * _ui_scale - 8.0))
+	var clamped_gy: float = clampf(desired_gy, 8.0, maxf(8.0, vp.y - tip_h * _ui_scale - 8.0))
 	# top_level=true uses global viewport coordinates directly
 	_tooltip_panel.position = Vector2(clamped_gx, clamped_gy)
 	_clamping_tooltip = false

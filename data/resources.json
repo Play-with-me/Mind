@@ -42,7 +42,8 @@
         "K9",
         "D6"
       ],
-      "notes": "Khoáng sản cơ bản T0; cũng sinh ra như phụ phẩm khi vận hành D6 Trạm Địa nhiệt."
+      "notes": "Khoáng sản cơ bản T0; cũng sinh ra như phụ phẩm khi vận hành D6 Trạm Địa nhiệt.",
+      "drone_mineable": true
     },
     {
       "id": "clay",
@@ -77,7 +78,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Nung tại M1 thành Gạch."
+      "notes": "Nung tại M1 thành Gạch.",
+      "drone_mineable": true
     },
     {
       "id": "sand",
@@ -112,7 +114,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Nung thành Thủy tinh (M1), trộn Bê tông (M4) và luyện Silicon (M7)."
+      "notes": "Nung thành Thủy tinh (M1), trộn Bê tông (M4) và luyện Silicon (M7).",
+      "drone_mineable": false
     },
     {
       "id": "limestone",
@@ -146,7 +149,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Mỏ cứng (yêu cầu K4/K9); nung tại M1 thành Xi măng."
+      "notes": "Mỏ cứng (yêu cầu K4/K9); nung tại M1 thành Xi măng.",
+      "drone_mineable": false
     },
     {
       "id": "coal",
@@ -182,7 +186,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Nhiên liệu đốt và nguồn carbon luyện Thép (M3), Silicon (M7), Thuốc súng (M11). Có thể thay bằng Than củi."
+      "notes": "Nhiên liệu đốt và nguồn carbon luyện Thép (M3), Silicon (M7), Thuốc súng (M11). Có thể thay bằng Than củi.",
+      "drone_mineable": false
     },
     {
       "id": "iron_ore",
@@ -216,7 +221,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Luyện tại M1 thành Sắt thỏi."
+      "notes": "Luyện tại M1 thành Sắt thỏi.",
+      "drone_mineable": false
     },
     {
       "id": "copper_ore",
@@ -250,7 +256,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Luyện tại M1 thành Đồng thỏi."
+      "notes": "Luyện tại M1 thành Đồng thỏi.",
+      "drone_mineable": false
     },
     {
       "id": "tin_ore",
@@ -284,7 +291,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Tách riêng khỏi Chì; mỏ cứng (K4/K9); luyện Thiếc thỏi để hợp kim Đồng thanh."
+      "notes": "Tách riêng khỏi Chì; mỏ cứng (K4/K9); luyện Thiếc thỏi để hợp kim Đồng thanh.",
+      "drone_mineable": false
     },
     {
       "id": "lead_ore",
@@ -319,7 +327,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Tách riêng khỏi Thiếc; mỏ cứng (K4/K9); luyện Chì thỏi cho Ắc quy, Đạn phòng không và Lõi năng lượng."
+      "notes": "Tách riêng khỏi Thiếc; mỏ cứng (K4/K9); luyện Chì thỏi cho Ắc quy, Đạn phòng không và Lõi năng lượng.",
+      "drone_mineable": false
     },
     {
       "id": "salt",
@@ -354,7 +363,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Mỏ cứng tại Sa mạc & Hồ muối; điện phân thành Hóa chất điện phân (M5) và trộn Thuốc súng (M11)."
+      "notes": "Mỏ cứng tại Sa mạc & Hồ muối; điện phân thành Hóa chất điện phân (M5) và trộn Thuốc súng (M11).",
+      "drone_mineable": false
     },
     {
       "id": "sulfur",
@@ -389,7 +399,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Mỏ cứng tại Vành đai Núi lửa; đầu vào cho Axit, Cao su tổng hợp (M5) và Thuốc súng (M11)."
+      "notes": "Mỏ cứng tại Vành đai Núi lửa; đầu vào cho Axit, Cao su tổng hợp (M5) và Thuốc súng (M11).",
+      "drone_mineable": false
     },
     {
       "id": "wood",
@@ -424,7 +435,8 @@
         "K2",
         "K5"
       ],
-      "notes": "Vật liệu xây dựng và nhiên liệu khởi đầu T0; nung thành Than củi hoặc tái tạo công nghiệp bằng K5."
+      "notes": "Vật liệu xây dựng và nhiên liệu khởi đầu T0; nung thành Than củi hoặc tái tạo công nghiệp bằng K5.",
+      "drone_mineable": true
     },
     {
       "id": "plant_fiber",
@@ -458,7 +470,8 @@
         "K2",
         "K5"
       ],
-      "notes": "Dệt tại M2 thành Vải sợi cho nhánh Composite nhẹ."
+      "notes": "Dệt tại M2 thành Vải sợi cho nhánh Composite nhẹ.",
+      "drone_mineable": false
     },
     {
       "id": "resin",
@@ -491,7 +504,8 @@
       "sources": [
         "K2"
       ],
-      "notes": "Cán tại M2 thành Cao su tự nhiên và kết hợp Vải sợi tại M9 thành Composite nhẹ."
+      "notes": "Cán tại M2 thành Cao su tự nhiên và kết hợp Vải sợi tại M9 thành Composite nhẹ.",
+      "drone_mineable": false
     },
     {
       "id": "seeds",
@@ -524,7 +538,8 @@
       "sources": [
         "K2"
       ],
-      "notes": "Mồi khởi động cho K5 Nhà kính để sản xuất Gỗ và Sợi cây tái tạo."
+      "notes": "Mồi khởi động cho K5 Nhà kính để sản xuất Gỗ và Sợi cây tái tạo.",
+      "drone_mineable": false
     },
     {
       "id": "algae",
@@ -558,7 +573,8 @@
         "K2",
         "K5"
       ],
-      "notes": "Nuôi trong K5 Bể tảo thành Sinh khối để chuyển hóa Dầu/Khí sinh học thay thế hóa dầu."
+      "notes": "Nuôi trong K5 Bể tảo thành Sinh khối để chuyển hóa Dầu/Khí sinh học thay thế hóa dầu.",
+      "drone_mineable": false
     },
     {
       "id": "water",
@@ -595,7 +611,8 @@
         "K6",
         "M6"
       ],
-      "notes": "Bơm từ mặt nước (K3), nước ngầm mọi địa hình (K6, 35% lưu lượng) hoặc làm tan Băng (M6)."
+      "notes": "Bơm từ mặt nước (K3), nước ngầm mọi địa hình (K6, 35% lưu lượng) hoặc làm tan Băng (M6).",
+      "drone_mineable": false
     },
     {
       "id": "ice",
@@ -630,7 +647,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Khai thác tại Vùng Cực lạnh; chế tạo Chất làm mát hoặc làm tan thành Nước tại M6."
+      "notes": "Khai thác tại Vùng Cực lạnh; chế tạo Chất làm mát hoặc làm tan thành Nước tại M6.",
+      "drone_mineable": false
     },
     {
       "id": "crude_oil",
@@ -666,7 +684,8 @@
         "K8",
         "M9"
       ],
-      "notes": "Hút tại mỏ Sa mạc (K8) hoặc tổng hợp Dầu sinh học (M9); chưng cất tại M8 ra 3 phân đoạn hoặc nạp W5."
+      "notes": "Hút tại mỏ Sa mạc (K8) hoặc tổng hợp Dầu sinh học (M9); chưng cất tại M8 ra 3 phân đoạn hoặc nạp W5.",
+      "drone_mineable": false
     },
     {
       "id": "natural_gas",
@@ -701,7 +720,8 @@
         "K8",
         "M9"
       ],
-      "notes": "Hút tại mỏ Sa mạc (K8) hoặc tổng hợp Khí sinh học (M9); dùng cho M3, M5 (Cao su tổng hợp) và D7."
+      "notes": "Hút tại mỏ Sa mạc (K8) hoặc tổng hợp Khí sinh học (M9); dùng cho M3, M5 (Cao su tổng hợp) và D7.",
+      "drone_mineable": false
     },
     {
       "id": "lava",
@@ -734,7 +754,8 @@
       "sources": [
         "K7"
       ],
-      "notes": "Bơm bằng K7 chịu nhiệt vào ống V13 hoặc đặt sát D6 Trạm Địa nhiệt để phát điện lớn + phụ phẩm Đá."
+      "notes": "Bơm bằng K7 chịu nhiệt vào ống V13 hoặc đặt sát D6 Trạm Địa nhiệt để phát điện lớn + phụ phẩm Đá.",
+      "drone_mineable": false
     },
     {
       "id": "gravel",
@@ -768,7 +789,8 @@
       "sources": [
         "M2"
       ],
-      "notes": "Nghiền từ Đá (M2); đầu vào bắt buộc cho M4 Trộn bê tông và rải đường +25% tốc độ cho Robot bộ binh."
+      "notes": "Nghiền từ Đá (M2); đầu vào bắt buộc cho M4 Trộn bê tông và rải đường +25% tốc độ cho Robot bộ binh.",
+      "drone_mineable": false
     },
     {
       "id": "brick",
@@ -801,7 +823,8 @@
       "sources": [
         "M1"
       ],
-      "notes": "Nung từ Đất sét (M1); dùng xây lò, ống gốm V8 và tường chống cháy T2."
+      "notes": "Nung từ Đất sét (M1); dùng xây lò, ống gốm V8 và tường chống cháy T2.",
+      "drone_mineable": false
     },
     {
       "id": "glass",
@@ -835,7 +858,8 @@
       "sources": [
         "M1"
       ],
-      "notes": "Nung từ Cát (M1); dùng cho ống thủy tinh, bồn lỏng, thiết bị hóa chất/điện tử, đạn W4 và M13 Vi mạch."
+      "notes": "Nung từ Cát (M1); dùng cho ống thủy tinh, bồn lỏng, thiết bị hóa chất/điện tử, đạn W4 và M13 Vi mạch.",
+      "drone_mineable": false
     },
     {
       "id": "cement",
@@ -867,7 +891,8 @@
       "sources": [
         "M1"
       ],
-      "notes": "Nung từ Đá vôi (M1); kết hợp Sỏi, Cát và Nước tại M4 thành Bê tông."
+      "notes": "Nung từ Đá vôi (M1); kết hợp Sỏi, Cát và Nước tại M4 thành Bê tông.",
+      "drone_mineable": false
     },
     {
       "id": "iron_ingot",
@@ -901,7 +926,8 @@
       "sources": [
         "M1"
       ],
-      "notes": "Kim loại nền tảng T1; luyện Thép tại M3 và dùng làm đạn cho W1/W3."
+      "notes": "Kim loại nền tảng T1; luyện Thép tại M3 và dùng làm đạn cho W1/W3.",
+      "drone_mineable": false
     },
     {
       "id": "copper_ingot",
@@ -934,7 +960,8 @@
       "sources": [
         "M1"
       ],
-      "notes": "Kéo thành Dây đồng (M2) hoặc luyện hợp kim Đồng thanh cùng Thiếc thỏi (M3)."
+      "notes": "Kéo thành Dây đồng (M2) hoặc luyện hợp kim Đồng thanh cùng Thiếc thỏi (M3).",
+      "drone_mineable": false
     },
     {
       "id": "tin_ingot",
@@ -966,7 +993,8 @@
       "sources": [
         "M1"
       ],
-      "notes": "Tách riêng khỏi Chì; hợp kim với Đồng thỏi tại M3 tạo Đồng thanh."
+      "notes": "Tách riêng khỏi Chì; hợp kim với Đồng thỏi tại M3 tạo Đồng thanh.",
+      "drone_mineable": false
     },
     {
       "id": "lead_ingot",
@@ -1001,7 +1029,8 @@
       "sources": [
         "M1"
       ],
-      "notes": "Tách riêng khỏi Thiếc; chế tạo Ắc quy (M5), đạn phòng không W4, Lõi năng lượng (M15) và vỏ bọc D8."
+      "notes": "Tách riêng khỏi Thiếc; chế tạo Ắc quy (M5), đạn phòng không W4, Lõi năng lượng (M15) và vỏ bọc D8.",
+      "drone_mineable": false
     },
     {
       "id": "charcoal",
@@ -1037,7 +1066,8 @@
       "sources": [
         "M1"
       ],
-      "notes": "Nung từ Gỗ (M1); thay thế trực tiếp Than đá cho đốt lò và luyện kim khi bản đồ thiếu mỏ Than."
+      "notes": "Nung từ Gỗ (M1); thay thế trực tiếp Than đá cho đốt lò và luyện kim khi bản đồ thiếu mỏ Than.",
+      "drone_mineable": false
     },
     {
       "id": "copper_wire",
@@ -1070,7 +1100,8 @@
       "sources": [
         "M2"
       ],
-      "notes": "Kéo từ Đồng thỏi (M2); thành phần cốt lõi của lưới điện, Bảng mạch (M10) và Lõi năng lượng (M15)."
+      "notes": "Kéo từ Đồng thỏi (M2); thành phần cốt lõi của lưới điện, Bảng mạch (M10) và Lõi năng lượng (M15).",
+      "drone_mineable": false
     },
     {
       "id": "fabric",
@@ -1103,7 +1134,8 @@
       "sources": [
         "M2"
       ],
-      "notes": "Dệt từ Sợi cây (M2); kết hợp Nhựa cây tại M9 tạo Composite nhẹ."
+      "notes": "Dệt từ Sợi cây (M2); kết hợp Nhựa cây tại M9 tạo Composite nhẹ.",
+      "drone_mineable": false
     },
     {
       "id": "natural_rubber",
@@ -1139,7 +1171,8 @@
       "sources": [
         "M2"
       ],
-      "notes": "Cán từ Nhựa cây (M2); nhánh tự nhiên thay thế Cao su tổng hợp cho Bảng mạch (M10), V12 và M9."
+      "notes": "Cán từ Nhựa cây (M2); nhánh tự nhiên thay thế Cao su tổng hợp cho Bảng mạch (M10), V12 và M9.",
+      "drone_mineable": false
     },
     {
       "id": "biomass",
@@ -1173,7 +1206,8 @@
       "sources": [
         "K5"
       ],
-      "notes": "Nuôi từ Tảo/Nấm + Nước tại K5; đầu vào cho M9 chuyển hóa thành Dầu thô (sinh học) hoặc Khí tự nhiên (sinh học)."
+      "notes": "Nuôi từ Tảo/Nấm + Nước tại K5; đầu vào cho M9 chuyển hóa thành Dầu thô (sinh học) hoặc Khí tự nhiên (sinh học).",
+      "drone_mineable": false
     },
     {
       "id": "bronze",
@@ -1206,7 +1240,8 @@
       "sources": [
         "M3"
       ],
-      "notes": "Hợp kim Đồng thỏi + Thiếc thỏi (M3); vật liệu trục/van/bánh răng chống mòn cho hạ tầng T1 và giàn khoan."
+      "notes": "Hợp kim Đồng thỏi + Thiếc thỏi (M3); vật liệu trục/van/bánh răng chống mòn cho hạ tầng T1 và giàn khoan.",
+      "drone_mineable": false
     },
     {
       "id": "steel",
@@ -1240,7 +1275,8 @@
       "sources": [
         "M3"
       ],
-      "notes": "Hợp kim Sắt thỏi + Than (M3); xương sống cho toàn bộ máy móc T2–T3, đạn W3 cấp cao, M14 và M16."
+      "notes": "Hợp kim Sắt thỏi + Than (M3); xương sống cho toàn bộ máy móc T2–T3, đạn W3 cấp cao, M14 và M16.",
+      "drone_mineable": false
     },
     {
       "id": "concrete",
@@ -1273,7 +1309,8 @@
       "sources": [
         "M4"
       ],
-      "notes": "Trộn từ Xi măng + Cát + Sỏi + Nước (M4); xây tường T6, nền công nghiệp nặng và M14 Khung siêu bền."
+      "notes": "Trộn từ Xi măng + Cát + Sỏi + Nước (M4); xây tường T6, nền công nghiệp nặng và M14 Khung siêu bền.",
+      "drone_mineable": false
     },
     {
       "id": "coolant",
@@ -1307,7 +1344,8 @@
       "sources": [
         "M6"
       ],
-      "notes": "Chế từ Băng + Nước (M6); bắt buộc cho toàn bộ nhà máy T3 (M13–M16), Lò D8, Khiên T11 và Pháo W9."
+      "notes": "Chế từ Băng + Nước (M6); bắt buộc cho toàn bộ nhà máy T3 (M13–M16), Lò D8, Khiên T11 và Pháo W9.",
+      "drone_mineable": false
     },
     {
       "id": "acid",
@@ -1341,7 +1379,8 @@
       "sources": [
         "M5"
       ],
-      "notes": "Điều chế từ Lưu huỳnh + Nước tại M5; yêu cầu ống thủy tinh (V8) hoặc ống áp suất (V13); đầu vào làm Ắc quy."
+      "notes": "Điều chế từ Lưu huỳnh + Nước tại M5; yêu cầu ống thủy tinh (V8) hoặc ống áp suất (V13); đầu vào làm Ắc quy.",
+      "drone_mineable": false
     },
     {
       "id": "electrolyte",
@@ -1375,7 +1414,8 @@
       "sources": [
         "M5"
       ],
-      "notes": "Điện phân từ Muối + Nước tại M5; nguyên liệu bắt buộc cho M13 Vi mạch và M16 Đạn hạng nặng."
+      "notes": "Điện phân từ Muối + Nước tại M5; nguyên liệu bắt buộc cho M13 Vi mạch và M16 Đạn hạng nặng.",
+      "drone_mineable": false
     },
     {
       "id": "battery",
@@ -1408,7 +1448,8 @@
       "sources": [
         "M5"
       ],
-      "notes": "Lắp từ Chì thỏi + Axit tại M5; xây D3, D7, R1, R2, R5 và chế tạo M15 Lõi năng lượng."
+      "notes": "Lắp từ Chì thỏi + Axit tại M5; xây D3, D7, R1, R2, R5 và chế tạo M15 Lõi năng lượng.",
+      "drone_mineable": false
     },
     {
       "id": "silicon",
@@ -1440,7 +1481,8 @@
       "sources": [
         "M7"
       ],
-      "notes": "Luyện từ Cát + Than tại M7 Lò hồ quang; nguyên liệu gốc cho M10 Bảng mạch."
+      "notes": "Luyện từ Cát + Than tại M7 Lò hồ quang; nguyên liệu gốc cho M10 Bảng mạch.",
+      "drone_mineable": false
     },
     {
       "id": "liquid_fuel",
@@ -1475,7 +1517,8 @@
       "sources": [
         "M8"
       ],
-      "notes": "Phân đoạn 1/3 từ M8 (Lớp 0); đốt D1/D7, nạp R5, phun W5, chế Thuốc nổ mạnh (M11) và Đạn nặng (M16)."
+      "notes": "Phân đoạn 1/3 từ M8 (Lớp 0); đốt D1/D7, nạp R5, phun W5, chế Thuốc nổ mạnh (M11) và Đạn nặng (M16).",
+      "drone_mineable": false
     },
     {
       "id": "lubricant",
@@ -1509,7 +1552,8 @@
       "sources": [
         "M8"
       ],
-      "notes": "Phân đoạn 2/3 từ M8 (Lớp 0); tăng tốc K4/M9/V12 và bắt buộc vận hành K9, M14 Khung siêu bền."
+      "notes": "Phân đoạn 2/3 từ M8 (Lớp 0); tăng tốc K4/M9/V12 và bắt buộc vận hành K9, M14 Khung siêu bền.",
+      "drone_mineable": false
     },
     {
       "id": "plastic",
@@ -1543,7 +1587,8 @@
       "sources": [
         "M8"
       ],
-      "notes": "Phân đoạn 3/3 từ M8 (Lớp 1); dùng cho V12, V13, Bảng mạch (M10) và bắt buộc cho M13 Vi mạch."
+      "notes": "Phân đoạn 3/3 từ M8 (Lớp 1); dùng cho V12, V13, Bảng mạch (M10) và bắt buộc cho M13 Vi mạch.",
+      "drone_mineable": false
     },
     {
       "id": "synthetic_rubber",
@@ -1579,7 +1624,8 @@
       "sources": [
         "M5"
       ],
-      "notes": "Tổng hợp từ Khí tự nhiên + Lưu huỳnh tại M5; sản lượng công nghiệp lớn thay thế Cao su tự nhiên."
+      "notes": "Tổng hợp từ Khí tự nhiên + Lưu huỳnh tại M5; sản lượng công nghiệp lớn thay thế Cao su tự nhiên.",
+      "drone_mineable": false
     },
     {
       "id": "composite",
@@ -1612,7 +1658,8 @@
       "sources": [
         "M9"
       ],
-      "notes": "Ép từ Vải sợi + Nhựa cây tại M9; dùng cho R4 Xưởng Robot Bay và M14 Khung siêu bền."
+      "notes": "Ép từ Vải sợi + Nhựa cây tại M9; dùng cho R4 Xưởng Robot Bay và M14 Khung siêu bền.",
+      "drone_mineable": false
     },
     {
       "id": "circuit_board",
@@ -1645,7 +1692,8 @@
       "sources": [
         "M10"
       ],
-      "notes": "Lắp từ Silicon + Dây đồng + Nhựa/Cao su tại M10; thành phần cốt lõi của máy T2–T3, tháp cao cấp và M13."
+      "notes": "Lắp từ Silicon + Dây đồng + Nhựa/Cao su tại M10; thành phần cốt lõi của máy T2–T3, tháp cao cấp và M13.",
+      "drone_mineable": false
     },
     {
       "id": "gunpowder",
@@ -1678,7 +1726,8 @@
       "sources": [
         "M11"
       ],
-      "notes": "Trộn từ Than + Lưu huỳnh + Muối tại M11; chế T4 Mìn mặt đất và tinh chế thành Thuốc nổ mạnh."
+      "notes": "Trộn từ Than + Lưu huỳnh + Muối tại M11; chế T4 Mìn mặt đất và tinh chế thành Thuốc nổ mạnh.",
+      "drone_mineable": false
     },
     {
       "id": "explosive",
@@ -1711,7 +1760,8 @@
       "sources": [
         "M11"
       ],
-      "notes": "Trộn Thuốc súng + Nhiên liệu lỏng tại M11; đạn cho W6 Tháp pháo thuốc nổ và đầu vào M16 Đạn nặng."
+      "notes": "Trộn Thuốc súng + Nhiên liệu lỏng tại M11; đạn cho W6 Tháp pháo thuốc nổ và đầu vào M16 Đạn nặng.",
+      "drone_mineable": false
     },
     {
       "id": "microchip",
@@ -1744,7 +1794,8 @@
       "sources": [
         "M13"
       ],
-      "notes": "Sản phẩm hội tụ T3 từ M13; bắt buộc cho D8, T11, W9 và R6."
+      "notes": "Sản phẩm hội tụ T3 từ M13; bắt buộc cho D8, T11, W9 và R6.",
+      "drone_mineable": false
     },
     {
       "id": "super_frame",
@@ -1777,7 +1828,8 @@
       "sources": [
         "M14"
       ],
-      "notes": "Sản phẩm hội tụ T3 từ M14; dùng xây T10, T11, D8, W9 và R6."
+      "notes": "Sản phẩm hội tụ T3 từ M14; dùng xây T10, T11, D8, W9 và R6.",
+      "drone_mineable": false
     },
     {
       "id": "power_core",
@@ -1810,7 +1862,8 @@
       "sources": [
         "M15"
       ],
-      "notes": "Sản phẩm hội tụ T3 từ M15; nhiên liệu vận hành D8 Lò Lõi năng lượng và vật liệu chế tạo T11, R6."
+      "notes": "Sản phẩm hội tụ T3 từ M15; nhiên liệu vận hành D8 Lò Lõi năng lượng và vật liệu chế tạo T11, R6.",
+      "drone_mineable": false
     },
     {
       "id": "heavy_ammo",
@@ -1843,7 +1896,8 @@
       "sources": [
         "M16"
       ],
-      "notes": "Sản phẩm hội tụ T3 từ M16; đạn xuyên giáp/tên lửa chuyên dụng cho W9 Pháo hạng nặng diệt Boss."
+      "notes": "Sản phẩm hội tụ T3 từ M16; đạn xuyên giáp/tên lửa chuyên dụng cho W9 Pháo hạng nặng diệt Boss.",
+      "drone_mineable": false
     },
     {
       "id": "quartz",
@@ -1858,7 +1912,7 @@
       "stack_size": 100,
       "color_hex": "#E2E8F0",
       "physics": {
-        "mine_hardness": 1,
+        "mine_hardness": 2,
         "flammability": 0.0,
         "explosiveness": 0.0,
         "fuel_value_mj": 0.0,
@@ -1877,7 +1931,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Tinh thể quang học vùng lạnh/đồi đá; luyện Tinh thể Quang học tại M18."
+      "notes": "Tinh thể quang học vùng lạnh/đồi đá; luyện Tinh thể Quang học tại M18.",
+      "drone_mineable": false
     },
     {
       "id": "bauxite",
@@ -1912,7 +1967,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Quặng nhôm dồi dào ở Savanna & Rừng nhiệt đới; luyện tại M18."
+      "notes": "Quặng nhôm dồi dào ở Savanna & Rừng nhiệt đới; luyện tại M18.",
+      "drone_mineable": false
     },
     {
       "id": "titanium_ore",
@@ -1946,7 +2002,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Quặng siêu bền vùng núi lửa/cực lạnh; luyện tại M19."
+      "notes": "Quặng siêu bền vùng núi lửa/cực lạnh; luyện tại M19.",
+      "drone_mineable": false
     },
     {
       "id": "uranium_ore",
@@ -1980,7 +2037,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Nguyên liệu hạt nhân ở sa mạc & vành đai núi lửa; làm giàu tại M20."
+      "notes": "Nguyên liệu hạt nhân ở sa mạc & vành đai núi lửa; làm giàu tại M20.",
+      "drone_mineable": false
     },
     {
       "id": "seawater",
@@ -2013,7 +2071,8 @@
       "sources": [
         "K3"
       ],
-      "notes": "Bơm từ bờ biển/đại dương; khử mặn tại M17 thành Nước & Muối."
+      "notes": "Bơm từ bờ biển/đại dương; khử mặn tại M17 thành Nước & Muối.",
+      "drone_mineable": false
     },
     {
       "id": "rare_earth",
@@ -2047,7 +2106,8 @@
         "K4",
         "K9"
       ],
-      "notes": "Khoáng sản chiến lược vùng băng cực & bờ biển; tinh chế tại M21."
+      "notes": "Khoáng sản chiến lược vùng băng cực & bờ biển; tinh chế tại M21.",
+      "drone_mineable": false
     },
     {
       "id": "optical_crystal",
@@ -2080,7 +2140,8 @@
       "sources": [
         "M18"
       ],
-      "notes": "Chế từ Thạch anh tại M18; nguyên liệu cho Chip Lượng tử (M21) & pháo năng lượng."
+      "notes": "Chế từ Thạch anh tại M18; nguyên liệu cho Chip Lượng tử (M21) & pháo năng lượng.",
+      "drone_mineable": false
     },
     {
       "id": "aluminum_ingot",
@@ -2113,7 +2174,8 @@
       "sources": [
         "M18"
       ],
-      "notes": "Chế từ Bauxite tại M18; dùng rèn Khung Nhôm."
+      "notes": "Chế từ Bauxite tại M18; dùng rèn Khung Nhôm.",
+      "drone_mineable": false
     },
     {
       "id": "aluminum_frame",
@@ -2146,7 +2208,8 @@
       "sources": [
         "M18"
       ],
-      "notes": "Kết cấu nhẹ cho Xưởng tàu R7, Giàn khoan K10, Pháo bờ biển W10 và tàu hải quân."
+      "notes": "Kết cấu nhẹ cho Xưởng tàu R7, Giàn khoan K10, Pháo bờ biển W10 và tàu hải quân.",
+      "drone_mineable": false
     },
     {
       "id": "titanium_ingot",
@@ -2179,7 +2242,8 @@
       "sources": [
         "M19"
       ],
-      "notes": "Luyện từ Quặng Titan tại M19 (tăng tốc +40% khi cấp Dung nham)."
+      "notes": "Luyện từ Quặng Titan tại M19 (tăng tốc +40% khi cấp Dung nham).",
+      "drone_mineable": false
     },
     {
       "id": "titanium_armor",
@@ -2212,7 +2276,8 @@
       "sources": [
         "M19"
       ],
-      "notes": "Giáp siêu cứng dùng xây M20, M21, D8, T11, R7 và Tàu khu trục."
+      "notes": "Giáp siêu cứng dùng xây M20, M21, D8, T11, R7 và Tàu khu trục.",
+      "drone_mineable": false
     },
     {
       "id": "uranium_powder",
@@ -2245,7 +2310,8 @@
       "sources": [
         "M20"
       ],
-      "notes": "Tinh chế tại M20 (bắt buộc Chất làm mát); dùng chế Nhiên liệu & Đạn Uranium."
+      "notes": "Tinh chế tại M20 (bắt buộc Chất làm mát); dùng chế Nhiên liệu & Đạn Uranium.",
+      "drone_mineable": false
     },
     {
       "id": "nuclear_fuel",
@@ -2278,7 +2344,8 @@
       "sources": [
         "M20"
       ],
-      "notes": "Mật độ năng lượng cực cao (120 MJ); nạp cho Lò D8."
+      "notes": "Mật độ năng lượng cực cao (120 MJ); nạp cho Lò D8.",
+      "drone_mineable": false
     },
     {
       "id": "uranium_ammo",
@@ -2311,7 +2378,8 @@
       "sources": [
         "M20"
       ],
-      "notes": "Đạn xuyên giáp phóng xạ cho W9 Pháo hạng nặng & W10 Pháo bờ biển."
+      "notes": "Đạn xuyên giáp phóng xạ cho W9 Pháo hạng nặng & W10 Pháo bờ biển.",
+      "drone_mineable": false
     },
     {
       "id": "rare_oxide",
@@ -2344,7 +2412,8 @@
       "sources": [
         "M21"
       ],
-      "notes": "Chiết xuất từ Đất hiếm + Axit tại M21 (bắt buộc Chất làm mát)."
+      "notes": "Chiết xuất từ Đất hiếm + Axit tại M21 (bắt buộc Chất làm mát).",
+      "drone_mineable": false
     },
     {
       "id": "quantum_chip",
@@ -2377,7 +2446,8 @@
       "sources": [
         "M21"
       ],
-      "notes": "Vi mạch đỉnh cao T3 từ M21; dùng xây M21, T11, D8 và Tàu khu trục."
+      "notes": "Vi mạch đỉnh cao T3 từ M21; dùng xây M21, T11, D8 và Tàu khu trục.",
+      "drone_mineable": false
     }
   ]
 }

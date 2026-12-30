@@ -16,6 +16,7 @@ signal tech_tree_toggle_requested
 const TILE_SIZE: float = 32.0
 const BOX_DRAG_THRESHOLD_PX: float = 6.0
 const RMB_DRAG_THRESHOLD_PX: float = 5.0
+const MINE_HOLD_DELAY_S: float = 0.12
 const DIRECTIONAL_DRAG_TRANSPORTS: Array[String] = ["V1", "V3", "V12", "V8a", "V8b", "V13"]
 const LINE_DRAG_BUILDINGS: Array[String] = ["T1a", "T1b", "T2", "T6a", "T7a", "T10a", "gravel_road"]
 const GROUND_TRANSPORTS: Array[String] = ["V1", "V3", "V12"]
@@ -29,6 +30,7 @@ var hud: GameHUD = null
 var build_bar: BuildBar = null
 var tech_tree: TechTreePanel = null
 var inspector: BuildingInspector = null
+var deposit_popup: Control = null
 var audio: AudioManager = null
 
 var gameplay_active: bool = false
@@ -52,6 +54,8 @@ var _box_selecting: bool = false
 var _shift_lmb_combat: bool = false
 var _last_drag_tile: Vector2i = Vector2i(-999, -999)
 var _mining_tile: Vector2i = Vector2i(-1, -1)
+var _pending_mine_tile: Vector2i = Vector2i(-1, -1)
+var _pending_mine_hold_s: float = 0.0
 var _rmb_down_screen: Vector2 = Vector2.ZERO
 var _rmb_tracking: bool = false
 
@@ -83,6 +87,7 @@ func set_active_building(bid: String) -> void:
 	if not bid.is_empty():
 		deconstruct_mode = false
 		pending_rally_r2_eid = -1
+		_hide_deposit_popup()
 	if renderer != null:
 		renderer.set_selected_building_id(bid)
 	_sync_overlay_preview()
@@ -97,6 +102,7 @@ func set_deconstruct_mode(active: bool) -> void:
 	if active:
 		active_building_id = ""
 		pending_rally_r2_eid = -1
+		_hide_deposit_popup()
 	if renderer != null:
 		renderer.set_selected_building_id("")
 	if overlay != null:
@@ -161,7 +167,7 @@ func _is_gameplay_input_blocked() -> bool:
 	return false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not gameplay_active or world == null:
 		return
 
@@ -180,11 +186,20 @@ func _process(_delta: float) -> void:
 		_lmb_down = false
 		_shift_lmb_combat = false
 		_mining_tile = Vector2i(-1, -1)
+		_pending_mine_tile = Vector2i(-1, -1)
+		_pending_mine_hold_s = 0.0
+		_hide_deposit_popup()
 		_rmb_tracking = false
 		if overlay != null:
 			overlay.clear_placement_preview()
 		world.set_player_drone_input(Vector2.ZERO, Vector2i(-1, -1), Vector2.INF, false, auto_combat_enabled)
 		return
+
+	if _lmb_down and not _box_selecting and _pending_mine_tile != Vector2i(-1, -1) and _mining_tile == Vector2i(-1, -1):
+		_pending_mine_hold_s += delta
+		if _pending_mine_hold_s >= MINE_HOLD_DELAY_S:
+			_mining_tile = _pending_mine_tile
+			_show_deposit_popup_at(_mining_tile, mpos)
 
 	if camera != null:
 		_hover_tile = camera.screen_to_tile(mpos)
@@ -195,6 +210,8 @@ func _process(_delta: float) -> void:
 		var move_vec := Vector2.ZERO
 		if camera == null or camera.follow_drone:
 			move_vec = _read_move_vector()
+		if _read_move_vector() != Vector2.ZERO and deposit_popup != null and deposit_popup.visible:
+			_hide_deposit_popup()
 		var hovering_ui: bool = (vp != null and vp.gui_get_hovered_control() != null)
 		var e_held: bool = Input.is_key_pressed(KEY_E)
 		var shift_lmb_held: bool = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.is_key_pressed(KEY_SHIFT)
@@ -256,9 +273,14 @@ func _unhandled_input(event: InputEvent) -> void:
 						vp.set_input_as_handled()
 			return
 
-	if event is InputEventMouseMotion and _lmb_down:
+	if event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		_on_lmb_drag(mm.position)
+		if _lmb_down:
+			_on_lmb_drag(mm.position)
+		elif (mm.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_RIGHT)) != 0:
+			if deposit_popup != null and deposit_popup.visible:
+				if (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 or mm.position.distance_to(_rmb_down_screen) >= RMB_DRAG_THRESHOLD_PX:
+					_hide_deposit_popup()
 
 
 func _handle_key_press(kev: InputEventKey) -> bool:
@@ -275,6 +297,10 @@ func _handle_key_press(kev: InputEventKey) -> bool:
 			return true
 		if inspector != null and inspector.visible:
 			inspector.close_inspector()
+			_hide_deposit_popup()
+			return true
+		if deposit_popup != null and deposit_popup.visible:
+			_hide_deposit_popup()
 			return true
 		if not selected_unit_ids.is_empty():
 			selected_unit_ids.clear()
@@ -421,13 +447,15 @@ func _on_lmb_pressed(screen_pos: Vector2, shift_pressed: bool = false) -> void:
 		_shift_lmb_combat = true
 		return
 
-	# Check manual mining when clicking a T0 deposit within PlayerDrone range & no ground building
+	# Check manual mining (hold 0.12s guard so quick click opens DepositPopupCard instead)
+	_pending_mine_tile = Vector2i(-1, -1)
+	_pending_mine_hold_s = 0.0
 	if world.grid.in_bounds(tile):
 		var dep: String = world.grid.get_deposit(tile)
 		var g_eid: int = world.grid.get_entity_at(tile, SimWorld.Layer.LAYER_GROUND)
 		if g_eid == -1 and not dep.is_empty() and world.can_drone_mine_resource(dep):
 			if world.drone.is_in_mine_range(tile):
-				_mining_tile = tile
+				_pending_mine_tile = tile
 
 
 func _on_lmb_drag(screen_pos: Vector2) -> void:
@@ -458,6 +486,9 @@ func _on_lmb_drag(screen_pos: Vector2) -> void:
 	if not _box_selecting and screen_pos.distance_to(_lmb_start_screen) >= BOX_DRAG_THRESHOLD_PX:
 		_box_selecting = true
 		_mining_tile = Vector2i(-1, -1)
+		_pending_mine_tile = Vector2i(-1, -1)
+		_pending_mine_hold_s = 0.0
+		_hide_deposit_popup()
 
 	if _box_selecting and overlay != null:
 		var cur_world: Vector2 = camera.screen_to_world(screen_pos)
@@ -468,6 +499,8 @@ func _on_lmb_drag(screen_pos: Vector2) -> void:
 func _on_lmb_released(screen_pos: Vector2, _shift: bool) -> void:
 	_lmb_down = false
 	_mining_tile = Vector2i(-1, -1)
+	_pending_mine_tile = Vector2i(-1, -1)
+	_pending_mine_hold_s = 0.0
 
 	if _drag_building_line:
 		var end_tile: Vector2i = camera.screen_to_tile(screen_pos) if camera != null else _hover_tile
@@ -500,11 +533,12 @@ func _on_lmb_released(screen_pos: Vector2, _shift: bool) -> void:
 	if not active_building_id.is_empty() or deconstruct_mode:
 		return
 
-	# Single-click inspect building (L1 priority unless X-Ray active -> L0 first)
+	# Single-click inspect building (L1/L2 priority unless X-Ray active -> L0 first) or Deposit/Water popup
 	if camera != null:
 		var tile: Vector2i = camera.screen_to_tile(screen_pos)
-		var eid: int = _pick_entity_at_tile(tile)
+		var eid: int = _pick_surface_entity_at_tile(tile)
 		if eid != -1:
+			_hide_deposit_popup()
 			if inspector != null:
 				inspector.inspect_entity(eid)
 			if overlay != null:
@@ -513,17 +547,45 @@ func _on_lmb_released(screen_pos: Vector2, _shift: bool) -> void:
 			if audio != null:
 				audio.play_sfx("ui_click")
 		else:
-			if inspector != null and inspector.visible:
-				inspector.close_inspector()
-			if overlay != null:
-				overlay.selected_radar_eid = -1
-			if not selected_unit_ids.is_empty():
-				selected_unit_ids.clear()
+			var tile_explored: bool = (world.fog == null or world.fog.get_state(tile) != FogOfWar.UNEXPLORED)
+			var has_dep_or_water: bool = false
+			if world.grid.in_bounds(tile) and tile_explored:
+				has_dep_or_water = (
+					not world.grid.get_deposit(tile).is_empty()
+					or world.grid.is_water_tile(tile)
+					or world.grid.is_shallow_water_tile(tile)
+					or world.grid.is_deep_ocean_tile(tile)
+				)
+			if has_dep_or_water and not xray_active and _show_deposit_popup_at(tile, screen_pos):
+				if inspector != null and inspector.visible:
+					inspector.close_inspector()
 				if overlay != null:
-					overlay.set_selected_units([])
-			elif hud != null and world.grid.in_bounds(tile) and world.grid.is_rock_wall_tile(tile):
-				if world.fog == null or world.fog.get_state(tile) != FogOfWar.UNEXPLORED:
-					hud.show_toast("Vách núi đá · Không thể xây dựng hoặc đi xuyên", UITheme.COL_TEXT_SECONDARY)
+					overlay.selected_radar_eid = -1
+				if audio != null:
+					audio.play_sfx("ui_click")
+			else:
+				var fluid_eid: int = world.grid.get_entity_at(tile, SimWorld.Layer.LAYER_FLUID) if world.grid.in_bounds(tile) else -1
+				if fluid_eid != -1:
+					_hide_deposit_popup()
+					if inspector != null:
+						inspector.inspect_entity(fluid_eid)
+					if overlay != null:
+						overlay.selected_radar_eid = -1
+					if audio != null:
+						audio.play_sfx("ui_click")
+				else:
+					_hide_deposit_popup()
+					if inspector != null and inspector.visible:
+						inspector.close_inspector()
+					if overlay != null:
+						overlay.selected_radar_eid = -1
+					if not selected_unit_ids.is_empty():
+						selected_unit_ids.clear()
+						if overlay != null:
+							overlay.set_selected_units([])
+					elif hud != null and world.grid.in_bounds(tile) and world.grid.is_rock_wall_tile(tile):
+						if tile_explored:
+							hud.show_toast("Vách núi đá · Không thể xây dựng hoặc đi xuyên", UITheme.COL_TEXT_SECONDARY)
 
 
 func _on_rmb_clicked(screen_pos: Vector2, shift_pressed: bool) -> void:
@@ -915,6 +977,41 @@ func _try_deconstruct_at(tile: Vector2i) -> void:
 			return
 
 
+func _pick_surface_entity_at_tile(tile: Vector2i) -> int:
+	if not world.grid.in_bounds(tile):
+		return -1
+	var order: Array[int] = [SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR]
+	if xray_active:
+		order = [SimWorld.Layer.LAYER_FLUID, SimWorld.Layer.LAYER_GROUND, SimWorld.Layer.LAYER_AIR]
+	for lyr: int in order:
+		var eid: int = world.grid.get_entity_at(tile, lyr)
+		if eid != -1:
+			return eid
+	return -1
+
+
+func _get_ui_scale() -> float:
+	if deposit_popup != null and deposit_popup.get_parent() is Control:
+		var p: Control = deposit_popup.get_parent() as Control
+		if p.scale.x > 0.1:
+			return p.scale.x
+	return 1.0
+
+
+func _show_deposit_popup_at(tile: Vector2i, screen_pos: Vector2) -> bool:
+	if deposit_popup == null or not deposit_popup.has_method("show_for_tile"):
+		return false
+	var vp: Viewport = get_viewport()
+	var vp_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1280.0, 720.0)
+	var s: float = _get_ui_scale()
+	return bool(deposit_popup.call("show_for_tile", tile, screen_pos / s, vp_size / s))
+
+
+func _hide_deposit_popup() -> void:
+	if deposit_popup != null and deposit_popup.has_method("hide_popup"):
+		deposit_popup.call("hide_popup")
+
+
 func _pick_entity_at_tile(tile: Vector2i) -> int:
 	if not world.grid.in_bounds(tile):
 		return -1
@@ -967,6 +1064,7 @@ func _cancel_tools() -> void:
 	active_building_id = ""
 	deconstruct_mode = false
 	pending_rally_r2_eid = -1
+	_hide_deposit_popup()
 	if renderer != null:
 		renderer.set_selected_building_id("")
 	if build_bar != null:

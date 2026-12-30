@@ -24,6 +24,7 @@ var _screen_shake: bool = true
 var _fullscreen: bool = false
 var _free_cam_default: bool = false
 var _glow_enabled: bool = true
+var _ui_scale: float = 1.0
 
 var _ui_built: bool = false
 var _updating_ui: bool = false
@@ -40,6 +41,7 @@ var _chk_shake: CheckBox = null
 var _chk_fullscreen: CheckBox = null
 var _chk_freecam: CheckBox = null
 var _chk_glow: CheckBox = null
+var _ui_scale_btns: Dictionary = {} # float -> Button
 
 
 func _ready() -> void:
@@ -72,6 +74,7 @@ func load_and_apply() -> void:
 		_free_cam_default = bool(cfg.get_value(SECTION_GAMEPLAY, "free_cam_default", false))
 		_fullscreen = bool(cfg.get_value(SECTION_DISPLAY, "fullscreen", false))
 		_glow_enabled = bool(cfg.get_value(SECTION_DISPLAY, "glow_enabled", true))
+		_ui_scale = _sanitize_ui_scale(float(cfg.get_value(SECTION_DISPLAY, "ui_scale", 1.0)))
 	else:
 		_master_pct = 85.0
 		_sfx_pct = 90.0
@@ -81,6 +84,7 @@ func load_and_apply() -> void:
 		_free_cam_default = false
 		_fullscreen = _is_currently_fullscreen()
 		_glow_enabled = true
+		_ui_scale = 1.0
 
 	_sync_controls_from_state()
 	_apply_all_settings(true)
@@ -96,6 +100,7 @@ func save_settings() -> void:
 	cfg.set_value(SECTION_GAMEPLAY, "free_cam_default", _free_cam_default)
 	cfg.set_value(SECTION_DISPLAY, "fullscreen", _fullscreen)
 	cfg.set_value(SECTION_DISPLAY, "glow_enabled", _glow_enabled)
+	cfg.set_value(SECTION_DISPLAY, "ui_scale", _ui_scale)
 	cfg.save(CONFIG_PATH)
 
 
@@ -123,6 +128,7 @@ func get_settings_dict() -> Dictionary:
 		"fullscreen": _fullscreen,
 		"free_cam_default": _free_cam_default,
 		"glow_enabled": _glow_enabled,
+		"ui_scale": _ui_scale,
 	}
 
 
@@ -246,6 +252,28 @@ func _ensure_built() -> void:
 	_chk_glow.toggled.connect(_on_glow_toggled)
 	ctrl_vb.add_child(_chk_glow)
 
+	var scale_hb := HBoxContainer.new()
+	scale_hb.add_theme_constant_override("separation", 6)
+	ctrl_vb.add_child(scale_hb)
+
+	var scale_lbl := Label.new()
+	scale_lbl.text = "Cỡ Giao Diện:"
+	scale_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scale_lbl.add_theme_font_size_override("font_size", 12)
+	scale_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+	scale_hb.add_child(scale_lbl)
+
+	_ui_scale_btns.clear()
+	for s_val: float in [1.0, 1.15, 1.30]:
+		var s_btn := Button.new()
+		s_btn.text = "%d%%" % int(round(s_val * 100.0))
+		s_btn.custom_minimum_size = Vector2(64, 28)
+		s_btn.toggle_mode = true
+		UITheme.style_button(s_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 12)
+		s_btn.pressed.connect(func() -> void: _on_ui_scale_selected(s_val))
+		scale_hb.add_child(s_btn)
+		_ui_scale_btns[s_val] = s_btn
+
 	# Footer Action Bar
 	var foot_hb := HBoxContainer.new()
 	foot_hb.add_theme_constant_override("separation", 8)
@@ -336,6 +364,7 @@ func _sync_controls_from_state() -> void:
 	_chk_freecam.button_pressed = _free_cam_default
 	if _chk_glow != null:
 		_chk_glow.button_pressed = _glow_enabled
+	_sync_ui_scale_buttons()
 	_updating_ui = false
 
 
@@ -405,6 +434,37 @@ func _on_glow_toggled(pressed: bool) -> void:
 	settings_applied.emit(get_settings_dict())
 
 
+func _sanitize_ui_scale(val: float) -> float:
+	if val >= 1.22:
+		return 1.30
+	if val >= 1.07:
+		return 1.15
+	return 1.0
+
+
+func _on_ui_scale_selected(s_val: float) -> void:
+	if _updating_ui:
+		return
+	_ui_scale = _sanitize_ui_scale(s_val)
+	_sync_ui_scale_buttons()
+	settings_applied.emit(get_settings_dict())
+
+
+func _sync_ui_scale_buttons() -> void:
+	for k_var: Variant in _ui_scale_btns.keys():
+		var s_val: float = float(k_var)
+		var btn: Button = _ui_scale_btns[k_var] as Button
+		if btn == null:
+			continue
+		var is_act: bool = is_equal_approx(s_val, _ui_scale)
+		btn.button_pressed = is_act
+		btn.add_theme_stylebox_override(
+			"normal",
+			UITheme.make_flat_style(Color("#192D2B") if is_act else UITheme.COL_BG_ELEVATED, UITheme.COL_OK if is_act else UITheme.COL_BORDER, 2 if is_act else 1, 6, 3)
+		)
+		btn.add_theme_color_override("font_color", UITheme.COL_OK_TEXT if is_act else UITheme.COL_TEXT_PRIMARY)
+
+
 func _on_reset_defaults() -> void:
 	_master_pct = 85.0
 	_sfx_pct = 90.0
@@ -414,6 +474,7 @@ func _on_reset_defaults() -> void:
 	_fullscreen = false
 	_free_cam_default = false
 	_glow_enabled = true
+	_ui_scale = 1.0
 	_sync_controls_from_state()
 	_apply_all_settings(true)
 	save_settings()

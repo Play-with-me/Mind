@@ -42,6 +42,7 @@ var inspected_eid: int = -1
 var _ui_built: bool = false
 var _title_lbl: Label = null
 var _meta_lbl: Label = null
+var _deposit_info_lbl: Label = null
 var _hp_bar: ProgressBar = null
 var _hp_lbl: Label = null
 var _scroll: ScrollContainer = null
@@ -108,7 +109,7 @@ func update_layout_for_viewport(vp_size: Vector2, top_offset: float, bottom_offs
 	var vp: Vector2 = vp_size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		vp = Vector2(1920.0, 1080.0)
-	var panel_w: float = clampf(328.0 if vp.x >= 1400.0 else 296.0, 260.0, maxf(260.0, vp.x * 0.28))
+	var panel_w: float = clampf(352.0 if vp.x >= 1400.0 else 328.0, 290.0, maxf(290.0, vp.x * 0.30))
 	var max_top: float = maxf(52.0, vp.y - bottom_offset - 130.0)
 	var clamped_top: float = clampf(top_offset, 52.0, max_top)
 	var clamped_bottom: float = maxf(clamped_top + 120.0, vp.y - bottom_offset)
@@ -171,7 +172,7 @@ func _ensure_built() -> void:
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_lbl.custom_minimum_size = Vector2.ZERO
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_lbl.add_theme_font_size_override("font_size", 14)
+	_title_lbl.add_theme_font_size_override("font_size", 16)
 	_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	hdr.add_child(_title_lbl)
 
@@ -183,9 +184,16 @@ func _ensure_built() -> void:
 
 	_meta_lbl = Label.new()
 	_meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_meta_lbl.add_theme_font_size_override("font_size", 11)
+	_meta_lbl.add_theme_font_size_override("font_size", 13)
 	_meta_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
 	root_vb.add_child(_meta_lbl)
+
+	_deposit_info_lbl = Label.new()
+	_deposit_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_deposit_info_lbl.add_theme_font_size_override("font_size", 13)
+	_deposit_info_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
+	_deposit_info_lbl.visible = false
+	root_vb.add_child(_deposit_info_lbl)
 
 	# HP bar
 	var hp_hb := HBoxContainer.new()
@@ -200,7 +208,7 @@ func _ensure_built() -> void:
 	_hp_bar.add_theme_stylebox_override("fill", UITheme.make_flat_style(UITheme.COL_OK, UITheme.COL_OK, 0, 0, 0))
 	hp_hb.add_child(_hp_bar)
 	_hp_lbl = Label.new()
-	_hp_lbl.add_theme_font_size_override("font_size", 11)
+	_hp_lbl.add_theme_font_size_override("font_size", 13)
 	_hp_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	UITheme.apply_mono_font(_hp_lbl)
 	hp_hb.add_child(_hp_lbl)
@@ -228,7 +236,7 @@ func _ensure_built() -> void:
 	_live_stats_lbl = Label.new()
 	_live_stats_lbl.custom_minimum_size = Vector2.ZERO
 	_live_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_live_stats_lbl.add_theme_font_size_override("font_size", 12)
+	_live_stats_lbl.add_theme_font_size_override("font_size", 13)
 	_live_stats_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
 	UITheme.apply_mono_font(_live_stats_lbl)
 	body_vb.add_child(_live_stats_lbl)
@@ -328,6 +336,28 @@ func _rebuild_static_controls() -> void:
 	var lyr: int = int(ent.get("layer", 1))
 	var lyr_s: String = "L0 Ngầm" if lyr == 0 else ("L2 Trên không" if lyr == 2 else "L1 Mặt đất")
 	_meta_lbl.text = "Tầng T%d · %dx%d · %s · ID #%d" % [tier, sz.x, sz.y, lyr_s, inspected_eid]
+
+	if _deposit_info_lbl != null:
+		_deposit_info_lbl.visible = false
+		if bid.begins_with("K") and world.grid != null:
+			var org: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
+			var found_dep: String = ""
+			var dep_tile: Vector2i = org
+			for dy: int in range(sz.y):
+				for dx: int in range(sz.x):
+					var t := org + Vector2i(dx, dy)
+					var d_id: String = world.grid.get_deposit(t)
+					if not d_id.is_empty():
+						found_dep = d_id
+						dep_tile = t
+						break
+				if not found_dep.is_empty():
+					break
+			if not found_dep.is_empty():
+				var d_name: String = str((world.resources_by_id.get(found_dep, {}) as Dictionary).get("name_vi", found_dep))
+				var mult: float = world.get_biome_deposit_richness(dep_tile, found_dep)
+				_deposit_info_lbl.text = "Mỏ bên dưới: %s · Độ giàu ×%.2f" % [d_name, mult]
+				_deposit_info_lbl.visible = true
 
 	_btn_deconstruct.visible = (inspected_eid != world.core_entity_id)
 
@@ -573,7 +603,7 @@ func _rebuild_transfer_controls() -> void:
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.custom_minimum_size = Vector2(16, 16)
+		ic.custom_minimum_size = Vector2(22, 22)
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -585,7 +615,7 @@ func _rebuild_transfer_controls() -> void:
 		lbl.custom_minimum_size = Vector2.ZERO
 		lbl.clip_text = true
 		lbl.text = "%s (%d)" % [r_name, int(core_inv.get(rid, 0))]
-		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_font_size_override("font_size", 13)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 		UITheme.apply_mono_font(lbl)
 		row.add_child(lbl)
@@ -955,7 +985,7 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.custom_minimum_size = Vector2(18, 18)
+		ic.custom_minimum_size = Vector2(22, 22)
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -967,7 +997,7 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 		lbl.custom_minimum_size = Vector2.ZERO
 		lbl.clip_text = true
 		lbl.text = "%s: %d" % [r_name, amt]
-		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_font_size_override("font_size", 13)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 		UITheme.apply_mono_font(lbl)
 		row.add_child(lbl)
@@ -1024,7 +1054,7 @@ func _add_buffer_slot_section(title_txt: String, buf: Dictionary, accent_col: Co
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.custom_minimum_size = Vector2(20, 20)
+		ic.custom_minimum_size = Vector2(22, 22)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1033,7 +1063,7 @@ func _add_buffer_slot_section(title_txt: String, buf: Dictionary, accent_col: Co
 
 		var v_lbl := Label.new()
 		v_lbl.text = "%s %s" % [r_name, ("%.1f" % val) if is_fluid else str(int(round(val)))]
-		v_lbl.add_theme_font_size_override("font_size", 11)
+		v_lbl.add_theme_font_size_override("font_size", 13)
 		v_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 		UITheme.apply_mono_font(v_lbl)
 		ch_hb.add_child(v_lbl)
@@ -1142,5 +1172,5 @@ func _get_resource_tex(rid: String) -> Texture2D:
 func _make_btn(txt: String, bg: Color, border: Color) -> Button:
 	var b := Button.new()
 	b.text = txt
-	UITheme.style_button(b, bg, border, 11)
+	UITheme.style_button(b, bg, border, 13)
 	return b

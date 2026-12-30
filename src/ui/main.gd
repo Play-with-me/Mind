@@ -10,6 +10,7 @@ extends Node
 const SAVE_PATH: String = "user://savegame.json"
 const MAP_SIZE := Vector2i(192, 128)
 const MAX_TICKS_PER_FRAME: int = 6
+const DepositPopupCardScript = preload("res://src/ui/deposit_popup.gd")
 
 var world: SimWorld = null
 var combat: CombatSystem = null
@@ -26,9 +27,12 @@ var build_bar: BuildBar = null
 var minimap: MinimapPanel = null
 var tech_tree: TechTreePanel = null
 var inspector: BuildingInspector = null
+var deposit_popup: Control = null
 var input_ctrl: InputController = null
 
 var _ui_layer: CanvasLayer = null
+var _ui_root: Control = null
+var _ui_scale: float = 1.0
 var _main_menu: MainMenu = null
 var _settings_modal: SettingsModal = null
 var _pause_menu: Control = null
@@ -255,6 +259,9 @@ func _bind_world_to_subsystems() -> void:
 	tech_tree.set_world(world)
 	inspector.set_world(world)
 	inspector.close_inspector()
+	if deposit_popup != null:
+		deposit_popup.set_world(world)
+		deposit_popup.hide_popup()
 	tech_tree.close_panel()
 
 	input_ctrl.world = world
@@ -326,42 +333,54 @@ func _build_scene_graph() -> void:
 	audio.name = "AudioManager"
 	add_child(audio)
 
-	# UI Layer
+	# UI Layer & Scalable UI Root
 	_ui_layer = CanvasLayer.new()
 	_ui_layer.name = "UILayer"
 	_ui_layer.layer = 10
 	_ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_ui_layer)
 
+	_ui_root = Control.new()
+	_ui_root.name = "UIRoot"
+	_ui_root.position = Vector2.ZERO
+	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.scale = Vector2(_ui_scale, _ui_scale)
+	_ui_layer.add_child(_ui_root)
+
 	minimap = MinimapPanel.new()
 	minimap.name = "MinimapPanel"
 	UITheme.apply_theme(minimap)
-	_ui_layer.add_child(minimap)
+	_ui_root.add_child(minimap)
 
 	inspector = BuildingInspector.new()
 	inspector.name = "BuildingInspector"
 	UITheme.apply_theme(inspector)
-	_ui_layer.add_child(inspector)
+	_ui_root.add_child(inspector)
+
+	deposit_popup = DepositPopupCardScript.new()
+	deposit_popup.name = "DepositPopupCard"
+	UITheme.apply_theme(deposit_popup)
+	_ui_root.add_child(deposit_popup)
 
 	build_bar = BuildBar.new()
 	build_bar.name = "BuildBar"
 	UITheme.apply_theme(build_bar)
-	_ui_layer.add_child(build_bar)
+	_ui_root.add_child(build_bar)
 
 	hud = GameHUD.new()
 	hud.name = "GameHUD"
 	UITheme.apply_theme(hud)
-	_ui_layer.add_child(hud)
+	_ui_root.add_child(hud)
 
 	tech_tree = TechTreePanel.new()
 	tech_tree.name = "TechTreePanel"
 	UITheme.apply_theme(tech_tree)
-	_ui_layer.add_child(tech_tree)
+	_ui_root.add_child(tech_tree)
 
 	_main_menu = MainMenu.new()
 	_main_menu.name = "MainMenu"
 	UITheme.apply_theme(_main_menu)
-	_ui_layer.add_child(_main_menu)
+	_ui_root.add_child(_main_menu)
 
 	_build_pause_menu()
 	_build_gameover_menu()
@@ -369,7 +388,7 @@ func _build_scene_graph() -> void:
 	_settings_modal = SettingsModal.new()
 	_settings_modal.name = "SettingsModal"
 	UITheme.apply_theme(_settings_modal)
-	_ui_layer.add_child(_settings_modal)
+	_ui_root.add_child(_settings_modal)
 
 	# Input Controller
 	input_ctrl = InputController.new()
@@ -381,6 +400,7 @@ func _build_scene_graph() -> void:
 	input_ctrl.build_bar = build_bar
 	input_ctrl.tech_tree = tech_tree
 	input_ctrl.inspector = inspector
+	input_ctrl.deposit_popup = deposit_popup
 	input_ctrl.audio = audio
 	add_child(input_ctrl)
 
@@ -426,16 +446,20 @@ func _build_scene_graph() -> void:
 			_sync_hud_freecam_state(not camera.follow_drone)
 	)
 	minimap.expand_toggled.connect(func(exp: bool) -> void:
-		if exp and hud != null:
-			hud.close_popups()
-		if _ui_layer != null and minimap != null and hud != null:
+		if exp:
+			if hud != null:
+				hud.close_popups()
+			if deposit_popup != null:
+				deposit_popup.hide_popup()
+		if _ui_root != null and minimap != null and hud != null:
 			if exp:
-				_ui_layer.move_child(minimap, hud.get_index())
+				_ui_root.move_child(minimap, hud.get_index())
 			else:
-				_ui_layer.move_child(minimap, 0)
+				_ui_root.move_child(minimap, 0)
 		_sync_modal_state()
 		_relayout_ui()
 	)
+	minimap.layout_changed.connect(_relayout_ui)
 
 	# Connect HUD signals (existing + P2.2 new signals)
 	hud.tech_tree_toggled.connect(_toggle_tech_tree)
@@ -530,7 +554,7 @@ func _build_pause_menu() -> void:
 	_pause_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_menu.visible = false
 	UITheme.apply_theme(_pause_menu)
-	_ui_layer.add_child(_pause_menu)
+	_ui_root.add_child(_pause_menu)
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -583,7 +607,7 @@ func _build_gameover_menu() -> void:
 	_gameover_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_gameover_menu.visible = false
 	UITheme.apply_theme(_gameover_menu)
-	_ui_layer.add_child(_gameover_menu)
+	_ui_root.add_child(_gameover_menu)
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -644,11 +668,15 @@ func _set_gameplay_ui_visible(vis: bool) -> void:
 		minimap.set_expanded(false)
 		tech_tree.visible = false
 		inspector.visible = false
+		if deposit_popup != null:
+			deposit_popup.hide_popup()
 
 
 func _open_settings_modal() -> void:
 	if hud != null:
 		hud.close_popups()
+	if deposit_popup != null:
+		deposit_popup.hide_popup()
 	_settings_modal.open_modal()
 	_sync_modal_state()
 
@@ -671,6 +699,13 @@ func _on_settings_applied(cfg: Dictionary) -> void:
 		_world_env.environment.glow_enabled = glow_on
 	if renderer != null and renderer.has_method("set_dynamic_lights_enabled"):
 		renderer.call("set_dynamic_lights_enabled", glow_on)
+	var next_scale: float = clampf(float(cfg.get("ui_scale", 1.0)), 1.0, 1.30)
+	_ui_scale = next_scale
+	if _ui_root != null:
+		_ui_root.scale = Vector2(_ui_scale, _ui_scale)
+	if build_bar != null and build_bar.has_method("set_ui_scale"):
+		build_bar.call("set_ui_scale", _ui_scale)
+	_relayout_ui()
 
 
 func _sync_modal_state() -> void:
@@ -690,37 +725,44 @@ func _sync_modal_state() -> void:
 
 func _relayout_ui() -> void:
 	var vp: Viewport = get_viewport()
-	var vp_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1920.0, 1080.0)
-	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
-		vp_size = Vector2(1920.0, 1080.0)
+	var actual_vp: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1920.0, 1080.0)
+	if actual_vp.x <= 0.0 or actual_vp.y <= 0.0:
+		actual_vp = Vector2(1920.0, 1080.0)
+	var s: float = maxf(0.5, _ui_scale)
+	var logical_vp: Vector2 = actual_vp / s
+	if _ui_root != null:
+		_ui_root.scale = Vector2(s, s)
+		_ui_root.size = logical_vp
 
 	if hud != null and hud.has_method("update_layout_for_viewport"):
-		hud.call("update_layout_for_viewport", vp_size)
+		hud.call("update_layout_for_viewport", logical_vp)
 	if build_bar != null and build_bar.has_method("update_layout_for_viewport"):
-		build_bar.call("update_layout_for_viewport", vp_size)
+		build_bar.call("update_layout_for_viewport", logical_vp)
 
-	var top_bar_bottom: float = 44.0
+	var top_bar_bottom: float = 48.0
 	if hud != null and hud.has_method("get_top_bar_bottom"):
 		top_bar_bottom = maxf(40.0, float(hud.call("get_top_bar_bottom")))
 
 	if minimap != null:
 		minimap.set_top_inset(top_bar_bottom + 6.0)
-		minimap.update_layout_for_viewport(vp_size)
+		minimap.update_layout_for_viewport(logical_vp)
+		if hud != null and hud.has_method("set_minimap_width_hint"):
+			hud.call("set_minimap_width_hint", minimap.get_reserved_width())
 
-	var build_bar_bottom_offset: float = 112.0
+	var build_bar_bottom_offset: float = 128.0
 	if build_bar != null:
-		var bar_h: float = maxf(100.0, build_bar.size.y)
-		build_bar_bottom_offset = maxf(108.0, bar_h + 12.0)
+		var bar_h: float = maxf(112.0, build_bar.size.y)
+		build_bar_bottom_offset = maxf(124.0, bar_h + 12.0)
 
 	var inspector_top: float = top_bar_bottom + 8.0
 	if minimap != null and minimap.visible and not minimap.is_expanded():
-		inspector_top = maxf(inspector_top, minimap.offset_bottom + 8.0)
+		inspector_top = maxf(inspector_top, minimap.get_reserved_bottom() + 8.0)
 
 	if inspector != null:
-		inspector.update_layout_for_viewport(vp_size, inspector_top, build_bar_bottom_offset)
+		inspector.update_layout_for_viewport(logical_vp, inspector_top, build_bar_bottom_offset)
 
 	if tech_tree != null:
-		tech_tree.update_layout_for_viewport(vp_size)
+		tech_tree.update_layout_for_viewport(logical_vp)
 
 
 func _sync_hud_and_build_bar_live() -> void:
@@ -762,6 +804,8 @@ func _toggle_tech_tree() -> void:
 	audio.play_sfx("ui_click")
 	if hud != null:
 		hud.close_popups()
+	if deposit_popup != null:
+		deposit_popup.hide_popup()
 	if tech_tree.visible:
 		tech_tree.close_panel()
 	else:
@@ -785,6 +829,8 @@ func _toggle_pause_menu() -> void:
 		return
 	if hud != null:
 		hud.close_popups()
+	if deposit_popup != null:
+		deposit_popup.hide_popup()
 	_pause_modal_open = not _pause_modal_open
 	_pause_menu.visible = _pause_modal_open
 	_sync_modal_state()
@@ -809,6 +855,8 @@ func _on_call_wave_early() -> void:
 func _on_game_over(result: String, reason: String) -> void:
 	if hud != null:
 		hud.close_popups()
+	if deposit_popup != null:
+		deposit_popup.hide_popup()
 	_pause_modal_open = true
 	input_ctrl.gameplay_active = false
 	_gameover_menu.visible = true

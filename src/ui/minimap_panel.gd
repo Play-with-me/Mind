@@ -7,6 +7,7 @@ extends Control
 
 signal pan_requested(world_pos: Vector2)
 signal expand_toggled(expanded: bool)
+signal layout_changed
 
 const REFRESH_INTERVAL_S: float = 0.20
 
@@ -40,6 +41,7 @@ var world: SimWorld = null
 var camera: GameCamera = null
 
 var _expanded: bool = false
+var _collapsed: bool = false
 var _top_inset: float = 56.0
 var _right_inset: float = 12.0
 var _refresh_acc: float = 0.0
@@ -54,6 +56,8 @@ var _title_lbl: Label = null
 var _mode_toggle_btn: Button = null
 var _toggle_btn: Button = null
 var _floating_expand_btn: Button = null
+var _floating_collapse_btn: Button = null
+var _collapsed_pill_btn: Button = null
 var _canvas: _MinimapCanvas = null
 var _globe_preview: Control = null
 var _globe_mode: bool = false
@@ -160,6 +164,35 @@ func set_expanded(exp: bool) -> void:
 
 func is_expanded() -> bool:
 	return _expanded
+
+
+func set_collapsed(c: bool) -> void:
+	_ensure_built()
+	if _collapsed == c:
+		return
+	_collapsed = c
+	if _collapsed and _expanded:
+		_expanded = false
+	_apply_mode_layout(_get_vp_size())
+	layout_changed.emit()
+
+
+func is_collapsed() -> bool:
+	return _collapsed
+
+
+func get_reserved_bottom() -> float:
+	if not visible or _expanded:
+		return _top_inset
+	return offset_bottom
+
+
+func get_reserved_width() -> float:
+	if not visible or _expanded:
+		return 0.0
+	if _collapsed:
+		return 40.0 + _right_inset + 6.0
+	return absf(offset_right - offset_left) + _right_inset + 6.0
 
 
 func set_right_inset(inset_px: float) -> void:
@@ -296,6 +329,35 @@ func _ensure_built() -> void:
 	_floating_expand_btn.pressed.connect(func() -> void: toggle_expanded())
 	_canvas.add_child(_floating_expand_btn)
 
+	_floating_collapse_btn = Button.new()
+	_floating_collapse_btn.name = "FloatingCollapseBtn"
+	_floating_collapse_btn.text = "−"
+	_floating_collapse_btn.tooltip_text = "Thu gọn bản đồ nhỏ"
+	_floating_collapse_btn.custom_minimum_size = Vector2(22, 22)
+	_floating_collapse_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_floating_collapse_btn.offset_left = -48.0
+	_floating_collapse_btn.offset_right = -26.0
+	_floating_collapse_btn.offset_top = 2.0
+	_floating_collapse_btn.offset_bottom = 24.0
+	UITheme.style_button(_floating_collapse_btn, Color(UITheme.COL_BG_PANEL, 0.88), UITheme.COL_BORDER, 12)
+	_floating_collapse_btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color(UITheme.COL_BG_PANEL, 0.88), UITheme.COL_BORDER, 1, 0, 0))
+	_floating_collapse_btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 0, 0))
+	_floating_collapse_btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 0, 0))
+	_floating_collapse_btn.pressed.connect(func() -> void: set_collapsed(true))
+	_canvas.add_child(_floating_collapse_btn)
+
+	_collapsed_pill_btn = Button.new()
+	_collapsed_pill_btn.name = "CollapsedMinimapPill"
+	_collapsed_pill_btn.text = "🗺"
+	_collapsed_pill_btn.tooltip_text = "Mở lại bản đồ nhỏ"
+	_collapsed_pill_btn.custom_minimum_size = Vector2(40, 32)
+	_collapsed_pill_btn.visible = false
+	UITheme.style_button(_collapsed_pill_btn, UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 14)
+	_collapsed_pill_btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 0, 0))
+	_collapsed_pill_btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 0, 0))
+	_collapsed_pill_btn.pressed.connect(func() -> void: set_collapsed(false))
+	add_child(_collapsed_pill_btn)
+
 	# Legend footer (shown in Expanded modal — plain hint without gray square)
 	_legend_row = HBoxContainer.new()
 	_legend_row.add_theme_constant_override("separation", 12)
@@ -340,16 +402,23 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		vp = Vector2(1920.0, 1080.0)
 
 	if _expanded:
+		_collapsed = false
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		offset_left = 0.0
 		offset_top = 0.0
 		offset_right = 0.0
 		offset_bottom = 0.0
 		_backdrop.visible = true
+		_center_wrap.visible = true
+		_card.visible = true
 		_legend_row.visible = true
 		_hdr_row.visible = true
 		_accent_strip.visible = true
 		_floating_expand_btn.visible = false
+		if _floating_collapse_btn != null:
+			_floating_collapse_btn.visible = false
+		if _collapsed_pill_btn != null:
+			_collapsed_pill_btn.visible = false
 		_title_lbl.text = "BẢN ĐỒ CHIẾN THUẬT [M]"
 		_title_lbl.add_theme_font_size_override("font_size", 14)
 		_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
@@ -372,12 +441,34 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 			_canvas.visible = true
 		var card_w: float = (exp_h if _globe_mode else exp_w) + 22.0
 		_card.custom_minimum_size = Vector2(card_w, exp_h + 68.0)
+	elif _collapsed:
+		_backdrop.visible = false
+		_center_wrap.visible = false
+		_card.visible = false
+		if _collapsed_pill_btn != null:
+			_collapsed_pill_btn.visible = true
+			_collapsed_pill_btn.position = Vector2.ZERO
+			_collapsed_pill_btn.size = Vector2(40.0, 32.0)
+		anchor_left = 1.0
+		anchor_right = 1.0
+		anchor_top = 0.0
+		anchor_bottom = 0.0
+		offset_right = -_right_inset
+		offset_left = -_right_inset - 40.0
+		offset_top = _top_inset
+		offset_bottom = _top_inset + 32.0
 	else:
 		_backdrop.visible = false
+		_center_wrap.visible = true
+		_card.visible = true
 		_legend_row.visible = false
 		_hdr_row.visible = false
 		_accent_strip.visible = false
 		_floating_expand_btn.visible = true
+		if _floating_collapse_btn != null:
+			_floating_collapse_btn.visible = true
+		if _collapsed_pill_btn != null:
+			_collapsed_pill_btn.visible = false
 		_globe_mode = false
 		if _globe_preview != null and is_instance_valid(_globe_preview):
 			_globe_preview.visible = false
@@ -385,8 +476,8 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		_card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 3, 3))
 		UITheme.attach_cyber_brackets(_card, UITheme.COL_BORDER, 0.0, 0.0, 0.0)
 
-		var map_w_c: float = 144.0
-		var map_h_c: float = 96.0
+		var map_w_c: float = 168.0 if vp.x <= 1360.0 else 192.0
+		var map_h_c: float = 112.0 if vp.x <= 1360.0 else 128.0
 		var corner_w: float = map_w_c + 6.0
 		var corner_h: float = map_h_c + 6.0
 

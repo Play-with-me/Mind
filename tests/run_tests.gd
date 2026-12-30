@@ -908,13 +908,23 @@ func _run_combat_tests(_w: SimWorld) -> void:
 func _run_phase1_drone_and_loop_tests() -> void:
 	print("--- Phase 1 PlayerDrone 3-Actions & Mindustry Loop Tests ---")
 
-	# 1. PlayerDrone Action 1: Hand-mining infinite T0 deposits (iron_ore, copper_ore, wood)
+	# 1. PlayerDrone Action 1: Hand-mining infinite T0 deposits (wood, stone, clay only)
 	var mw: SimWorld = _make_clean_world(1101, Vector2i(128, 128), false, true)
 	var mine_tile: Vector2i = mw.core_origin + Vector2i(-8, 0)
 	_clear_terrain_rect(mw, mine_tile - Vector2i(2, 2), Vector2i(5, 5))
 	mw.drone.position = (Vector2(mine_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE
 
-	for ore_id: String in ["iron_ore", "copper_ore", "wood"]:
+	var drone_allowed_ok: bool = true
+	for ok_id: String in ["wood", "stone", "clay"]:
+		if not mw.can_drone_mine_resource(ok_id):
+			drone_allowed_ok = false
+	var drone_blocked_ok: bool = true
+	for no_id: String in ["iron_ore", "copper_ore", "coal", "quartz", "titanium_ore", "water"]:
+		if mw.can_drone_mine_resource(no_id):
+			drone_blocked_ok = false
+	_assert(drone_allowed_ok and drone_blocked_ok, "PlayerDrone hand-mining restricted to wood/stone/clay only (blocks iron/copper/coal/quartz/titanium/water)")
+
+	for ore_id: String in ["wood", "stone", "clay"]:
 		mw.grid.set_deposit(mine_tile, ore_id)
 		mw.drone.mine_cooldown = 0.0
 		var before_amt: int = int(mw.get_core_inventory().get(ore_id, 0))
@@ -1063,7 +1073,8 @@ func _run_phase1_drone_and_loop_tests() -> void:
 	var air_enemy_uid: int = ccs.enemy_manager.spawn_enemy(cw, "flier_scout", (Vector2(air_tile) + Vector2(0.5, 0.5)) * SimWorld.TILE_SIZE)
 	var v1_build_tile: Vector2i = arena + Vector2i(-4, 2)
 	cw.queue_build("V1", v1_build_tile, SimWorld.Direction.EAST)
-	var iron_pre_sim: int = int(cw.get_core_inventory().get("iron_ore", 0))
+	cw.grid.set_deposit(arena + Vector2i(1, 0), "clay")
+	var clay_pre_sim: int = int(cw.get_core_inventory().get("clay", 0))
 	cw.set_player_drone_input(Vector2.ZERO, arena + Vector2i(1, 0), Vector2.INF, false, true)
 	for _t: int in range(120):
 		cw.step_tick()
@@ -1077,10 +1088,10 @@ func _run_phase1_drone_and_loop_tests() -> void:
 		elif int(e_dict["uid"]) == air_enemy_uid:
 			air_damaged = float(e_dict["hp"]) < float(e_dict["max_hp"])
 	_assert(
-		int(cw.get_core_inventory().get("iron_ore", 0)) > iron_pre_sim
+		int(cw.get_core_inventory().get("clay", 0)) > clay_pre_sim
 		and cw.grid.get_entity_at(v1_build_tile, SimWorld.Layer.LAYER_GROUND) > 0
 		and ground_damaged and air_damaged,
-		"PlayerDrone simultaneously mines iron_ore, builds V1, and auto-combats Layer 1 + Layer 2 VISIBLE enemies"
+		"PlayerDrone simultaneously mines clay, builds V1, and auto-combats Layer 1 + Layer 2 VISIBLE enemies"
 	)
 
 	# Manual free-aim fire (combat_fire=true, auto_combat=false) hits moving enemy via segment-to-circle
@@ -2640,7 +2651,7 @@ func _run_v61_progressive_disclosure_tests() -> void:
 		"V61-PD01 BuildBar Campaign hides D/R/C tabs & locked buildings (K=%s, V=%s)" % [str(k_bids), str(v_bids)]
 	)
 
-	# 2. BuildBar hides Rải Sỏi before gravel, hides _btn_flip on K1/T1b while keeping _orient_lbl updated, shows flip on K2
+	# 2. BuildBar gates gravel_road card in tab V on gravel discovery, hides _btn_flip on K1 while keeping _orient_lbl updated, shows flip on K2
 	bb._select_group("K")
 	bb.select_quick_slot(0) # K1 (non-flippable)
 	ic.placement_dir = 0
@@ -2652,13 +2663,21 @@ func _run_v61_progressive_disclosure_tests() -> void:
 	var orient_updated_hidden: bool = bb._orient_lbl.text.find("Nam") != -1 and bb._orient_lbl.text.find("Bật") != -1
 	bb.select_quick_slot(1) # K2 (flippable)
 	var flip_visible_k2: bool = bb._btn_flip.visible
-	var gravel_hidden_t0: bool = not bb._btn_gravel.visible
+	bb._select_group("V")
+	var gravel_hidden_t0: bool = true
+	for e_var: Variant in bb._slot_entries:
+		if str((e_var as Dictionary).get("bid", "")) == "gravel_road":
+			gravel_hidden_t0 = false
 	w.notify_resource_discovered("gravel")
 	bb._rebuild_items()
-	var gravel_shown_after: bool = bb._btn_gravel.visible
+	var gravel_shown_after: bool = false
+	for e_var: Variant in bb._slot_entries:
+		if str((e_var as Dictionary).get("bid", "")) == "gravel_road":
+			gravel_shown_after = true
+	bb._select_group("K")
 	_assert(
 		gravel_hidden_t0 and gravel_shown_after and flip_hidden_k1 and orient_updated_hidden and flip_visible_k2,
-		"V61-PD02 BuildBar gates Rải Sỏi on gravel & _btn_flip on flippable buildings while keeping _orient_lbl updated"
+		"V61-PD02 BuildBar gates gravel_road card in tab V on gravel & _btn_flip on flippable buildings while keeping _orient_lbl updated"
 	)
 
 	# 3. BuildBar G13 zero overlap of hk_lbl / st_lbl over icon_wrap
@@ -2675,9 +2694,9 @@ func _run_v61_progressive_disclosure_tests() -> void:
 			card_no_overlap = (
 				_rects_disjoint(hk_lbl.get_global_rect(), icon_wrap.get_global_rect())
 				and _rects_disjoint(st_lbl.get_global_rect(), icon_wrap.get_global_rect())
-				and bb.get_global_rect().size.y <= 100.0
+				and bb.get_global_rect().size.y <= 132.0
 			)
-	_assert(card_no_overlap, "V61-PD03 BuildBar hk_lbl & st_lbl have 0px overlap over icon_wrap and BuildBar <= 100px")
+	_assert(card_no_overlap, "V61-PD03 BuildBar hk_lbl & st_lbl have 0px overlap over icon_wrap and BuildBar <= 132px")
 
 	# 4. HUD Campaign T0 hides undiscovered resources, "54", Power/sep1, _btn_xray (while child_count==5), /15 wave
 	hud.refresh_all()
@@ -2847,11 +2866,16 @@ func _run_v61_progressive_disclosure_tests() -> void:
 		if not (bb._tab_buttons[gid] as Button).visible:
 			all_8_tabs_vis = false
 			break
+	bb._select_group("V")
+	var sb_gravel_in_v: bool = false
+	for e_var: Variant in bb._slot_entries:
+		if str((e_var as Dictionary).get("bid", "")) == "gravel_road":
+			sb_gravel_in_v = true
 	var sb_db_b: int = tt._collect_db_entries(TechTreePanel.DB_CAT_BUILDINGS, "").size()
 	var sb_db_r: int = tt._collect_db_entries(TechTreePanel.DB_CAT_RESOURCES, "").size()
 	_assert(
-		all_8_tabs_vis and bb._btn_gravel.visible and hud._btn_xray.visible and hud._power_label.visible and sb_db_b == 90 and sb_db_r == 70,
-		"V61-PD12 Sandbox preserves 100% unlocked BuildBar (8 tabs), HUD Power/X-Ray, and full 81/54 Core DB"
+		all_8_tabs_vis and sb_gravel_in_v and hud._btn_xray.visible and hud._power_label.visible and sb_db_b == 90 and sb_db_r == 70,
+		"V61-PD12 Sandbox preserves 100% unlocked BuildBar (8 tabs + gravel_road in V), HUD Power/X-Ray, and full 90/70 Core DB"
 	)
 
 	get_root().remove_child(main_node)
@@ -3157,6 +3181,89 @@ func _test_v701_stabilize_and_vfx() -> void:
 		"V701-VFX MAX_PARTICLES<=420, signals present, core_try_insert silent, bloom=%.3f" % env_bloom
 	)
 	_assert(
-		bb_h <= 100.0 and nat_sort_ok and mm_w <= 152.0 and mm_h <= 108.0 and pg_ok,
-		"V701-UI BuildBar h=%.1f<=100, V3<V10 sort, Minimap=%.0fx%.0f, PlanetGlobePreview API" % [bb_h, mm_w, mm_h]
+		bb_h <= 132.0 and nat_sort_ok and mm_w <= 204.0 and mm_h <= 140.0 and pg_ok,
+		"V701-UI BuildBar h=%.1f<=132, V3<V10 sort, Minimap=%.0fx%.0f<=204x140, PlanetGlobePreview API" % [bb_h, mm_w, mm_h]
+	)
+
+	await _test_v710_ui_and_mining()
+
+
+func _test_v710_ui_and_mining() -> void:
+	# V710-UX: clay deposit near Core, quartz mine_hardness == 2, DepositPopupCard, SettingsModal ui_scale, Minimap collapse, BuildBar rotate hidden
+	var w: SimWorld = _make_clean_world(7101, Vector2i(128, 128), false, false)
+	var found_clay_near_core: bool = false
+	for dy: int in range(-18, 19):
+		for dx: int in range(-18, 19):
+			var p: Vector2i = w.core_origin + Vector2i(dx, dy)
+			if w.grid.in_bounds(p) and w.grid.get_deposit(p) == "clay":
+				found_clay_near_core = true
+				break
+		if found_clay_near_core:
+			break
+	var q_def: Dictionary = w.resources_by_id.get("quartz", {}) as Dictionary
+	var q_phys: Dictionary = q_def.get("physics", {}) as Dictionary
+	var q_hard: int = int(q_phys.get("mine_hardness", 0))
+	_assert(
+		found_clay_near_core and q_hard == 2,
+		"V710-UX map_gen places clay near C1 Core (%s) and quartz mine_hardness==2 (actual=%d)" % [str(found_clay_near_core), q_hard]
+	)
+
+	var main_node: MainGame = MainGame.new()
+	get_root().add_child(main_node)
+	main_node.start_new_game(true, 42)
+	await process_frame
+	await process_frame
+
+	var mw: SimWorld = main_node.world
+	var dp: DepositPopupCard = main_node.deposit_popup
+	var unexp_tile: Vector2i = Vector2i(2, 2)
+	mw.fog.grid[unexp_tile.y * mw.grid.width + unexp_tile.x] = FogOfWar.UNEXPLORED
+	var dp_unexp_ok: bool = not dp.show_for_tile(unexp_tile, Vector2(200, 200), Vector2(1920, 1080))
+
+	var ore_tile: Vector2i = mw.core_origin + Vector2i(-8, 0)
+	mw.fog.grid[ore_tile.y * mw.grid.width + ore_tile.x] = FogOfWar.VISIBLE
+	mw.grid.set_deposit(ore_tile, "iron_ore")
+	var dp_iron_shown: bool = dp.show_for_tile(ore_tile, Vector2(200, 200), Vector2(1920, 1080))
+	var dp_iron_k1: bool = dp._extractors_lbl != null and dp._extractors_lbl.text.find("K1") != -1
+
+	mw.grid.set_deposit(ore_tile, "wood")
+	var dp_wood_shown: bool = dp.show_for_tile(ore_tile, Vector2(200, 200), Vector2(1920, 1080))
+	var dp_wood_mineable: bool = dp._mine_lbl != null and dp._mine_lbl.text.find("Drone đào tay được") != -1
+	_assert(
+		dp_unexp_ok and dp_iron_shown and dp_iron_k1 and dp_wood_shown and dp_wood_mineable,
+		"V710-UX DepositPopupCard hides on UNEXPLORED, mentions K1 for iron_ore, shows drone-mineable for wood"
+	)
+
+	var sm: SettingsModal = main_node._settings_modal
+	var scale_ok: bool = true
+	var orig_scale: float = float(sm.get_settings_dict().get("ui_scale", 1.0))
+	for s_val: float in [1.0, 1.15, 1.30]:
+		sm._on_ui_scale_selected(s_val)
+		sm.save_settings()
+		sm.load_and_apply()
+		var read_s: float = float(sm.get_settings_dict().get("ui_scale", -1.0))
+		var root_s: float = main_node._ui_root.scale.x if main_node._ui_root != null else -1.0
+		if not is_equal_approx(read_s, s_val) or not is_equal_approx(root_s, s_val):
+			scale_ok = false
+	sm._on_ui_scale_selected(orig_scale)
+	sm.save_settings()
+
+	var mm: MinimapPanel = main_node.minimap
+	var open_w: float = mm.size.x
+	var open_h: float = mm.size.y
+	mm.set_collapsed(true)
+	await process_frame
+	var collapsed_ok: bool = mm.is_collapsed() and mm.size.x < open_w and mm.size.y < open_h
+	mm.set_collapsed(false)
+
+	var bb: BuildBar = main_node.build_bar
+	bb.selected_building_id = ""
+	bb._rebuild_items()
+	var rot_hidden_ok: bool = bb._btn_rotate != null and not bb._btn_rotate.visible
+
+	get_root().remove_child(main_node)
+	main_node.free()
+	_assert(
+		scale_ok and collapsed_ok and rot_hidden_ok,
+		"V710-UX SettingsModal ui_scale persists/scales _ui_root (%s), Minimap collapses (%s), BuildBar._btn_rotate hidden when unselected (%s)" % [str(scale_ok), str(collapsed_ok), str(rot_hidden_ok)]
 	)

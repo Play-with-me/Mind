@@ -37,8 +37,9 @@ const COL_FLUID := UITheme.COL_FLUID
 const COL_FLUID_TEXT := UITheme.COL_FLUID_TEXT
 
 const KEY_RESOURCES: Array[String] = [
-	"wood", "stone", "iron_ore", "iron_ingot", "copper_ingot", "coal", "steel", "concrete"
+	"wood", "stone", "clay", "iron_ore", "iron_ingot", "copper_ingot", "coal", "steel", "concrete"
 ]
+const PRIORITY_RESOURCES: Array[String] = ["wood", "stone", "clay"]
 
 var world: SimWorld = null
 var _paused: bool = false
@@ -50,7 +51,15 @@ var _rts_selection_count: int = 0
 var _ui_built: bool = false
 
 var _last_vp_size: Vector2 = Vector2(1920.0, 1080.0)
-var _top_bar_bottom: float = 44.0
+var _top_bar_bottom: float = 48.0
+var _minimap_width_hint: float = 186.0
+var _recent_gain_times: Dictionary = {} # res_id -> float (Time.get_ticks_msec() / 1000.0)
+var _prev_core_inv: Dictionary = {} # res_id -> int
+var _kho_search_text: String = ""
+var _kho_category: String = "all" # all | basic | metal | fluid | advanced
+var _kho_filter_bar: Control = null
+var _kho_search_edit: LineEdit = null
+var _kho_cat_btns: Dictionary = {} # cat_id -> Button
 
 var _pause_border: Panel = null
 var _pause_banner: PanelContainer = null
@@ -170,6 +179,8 @@ func set_world(p_world: SimWorld) -> void:
 	world = p_world
 	_last_discovered_count = -1
 	_active_strip_resources.clear()
+	_recent_gain_times.clear()
+	_prev_core_inv.clear()
 	_ensure_built()
 	if world != null:
 		if not world.core_inventory_changed.is_connected(_on_core_changed):
@@ -221,14 +232,19 @@ func set_freecam_state(is_free: bool) -> void:
 	_style_toggle_button(_btn_freecam, _freecam_active, UITheme.COL_FOCUS)
 
 
+func set_minimap_width_hint(w: float) -> void:
+	_minimap_width_hint = maxf(0.0, w)
+	if _system_popover != null and _system_popover.visible:
+		_update_overlay_anchors(_last_vp_size)
+
+
 func set_auto_combat_state(enabled: bool) -> void:
 	_auto_combat_active = enabled
 	_ensure_built()
-	_btn_auto_combat.text = "[Q] Tự bắn"
+	_btn_auto_combat.text = "[Q] Tự bắn: " + ("Bật" if _auto_combat_active else "Tắt")
 	_btn_auto_combat.button_pressed = _auto_combat_active
 	_btn_auto_combat.tooltip_text = "Tự bắn bằng Drone [Q]: " + ("Bật" if _auto_combat_active else "Tắt")
-	_style_toggle_button(_btn_auto_combat, _auto_combat_active, UITheme.COL_OK, 5, 2)
-	_relayout_clusters(_last_vp_size)
+	_style_toggle_button(_btn_auto_combat, _auto_combat_active, UITheme.COL_OK, 10, 5)
 
 
 func set_rts_selection_count(count: int) -> void:
@@ -250,7 +266,7 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 		vp = Vector2(1920.0, 1080.0)
 	_last_vp_size = vp
 
-	var show_mats: int = 4 if vp.x <= 1360.0 else (6 if vp.x < 2200.0 else 8)
+	var show_mats: int = 5 if vp.x <= 1360.0 else 7
 	var visible_count: int = show_mats
 	if world != null and not world.sandbox_mode:
 		if _active_strip_resources.is_empty():
@@ -337,6 +353,9 @@ func refresh_dynamic_status() -> void:
 			if active_e > 0:
 				_wave_label.text = "Sóng %d/%d · Địch: %d" % [maxi(1, w_idx), max_w, active_e]
 				_wave_label.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
+				if _call_wave_btn.visible:
+					_call_wave_btn.visible = false
+					layout_dirty = true
 			else:
 				var secs: int = maxi(0, int(ceil(cd)))
 				if w_idx == 0 and not world.sandbox_mode:
@@ -344,6 +363,9 @@ func refresh_dynamic_status() -> void:
 				else:
 					_wave_label.text = "Sóng %d/%d · %02d:%02d" % [w_idx + 1, max_w, secs / 60, secs % 60]
 				_wave_label.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+				if not _call_wave_btn.visible:
+					_call_wave_btn.visible = true
+					layout_dirty = true
 
 			var dir_v: Variant = snap.get("next_wave_direction", Vector2i.ZERO)
 			var show_dir: bool = (has_radar or active_e > 0) and dir_v is Vector2i and (dir_v as Vector2i) != Vector2i.ZERO
@@ -455,7 +477,7 @@ func _ensure_built() -> void:
 		slot.custom_minimum_size = Vector2.ZERO
 		var icon_rect := TextureRect.new()
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon_rect.custom_minimum_size = Vector2(16, 16)
+		icon_rect.custom_minimum_size = Vector2(22, 22)
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -464,8 +486,8 @@ func _ensure_built() -> void:
 
 		var lbl := Label.new()
 		lbl.text = "0"
-		lbl.custom_minimum_size = Vector2(22, 0)
-		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.custom_minimum_size = Vector2(28, 0)
+		lbl.add_theme_font_size_override("font_size", 14)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 		UITheme.apply_mono_font(lbl)
 		slot.add_child(lbl)
@@ -478,17 +500,17 @@ func _ensure_built() -> void:
 	_cap_label = Label.new()
 	_cap_label.text = "/1000"
 	_cap_label.visible = false
-	_cap_label.add_theme_font_size_override("font_size", 11)
+	_cap_label.add_theme_font_size_override("font_size", 13)
 	_cap_label.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
 	UITheme.apply_mono_font(_cap_label)
 	left_hb.add_child(_cap_label)
 
 	_expand_btn = Button.new()
-	_expand_btn.text = "Kho [+]"
-	_expand_btn.custom_minimum_size = Vector2(0, 26)
+	_expand_btn.text = "Kho (0)"
+	_expand_btn.custom_minimum_size = Vector2(0, 32)
 	_expand_btn.tooltip_text = "Mở kho tổng hợp toàn bộ tài nguyên trong C1 Core"
-	UITheme.style_button(_expand_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
-	_apply_compact_toolbar_padding(_expand_btn)
+	UITheme.style_button(_expand_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 13)
+	_apply_compact_toolbar_padding(_expand_btn, UITheme.COL_BORDER, false, 7, 3)
 	_expand_btn.pressed.connect(_toggle_core_popup)
 	left_hb.add_child(_expand_btn)
 
@@ -514,7 +536,7 @@ func _ensure_built() -> void:
 
 	_power_label = Label.new()
 	_power_label.text = "P: 0/0 kW"
-	_power_label.add_theme_font_size_override("font_size", 11)
+	_power_label.add_theme_font_size_override("font_size", 13)
 	_power_label.add_theme_color_override("font_color", UITheme.COL_POWER)
 	UITheme.apply_mono_font(_power_label)
 	center_row1.add_child(_power_label)
@@ -524,30 +546,30 @@ func _ensure_built() -> void:
 	_brownout_pill.visible = false
 	var br_lbl := Label.new()
 	br_lbl.text = "SỤT ÁP"
-	br_lbl.add_theme_font_size_override("font_size", 11)
+	br_lbl.add_theme_font_size_override("font_size", 12)
 	br_lbl.add_theme_color_override("font_color", UITheme.COL_WARN)
 	_brownout_pill.add_child(br_lbl)
 	center_row1.add_child(_brownout_pill)
 
 	_center_sep1 = ColorRect.new()
 	_center_sep1.color = UITheme.COL_BORDER_TECH
-	_center_sep1.custom_minimum_size = Vector2(1, 14)
+	_center_sep1.custom_minimum_size = Vector2(1, 16)
 	_center_sep1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	center_row1.add_child(_center_sep1)
 
 	_wave_label = Label.new()
 	_wave_label.text = "Sóng 1 · 01:00"
-	_wave_label.add_theme_font_size_override("font_size", 11)
+	_wave_label.add_theme_font_size_override("font_size", 13)
 	_wave_label.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 	UITheme.apply_mono_font(_wave_label)
 	center_row1.add_child(_wave_label)
 
 	_call_wave_btn = Button.new()
 	_call_wave_btn.text = "Gọi Sóng"
-	_call_wave_btn.custom_minimum_size = Vector2(0, 26)
+	_call_wave_btn.custom_minimum_size = Vector2(0, 30)
 	_call_wave_btn.tooltip_text = "Gọi sóng địch kế tiếp sớm hơn"
-	UITheme.style_button(_call_wave_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_WARN, 11)
-	_apply_compact_toolbar_padding(_call_wave_btn, UITheme.COL_WARN)
+	UITheme.style_button(_call_wave_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_WARN, 13)
+	_apply_compact_toolbar_padding(_call_wave_btn, UITheme.COL_WARN, false, 7, 2)
 	_call_wave_btn.pressed.connect(func() -> void: call_wave_requested.emit())
 	center_row1.add_child(_call_wave_btn)
 
@@ -558,14 +580,14 @@ func _ensure_built() -> void:
 
 	_wave_dir_label = Label.new()
 	_wave_dir_label.text = ""
-	_wave_dir_label.add_theme_font_size_override("font_size", 11)
+	_wave_dir_label.add_theme_font_size_override("font_size", 13)
 	_wave_dir_label.add_theme_color_override("font_color", UITheme.COL_WARN)
 	_wave_dir_label.visible = false
 	center_row2.add_child(_wave_dir_label)
 
 	_portal_label = Label.new()
 	_portal_label.text = ""
-	_portal_label.add_theme_font_size_override("font_size", 11)
+	_portal_label.add_theme_font_size_override("font_size", 13)
 	_portal_label.add_theme_color_override("font_color", UITheme.COL_ERR_TEXT)
 	_portal_label.visible = false
 	UITheme.apply_mono_font(_portal_label)
@@ -573,7 +595,7 @@ func _ensure_built() -> void:
 
 	_center_dot_sep = Label.new()
 	_center_dot_sep.text = "·"
-	_center_dot_sep.add_theme_font_size_override("font_size", 11)
+	_center_dot_sep.add_theme_font_size_override("font_size", 13)
 	_center_dot_sep.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
 	_center_dot_sep.visible = false
 	center_row2.add_child(_center_dot_sep)
@@ -581,29 +603,18 @@ func _ensure_built() -> void:
 	_unit_cap_label = Label.new()
 	_unit_cap_label.text = "Quân: 0/4"
 	_unit_cap_label.visible = false
-	_unit_cap_label.add_theme_font_size_override("font_size", 11)
+	_unit_cap_label.add_theme_font_size_override("font_size", 13)
 	_unit_cap_label.add_theme_color_override("font_color", UITheme.COL_FLUID_TEXT)
 	UITheme.apply_mono_font(_unit_cap_label)
 	center_row2.add_child(_unit_cap_label)
 
 	_rts_sel_label = Label.new()
 	_rts_sel_label.text = "Chọn: 0"
-	_rts_sel_label.add_theme_font_size_override("font_size", 11)
+	_rts_sel_label.add_theme_font_size_override("font_size", 13)
 	_rts_sel_label.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 	_rts_sel_label.visible = false
 	UITheme.apply_mono_font(_rts_sel_label)
 	center_row2.add_child(_rts_sel_label)
-
-	_btn_auto_combat = Button.new()
-	_btn_auto_combat.text = "[Q] Tự bắn"
-	_btn_auto_combat.custom_minimum_size = Vector2(66, 26)
-	_btn_auto_combat.toggle_mode = true
-	_btn_auto_combat.button_pressed = true
-	_btn_auto_combat.tooltip_text = "Tự bắn bằng Drone [Q]"
-	UITheme.style_button(_btn_auto_combat, UITheme.COL_BG_ELEVATED, UITheme.COL_OK, 11)
-	_apply_compact_toolbar_padding(_btn_auto_combat, UITheme.COL_OK, true)
-	_btn_auto_combat.pressed.connect(func() -> void: auto_combat_toggled.emit())
-	center_row2.add_child(_btn_auto_combat)
 
 	# --- Cluster Right: Compact 5-Button Tactical Toolbar ---
 	_cluster_right = PanelContainer.new()
@@ -619,7 +630,7 @@ func _ensure_built() -> void:
 	_right_grid.custom_minimum_size = Vector2.ZERO
 	_cluster_right.add_child(_right_grid)
 
-	_btn_tech = _make_icon_toolbar_btn("res://assets/ui/icon_hud_tech.png", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER, Vector2(36, 26))
+	_btn_tech = _make_icon_toolbar_btn("res://assets/ui/icon_hud_tech.png", "Mở Cây Công nghệ & Cơ sở dữ liệu [T]", UITheme.COL_BORDER, Vector2(38, 34))
 	_btn_tech.clip_contents = false
 	_btn_tech.pressed.connect(func() -> void: tech_tree_toggled.emit())
 	_right_grid.add_child(_btn_tech)
@@ -631,30 +642,30 @@ func _ensure_built() -> void:
 	_tech_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tech_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_tech_badge_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_tech_badge_lbl.offset_left = -15.0
-	_tech_badge_lbl.offset_right = 1.0
+	_tech_badge_lbl.offset_left = -16.0
+	_tech_badge_lbl.offset_right = 2.0
 	_tech_badge_lbl.offset_top = -2.0
-	_tech_badge_lbl.offset_bottom = 13.0
+	_tech_badge_lbl.offset_bottom = 14.0
 	_tech_badge_lbl.add_theme_font_size_override("font_size", 11)
 	_tech_badge_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 	_tech_badge_lbl.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FOCUS, 1, 2, 0))
 	UITheme.apply_mono_font(_tech_badge_lbl)
 	_btn_tech.add_child(_tech_badge_lbl)
 
-	_btn_xray = _make_icon_toolbar_btn("res://assets/ui/icon_hud_xray.png", "Soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER, Vector2(34, 26))
+	_btn_xray = _make_icon_toolbar_btn("res://assets/ui/icon_hud_xray.png", "Soi lớp Ống dẫn ngầm [Tab]", UITheme.COL_BORDER, Vector2(38, 34))
 	_btn_xray.toggle_mode = true
 	_btn_xray.pressed.connect(func() -> void: xray_toggled.emit())
 	_right_grid.add_child(_btn_xray)
 
-	_btn_map = _make_icon_toolbar_btn("res://assets/ui/icon_hud_map.png", "Bản đồ chiến thuật [M]", UITheme.COL_BORDER, Vector2(36, 26))
+	_btn_map = _make_icon_toolbar_btn("res://assets/ui/icon_hud_map.png", "Bản đồ chiến thuật [M]", UITheme.COL_BORDER, Vector2(38, 34))
 	_btn_map.pressed.connect(func() -> void: minimap_toggled.emit())
 	_right_grid.add_child(_btn_map)
 
-	_btn_pause = _make_icon_toolbar_btn("res://assets/ui/icon_hud_pause.png", "Tạm dừng chiến thuật [Space]", UITheme.COL_BORDER, Vector2(28, 26))
+	_btn_pause = _make_icon_toolbar_btn("res://assets/ui/icon_hud_pause.png", "Tạm dừng chiến thuật [Space]", UITheme.COL_BORDER, Vector2(38, 34))
 	_btn_pause.pressed.connect(func() -> void: pause_toggled.emit())
 	_right_grid.add_child(_btn_pause)
 
-	_btn_sys_menu = _make_icon_toolbar_btn("res://assets/ui/icon_hud_menu.png", "Menu Hệ thống: Lưu, Cài đặt, Âm thanh, Cam, Menu", UITheme.COL_BORDER, Vector2(32, 26))
+	_btn_sys_menu = _make_icon_toolbar_btn("res://assets/ui/icon_hud_menu.png", "Menu Hệ thống: Lưu, Cài đặt, Âm thanh, Cam, Tự bắn, Menu", UITheme.COL_BORDER, Vector2(38, 34))
 	_btn_sys_menu.pressed.connect(_toggle_system_popover)
 	_right_grid.add_child(_btn_sys_menu)
 
@@ -698,7 +709,7 @@ func _ensure_built() -> void:
 	sys_vb.add_child(_btn_mute)
 
 	_btn_freecam = _make_toolbar_btn("Cam: Theo Drone [V]", "Chuyển Camera Tự do / Theo Drone [V]", UITheme.COL_BORDER)
-	_btn_freecam.custom_minimum_size = Vector2(180, 28)
+	_btn_freecam.custom_minimum_size = Vector2(180, 30)
 	_btn_freecam.toggle_mode = true
 	_btn_freecam.pressed.connect(func() -> void:
 		_close_system_popover()
@@ -706,11 +717,20 @@ func _ensure_built() -> void:
 	)
 	sys_vb.add_child(_btn_freecam)
 
+	_btn_auto_combat = _make_toolbar_btn("[Q] Tự bắn: Bật", "Tự bắn bằng Drone [Q]", UITheme.COL_OK)
+	_btn_auto_combat.custom_minimum_size = Vector2(180, 30)
+	_btn_auto_combat.toggle_mode = true
+	_btn_auto_combat.button_pressed = true
+	_btn_auto_combat.pressed.connect(func() -> void:
+		auto_combat_toggled.emit()
+	)
+	sys_vb.add_child(_btn_auto_combat)
+
 	_btn_menu = Button.new()
 	_btn_menu.text = "Menu Tạm Dừng [Esc]"
 	_btn_menu.tooltip_text = "Mở Menu tạm dừng / hệ thống [Esc]"
-	_btn_menu.custom_minimum_size = Vector2(180, 28)
-	UITheme.style_danger_button(_btn_menu, 11)
+	_btn_menu.custom_minimum_size = Vector2(180, 30)
+	UITheme.style_danger_button(_btn_menu, 13)
 	_btn_menu.pressed.connect(func() -> void:
 		_close_system_popover()
 		menu_requested.emit()
@@ -758,10 +778,50 @@ func _ensure_built() -> void:
 	pop_hdr.add_child(_core_popup_title)
 	var pop_close := Button.new()
 	pop_close.text = "Đóng"
-	UITheme.style_button(pop_close, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 11)
+	UITheme.style_button(pop_close, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 13)
 	pop_close.pressed.connect(func() -> void: _core_popup.visible = false)
 	pop_hdr.add_child(pop_close)
 	pop_vb.add_child(pop_hdr)
+
+	_kho_filter_bar = VBoxContainer.new()
+	_kho_filter_bar.add_theme_constant_override("separation", 4)
+	_kho_filter_bar.visible = false
+	pop_vb.add_child(_kho_filter_bar)
+
+	_kho_search_edit = LineEdit.new()
+	_kho_search_edit.placeholder_text = "Tìm tài nguyên..."
+	_kho_search_edit.clear_button_enabled = true
+	_kho_search_edit.add_theme_font_size_override("font_size", 13)
+	_kho_search_edit.text_changed.connect(func(txt: String) -> void:
+		_kho_search_text = txt
+		_refresh_core_popup()
+	)
+	_kho_filter_bar.add_child(_kho_search_edit)
+
+	var cat_hb := HBoxContainer.new()
+	cat_hb.add_theme_constant_override("separation", 4)
+	_kho_filter_bar.add_child(cat_hb)
+	_kho_cat_btns.clear()
+	for c_info: Dictionary in [
+		{ "id": "all", "label": "Tất cả" },
+		{ "id": "basic", "label": "Cơ bản" },
+		{ "id": "metal", "label": "Luyện kim" },
+		{ "id": "fluid", "label": "Lỏng/Khí" },
+		{ "id": "advanced", "label": "Cao cấp" },
+	]:
+		var cid: String = str(c_info["id"])
+		var cb := Button.new()
+		cb.text = str(c_info["label"])
+		cb.custom_minimum_size = Vector2(0, 26)
+		UITheme.style_button(cb, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 12)
+		cb.pressed.connect(func() -> void:
+			_kho_category = cid
+			_sync_kho_category_buttons()
+			_refresh_core_popup()
+		)
+		cat_hb.add_child(cb)
+		_kho_cat_btns[cid] = cb
+	_sync_kho_category_buttons()
 
 	_core_popup_scroll = ScrollContainer.new()
 	_core_popup_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -877,9 +937,8 @@ func _update_overlay_anchors(vp_size: Vector2) -> void:
 	_core_popup.size = Vector2(max_pop_w, max_pop_h)
 
 	if _system_popover != null and _cluster_right != null:
-		var sys_w: float = 198.0
-		# Place cleanly to the LEFT of MinimapCard ([vp_size.x - 162, ..., 150, 150]) so 0% overlap!
-		var minimap_left_edge: float = vp_size.x - 166.0
+		var sys_w: float = 204.0
+		var minimap_left_edge: float = vp_size.x - maxf(16.0, _minimap_width_hint)
 		var sys_x: float = clampf(minimap_left_edge - sys_w - 6.0, 8.0, maxf(8.0, vp_size.x - sys_w - 8.0))
 		var sys_y: float = _top_bar_bottom + 6.0
 		_system_popover.custom_minimum_size = Vector2(sys_w, 0.0)
@@ -929,20 +988,21 @@ func _close_system_popover() -> void:
 
 
 func _get_strip_resources(inv: Dictionary) -> Array[String]:
-	if world == null or world.sandbox_mode:
+	if world == null:
 		return KEY_RESOURCES.duplicate()
 	var out: Array[String] = []
 	var seen: Dictionary = {}
-	for rid: String in KEY_RESOURCES:
-		if world.discovered_resources.has(rid) or int(inv.get(rid, 0)) > 0:
+	for rid: String in PRIORITY_RESOURCES:
+		if world.sandbox_mode or world.discovered_resources.has(rid) or int(inv.get(rid, 0)) > 0:
 			out.append(rid)
 			seen[rid] = true
+
 	var extras: Array[String] = []
 	for rid_var: Variant in world.resources_by_id.keys():
 		var rid: String = str(rid_var)
 		if seen.has(rid):
 			continue
-		if world.discovered_resources.has(rid) or int(inv.get(rid, 0)) > 0:
+		if world.sandbox_mode or world.discovered_resources.has(rid) or int(inv.get(rid, 0)) > 0:
 			extras.append(rid)
 	for inv_k_var: Variant in inv.keys():
 		var inv_k: String = str(inv_k_var)
@@ -950,7 +1010,18 @@ func _get_strip_resources(inv: Dictionary) -> Array[String]:
 			continue
 		if int(inv.get(inv_k, 0)) > 0:
 			extras.append(inv_k)
+
 	extras.sort_custom(func(a: String, b: String) -> bool:
+		var ga: float = float(_recent_gain_times.get(a, -1.0))
+		var gb: float = float(_recent_gain_times.get(b, -1.0))
+		if not is_equal_approx(ga, gb):
+			return ga > gb
+		var ka: int = KEY_RESOURCES.find(a)
+		var kb: int = KEY_RESOURCES.find(b)
+		if (ka >= 0) != (kb >= 0):
+			return ka >= 0
+		if ka >= 0 and kb >= 0 and ka != kb:
+			return ka < kb
 		var ta: int = int((world.resources_by_id.get(a, {}) as Dictionary).get("tier", 0))
 		var tb: int = int((world.resources_by_id.get(b, {}) as Dictionary).get("tier", 0))
 		if ta != tb:
@@ -960,6 +1031,43 @@ func _get_strip_resources(inv: Dictionary) -> Array[String]:
 	for ex: String in extras:
 		out.append(ex)
 	return out
+
+
+func _format_compact_amount(amt: int) -> String:
+	if amt >= 10000:
+		return "%dk" % int(round(float(amt) / 1000.0))
+	if amt >= 1000:
+		return "%.1fk" % (float(amt) / 1000.0)
+	return str(amt)
+
+
+func _sync_kho_category_buttons() -> void:
+	for k_var: Variant in _kho_cat_btns.keys():
+		var cid: String = str(k_var)
+		var btn: Button = _kho_cat_btns[k_var] as Button
+		if btn == null:
+			continue
+		var act: bool = (cid == _kho_category)
+		btn.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B") if act else UITheme.COL_BG_SLOT, UITheme.COL_OK if act else UITheme.COL_BORDER, 2 if act else 1, 7, 2))
+		btn.add_theme_color_override("font_color", UITheme.COL_OK_TEXT if act else UITheme.COL_TEXT_SECONDARY)
+
+
+func _matches_kho_category(rid: String, r_def: Dictionary) -> bool:
+	if _kho_category == "all":
+		return true
+	var state_str: String = str(r_def.get("state", "solid"))
+	var tier: int = int(r_def.get("tier", 0))
+	match _kho_category:
+		"fluid":
+			return state_str in ["liquid", "gas"]
+		"basic":
+			return state_str == "solid" and tier == 0
+		"metal":
+			return state_str == "solid" and tier == 1
+		"advanced":
+			return state_str == "solid" and tier >= 2
+		_:
+			return true
 
 
 func _get_filtered_core_keys(inv: Dictionary) -> Array[String]:
@@ -984,6 +1092,14 @@ func _refresh_core_display() -> void:
 	_last_discovered_count = world.discovered_resources.size()
 	var inv: Dictionary = world.get_core_inventory()
 	var cap: int = world.get_core_capacity()
+	var now_s: float = float(Time.get_ticks_msec()) * 0.001
+	for inv_k_var: Variant in inv.keys():
+		var rk: String = str(inv_k_var)
+		var cur_v: int = int(inv[inv_k_var])
+		var prev_v: int = int(_prev_core_inv.get(rk, cur_v))
+		if cur_v > prev_v:
+			_recent_gain_times[rk] = now_s
+		_prev_core_inv[rk] = cur_v
 	var prev_strip: Array[String] = _active_strip_resources.duplicate()
 	_active_strip_resources = _get_strip_resources(inv)
 	_res_labels.clear()
@@ -996,8 +1112,11 @@ func _refresh_core_display() -> void:
 				_res_slot_icons[i].texture = UITheme.load_icon("res://assets/icons/resources/%s.png" % rid)
 			if i < _res_slot_labels.size():
 				var lbl: Label = _res_slot_labels[i]
-				lbl.text = str(amt)
-				lbl.add_theme_color_override("font_color", UITheme.COL_WARN if amt >= cap else UITheme.COL_TEXT_PRIMARY)
+				lbl.text = _format_compact_amount(amt)
+				var gain_t: float = float(_recent_gain_times.get(rid, -99.0))
+				var flash_ok: bool = (now_s - gain_t) < 1.5
+				var col: Color = UITheme.COL_WARN if amt >= cap else (UITheme.COL_OK_TEXT if flash_ok else UITheme.COL_TEXT_PRIMARY)
+				lbl.add_theme_color_override("font_color", col)
 				_res_labels[rid] = lbl
 			var r_name: String = str((world.resources_by_id.get(rid, {}) as Dictionary).get("name_vi", rid))
 			_res_slots[i].tooltip_text = "%s: %d/%d" % [r_name, amt, cap]
@@ -1011,12 +1130,14 @@ func _refresh_core_display() -> void:
 		if _core_popup_title != null:
 			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Tài nguyên)" % total_res
 		if _expand_btn != null:
+			_expand_btn.text = "Kho (%d)" % total_res
 			_expand_btn.tooltip_text = "Mở kho tổng hợp toàn bộ %d tài nguyên trong C1 Core" % total_res
 	else:
 		var disc_cnt: int = _get_filtered_core_keys(inv).size()
 		if _core_popup_title != null:
 			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Đã Khám Phá)" % disc_cnt
 		if _expand_btn != null:
+			_expand_btn.text = "Kho (%d)" % disc_cnt
 			_expand_btn.tooltip_text = "Mở kho tài nguyên đã khám phá (%d) trong C1 Core" % disc_cnt
 
 	if _active_strip_resources != prev_strip:
@@ -1034,13 +1155,28 @@ func _refresh_core_popup() -> void:
 	var cap: int = world.get_core_capacity()
 
 	var all_keys: Array[String] = _get_filtered_core_keys(inv)
+	var show_filters: bool = all_keys.size() > 12
+	if _kho_filter_bar != null:
+		_kho_filter_bar.visible = show_filters
 	if _core_popup_title != null:
 		if world.sandbox_mode:
 			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Tài nguyên)" % (world.resources_by_id.size() if not world.resources_by_id.is_empty() else 70)
 		else:
 			_core_popup_title.text = "Kho Trung Tâm (C1 Core · %d Đã Khám Phá)" % all_keys.size()
 
-	all_keys.sort_custom(func(a: String, b: String) -> bool:
+	var q: String = _kho_search_text.strip_edges().to_lower() if show_filters else ""
+	var display_keys: Array[String] = []
+	for rid: String in all_keys:
+		var r_def: Dictionary = world.resources_by_id.get(rid, {}) as Dictionary
+		if show_filters and not _matches_kho_category(rid, r_def):
+			continue
+		if not q.is_empty():
+			var name_vi: String = str(r_def.get("name_vi", rid)).to_lower()
+			if name_vi.find(q) == -1 and rid.to_lower().find(q) == -1:
+				continue
+		display_keys.append(rid)
+
+	display_keys.sort_custom(func(a: String, b: String) -> bool:
 		var va: int = int(inv.get(a, 0))
 		var vb: int = int(inv.get(b, 0))
 		if (va > 0) != (vb > 0):
@@ -1048,7 +1184,7 @@ func _refresh_core_popup() -> void:
 		return a < b
 	)
 
-	for rid: String in all_keys:
+	for rid: String in display_keys:
 		var amt: int = int(inv.get(rid, 0))
 		var r_def: Dictionary = world.resources_by_id.get(rid, {}) as Dictionary
 		var name_vi: String = str(r_def.get("name_vi", rid))
@@ -1059,33 +1195,44 @@ func _refresh_core_popup() -> void:
 
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.custom_minimum_size = Vector2(16, 16)
+		ic.custom_minimum_size = Vector2(22, 22)
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.texture = UITheme.load_icon("res://assets/icons/resources/%s.png" % rid)
-		ic.modulate = Color(1, 1, 1, 1) if amt > 0 else Color(0.72, 0.78, 0.84, 0.65)
+		ic.modulate = Color(1, 1, 1, 1) if amt > 0 else Color(0.72, 0.78, 0.84, 0.70)
 		row.add_child(ic)
 
-		var text_col: Color = UITheme.COL_WARN if amt >= cap else (UITheme.COL_TEXT_PRIMARY if amt > 0 else UITheme.COL_TEXT_MUTED)
+		var text_col: Color = UITheme.COL_WARN if amt >= cap else (UITheme.COL_TEXT_PRIMARY if amt > 0 else UITheme.COL_TEXT_SECONDARY)
 
 		var name_lbl := Label.new()
 		name_lbl.text = name_vi
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_lbl.clip_text = true
 		name_lbl.custom_minimum_size = Vector2.ZERO
-		name_lbl.add_theme_font_size_override("font_size", 11)
+		name_lbl.add_theme_font_size_override("font_size", 13)
 		name_lbl.add_theme_color_override("font_color", text_col)
 		row.add_child(name_lbl)
 
 		var val_lbl := Label.new()
 		val_lbl.text = "%d/%d" % [amt, cap] if amt > 0 else "0"
 		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		val_lbl.add_theme_font_size_override("font_size", 11)
+		val_lbl.add_theme_font_size_override("font_size", 13)
 		val_lbl.add_theme_color_override("font_color", text_col)
 		UITheme.apply_mono_font(val_lbl)
 		row.add_child(val_lbl)
 
 		_core_popup_grid.add_child(row)
+
+	# Auto-fit popup height cleanly to item count in Campaign
+	var pop_top: float = _top_bar_bottom + 6.0
+	var max_pop_h: float = clampf(_last_vp_size.y - pop_top - 148.0, 160.0, 470.0)
+	var max_pop_w: float = minf(640.0, maxf(320.0, _last_vp_size.x - 24.0))
+	var rows_cnt: int = int(ceil(float(maxi(1, display_keys.size())) / 2.0))
+	var filter_h: float = 68.0 if show_filters else 0.0
+	var desired_h: float = clampf(62.0 + filter_h + float(rows_cnt) * 30.0, 140.0, max_pop_h)
+	_core_popup.custom_minimum_size = Vector2(max_pop_w, desired_h)
+	_core_popup.size = Vector2(max_pop_w, desired_h)
+	_core_popup.offset_bottom = pop_top + desired_h
 
 
 func _on_core_changed(_rid: String, _amt: int, _cap: int) -> void:
@@ -1248,7 +1395,7 @@ func _make_toolbar_btn(txt: String, tip: String, border: Color) -> Button:
 	var b := Button.new()
 	b.text = txt
 	b.tooltip_text = tip
-	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, 11)
+	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, 13)
 	return b
 
 
@@ -1272,8 +1419,8 @@ func _make_icon_toolbar_btn(icon_path: String, tip: String, border: Color, min_s
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	b.expand_icon = false
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	b.add_theme_constant_override("icon_max_width", 20)
-	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, 11)
+	b.add_theme_constant_override("icon_max_width", 22)
+	UITheme.style_button(b, UITheme.COL_BG_ELEVATED, border, 13)
 	_apply_compact_toolbar_padding(b, border, false, 3, 2)
 	_set_toolbar_icon_tint(b, UITheme.COL_TEXT_PRIMARY)
 	return b
