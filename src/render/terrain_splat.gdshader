@@ -14,6 +14,7 @@ uniform sampler2D deposit_atlas : source_color, filter_nearest, repeat_disable;
 
 uniform vec2 map_size_tiles = vec2(128.0, 128.0);
 uniform float anim_time = 0.0;
+uniform float gloss_strength = 1.0;
 uniform int water_dep_idx = 17;
 uniform int seawater_dep_idx = 26;
 uniform int lava_dep_idx = 21;
@@ -375,27 +376,54 @@ void fragment() {
 			int sw_w = (dep_sw == water_dep_idx || dep_sw == seawater_dep_idx) ? dep_idx : dep_sw;
 			int se_w = (dep_se == water_dep_idx || dep_se == seawater_dep_idx) ? dep_idx : dep_se;
 
-			float wave_x = sin(tile_pos.y * 5.0 + anim_time * 1.35 + tile_pos.x * 1.8) * 0.028;
-			float wave_y = cos(tile_pos.x * 4.2 + anim_time * 1.05 - tile_pos.y * 1.4) * 0.024;
+			float wave_x = sin(tile_pos.y * 5.0 + anim_time * 1.35 + tile_pos.x * 1.8) * 0.022;
+			float wave_y = cos(tile_pos.x * 4.2 + anim_time * 1.05 - tile_pos.y * 1.4) * 0.018;
 			vec2 w_uv = clamp(local_uv + vec2(wave_x, wave_y), vec2(0.0), vec2(1.0));
-			vec3 w_col = sample_deposit_raw(dep_idx - 1, w_uv).rgb;
+			vec3 dep_water = sample_deposit_raw(dep_idx - 1, w_uv).rgb;
 
-			float r1 = value_noise(tile_pos * 2.6 + vec2(anim_time * 0.30, -anim_time * 0.16));
-			float r2 = value_noise(tile_pos * 4.8 + vec2(-anim_time * 0.24, anim_time * 0.32));
-			float ripple = smoothstep(0.62, 0.90, (r1 + r2) * 0.5);
-			w_col = mix(COL_WATER_DEEP, w_col, 0.80);
-			w_col = mix(w_col, COL_WATER_CYBER, ripple * 0.18);
+			// Smooth deep-to-coastal gradient (reduces busy cracked pixel noise to calm Nordic water)
+			float depth_n = value_noise(tile_pos * 0.95 + vec2(anim_time * 0.08, -anim_time * 0.05));
+			vec3 w_col = mix(COL_WATER_DEEP, COL_WATER_CYBER, 0.28 + depth_n * 0.24);
+			w_col = mix(w_col, dep_water, 0.24);
 
-			// 2D stylized diagonal sky-reflection shimmer bands (subtle, low contrast, zero Bloom risk)
-			float diag = tile_pos.x * 0.85 + tile_pos.y * 0.55;
-			float band_a = sin(diag * 0.90 - anim_time * 0.55 + r1 * 1.4);
-			float band_b = sin(diag * 1.95 - anim_time * 0.38 - r2 * 1.1);
-			float shimmer = smoothstep(0.76, 0.98, band_a * 0.65 + band_b * 0.35);
-			w_col = mix(w_col, COL_WATER_FOAM, shimmer * 0.14);
+			float r1 = value_noise(tile_pos * 1.85 + vec2(anim_time * 0.26, -anim_time * 0.14));
+			float r2 = value_noise(tile_pos * 3.25 + vec2(-anim_time * 0.18, anim_time * 0.24));
+			float ripple = smoothstep(0.60, 0.90, (r1 + r2) * 0.5);
+			w_col = mix(w_col, COL_WATER_CYBER, ripple * 0.14);
+
+			// Analytical ripple normal & crisp NW wave-crest specular (0.0 in PIPE_XRAY)
+			float g_amt = clamp(gloss_strength, 0.0, 1.5);
+			float r1_x = value_noise((tile_pos + vec2(0.10, 0.0)) * 1.85 + vec2(anim_time * 0.26, -anim_time * 0.14));
+			float r1_y = value_noise((tile_pos + vec2(0.0, 0.10)) * 1.85 + vec2(anim_time * 0.26, -anim_time * 0.14));
+			float r2_x = value_noise((tile_pos + vec2(0.08, 0.0)) * 3.25 + vec2(-anim_time * 0.18, anim_time * 0.24));
+			float r2_y = value_noise((tile_pos + vec2(0.0, 0.08)) * 3.25 + vec2(-anim_time * 0.18, anim_time * 0.24));
+			float d_wave_x = cos(tile_pos.x * 3.4 + anim_time * 1.05 - tile_pos.y * 1.2) * -0.07;
+			float d_wave_y = cos(tile_pos.y * 4.0 + anim_time * 1.35 + tile_pos.x * 1.5) * 0.09;
+			vec2 w_grad = vec2(
+				((r1_x - r1) * 4.2 + (r2_x - r2) * 2.8) + d_wave_x,
+				((r1_y - r1) * 4.2 + (r2_y - r2) * 2.8) + d_wave_y
+			);
+			vec3 w_norm = normalize(vec3(-w_grad.x, -w_grad.y, 1.0));
+			vec3 sun_l = normalize(vec3(-0.62, -0.68, 0.48));
+			vec3 sun_h = normalize(sun_l + vec3(0.0, 0.0, 1.0));
+			float w_spec = pow(max(dot(w_norm, sun_h), 0.0), 34.0);
+			float w_fres = pow(1.0 - max(w_norm.z, 0.0), 2.2);
+			w_col = mix(w_col, vec3(0.54, 0.80, 0.94), w_fres * 0.18 * g_amt);
+			w_col += vec3(0.84, 0.94, 1.0) * w_spec * 0.19 * g_amt;
+
+			// Soft clean diagonal sky-reflection ribbons across water surface
+			float diag = tile_pos.x * 0.78 + tile_pos.y * 0.56;
+			float band_a = sin(diag * 0.82 - anim_time * 0.46 + r1 * 1.15);
+			float band_b = sin(diag * 1.65 - anim_time * 0.30 - r2 * 0.90);
+			float shimmer = smoothstep(0.68, 0.98, band_a * 0.68 + band_b * 0.32);
+			w_col = mix(w_col, COL_WATER_FOAM, shimmer * 0.16 * (0.45 + 0.55 * clamp(g_amt, 0.0, 1.0)));
 
 			bool has_edge = (shore_mask != 0) || (nw_w != dep_idx) || (ne_w != dep_idx) || (sw_w != dep_idx) || (se_w != dep_idx);
 			if (has_edge) {
 				float s_dist = compute_rounded_shore_sdf(dep_idx, local_uv, shore_mask, nw_w, ne_w, sw_w, se_w);
+				// Subtle brighter coastal shelf gradient near pond edges
+				float shelf_t = 1.0 - smoothstep(0.04, 0.34, s_dist);
+				w_col = mix(w_col, COL_WATER_CYBER * 1.08, shelf_t * 0.24);
 				float foam_n = (value_noise(tile_pos * 6.5 + vec2(anim_time * 0.35, 0.0)) - 0.5) * 0.04;
 				float sd = s_dist + foam_n;
 				float crest = 0.115 + 0.022 * sin(anim_time * 2.0 + tile_noise * 6.283 + (tile_pos.x + tile_pos.y) * 1.4);
@@ -403,14 +431,17 @@ void fragment() {
 				float bank_px = s_dist * 64.0;
 				float rim = smoothstep(-0.01, 0.018, sd) * (1.0 - smoothstep(0.038, 0.068, sd));
 				float foam = smoothstep(0.048, 0.088, sd) * (1.0 - smoothstep(crest, crest + 0.055, sd));
+				// Dark glossy wet shoreline rim (< 0.08)
+				float wet_band = smoothstep(0.0, 0.02, s_dist) * (1.0 - smoothstep(0.055, 0.085, s_dist));
 				if (bank_px >= 0.0 && bank_px < 4.5) {
 					float bank_t = smoothstep(0.0, 4.5, bank_px);
 					float bank_shade = mix(0.46, 0.72, bank_t);
 					w_col = mix(w_col, col * bank_shade, 0.72 * (1.0 - bank_t * 0.65));
 				}
-				w_col = mix(w_col, col * 0.52, rim * 0.36);
-				w_col = mix(w_col, COL_WATER_FOAM, foam * 0.46);
-				w_col = mix(w_col, col * 0.96, land_mask);
+				w_col = mix(w_col, col * 0.44, rim * 0.40);
+				w_col += vec3(0.55, 0.78, 0.90) * wet_band * pow(max(dot(w_norm, sun_h), 0.0), 18.0) * 0.22 * g_amt;
+				w_col = mix(w_col, COL_WATER_FOAM, foam * 0.44);
+				w_col = mix(w_col, col * 0.94, land_mask);
 			}
 			col = w_col;
 		} else if (dep_idx == lava_dep_idx) {
@@ -451,6 +482,8 @@ void fragment() {
 				l_col = mix(l_col, COL_LAVA_THERMAL, inner_rim * 0.62);
 				l_col = mix(l_col, COL_LAVA_SHORE, outer * (1.0 - fissure * 0.65) * 0.68);
 				l_col = mix(l_col, COL_LAVA_THERMAL, fissure * 0.58);
+				// Subtle warm subsurface backlit glow along cooling crust edge
+				l_col += vec3(0.10, 0.035, 0.012) * outer * (1.0 - land_mask) * hot_pulse * clamp(gloss_strength, 0.0, 1.5);
 				l_col = mix(l_col, col * 0.82, land_mask);
 			}
 			col = l_col;
@@ -463,8 +496,11 @@ void fragment() {
 				sh_a = sample_deposit_raw(dep_idx - 1, apply_dihedral_uv(shadow_uv, sym)).a;
 			}
 			vec4 w_col = sample_deposit_raw(dep_idx - 1, rot_uv);
+			// Gentle backlit NW canopy edge tint on flora
+			float canopy_nw = clamp(1.0 - (local_uv.x * 0.6 + local_uv.y * 0.6), 0.0, 1.0);
+			vec3 canopy_rgb = w_col.rgb + vec3(0.035, 0.055, 0.020) * canopy_nw * clamp(gloss_strength, 0.0, 1.5);
 			col = mix(col, COL_ROCK_SHADOW, sh_a * 0.42);
-			col = mix(col, w_col.rgb, w_col.a);
+			col = mix(col, canopy_rgb, w_col.a);
 		} else if (dep_idx > 0 && dep_idx <= int(deposit_atlas_cells.x * deposit_atlas_cells.y)) {
 			int dn_dep = unpack_dep_idx(d_n.g);
 			int de_dep = unpack_dep_idx(d_e.g);
@@ -495,7 +531,24 @@ void fragment() {
 			vec3 rim_col = mix(col, COL_ROCK_SHADOW, 0.35);
 			vec3 base_with_rim = mix(col, rim_col, rim_mask * 0.72);
 			float vein_alpha = ore_sample.a * field_mask;
-			col = mix(base_with_rim, ore_sample.rgb, vein_alpha);
+			vec3 ore_rgb = ore_sample.rgb;
+			// Slow subtle traveling crystalline/metallic facet glint (zero flicker, clamped <= 1.0)
+			if (gloss_strength > 0.001 && vein_alpha > 0.05) {
+				bool is_crystal_metal = (dep_idx == 6 || dep_idx == 7 || dep_idx == 8 || dep_idx == 9
+					|| dep_idx == 11 || dep_idx == 18 || dep_idx == 22 || dep_idx == 23
+					|| dep_idx == 24 || dep_idx == 25 || dep_idx == 27);
+				if (is_crystal_metal) {
+					float ore_luma = dot(ore_rgb, vec3(0.2126, 0.7152, 0.0722));
+					float facet = smoothstep(0.56, 0.88, value_noise(tile_pos * 10.5));
+					float sweep = sin(tile_pos.x * 0.65 + tile_pos.y * 0.48 - anim_time * 0.55 + tile_noise * 6.283);
+					float glint = smoothstep(0.84, 0.995, sweep) * facet * smoothstep(0.18, 0.52, ore_luma);
+					float glint_cap = (dep_idx == 18 || dep_idx == 22 || dep_idx == 27) ? 0.12 : 0.095;
+					vec3 glint_tint = (dep_idx == 7) ? vec3(1.0, 0.80, 0.58)
+						: ((dep_idx == 18 || dep_idx == 22 || dep_idx == 24) ? vec3(0.82, 0.95, 1.0) : vec3(0.95, 0.96, 0.98));
+					ore_rgb += glint_tint * (glint * glint_cap * clamp(gloss_strength, 0.0, 1.5));
+				}
+			}
+			col = mix(base_with_rim, ore_rgb, vein_alpha);
 		}
 
 		if (is_gravel) {

@@ -247,7 +247,8 @@ func _ensure_built() -> void:
 
 	_card = PanelContainer.new()
 	_card.name = "MinimapCard"
-	_card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 3, 3))
+	_card.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER_TECH, 1, 3, 3, 4, 12, 4.0, 0.54))
+	UITheme.Fx.attach_panel_sheen(_card, 0.08, true, false)
 	_center_wrap.add_child(_card)
 
 	var vb := VBoxContainer.new()
@@ -424,8 +425,9 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
 		_toggle_btn.text = "✕"
 		_accent_strip.color = UITheme.COL_FOCUS
-		_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 10, 8))
-		UITheme.attach_cyber_brackets(_card, UITheme.COL_FOCUS, 6.0, 1.0, 2.0)
+		_card.add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 11, 9, 20))
+		UITheme.Fx.attach_panel_sheen(_card, 0.08, true, true)
+		UITheme.attach_cyber_brackets(_card, UITheme.COL_FOCUS, 0.0, 0.0, 0.0)
 
 		var max_w: float = minf(900.0, vp.x - 80.0)
 		var max_h: float = minf(560.0, vp.y - 120.0)
@@ -473,7 +475,8 @@ func _apply_mode_layout(vp_size: Vector2) -> void:
 		if _globe_preview != null and is_instance_valid(_globe_preview):
 			_globe_preview.visible = false
 		_canvas.visible = true
-		_card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 3, 3))
+		_card.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER_TECH, 1, 3, 3, 4, 12, 4.0, 0.54))
+		UITheme.Fx.attach_panel_sheen(_card, 0.08, true, false)
 		UITheme.attach_cyber_brackets(_card, UITheme.COL_BORDER, 0.0, 0.0, 0.0)
 
 		var map_w_c: float = 168.0 if vp.x <= 1360.0 else 192.0
@@ -885,3 +888,14 @@ class _MinimapCanvas extends Control:
 			var clamped_rect := Rect2(rx, ry, rw, rh).intersection(Rect2(Vector2.ZERO, size))
 			if clamped_rect.size.x > 1.0 and clamped_rect.size.y > 1.0:
 				draw_rect(clamped_rect, UITheme.COL_FOCUS, false, 1.0)
+
+		# Subtle diagonal radar glass specular glint (<= 0.04 alpha, 100% map readable)
+		if size.x >= 40.0 and size.y >= 30.0:
+			var glint_pts := PackedVector2Array([
+				Vector2(size.x * 0.08, 0.0),
+				Vector2(size.x * 0.24, 0.0),
+				Vector2(size.x * 0.06, size.y),
+				Vector2(0.0, size.y),
+			])
+			draw_colored_polygon(glint_pts, Color(0.88, 0.94, 1.0, 0.032))
+			draw_line(Vector2(0.0, 0.5), Vector2(size.x, 0.5), Color(0.88, 0.94, 1.0, 0.14), 1.0)

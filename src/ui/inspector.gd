@@ -66,6 +66,9 @@ var _refresh_acc: float = 0.0
 var _last_buf_sig: String = ""
 var _last_out_sig: String = ""
 var _last_warn_sig: String = ""
+var _clamped_top_px: float = 200.0
+var _max_bottom_px: float = 586.0
+var _panel_w_px: float = 352.0
 
 
 func _ready() -> void:
@@ -99,6 +102,8 @@ func inspect_entity(eid: int) -> void:
 	visible = true
 	_rebuild_static_controls()
 	_refresh_live_stats()
+	_fit_height_to_content()
+	call_deferred("_fit_height_to_content")
 
 
 func close_inspector() -> void:
@@ -115,7 +120,11 @@ func update_layout_for_viewport(vp_size: Vector2, top_offset: float, bottom_offs
 	var panel_w: float = clampf(352.0 if vp.x >= 1400.0 else 328.0, 290.0, maxf(290.0, vp.x * 0.30))
 	var max_top: float = maxf(52.0, vp.y - bottom_offset - 130.0)
 	var clamped_top: float = clampf(top_offset, 52.0, max_top)
-	var clamped_bottom: float = maxf(clamped_top + 120.0, vp.y - bottom_offset)
+	var max_bottom: float = maxf(clamped_top + 120.0, vp.y - bottom_offset)
+
+	_panel_w_px = panel_w
+	_clamped_top_px = clamped_top
+	_max_bottom_px = max_bottom
 
 	anchor_left = 1.0
 	anchor_right = 1.0
@@ -124,14 +133,78 @@ func update_layout_for_viewport(vp_size: Vector2, top_offset: float, bottom_offs
 	offset_right = -12.0
 	offset_left = -12.0 - panel_w
 	offset_top = clamped_top
-	offset_bottom = clamped_bottom
+	offset_bottom = max_bottom
 	custom_minimum_size = Vector2(panel_w, 0.0)
 	var is_compact_h: bool = (vp.y < 680.0)
 	if _root_vb != null:
 		_root_vb.add_theme_constant_override("separation", 4 if is_compact_h else 6)
 	if _body_vb != null:
 		_body_vb.add_theme_constant_override("separation", 5 if is_compact_h else 8)
+	_fit_height_to_content()
+	call_deferred("_fit_height_to_content")
 	call_deferred("_update_scroll_hint")
+
+
+func _fit_height_to_content() -> void:
+	if not _ui_built or _root_vb == null or _body_vb == null:
+		return
+	var max_avail_h: float = maxf(120.0, _max_bottom_px - _clamped_top_px)
+	if not visible:
+		offset_top = _clamped_top_px
+		offset_bottom = _clamped_top_px + minf(220.0, max_avail_h)
+		return
+
+	# Lock wrapped label widths to the true panel inner width so min-height matches rendered lines
+	var inner_w: float = maxf(200.0, _panel_w_px - 24.0)
+	var body_wrap_w: float = maxf(180.0, inner_w - 10.0)
+	if _title_lbl != null:
+		_title_lbl.custom_minimum_size.x = maxf(120.0, inner_w - 36.0)
+	if _meta_lbl != null:
+		_meta_lbl.custom_minimum_size.x = inner_w
+	if _deposit_info_lbl != null:
+		_deposit_info_lbl.custom_minimum_size.x = inner_w
+	if _live_stats_lbl != null:
+		_live_stats_lbl.custom_minimum_size.x = body_wrap_w
+	if _transfer_feedback_lbl != null:
+		_transfer_feedback_lbl.custom_minimum_size.x = body_wrap_w
+
+	# Compute natural height strictly from get_combined_minimum_size().y (NEVER latch stale ctrl.size.y!)
+	var sep: float = float(_root_vb.get_theme_constant("separation"))
+	var base_chrome_h: float = 0.0
+	var base_vis_cnt: int = 0
+	for child: Node in _root_vb.get_children():
+		if child == _scroll or child == _scroll_hint_lbl:
+			continue
+		if child is Control:
+			var ctrl: Control = child as Control
+			if ctrl.visible:
+				base_chrome_h += ctrl.get_combined_minimum_size().y
+				base_vis_cnt += 1
+
+	var body_h: float = maxf(24.0, _body_vb.get_combined_minimum_size().y)
+	# Vertical panel padding (top 9 + bottom 9 + bevel borders 3) + minimal safety slack
+	var panel_pad_v: float = 22.0
+	var base_sep_h: float = sep * float(maxi(0, base_vis_cnt))
+	var desired_h: float = base_chrome_h + base_sep_h + body_h + panel_pad_v
+	var needs_scroll: bool = desired_h > (max_avail_h + 2.0)
+
+	if _scroll_hint_lbl != null:
+		_scroll_hint_lbl.visible = visible and needs_scroll
+		if needs_scroll:
+			desired_h += _scroll_hint_lbl.get_combined_minimum_size().y + sep
+
+	var target_h: float = clampf(desired_h, minf(130.0, max_avail_h), max_avail_h)
+	anchor_left = 1.0
+	anchor_right = 1.0
+	anchor_top = 0.0
+	anchor_bottom = 0.0
+	offset_right = -12.0
+	offset_left = -12.0 - _panel_w_px
+	offset_top = _clamped_top_px
+	offset_bottom = _clamped_top_px + target_h
+	custom_minimum_size = Vector2(_panel_w_px, 0.0)
+	size = Vector2(_panel_w_px, target_h)
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -162,8 +235,8 @@ func _ensure_built() -> void:
 	_ui_built = true
 	visible = false
 
-	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 8))
-	UITheme.attach_cyber_brackets(self, UITheme.COL_FOCUS, 8.0, 1.0, 1.0)
+	add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 11, 9, 16))
+	UITheme.Fx.attach_panel_sheen(self, 0.08, true, true)
 
 	_root_vb = VBoxContainer.new()
 	_root_vb.add_theme_constant_override("separation", 6)
@@ -215,8 +288,9 @@ func _ensure_built() -> void:
 	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hp_bar.custom_minimum_size = Vector2(0, 14)
 	_hp_bar.show_percentage = false
-	_hp_bar.add_theme_stylebox_override("background", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
-	_hp_bar.add_theme_stylebox_override("fill", UITheme.make_flat_style(UITheme.COL_OK, UITheme.COL_OK, 0, 0, 0))
+	_hp_bar.add_theme_stylebox_override("background", UITheme.Fx.make_gloss_bar_bg(UITheme.COL_BORDER, 3))
+	_hp_bar.add_theme_stylebox_override("fill", UITheme.Fx.make_gloss_bar_fill(UITheme.COL_OK, 3))
+	UITheme.Fx.attach_bar_sheen(_hp_bar)
 	hp_hb.add_child(_hp_bar)
 	_hp_lbl = Label.new()
 	_hp_lbl.add_theme_font_size_override("font_size", 13)
@@ -260,8 +334,9 @@ func _ensure_built() -> void:
 	_craft_bar.value = 0.0
 	_craft_bar.show_percentage = false
 	_craft_bar.visible = false
-	_craft_bar.add_theme_stylebox_override("background", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
-	_craft_bar.add_theme_stylebox_override("fill", UITheme.make_flat_style(UITheme.COL_FOCUS, UITheme.COL_FOCUS, 0, 0, 0))
+	_craft_bar.add_theme_stylebox_override("background", UITheme.Fx.make_gloss_bar_bg(UITheme.COL_BORDER, 2))
+	_craft_bar.add_theme_stylebox_override("fill", UITheme.Fx.make_gloss_bar_fill(UITheme.COL_FOCUS_LIGHT, 2))
+	UITheme.Fx.attach_bar_sheen(_craft_bar)
 	body_vb.add_child(_craft_bar)
 
 	_buffers_box = VBoxContainer.new()
@@ -353,11 +428,16 @@ func _apply_compact_transfer_btn_styles(btn: Button, bg: Color, border: Color) -
 
 
 func _update_scroll_hint() -> void:
-	if _scroll == null or _scroll_hint_lbl == null:
+	if _scroll == null or _scroll_hint_lbl == null or _body_vb == null:
+		return
+	var body_h: float = _body_vb.get_combined_minimum_size().y
+	var scroll_h: float = _scroll.size.y
+	if scroll_h < 20.0:
+		_scroll_hint_lbl.visible = false
 		return
 	var vsb: VScrollBar = _scroll.get_v_scroll_bar()
-	var needs_scroll: bool = (vsb != null and vsb.max_value > _scroll.size.y + 4.0)
-	_scroll_hint_lbl.visible = visible and needs_scroll and (vsb == null or vsb.value < vsb.max_value - _scroll.size.y - 4.0)
+	var needs_scroll: bool = body_h > (scroll_h + 4.0)
+	_scroll_hint_lbl.visible = visible and needs_scroll and (vsb == null or vsb.value < vsb.max_value - scroll_h - 4.0)
 
 
 func _style_selectable_btn(btn: Button, selected: bool, pad_h: int = 8, pad_v: int = 5) -> void:
@@ -373,9 +453,16 @@ func _style_selectable_btn(btn: Button, selected: bool, pad_h: int = 8, pad_v: i
 		btn.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 
 
-func _rebuild_static_controls() -> void:
-	for c: Node in _controls_box.get_children():
+static func _clear_children(container: Node) -> void:
+	if container == null:
+		return
+	for c: Node in container.get_children():
+		container.remove_child(c)
 		c.queue_free()
+
+
+func _rebuild_static_controls() -> void:
+	_clear_children(_controls_box)
 	_rebuild_transfer_controls()
 
 	if world == null or not world.entities.has(inspected_eid):
@@ -571,8 +658,7 @@ func _rebuild_static_controls() -> void:
 
 
 func _rebuild_transfer_controls() -> void:
-	for c: Node in _transfer_box.get_children():
-		c.queue_free()
+	_clear_children(_transfer_box)
 	_core_count_labels.clear()
 	_storage_picker = null
 
@@ -590,7 +676,7 @@ func _rebuild_transfer_controls() -> void:
 		return
 
 	var sec := PanelContainer.new()
-	sec.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 0, 6, 6))
+	sec.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.65), 1, 7, 6, 3, 2, 1.0, 0.25))
 	_transfer_box.add_child(sec)
 
 	var vb := VBoxContainer.new()
@@ -888,12 +974,13 @@ func _refresh_live_stats() -> void:
 			lbl.text = "%s (%d)" % [r_name, int(core_inv.get(rid, 0))]
 
 	# Warnings (rebuild only when changed)
+	var content_dirty: bool = false
 	var warnings: Array[String] = world.get_building_warnings(inspected_eid)
 	var warn_sig: String = "|".join(PackedStringArray(warnings))
 	if warn_sig != _last_warn_sig:
 		_last_warn_sig = warn_sig
-		for c: Node in _warnings_box.get_children():
-			c.queue_free()
+		content_dirty = true
+		_clear_children(_warnings_box)
 		for w_code: String in warnings:
 			var pill := PanelContainer.new()
 			var is_warn: bool = (w_code == "OUTPUT_FULL")
@@ -902,6 +989,7 @@ func _refresh_live_stats() -> void:
 			pill.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, border_col, 1, 8, 4))
 			var w_lbl := Label.new()
 			w_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			w_lbl.custom_minimum_size.x = maxf(160.0, _panel_w_px - 52.0)
 			w_lbl.text = _format_warning_label(w_code, bid)
 			w_lbl.add_theme_font_size_override("font_size", 11)
 			w_lbl.add_theme_color_override("font_color", text_col)
@@ -920,10 +1008,14 @@ func _refresh_live_stats() -> void:
 	if prog > 0.0:
 		lines.append("Tiến độ chu kỳ: %d%%" % int(round(prog * 100.0)))
 		if _craft_bar != null:
+			if not _craft_bar.visible:
+				content_dirty = true
 			_craft_bar.visible = true
 			_craft_bar.value = clampf(prog * 100.0, 0.0, 100.0)
 	else:
 		if _craft_bar != null:
+			if _craft_bar.visible:
+				content_dirty = true
 			_craft_bar.visible = false
 
 	var fuel_e: float = float(ent.get("fuel_energy", 0.0))
@@ -952,18 +1044,20 @@ func _refresh_live_stats() -> void:
 	var buf_sig: String = _buf_signature(in_buf) + "|" + _buf_signature(out_buf) + "|" + _buf_signature(stor)
 	if buf_sig != _last_buf_sig:
 		_last_buf_sig = buf_sig
-		for c: Node in _buffers_box.get_children():
-			c.queue_free()
+		content_dirty = true
+		_clear_children(_buffers_box)
 		_add_buffer_slot_section("Kho vào (Input):", in_buf, UITheme.COL_FOCUS_LIGHT)
 		_add_buffer_slot_section("Kho ra (Output):", out_buf, UITheme.COL_OK_TEXT)
 		_add_buffer_slot_section("Lưu trữ (Storage):", stor, UITheme.COL_WARN)
 
 	# Outbound Transfer buttons (Thu về Core)
+	var prev_out_sig: String = _last_out_sig
 	_refresh_outbound_transfer_buttons(out_buf, stor)
+	if _last_out_sig != prev_out_sig:
+		content_dirty = true
 
 	# M8 / D6 / K2 Output Gauges
-	for c: Node in _gauges_box.get_children():
-		c.queue_free()
+	_clear_children(_gauges_box)
 	var ratios: Array = snap.get("output_fill_ratios", []) as Array
 	if bid in ["M8", "D6", "K2"] and not ratios.is_empty():
 		var g_lbl := Label.new()
@@ -991,10 +1085,14 @@ func _refresh_live_stats() -> void:
 			pb.custom_minimum_size = Vector2(0, 12)
 			pb.show_percentage = false
 			var bar_col: Color = _get_gauge_color(bid, i, r_val)
-			pb.add_theme_stylebox_override("background", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 0, 0))
-			pb.add_theme_stylebox_override("fill", UITheme.make_flat_style(bar_col, bar_col, 0, 0, 0))
+			pb.add_theme_stylebox_override("background", UITheme.Fx.make_gloss_bar_bg(UITheme.COL_BORDER, 2))
+			pb.add_theme_stylebox_override("fill", UITheme.Fx.make_gloss_bar_fill(bar_col, 2))
+			UITheme.Fx.attach_bar_sheen(pb)
 			g_row.add_child(pb)
 			_gauges_box.add_child(g_row)
+
+	if content_dirty:
+		call_deferred("_fit_height_to_content")
 
 
 func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -> void:
@@ -1015,13 +1113,12 @@ func _refresh_outbound_transfer_buttons(out_buf: Dictionary, stor: Dictionary) -
 		return
 	_last_out_sig = out_sig
 
-	for c: Node in _transfer_out_box.get_children():
-		c.queue_free()
+	_clear_children(_transfer_out_box)
 	if pullable.is_empty():
 		return
 
 	var sec := PanelContainer.new()
-	sec.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 0, 8, 6))
+	sec.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.65), 1, 8, 6, 3, 2, 1.0, 0.25))
 	_transfer_out_box.add_child(sec)
 
 	var vb := VBoxContainer.new()

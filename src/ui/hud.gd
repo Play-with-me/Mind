@@ -304,7 +304,7 @@ func show_toast(msg: String, col: Color = UITheme.COL_FOCUS_LIGHT) -> void:
 	_ensure_built()
 	_toast_label.text = msg
 	_toast_label.add_theme_color_override("font_color", col)
-	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, col, 1, 12, 5))
+	_toast_panel.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_PANEL, col, 1, 12, 5, 4, 12, 3.0, 0.50))
 	_toast_panel.visible = true
 	_toast_ttl = 2.6
 	_update_overlay_anchors(_last_vp_size)
@@ -455,11 +455,12 @@ func _ensure_built() -> void:
 	_top_stage.custom_minimum_size = Vector2.ZERO
 	add_child(_top_stage)
 
-	# --- Cluster Left: Core Resources (1px Stone Border, Flat) ---
+	# --- Cluster Left: Core Resources (Smoked Glass + Soft Drop Shadow) ---
 	_cluster_left = PanelContainer.new()
 	_cluster_left.name = "ClusterLeftCore"
 	_cluster_left.custom_minimum_size = Vector2.ZERO
-	_cluster_left.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 7, 4))
+	_cluster_left.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER_TECH, 1, 7, 4, 4, 10, 3.0, 0.48))
+	UITheme.Fx.attach_panel_sheen(_cluster_left, 0.075, false, false)
 	_top_stage.add_child(_cluster_left)
 
 	var left_hb := HBoxContainer.new()
@@ -484,14 +485,21 @@ func _ensure_built() -> void:
 		slot.add_theme_constant_override("separation", 3)
 		slot.alignment = BoxContainer.ALIGNMENT_CENTER
 		slot.custom_minimum_size = Vector2.ZERO
+		var icon_bg := PanelContainer.new()
+		icon_bg.custom_minimum_size = Vector2(24, 24)
+		icon_bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon_bg.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(Color(0.048, 0.072, 0.102, 0.92), Color(UITheme.COL_BORDER, 0.72), 1, 1, 1, 3, 0, 0.0, 0.0))
+		UITheme.Fx.attach_panel_sheen(icon_bg, 0.08, false, false)
+		slot.add_child(icon_bg)
+
 		var icon_rect := TextureRect.new()
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon_rect.custom_minimum_size = Vector2(22, 22)
+		icon_rect.custom_minimum_size = Vector2(20, 20)
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon_rect.texture = UITheme.load_icon("res://assets/icons/resources/%s.png" % rid)
-		slot.add_child(icon_rect)
+		icon_bg.add_child(icon_rect)
 
 		var lbl := Label.new()
 		lbl.text = "0"
@@ -523,11 +531,12 @@ func _ensure_built() -> void:
 	_expand_btn.pressed.connect(_toggle_core_popup)
 	left_hb.add_child(_expand_btn)
 
-	# --- Cluster Center: Power, Wave, RTS & Drone (1px Stone Border, Flat) ---
+	# --- Cluster Center: Power, Wave, RTS & Drone (Smoked Glass + Soft Drop Shadow) ---
 	_cluster_center = PanelContainer.new()
 	_cluster_center.name = "ClusterCenterTactical"
 	_cluster_center.custom_minimum_size = Vector2.ZERO
-	_cluster_center.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 7, 4))
+	_cluster_center.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER_TECH, 1, 8, 4, 4, 10, 3.0, 0.48))
+	UITheme.Fx.attach_panel_sheen(_cluster_center, 0.075, true, false)
 	_top_stage.add_child(_cluster_center)
 
 	_center_grid = GridContainer.new()
@@ -551,7 +560,8 @@ func _ensure_built() -> void:
 	center_row1.add_child(_power_label)
 
 	_brownout_pill = PanelContainer.new()
-	_brownout_pill.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_WARN, 1, 5, 1))
+	_brownout_pill.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(Color(0.24, 0.16, 0.07, 0.94), UITheme.COL_WARN, 1, 6, 1, 3, 4, 1.0, 0.35))
+	UITheme.Fx.attach_panel_sheen(_brownout_pill, 0.12, false, false)
 	_brownout_pill.visible = false
 	var br_lbl := Label.new()
 	br_lbl.text = "SỤT ÁP"
@@ -577,8 +587,12 @@ func _ensure_built() -> void:
 	_call_wave_btn.text = "Gọi Sóng"
 	_call_wave_btn.custom_minimum_size = Vector2(0, 30)
 	_call_wave_btn.tooltip_text = "Gọi sóng địch kế tiếp sớm hơn"
-	UITheme.style_button(_call_wave_btn, UITheme.COL_BG_ELEVATED, UITheme.COL_WARN, 13)
-	_apply_compact_toolbar_padding(_call_wave_btn, UITheme.COL_WARN, false, 7, 2)
+	UITheme.style_button(_call_wave_btn, Color("#3A251B"), UITheme.COL_FOCUS_LIGHT, 13)
+	_call_wave_btn.add_theme_stylebox_override("normal", UITheme.Fx.make_button_style(Color("#3C251B"), UITheme.COL_FOCUS_LIGHT, 1, 9, 2, "normal", 3, 5))
+	_call_wave_btn.add_theme_stylebox_override("hover", UITheme.Fx.make_button_style(Color("#4F3022"), Color("#F5C3A5"), 1, 9, 2, "hover", 3, 6))
+	_call_wave_btn.add_theme_stylebox_override("pressed", UITheme.Fx.make_button_style(Color("#2B1A13"), UITheme.COL_FOCUS_LIGHT, 2, 9, 2, "pressed", 3, 1))
+	_call_wave_btn.add_theme_color_override("font_color", Color("#F8DCCB"))
+	UITheme.Fx.attach_shader_sheen(_call_wave_btn, 0.85, true, Color(1.0, 0.84, 0.72, 0.34), 0.14, 0.28)
 	_call_wave_btn.pressed.connect(func() -> void: call_wave_requested.emit())
 	center_row1.add_child(_call_wave_btn)
 
@@ -625,11 +639,12 @@ func _ensure_built() -> void:
 	UITheme.apply_mono_font(_rts_sel_label)
 	center_row2.add_child(_rts_sel_label)
 
-	# --- Cluster Right: Compact 5-Button Tactical Toolbar ---
+	# --- Cluster Right: Compact 5-Button Tactical Toolbar (EXACTLY 5 children!) ---
 	_cluster_right = PanelContainer.new()
 	_cluster_right.name = "ClusterRightToolbar"
 	_cluster_right.custom_minimum_size = Vector2.ZERO
-	_cluster_right.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 5, 4))
+	_cluster_right.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER_TECH, 1, 5, 4, 4, 10, 3.0, 0.48))
+	UITheme.Fx.attach_panel_sheen(_cluster_right, 0.075, false, false)
 	_top_stage.add_child(_cluster_right)
 
 	_right_grid = GridContainer.new()
@@ -684,8 +699,8 @@ func _ensure_built() -> void:
 	_system_popover.z_index = 25
 	_system_popover.mouse_filter = Control.MOUSE_FILTER_STOP
 	_system_popover.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_system_popover.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 8, 8))
-	UITheme.attach_cyber_brackets(_system_popover, UITheme.COL_FOCUS, 6.0, 1.0, 1.0)
+	_system_popover.add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 9, 9, 16))
+	UITheme.Fx.attach_panel_sheen(_system_popover, 0.08, true, true)
 	_system_popover.visible = false
 	add_child(_system_popover)
 
@@ -751,7 +766,8 @@ func _ensure_built() -> void:
 	_pause_banner.name = "TacticalPauseBanner"
 	_pause_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_pause_banner.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_FLUID, 2, 14, 4))
+	_pause_banner.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(Color(0.065, 0.110, 0.160, 0.94), UITheme.COL_FLUID, 2, 16, 4, 4, 12, 3.0, 0.50))
+	UITheme.Fx.attach_panel_sheen(_pause_banner, 0.10, false, false)
 	_pause_banner.visible = false
 	var p_lbl := Label.new()
 	p_lbl.text = "TẠM DỪNG CHIẾN THUẬT"
@@ -766,8 +782,8 @@ func _ensure_built() -> void:
 	_core_popup.name = "CoreInventoryPopup"
 	_core_popup.mouse_filter = Control.MOUSE_FILTER_STOP
 	_core_popup.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_core_popup.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 8))
-	UITheme.attach_cyber_brackets(_core_popup, UITheme.COL_FOCUS, 6.0, 1.0, 1.0)
+	_core_popup.add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 11, 9, 18))
+	UITheme.Fx.attach_panel_sheen(_core_popup, 0.08, true, false)
 	_core_popup.visible = false
 	add_child(_core_popup)
 
@@ -832,13 +848,19 @@ func _ensure_built() -> void:
 		_kho_cat_btns[cid] = cb
 	_sync_kho_category_buttons()
 
+	var core_scroll_wrap := PanelContainer.new()
+	core_scroll_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	core_scroll_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	core_scroll_wrap.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.72), 1, 6, 5, 3, 0, 0.0, 0.0))
+	pop_vb.add_child(core_scroll_wrap)
+
 	_core_popup_scroll = ScrollContainer.new()
 	_core_popup_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_core_popup_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_core_popup_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_core_popup_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_core_popup_scroll.custom_minimum_size = Vector2.ZERO
-	pop_vb.add_child(_core_popup_scroll)
+	core_scroll_wrap.add_child(_core_popup_scroll)
 
 	_core_popup_grid = GridContainer.new()
 	_core_popup_grid.columns = 2
@@ -853,7 +875,8 @@ func _ensure_built() -> void:
 	_toast_panel.z_index = 90
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 12, 5))
+	_toast_panel.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 12, 5, 4, 12, 3.0, 0.50))
+	UITheme.Fx.attach_panel_sheen(_toast_panel, 0.09, true, false)
 	_toast_panel.visible = false
 	add_child(_toast_panel)
 

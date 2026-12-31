@@ -8,6 +8,7 @@ extends SubViewportContainer
 
 const DEFAULT_VIEWPORT_SIZE: int = 420
 const SPHERE_RADIUS: float = 1.0
+const ATMO_HALO_RADIUS: float = 1.07
 const CAMERA_DISTANCE: float = 2.85
 const IDLE_SPIN_SPEED: float = 0.22
 const IDLE_RESUME_DELAY: float = 1.25
@@ -35,7 +36,11 @@ const COL_PIN_PORTAL := Color("#C85E54")
 var _viewport: SubViewport = null
 var _world_pivot: Node3D = null
 var _sphere_mesh_inst: MeshInstance3D = null
-var _sphere_mat: StandardMaterial3D = null
+var _sphere_mat: ShaderMaterial = null
+var _sphere_shader: Shader = null
+var _halo_mesh_inst: MeshInstance3D = null
+var _halo_mat: ShaderMaterial = null
+var _halo_shader: Shader = null
 var _globe_tex: ImageTexture = null
 var _pins_root: Node3D = null
 var _camera: Camera3D = null
@@ -66,9 +71,18 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_clear_pins()
 	if _sphere_mat != null:
-		_sphere_mat.albedo_texture = null
+		_sphere_mat.set_shader_parameter("globe_tex", null)
+		_sphere_mat.shader = null
 		_sphere_mat = null
+	_sphere_shader = null
+	if _halo_mat != null:
+		_halo_mat.shader = null
+		_halo_mat = null
+	_halo_shader = null
 	_globe_tex = null
+	if _halo_mesh_inst != null:
+		_halo_mesh_inst.mesh = null
+		_halo_mesh_inst = null
 	if _sphere_mesh_inst != null:
 		_sphere_mesh_inst.mesh = null
 		_sphere_mesh_inst = null
@@ -109,7 +123,7 @@ func _ensure_scene() -> void:
 
 	_sun_light = DirectionalLight3D.new()
 	_sun_light.light_color = Color("#F5EFE6")
-	_sun_light.light_energy = 1.25
+	_sun_light.light_energy = 1.05
 	_sun_light.rotation_degrees = Vector3(-28.0, 38.0, 0.0)
 	_viewport.add_child(_sun_light)
 
@@ -120,14 +134,15 @@ func _ensure_scene() -> void:
 	var sphere := SphereMesh.new()
 	sphere.radius = SPHERE_RADIUS
 	sphere.height = SPHERE_RADIUS * 2.0
-	sphere.radial_segments = 48
-	sphere.rings = 24
+	sphere.radial_segments = 64
+	sphere.rings = 32
 
-	_sphere_mat = StandardMaterial3D.new()
-	_sphere_mat.roughness = 0.82
-	_sphere_mat.metallic = 0.05
-	_sphere_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_sphere_mat.albedo_color = Color.WHITE
+	var sun_dir: Vector3 = _sun_light.transform.basis.z.normalized() if _sun_light != null else Vector3(0.55, 0.47, 0.69)
+
+	_sphere_shader = _load_shader("res://src/render/planet_globe.gdshader")
+	_sphere_mat = ShaderMaterial.new()
+	_sphere_mat.shader = _sphere_shader
+	_sphere_mat.set_shader_parameter("sun_dir_world", sun_dir)
 
 	_sphere_mesh_inst = MeshInstance3D.new()
 	_sphere_mesh_inst.name = "PlanetSphere"
@@ -135,9 +150,43 @@ func _ensure_scene() -> void:
 	_sphere_mesh_inst.material_override = _sphere_mat
 	_world_pivot.add_child(_sphere_mesh_inst)
 
+	var halo_sphere := SphereMesh.new()
+	halo_sphere.radius = ATMO_HALO_RADIUS
+	halo_sphere.height = ATMO_HALO_RADIUS * 2.0
+	halo_sphere.radial_segments = 48
+	halo_sphere.rings = 24
+
+	_halo_shader = _load_shader("res://src/render/planet_atmo_halo.gdshader")
+	_halo_mat = ShaderMaterial.new()
+	_halo_mat.shader = _halo_shader
+	_halo_mat.set_shader_parameter("sun_dir_world", sun_dir)
+
+	_halo_mesh_inst = MeshInstance3D.new()
+	_halo_mesh_inst.name = "AtmoHalo"
+	_halo_mesh_inst.mesh = halo_sphere
+	_halo_mesh_inst.material_override = _halo_mat
+	_halo_mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world_pivot.add_child(_halo_mesh_inst)
+
 	_pins_root = Node3D.new()
 	_pins_root.name = "SurfacePins"
 	_world_pivot.add_child(_pins_root)
+
+
+static func _load_shader(path: String) -> Shader:
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is Shader:
+			return res as Shader
+	var abs_path: String = ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs_path):
+		var code: String = FileAccess.get_file_as_string(abs_path)
+		if not code.is_empty():
+			var sh := Shader.new()
+			sh.code = code
+			return sh
+	push_warning("PlanetGlobePreview: shader could not be loaded: %s" % path)
+	return null
 
 
 func _process(delta: float) -> void:
@@ -199,7 +248,8 @@ func set_preview_from_data(image: Image, pins: Array = []) -> void:
 			tex_img.convert(Image.FORMAT_RGBA8)
 		_globe_tex = ImageTexture.create_from_image(tex_img)
 		if _sphere_mat != null:
-			_sphere_mat.albedo_texture = _globe_tex
+			_sphere_mat.set_shader_parameter("globe_tex", _globe_tex)
+			_sphere_mat.set_shader_parameter("tex_pixel_size", Vector2(1.0 / maxf(1.0, float(tex_img.get_width())), 1.0 / maxf(1.0, float(tex_img.get_height()))))
 	_current_pins = pins.duplicate(true)
 	_rebuild_pins()
 
@@ -216,23 +266,40 @@ func set_preview_world(p_world: SimWorld) -> void:
 		for x: int in range(gw):
 			var tile := Vector2i(x, y)
 			var col: Color
+			var elev_code: float = 0.65
 			if use_fow:
 				var f_state: int = p_world.fog.get_state(tile)
 				if f_state == FogOfWar.UNEXPLORED:
 					var is_graticule: bool = (x % 16 == 0) or (y % 16 == 0)
-					img.set_pixel(x, y, Color("#2D3F4F") if is_graticule else Color("#1D2A36"))
+					var fow_col: Color = Color("#2D3F4F") if is_graticule else Color("#1D2A36")
+					fow_col.a = 0.0 # Exact FoW sentinel: 0.0% spoiler (no clouds/specular ocean)
+					img.set_pixel(x, y, fow_col)
 					continue
 			if p_world.grid.is_rock_wall_tile(tile):
 				col = Color("#3A4550")
+				elev_code = 0.92
 			elif p_world.grid.is_water_tile(tile):
 				col = Color("#2E5F78")
+				elev_code = 0.30
 			elif p_world.grid.is_lava_tile(tile):
 				col = Color("#C85E54")
+				elev_code = 0.56
 			else:
 				var bid: String = p_world.grid.get_biome_id(tile)
 				col = BIOME_COLORS.get(bid, Color("#60766D")) as Color
+				if bid == "deep_ocean":
+					elev_code = 0.14
+				elif bid == "coastal_shallows":
+					elev_code = 0.32
+				elif bid == "polar_ice_cap":
+					elev_code = 0.44
+				elif bid == "rocky_hills":
+					elev_code = 0.84
+				else:
+					elev_code = 0.64
 			if use_fow and p_world.fog.get_state(tile) == FogOfWar.EXPLORED:
 				col = col.darkened(0.42)
+			col.a = elev_code
 			img.set_pixel(x, y, col)
 
 	var pins: Array = []
@@ -285,15 +352,15 @@ func preview_seed(seed_val: int, map_size: Vector2i = Vector2i(192, 128)) -> voi
 
 
 static func generate_seed_preview(seed_val: int, map_size: Vector2i = Vector2i(192, 128)) -> Dictionary:
-	# Lightweight equirectangular preview using 3D-sphere noise aligned with MapGen.
-	# Uses a compact preview resolution (max 96×64) so MainMenu stays instant.
-	var pw: int = clampi(mini(map_size.x, 96), 32, 96)
+	# Smooth equirectangular preview using 3D-sphere noise aligned with MapGen.
+	# Kept compact (max 128x64) so MainMenu seed switches stay instant.
+	var pw: int = clampi(mini(map_size.x, 128), 32, 128)
 	var ph: int = clampi(mini(map_size.y, 64), 24, 64)
 	var img: Image = Image.create(pw, ph, false, Image.FORMAT_RGBA8)
 
 	var core_uv := Vector2(0.5, 0.35)
 	var sea_level: float = 0.40
-	var deep_level: float = 0.30
+	var deep_level: float = 0.29
 
 	for y: int in range(ph):
 		var v_norm: float = (float(y) + 0.5) / float(ph)
@@ -315,7 +382,8 @@ static func generate_seed_preview(seed_val: int, map_size: Vector2i = Vector2i(1
 
 			var n_cont: float = _preview_fbm(sx, sy, sz, 2.2, seed_val)
 			var n_detail: float = _preview_fbm(sx, sy, sz, 5.5, seed_val + 313)
-			var elev: float = (n_cont * 0.72 + n_detail * 0.28) * (0.18 + 0.82 * border_falloff)
+			var n_micro: float = _preview_fbm(sx + 0.4, sy - 0.6, sz + 0.8, 9.2, seed_val + 577)
+			var elev: float = (n_cont * 0.64 + n_detail * 0.26 + n_micro * 0.10) * (0.18 + 0.82 * border_falloff)
 
 			var edge_dist: float = minf(minf(u_norm, 1.0 - u_norm), minf(v_norm, 1.0 - v_norm))
 			if edge_dist < 0.045:
@@ -325,48 +393,74 @@ static func generate_seed_preview(seed_val: int, map_size: Vector2i = Vector2i(1
 
 			var d_core: float = Vector2(u_norm - core_uv.x, (v_norm - core_uv.y) * 0.67).length()
 			if d_core < 0.11:
-				elev = maxf(elev, sea_level + 0.14)
+				var core_lift: float = smoothstep(0.11, 0.04, d_core)
+				elev = maxf(elev, lerpf(elev, sea_level + 0.15, core_lift))
 
 			var n_moist: float = _preview_fbm(sx + 1.7, sy - 0.9, sz + 2.3, 3.1, seed_val + 709)
-			var moist: float = clampf(n_moist - maxf(0.0, (elev - 0.62) * 0.55), 0.0, 1.0)
+			var moist: float = clampf(n_moist - maxf(0.0, (elev - 0.62) * 0.55) + (n_detail - 0.5) * 0.16, 0.0, 1.0)
+			# Soft organic latitude jitter removes rigid rectangular biome bands
+			var lat_w: float = abs_lat + (n_detail - 0.5) * 0.11
 
-			var bid: String = "plains_forest"
-			if elev < deep_level:
-				bid = "deep_ocean"
-			elif elev < sea_level:
-				bid = "coastal_shallows"
-			elif d_core < 0.11:
-				bid = "plains_forest"
-			elif abs_lat >= 0.78:
-				bid = "polar_ice_cap"
-			elif abs_lat >= 0.60:
-				bid = "polar_tundra"
-			else:
-				var n_volc: float = _preview_fbm(sx - 2.1, sy + 1.3, sz - 0.7, 4.6, seed_val + 997)
-				if n_volc > 0.73 and elev > sea_level + 0.08 and abs_lat < 0.62:
-					bid = "volcanic_belt"
-				elif elev > 0.72:
-					bid = "rocky_hills"
-				elif abs_lat >= 0.44:
-					bid = "boreal_taiga" if moist >= 0.36 else "rocky_hills"
-				elif abs_lat < 0.22:
-					if moist >= 0.55:
-						bid = "tropical_jungle"
-					elif moist >= 0.34:
-						bid = "savanna_steppe"
-					else:
-						bid = "desert_salt_flats"
+			var col_deep: Color = BIOME_COLORS["deep_ocean"] as Color
+			var col_shallow: Color = BIOME_COLORS["coastal_shallows"] as Color
+			var col_plains: Color = BIOME_COLORS["plains_forest"] as Color
+			var col_jungle: Color = BIOME_COLORS["tropical_jungle"] as Color
+			var col_savanna: Color = BIOME_COLORS["savanna_steppe"] as Color
+			var col_desert: Color = BIOME_COLORS["desert_salt_flats"] as Color
+			var col_swamp: Color = BIOME_COLORS["swamp_wetlands"] as Color
+			var col_taiga: Color = BIOME_COLORS["boreal_taiga"] as Color
+			var col_rock: Color = BIOME_COLORS["rocky_hills"] as Color
+			var col_tundra: Color = BIOME_COLORS["polar_tundra"] as Color
+			var col_ice: Color = BIOME_COLORS["polar_ice_cap"] as Color
+			var col_volc: Color = BIOME_COLORS["volcanic_belt"] as Color
+
+			var col_out: Color = col_plains
+			var elev_code: float = 0.64
+
+			if elev < sea_level:
+				var ocean_t: float = smoothstep(deep_level - 0.06, sea_level, elev)
+				col_out = col_deep.lerp(col_shallow, ocean_t)
+				if elev < deep_level:
+					elev_code = clampf(0.08 + (elev / maxf(0.01, deep_level)) * 0.16, 0.08, 0.24)
 				else:
-					if moist >= 0.68:
-						bid = "swamp_wetlands"
-					elif moist <= 0.28:
-						bid = "desert_salt_flats"
-					elif moist <= 0.44:
-						bid = "savanna_steppe"
-					else:
-						bid = "plains_forest"
+					elev_code = clampf(0.25 + ((elev - deep_level) / maxf(0.01, sea_level - deep_level)) * 0.13, 0.25, 0.38)
+			else:
+				# Smooth temperate/tropical/boreal biome blend
+				var trop_col: Color = col_desert.lerp(col_savanna, smoothstep(0.24, 0.44, moist))
+				trop_col = trop_col.lerp(col_jungle, smoothstep(0.48, 0.68, moist))
 
-			img.set_pixel(x, y, BIOME_COLORS.get(bid, Color("#60766D")) as Color)
+				var temp_col: Color = col_desert.lerp(col_savanna, smoothstep(0.20, 0.36, moist))
+				temp_col = temp_col.lerp(col_plains, smoothstep(0.38, 0.54, moist))
+				temp_col = temp_col.lerp(col_swamp, smoothstep(0.62, 0.78, moist))
+
+				var boreal_col: Color = col_rock.lerp(col_taiga, smoothstep(0.28, 0.46, moist))
+
+				col_out = trop_col.lerp(temp_col, smoothstep(0.16, 0.29, lat_w))
+				col_out = col_out.lerp(boreal_col, smoothstep(0.38, 0.52, lat_w))
+				col_out = col_out.lerp(col_tundra, smoothstep(0.55, 0.68, lat_w))
+				col_out = col_out.lerp(col_ice, smoothstep(0.73, 0.86, lat_w))
+
+				# Soft alpine rock ridges & volcanic accents
+				var ridge_t: float = smoothstep(0.66, 0.80, elev) * (1.0 - smoothstep(0.74, 0.86, lat_w))
+				col_out = col_out.lerp(col_rock, ridge_t * 0.85)
+				var n_volc: float = _preview_fbm(sx - 2.1, sy + 1.3, sz - 0.7, 4.6, seed_val + 997)
+				var volc_t: float = smoothstep(0.70, 0.79, n_volc) * smoothstep(sea_level + 0.05, sea_level + 0.14, elev) * (1.0 - smoothstep(0.56, 0.68, lat_w))
+				col_out = col_out.lerp(col_volc, volc_t * 0.88)
+
+				# Subtle shoreline sand/olive rim blending cleanly out of coastal shallows
+				var shore_t: float = 1.0 - smoothstep(sea_level, sea_level + 0.045, elev)
+				col_out = col_out.lerp(col_savanna.darkened(0.08), shore_t * 0.42 * (1.0 - smoothstep(0.65, 0.80, lat_w)))
+
+				# Subtle elevation value variation for tactile continental relief
+				col_out = col_out.lerp(col_out.darkened(0.14), clampf((elev - sea_level) * 0.65, 0.0, 0.22))
+
+				if lat_w >= 0.78:
+					elev_code = 0.44
+				else:
+					elev_code = clampf(0.50 + ((elev - sea_level) / 0.60) * 0.50, 0.50, 1.0)
+
+			col_out.a = elev_code
+			img.set_pixel(x, y, col_out)
 
 	var pins: Array = [
 		{ "uv": core_uv, "type": "core", "label": "Core" },
@@ -386,29 +480,29 @@ func _rebuild_pins() -> void:
 		var p: Dictionary = p_var as Dictionary
 		var uv: Vector2 = p.get("uv", Vector2(0.5, 0.5)) as Vector2
 		var p_type: String = str(p.get("type", "portal"))
-		var surface_pos: Vector3 = _uv_to_sphere(uv, SPHERE_RADIUS * 1.002)
+		var surface_pos: Vector3 = _uv_to_sphere(uv, SPHERE_RADIUS * 1.005)
 		var normal: Vector3 = surface_pos.normalized()
 
 		var marker := MeshInstance3D.new()
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.render_priority = 2
 		if p_type == "core":
-			var box := BoxMesh.new()
-			box.size = Vector3(0.058, 0.058, 0.058)
-			marker.mesh = box
-			mat.albedo_color = COL_PIN_CORE
-			var ref_up: Vector3 = Vector3.UP if absf(normal.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
-			var tangent_x: Vector3 = ref_up.cross(normal).normalized()
-			var tangent_z: Vector3 = normal.cross(tangent_x).normalized()
-			marker.basis = Basis(tangent_x, normal, tangent_z).rotated(normal, PI * 0.25)
+			var core_dot := SphereMesh.new()
+			core_dot.radius = 0.032
+			core_dot.height = 0.064
+			core_dot.radial_segments = 12
+			core_dot.rings = 8
+			marker.mesh = core_dot
+			mat.albedo_color = Color("#F0C284")
 		else:
 			var dot := SphereMesh.new()
-			dot.radius = 0.025
-			dot.height = 0.050
-			dot.radial_segments = 10
-			dot.rings = 6
+			dot.radius = 0.022
+			dot.height = 0.044
+			dot.radial_segments = 12
+			dot.rings = 8
 			marker.mesh = dot
-			mat.albedo_color = COL_PIN_PORTAL
+			mat.albedo_color = Color("#D46256")
 		marker.material_override = mat
 		marker.position = surface_pos
 		_pins_root.add_child(marker)

@@ -31,6 +31,7 @@ const SHAPE_HOLO: int = 3
 
 var world: SimWorld = null
 var camera: GameCamera = null
+var renderer: WorldRenderer = null
 var vfx_enabled: bool = true
 
 var _pool: Array[Dictionary] = []
@@ -91,6 +92,10 @@ func set_world(p_world: SimWorld) -> void:
 
 func set_camera(p_camera: GameCamera) -> void:
 	camera = p_camera
+
+
+func set_renderer(p_renderer: WorldRenderer) -> void:
+	renderer = p_renderer
 
 
 func set_vfx_enabled(enabled: bool) -> void:
@@ -460,6 +465,22 @@ func _step_drone_thruster(delta: float, cull: Rect2) -> void:
 		SHAPE_SQUARE,
 		false
 	)
+	# Crisp speed-streak slipstream trail when drone moves quickly
+	if _active_count < MAX_PARTICLES - 24 and _rng.randf() <= 0.55:
+		var is_xray: bool = (renderer != null and renderer.get_effective_view_mode() == WorldRenderer.ViewMode.PIPE_XRAY)
+		var streak_alpha: float = 0.28 if is_xray else 0.58
+		var s_col := Color(COL_NORDIC_BLUE_LT.r * 0.72, COL_NORDIC_BLUE_LT.g * 0.76, COL_NORDIC_BLUE_LT.b * 0.80, streak_alpha)
+		spawn_particle(
+			back_pos + perp * _rng.randf_range(-5.5, 5.5),
+			-move_n * _rng.randf_range(95.0, 155.0),
+			s_col,
+			_rng.randf_range(2.0, 3.0),
+			_rng.randf_range(0.10, 0.16),
+			0.0,
+			SHAPE_STREAK,
+			false,
+			true
+		)
 
 
 func _step_biome_ambience(delta: float, cull: Rect2) -> void:
@@ -626,6 +647,29 @@ func _step_combat_vfx(cull: Rect2) -> void:
 			if cull.has_point(pos) and _is_world_pos_visible(pos):
 				var flash_col: Color = COL_NORDIC_CORAL if bool(info["is_enemy"]) else (COL_NORDIC_BLUE_LT if bool(info["is_drone"]) else COL_NORDIC_POWER)
 				spawn_muzzle_flash(pos, float(info["angle"]), flash_col)
+
+	# Directional speed-streak motion trails for fast projectiles (capped safely under MAX_PARTICLES)
+	if _active_count < MAX_PARTICLES - 32:
+		var is_xray_tr: bool = (renderer != null and renderer.get_effective_view_mode() == WorldRenderer.ViewMode.PIPE_XRAY)
+		var trail_cap: int = 8
+		var trails_spawned: int = 0
+		for uid_var: Variant in cur_projs.keys():
+			if trails_spawned >= trail_cap:
+				break
+			if not _prev_proj_uids.has(uid_var):
+				continue
+			var cur_info: Dictionary = cur_projs[uid_var] as Dictionary
+			var prev_info: Dictionary = _prev_proj_uids[uid_var] as Dictionary
+			var cur_pos: Vector2 = cur_info["pos"] as Vector2
+			var prev_pos: Vector2 = prev_info["pos"] as Vector2
+			var step_v: Vector2 = cur_pos - prev_pos
+			if step_v.length_squared() < 16.0:
+				continue
+			if cull.has_point(cur_pos) and _is_world_pos_visible(cur_pos):
+				var base_t: Color = COL_NORDIC_CORAL if bool(cur_info["is_enemy"]) else (COL_NORDIC_BLUE_LT if bool(cur_info["is_drone"]) else COL_NORDIC_POWER)
+				var t_col := Color(minf(1.10, base_t.r * 0.72), minf(1.10, base_t.g * 0.72), minf(1.10, base_t.b * 0.72), 0.28 if is_xray_tr else 0.56)
+				spawn_particle(cur_pos, step_v.normalized() * 140.0, t_col, 2.2, 0.08, 0.0, SHAPE_STREAK, false, true)
+				trails_spawned += 1
 
 	# Impacted projectiles -> sparks + micro shockwave ring
 	for uid_var: Variant in _prev_proj_uids.keys():

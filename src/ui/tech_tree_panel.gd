@@ -212,8 +212,8 @@ func _ensure_built() -> void:
 	)
 	add_child(_backdrop)
 
-	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 12, 10))
-	UITheme.attach_cyber_brackets(self, UITheme.COL_FOCUS, 10.0, 1.0, 2.0)
+	add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 14, 12, 22))
+	UITheme.Fx.attach_panel_sheen(self, 0.075, true, true)
 
 	var root_vb := VBoxContainer.new()
 	root_vb.add_theme_constant_override("separation", 8)
@@ -289,9 +289,9 @@ func _ensure_built() -> void:
 	_tech_scroll.resized.connect(func() -> void: call_deferred("_sync_graph_connectors"))
 	_tech_root.add_child(_tech_scroll)
 
-	# Clean flat S0 #15191E container (no stretched 9-slice Bayer stripes)
+	# Smoked-glass graph container
 	_graph_container = PanelContainer.new()
-	_graph_container.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 10, 10))
+	_graph_container.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.78), 1, 10, 10, 4, 0, 0.0, 0.0))
 	_graph_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_graph_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tech_scroll.add_child(_graph_container)
@@ -502,7 +502,8 @@ func _refresh_tech_tree() -> void:
 		_tier_columns_hb.add_child(col_vb)
 
 		var tier_badge := PanelContainer.new()
-		tier_badge.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.get_tier_color(tier), 1, 8, 5))
+		tier_badge.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_ELEVATED, UITheme.get_tier_color(tier), 1, 8, 5, 4, 4, 2.0, 0.34))
+		UITheme.Fx.attach_panel_sheen(tier_badge, 0.09, false, false)
 		col_vb.add_child(tier_badge)
 
 		var tier_lbl := Label.new()
@@ -593,16 +594,24 @@ func _build_node_card(node: Dictionary) -> PanelContainer:
 	var tier: int = clampi(int(node.get("tier", 0)), 0, 3)
 	var tier_col: Color = UITheme.get_tier_color(tier)
 
-	# 4 distinct semantic node states using crisp StyleBoxFlat
+	# 4 distinct semantic glass node states
 	if is_readonly:
-		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 8, 6, 4, 6, 2.0, 0.36))
+		UITheme.Fx.attach_panel_sheen(card, 0.075, true, false)
 	elif is_unlocked:
-		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 2, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(Color("#16312E"), UITheme.COL_OK_TEXT, 1, 8, 6, 4, 7, 2.0, 0.38))
+		UITheme.Fx.attach_panel_sheen(card, 0.095, false, true)
 	elif is_revealed:
 		var ready: bool = (reqs_met and affordable)
-		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS if ready else UITheme.COL_BORDER_TECH, 2 if ready else 1, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(
+			Color("#1E2C3B") if ready else UITheme.COL_BG_ELEVATED,
+			UITheme.COL_FOCUS_LIGHT if ready else UITheme.COL_BORDER_TECH,
+			2 if ready else 1, 8, 6, 4, 9 if ready else 4, 3.0 if ready else 2.0, 0.44 if ready else 0.30
+		))
+		UITheme.Fx.attach_panel_sheen(card, 0.10 if ready else 0.06, ready, ready)
 	else:
-		card.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 8, 6))
+		card.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.72), 1, 8, 6, 4, 2, 1.0, 0.22))
+		UITheme.Fx.attach_panel_sheen(card, 0.04, false, false)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 4)

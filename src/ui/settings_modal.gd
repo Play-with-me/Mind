@@ -7,6 +7,7 @@ extends Control
 
 signal closed
 signal settings_applied(cfg: Dictionary)
+signal gloss_pbr_toggled(enabled: bool)
 
 const CONFIG_PATH: String = "user://settings.cfg"
 const SECTION_AUDIO: String = "audio"
@@ -24,6 +25,7 @@ var _screen_shake: bool = true
 var _fullscreen: bool = false
 var _free_cam_default: bool = false
 var _glow_enabled: bool = true
+var _gloss_pbr: bool = true
 var _ui_scale: float = 1.0
 
 var _ui_built: bool = false
@@ -41,6 +43,7 @@ var _chk_shake: CheckBox = null
 var _chk_fullscreen: CheckBox = null
 var _chk_freecam: CheckBox = null
 var _chk_glow: CheckBox = null
+var _chk_gloss_pbr: CheckBox = null
 var _ui_scale_btns: Dictionary = {} # float -> Button
 
 
@@ -74,6 +77,7 @@ func load_and_apply() -> void:
 		_free_cam_default = bool(cfg.get_value(SECTION_GAMEPLAY, "free_cam_default", false))
 		_fullscreen = bool(cfg.get_value(SECTION_DISPLAY, "fullscreen", false))
 		_glow_enabled = bool(cfg.get_value(SECTION_DISPLAY, "glow_enabled", true))
+		_gloss_pbr = bool(cfg.get_value(SECTION_DISPLAY, "gloss_pbr", true))
 		_ui_scale = _sanitize_ui_scale(float(cfg.get_value(SECTION_DISPLAY, "ui_scale", 1.0)))
 	else:
 		_master_pct = 85.0
@@ -84,6 +88,7 @@ func load_and_apply() -> void:
 		_free_cam_default = false
 		_fullscreen = _is_currently_fullscreen()
 		_glow_enabled = true
+		_gloss_pbr = true
 		_ui_scale = 1.0
 
 	_sync_controls_from_state()
@@ -100,6 +105,7 @@ func save_settings() -> void:
 	cfg.set_value(SECTION_GAMEPLAY, "free_cam_default", _free_cam_default)
 	cfg.set_value(SECTION_DISPLAY, "fullscreen", _fullscreen)
 	cfg.set_value(SECTION_DISPLAY, "glow_enabled", _glow_enabled)
+	cfg.set_value(SECTION_DISPLAY, "gloss_pbr", _gloss_pbr)
 	cfg.set_value(SECTION_DISPLAY, "ui_scale", _ui_scale)
 	cfg.save(CONFIG_PATH)
 
@@ -128,12 +134,17 @@ func get_settings_dict() -> Dictionary:
 		"fullscreen": _fullscreen,
 		"free_cam_default": _free_cam_default,
 		"glow_enabled": _glow_enabled,
+		"gloss_pbr": _gloss_pbr,
 		"ui_scale": _ui_scale,
 	}
 
 
 func is_free_cam_default() -> bool:
 	return _free_cam_default
+
+
+func is_gloss_pbr_enabled() -> bool:
+	return _gloss_pbr
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -166,8 +177,8 @@ func _ensure_built() -> void:
 	_card = PanelContainer.new()
 	_card.name = "SettingsCard"
 	_card.custom_minimum_size = Vector2(500, 0)
-	_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 18, 16))
-	UITheme.attach_cyber_brackets(_card, UITheme.COL_FOCUS, 10.0, 1.0, 2.0)
+	_card.add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 20, 16, 20))
+	UITheme.Fx.attach_panel_sheen(_card, 0.075, true, true)
 	center.add_child(_card)
 
 	var root_vb := VBoxContainer.new()
@@ -252,6 +263,12 @@ func _ensure_built() -> void:
 	_chk_glow.toggled.connect(_on_glow_toggled)
 	ctrl_vb.add_child(_chk_glow)
 
+	_chk_gloss_pbr = CheckBox.new()
+	_chk_gloss_pbr.text = "Độ bóng 2D PBR & Tia nắng"
+	_chk_gloss_pbr.focus_mode = Control.FOCUS_NONE
+	_chk_gloss_pbr.toggled.connect(_on_gloss_pbr_toggled)
+	ctrl_vb.add_child(_chk_gloss_pbr)
+
 	var scale_hb := HBoxContainer.new()
 	scale_hb.add_theme_constant_override("separation", 6)
 	ctrl_vb.add_child(scale_hb)
@@ -300,7 +317,7 @@ func _ensure_built() -> void:
 
 func _make_section_box(title_txt: String) -> PanelContainer:
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 0, 10, 8))
+	box.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.65), 1, 11, 9, 4, 2, 1.0, 0.25))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
 	box.add_child(vb)
@@ -364,6 +381,8 @@ func _sync_controls_from_state() -> void:
 	_chk_freecam.button_pressed = _free_cam_default
 	if _chk_glow != null:
 		_chk_glow.button_pressed = _glow_enabled
+	if _chk_gloss_pbr != null:
+		_chk_gloss_pbr.button_pressed = _gloss_pbr
 	_sync_ui_scale_buttons()
 	_updating_ui = false
 
@@ -434,6 +453,14 @@ func _on_glow_toggled(pressed: bool) -> void:
 	settings_applied.emit(get_settings_dict())
 
 
+func _on_gloss_pbr_toggled(pressed: bool) -> void:
+	if _updating_ui:
+		return
+	_gloss_pbr = pressed
+	gloss_pbr_toggled.emit(pressed)
+	settings_applied.emit(get_settings_dict())
+
+
 func _sanitize_ui_scale(val: float) -> float:
 	if val >= 1.22:
 		return 1.30
@@ -474,9 +501,11 @@ func _on_reset_defaults() -> void:
 	_fullscreen = false
 	_free_cam_default = false
 	_glow_enabled = true
+	_gloss_pbr = true
 	_ui_scale = 1.0
 	_sync_controls_from_state()
 	_apply_all_settings(true)
+	gloss_pbr_toggled.emit(true)
 	save_settings()
 
 

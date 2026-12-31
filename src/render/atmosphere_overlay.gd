@@ -5,12 +5,14 @@ extends Node2D
 # Zero hint_screen_texture / zero back-buffer copy (safe with hdr_2d = true + selective Bloom 1.20).
 # Layers:
 #   1. World-space drifting soft cloud shadows (NW->SE, BLEND_MODE_MUL, max channel <= 1.0)
-#   2. Subtle biome-blended color grade tint (BLEND_MODE_MIX, alpha <= 0.065)
-#   3. Subtle edge vignette (#0F161E, alpha <= 0.22 at corners, 0.0 for r < 0.45)
+#   2. Volumetric diagonal NW->SE sunbeam shafts (BLEND_MODE_ADD, alpha <= 0.055)
+#   3. Subtle biome-blended color grade tint (BLEND_MODE_MIX, alpha <= 0.065)
+#   4. Subtle edge vignette (#0F161E, alpha <= 0.22 at corners, 0.0 for r < 0.45)
 
 const CLOUD_Z: int = 0
-const GRADE_Z: int = 1
-const VIGNETTE_Z: int = 2
+const SUNBEAM_Z: int = 1
+const GRADE_Z: int = 2
+const VIGNETTE_Z: int = 3
 const TILE_SIZE: float = 32.0
 const VIEW_MARGIN_PX: float = 128.0
 const FADE_SPEED: float = 6.0
@@ -69,6 +71,37 @@ void fragment() {
 }
 """
 
+const SUNBEAM_SHADER_CODE: String = """
+shader_type canvas_item;
+render_mode blend_add;
+
+uniform vec2 world_origin = vec2(0.0);
+uniform vec2 quad_size = vec2(1280.0, 720.0);
+uniform float anim_time = 0.0;
+uniform float fade = 1.0;
+uniform vec3 beam_color : source_color = vec3(1.0, 0.95, 0.86);
+
+void fragment() {
+	vec2 world_pos = world_origin + UV * quad_size;
+	// Perpendicular axis to NW->SE sunlight (normalize(vec2(0.62, 0.68)))
+	vec2 perp = vec2(0.7388, -0.6739);
+	float cross_p = dot(world_pos, perp);
+	float along_p = dot(world_pos, vec2(0.6739, 0.7388));
+
+	float drift = anim_time * 14.0;
+	float s1 = sin((cross_p + drift) * 0.0052) * 0.5 + 0.5;
+	float s2 = sin((cross_p - drift * 0.65) * 0.0118 + 1.7) * 0.5 + 0.5;
+	float s3 = sin((cross_p + drift * 0.35) * 0.0029 + 3.4) * 0.5 + 0.5;
+
+	float shaft = smoothstep(0.56, 0.95, s1 * 0.52 + s2 * 0.32 + s3 * 0.16);
+	float longitudinal = 0.62 + 0.38 * sin(along_p * 0.0014 - anim_time * 0.18);
+	// Soft screen-edge taper so shafts feel volumetric, never hard-cut.
+	float edge_fade = smoothstep(0.0, 0.18, UV.x) * smoothstep(1.0, 0.82, UV.x);
+	float intensity = clamp(shaft * longitudinal * edge_fade * 0.055 * clamp(fade, 0.0, 1.0), 0.0, 0.055);
+	COLOR = vec4(clamp(beam_color, vec3(0.0), vec3(1.0)), intensity);
+}
+"""
+
 const VIGNETTE_SHADER_CODE: String = """
 shader_type canvas_item;
 render_mode blend_mix;
@@ -90,12 +123,15 @@ var renderer: WorldRenderer = null
 
 var _cloud_rect: ColorRect = null
 var _cloud_mat: ShaderMaterial = null
+var _sunbeam_rect: ColorRect = null
+var _sunbeam_mat: ShaderMaterial = null
 var _grade_rect: ColorRect = null
 var _vignette_rect: ColorRect = null
 var _vignette_mat: ShaderMaterial = null
 
 var _anim_time: float = 0.0
 var _fade: float = 1.0
+var _sunbeams_enabled: bool = true
 var _current_tint: Color = TINT_NEUTRAL
 
 
@@ -120,6 +156,14 @@ func set_renderer(p_renderer: WorldRenderer) -> void:
 	renderer = p_renderer
 
 
+func set_sunbeams_enabled(enabled: bool) -> void:
+	_sunbeams_enabled = enabled
+
+
+func is_sunbeams_enabled() -> bool:
+	return _sunbeams_enabled
+
+
 func _ensure_layers() -> void:
 	if _cloud_rect != null and is_instance_valid(_cloud_rect):
 		return
@@ -136,6 +180,19 @@ func _ensure_layers() -> void:
 	_cloud_rect.material = _cloud_mat
 	_cloud_rect.color = Color.WHITE
 	add_child(_cloud_rect)
+
+	var beam_shader := Shader.new()
+	beam_shader.code = SUNBEAM_SHADER_CODE
+	_sunbeam_mat = ShaderMaterial.new()
+	_sunbeam_mat.shader = beam_shader
+
+	_sunbeam_rect = ColorRect.new()
+	_sunbeam_rect.name = "SunbeamLayer"
+	_sunbeam_rect.z_index = SUNBEAM_Z
+	_sunbeam_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sunbeam_rect.material = _sunbeam_mat
+	_sunbeam_rect.color = Color.WHITE
+	add_child(_sunbeam_rect)
 
 	_grade_rect = ColorRect.new()
 	_grade_rect.name = "BiomeColorGradeLayer"
@@ -170,12 +227,21 @@ func _process(delta: float) -> void:
 	_cloud_rect.visible = active
 	_grade_rect.visible = active
 	_vignette_rect.visible = active
+	var gloss_on: bool = true
+	if renderer != null and renderer.has_method("is_gloss_enabled"):
+		gloss_on = bool(renderer.call("is_gloss_enabled"))
+	var beams_active: bool = active and _sunbeams_enabled and gloss_on
+	if _sunbeam_rect != null:
+		_sunbeam_rect.visible = beams_active
 	if not active:
 		return
 
 	var view_rect: Rect2 = _get_view_rect()
 	_cloud_rect.position = view_rect.position
 	_cloud_rect.size = view_rect.size
+	if _sunbeam_rect != null:
+		_sunbeam_rect.position = view_rect.position
+		_sunbeam_rect.size = view_rect.size
 	_grade_rect.position = view_rect.position
 	_grade_rect.size = view_rect.size
 	_vignette_rect.position = view_rect.position
@@ -186,6 +252,12 @@ func _process(delta: float) -> void:
 		_cloud_mat.set_shader_parameter("quad_size", view_rect.size)
 		_cloud_mat.set_shader_parameter("anim_time", _anim_time)
 		_cloud_mat.set_shader_parameter("fade", _fade)
+
+	if _sunbeam_mat != null and beams_active:
+		_sunbeam_mat.set_shader_parameter("world_origin", view_rect.position)
+		_sunbeam_mat.set_shader_parameter("quad_size", view_rect.size)
+		_sunbeam_mat.set_shader_parameter("anim_time", _anim_time)
+		_sunbeam_mat.set_shader_parameter("fade", _fade)
 
 	var target_tint: Color = _sample_biome_tint(view_rect.get_center())
 	_current_tint = _current_tint.lerp(target_tint, clampf(delta * TINT_LERP_SPEED, 0.0, 1.0))

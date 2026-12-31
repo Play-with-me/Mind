@@ -238,6 +238,8 @@ func _bind_world_to_subsystems() -> void:
 			vfx_manager.call("set_world", world)
 		if vfx_manager.has_method("set_camera"):
 			vfx_manager.call("set_camera", camera)
+		if vfx_manager.has_method("set_renderer"):
+			vfx_manager.call("set_renderer", renderer)
 	if mining_orb_vfx != null:
 		if mining_orb_vfx.has_method("set_world"):
 			mining_orb_vfx.call("set_world", world)
@@ -261,6 +263,9 @@ func _bind_world_to_subsystems() -> void:
 			atmosphere_overlay.call("set_camera", camera)
 		if atmosphere_overlay.has_method("set_renderer"):
 			atmosphere_overlay.call("set_renderer", renderer)
+
+	if _settings_modal != null:
+		_apply_gloss_pbr_state(_settings_modal.is_gloss_pbr_enabled())
 
 	hud.set_world(world)
 	build_bar.set_world(world)
@@ -454,6 +459,8 @@ func _build_scene_graph() -> void:
 	# Connect SettingsModal
 	_settings_modal.bind_systems(audio, camera)
 	_settings_modal.settings_applied.connect(_on_settings_applied)
+	if _settings_modal.has_signal("gloss_pbr_toggled"):
+		_settings_modal.connect("gloss_pbr_toggled", _apply_gloss_pbr_state)
 	_settings_modal.load_and_apply()
 	_on_settings_applied(_settings_modal.get_settings_dict())
 	_settings_modal.closed.connect(func() -> void:
@@ -584,7 +591,8 @@ func _build_pause_menu() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(360, 0)
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 18, 16))
+	card.add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 20, 18, 22))
+	UITheme.Fx.attach_panel_sheen(card, 0.08, true, true)
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
@@ -637,7 +645,8 @@ func _build_gameover_menu() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(400, 0)
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 18, 16))
+	card.add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 20, 18, 22))
+	UITheme.Fx.attach_panel_sheen(card, 0.08, true, true)
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
@@ -721,6 +730,7 @@ func _on_settings_applied(cfg: Dictionary) -> void:
 		_world_env.environment.glow_enabled = glow_on
 	if renderer != null and renderer.has_method("set_dynamic_lights_enabled"):
 		renderer.call("set_dynamic_lights_enabled", glow_on)
+	_apply_gloss_pbr_state(bool(cfg.get("gloss_pbr", true)))
 	var next_scale: float = clampf(float(cfg.get("ui_scale", 1.0)), 1.0, 1.30)
 	_ui_scale = next_scale
 	if _ui_root != null:
@@ -728,6 +738,13 @@ func _on_settings_applied(cfg: Dictionary) -> void:
 	if build_bar != null and build_bar.has_method("set_ui_scale"):
 		build_bar.call("set_ui_scale", _ui_scale)
 	_relayout_ui()
+
+
+func _apply_gloss_pbr_state(enabled: bool) -> void:
+	if renderer != null and renderer.has_method("set_gloss_enabled"):
+		renderer.call("set_gloss_enabled", enabled)
+	if atmosphere_overlay != null and atmosphere_overlay.has_method("set_sunbeams_enabled"):
+		atmosphere_overlay.call("set_sunbeams_enabled", enabled)
 
 
 func _sync_modal_state() -> void:

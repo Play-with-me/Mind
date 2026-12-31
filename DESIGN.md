@@ -398,3 +398,47 @@ Z=80  Cảnh báo không gian (Đếm ngược nổ D8, Mũi tên hướng sóng
 | 3 | **`icon_hud_map.png`** | `M` | Mở/đóng bản đồ lớn toàn khu vực |
 | 4 | **`icon_hud_pause.png`** | `Space` | Bật/tắt Tạm dừng Chiến thuật |
 | 5 | **`icon_hud_menu.png`** *(cấm emoji `⚙`)* | — | Mở popover Hệ thống (dịch trái khỏi `Minimap`): **`Lưu`**, **`Cài đặt`**, **`Âm`**, **`Cam [V]`**, **`Menu [Esc]`** |
+
+---
+
+## 10. CHUẨN `v8.0` — Gloss PBR 2D & Metallic-Glass UI Spec
+
+> **Phạm vi nâng cấp:** Lớp bóng PBR 2D thế giới thực (trên nền pixel `64×64 px/ô` `Nearest-Neighbor`, `0% Bayer`), khung UI đá phiến phay xước + đồng đỏ vát cạnh `6px` (`assets/ui/*.png`), và 12 từ khóa ánh xạ trực quan cho **2D Pixel Art + Quả cầu 3D (`MainMenu`)**.
+
+### 10.1. Bảng Bậc Độ Nhám / Kim Loại (Material Roughness & Metallic Tiers)
+
+| Nhóm vật liệu | Roughness | Metallic | Đặc trưng phản sáng |
+|---|---:|---:|---|
+| **Kính / Nước / Băng** *(Glass, Water, Ice, `V8b`, lõi kính)* | **`0.14–0.25`** | `0.00–0.10` | Phản quang NW sắc gọn, vệt bóng mảnh trượt theo chu kỳ mặt nước/lăng kính |
+| **Đồng Đỏ / Thép gia công** *(Copper, Steel, `C1`, `W*`, `D*`, khung UI)* | **`0.22–0.35`** | `0.70–0.90` | Specular nhuộm màu kim loại (`#E8A080` đồng / `#C8D4DC` thép), gờ vát NW sắc nét |
+| **Đá / Gỗ / Đất nền** *(Stone, Wood, Soil, `T1a/b`, 6 Biomes)* | **`0.80–0.90`** | `0.00–0.05` | Tán xạ lì, giữ `GroundEdge <= 18` để máy và vật phẩm luôn nổi bật |
+
+### 10.2. Luật Specular NW `315°` & Trần HDR `<= 1.12`
+- **World-space NW `315°`:** Toàn bộ điểm lóe sáng cạnh trên-trái (`NW rim`) khóa cứng theo **tọa độ thế giới** (`315°`), **không xoay theo góc đặt công trình (`R`)** hay nòng pháo.
+- **Khóa trần HDR an toàn:** Mọi lớp specular bóng & `_emissive.png` bị kẹp cứng tại **`<= 1.12`**, nằm **dưới ngưỡng Bloom (`1.20`)** của `v8.0` để tạo độ bóng kim loại/kính rõ khối mà không làm nhòe pixel hoặc cháy sáng chữ UI LDR (`<= 1.0`).
+
+### 10.3. Token UI Đá Phiến Phay Xước + Vát Đồng Đỏ (`tools/blender_forge/gen_nordic_ui.py`)
+- **Bảo toàn hình học 9-slice (`NINE_SLICE_MARGIN = 6.0`):** Lõi co giãn `[6..57]×[6..57]` phẳng tuyệt đối `1` màu; `4` cạnh thẳng `[6..57]` đồng nhất theo từng vòng `d=0..5` (không giãn méo trên `BuildBar` ngang hay `Inspector` cao); mọi L-notch và đinh tán đồng gói gọn trong `4` góc `6×6`.
+- **Cấu trúc viền `6px` (`d=0..5`):** `d=0` viền silhouette `#0C1015`/`#5E3323` → `d=1` rim specular NW / bóng SE → `d=2` mặt vát nghiêng (`face_nw/se`) → `d=3` rãnh chìm tối (`groove_nw` tối + `groove_se` nảy sáng) → `d=4` gờ trong (`flange`) → `d=5` micro-AO bước êm vào lõi phẳng. `card_cyber.png` đảo ngược hướng sáng để đọc rõ như hốc cắm chìm.
+- **Phân tách đồng đỏ & 5 icon HUD `20×20`:** `panel_cyber`, `card_cyber`, `btn_cyber_normal` giữ **0% đồng đỏ**; `panel_cyber_elevated` & `btn_cyber_hover` dùng L-notch góc `<= 5px`; `card_cyber_selected` & `btn_cyber_active` dùng viền đồng sáng `#F2BFA6`/`#E8A080`/`#F5C270`. Cả 5 icon `20×20` (`tech`, `xray`, `map`, `pause`, `menu`) dùng highlight NW `#E8EEF2`/`#F2BFA6`/`#86C3DE` + drop-shade `#222B34`/`#5D6E7C`, **binary alpha (`0 ALPHA_FRINGE`)**.
+- **Lớp kính & chiều sâu UI runtime (dành cho Phòng 4):**
+  - *Bóng đổ panel:* `rgba(12, 16, 21, 0.55)`, lệch `(0, 4px)` mềm cho modal/tooltip.
+  - *Top-edge glass sheen:* dải highlight mỏng `1px` sáng `rgba(232, 238, 242, 0.14–0.22)` dọc cạnh trên nội bộ panel/nút.
+  - *Thanh tiến độ bóng (Glossy Progress Bars):* nền rãnh `#121820` + thân thanh màu trạng thái + dải lóe kính nửa trên `rgba(232, 238, 242, 0.24)`.
+
+### 10.4. Ánh Xạ 12 Từ Khóa Visual (Thích Nghi Cho 2D Pixel Art + Quả Cầu 3D)
+
+| # | Từ khóa hiệu ứng | Cách triển khai trong 2D Pixel Art (`c:\MInd`) | Cách triển khai trên Quả cầu 3D (`MainMenu`) |
+|---:|---|---|---|
+| 1 | **Glossy PBR / Specular** | Highlight cạnh NW `315°` theo 3 bậc roughness (`0.14–0.90`), kẹp `<= 1.12` | `StandardMaterial3D` `roughness` tách lớp nước/mây/đá |
+| 2 | **Metallic Bevel** | Viền `6px` machined slate + đồng đỏ (`d=0..5`) trong `assets/ui/*.png` | Vòng quỹ đạo / kim loại đồng thau bắt sáng theo `DirectionalLight3D` |
+| 3 | **Glass Sheen** | Dải bóng kính mảnh `1px` trên đỉnh UI panel, ống `V8b`, lõi kính `C1` | Fresnel rim sáng mảnh quanh khí quyển quả cầu |
+| 4 | **Recessed Groove** | Rãnh tối `d=3` tách khung khỏi lõi trên panel/nút & `card_cyber` đảo sáng | Rãnh lục địa / khe mây nhẹ tách nền đại dương |
+| 5 | **Contact Shadow / AO** | Vòng micro-AO `d=5` trên UI + bóng tiếp xúc SE `#151D24` dưới chân máy | Ambient occlusion mềm chân mây/vách núi 3D |
+| 6 | **Rim Light (NW `315°`)** | Viền vát sáng `#E2ECF2` cố định hướng thế giới trên sprite & icon | Đèn viền xanh băng lạnh tách quả cầu khỏi nền sao `#0C1015` |
+| 7 | **Controlled Bloom (`1.20`)** | Emissive `<= 5%` diện tích, kẹp `<= 1.12` để UI LDR sắc nét tuyệt đối | Quầng khí quyển dịu ngưỡng `>= 1.20`, không chói chữ tiêu đề |
+| 8 | **Parallax Depth** | Phân tầng Z-Order `Z=00..80` + X-Ray Lớp 0 dưới Lớp 1 | Nhiều tầng bầu trời, mây xoay lệch tốc độ & bề mặt hành tinh |
+| 9 | **Micro-Motion / Polish** | Băng chuyền 8 khung, mặt nước `2πk/64`, pháo giật lùi `2px`, UI `120–200ms` | Quả cầu tự xoay chậm đều, nhịp sáng thành phố/tín hiệu |
+| 10 | **Value Hierarchy** | Địa hình phẳng êm `GroundEdge <= 18` → máy 4 bậc sáng `>= 36 L` → VFX | Nền vũ trụ tối sâu → quả cầu nổi bật → nút CTA đồng đỏ sáng nhất |
+| 11 | **Glossy Progress Bar** | Thanh tài nguyên / nhiệt độ / tải có dải bóng kính nửa trên | Thanh tải (nếu có) đồng bộ style rãnh `#121820` + sheen kính |
+| 12 | **Pixel-Crisp Discipline** | `Nearest-Neighbor`, `0% Bayer`, `0 ALPHA_FRINGE`, binary alpha toàn bộ UI | Giữ text/UI overlay sắc nét `1:1` phía trên nền 3D tách lớp |

@@ -21,6 +21,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _backdrop_canvas: _CyberBackdropCanvas = null
 var _planet_preview: Control = null
 var _planet_preview_wrap: PanelContainer = null
+var _globe_caption_lbl: Label = null
 var _card: PanelContainer = null
 var _seed_spin: SpinBox = null
 var _btn_campaign: Button = null
@@ -89,8 +90,12 @@ func _ensure_built() -> void:
 	_card.name = "MainMenuCard"
 	_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_card.custom_minimum_size = Vector2(400, 0)
-	_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 2, 20, 16))
-	UITheme.attach_cyber_brackets(_card, UITheme.COL_FOCUS, 10.0, 1.0, 2.0)
+	_card.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(
+		Color(0.068, 0.100, 0.140, 0.86),
+		Color(UITheme.COL_BORDER_TECH, 0.92),
+		1, 22, 18, 6, 22, 8.0, 0.62
+	))
+	UITheme.Fx.attach_panel_sheen(_card, 0.075, true, true)
 	add_child(_card)
 
 	var root_vb := VBoxContainer.new()
@@ -98,27 +103,31 @@ func _ensure_built() -> void:
 	root_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_card.add_child(root_vb)
 
-	# Thin burnished brass accent strip at top of card
+	# Crisp copper-gold metallic accent strip at top of card
 	var top_strip := ColorRect.new()
 	top_strip.color = UITheme.COL_FOCUS
 	top_strip.custom_minimum_size = Vector2(0, 2)
 	top_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vb.add_child(top_strip)
 
-	# Header Row: Pixel Emblem + Title
+	# Header Row: Metallic Emblem + Title + v8.0 pill
 	var hdr_hb := HBoxContainer.new()
 	hdr_hb.alignment = BoxContainer.ALIGNMENT_BEGIN
 	hdr_hb.add_theme_constant_override("separation", 12)
 	root_vb.add_child(hdr_hb)
 
 	var emblem_box := PanelContainer.new()
-	emblem_box.custom_minimum_size = Vector2(48, 48)
-	emblem_box.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER_TECH, 1, 6, 6))
+	emblem_box.custom_minimum_size = Vector2(52, 52)
+	emblem_box.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(
+		Color(0.095, 0.135, 0.185, 0.94),
+		UITheme.COL_FOCUS, 1, 6, 6, 5, 8, 2.0, 0.42
+	))
+	UITheme.Fx.attach_panel_sheen(emblem_box, 0.10, false, false)
 	hdr_hb.add_child(emblem_box)
 
 	var emblem_tex := TextureRect.new()
 	emblem_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	emblem_tex.custom_minimum_size = Vector2(34, 34)
+	emblem_tex.custom_minimum_size = Vector2(36, 36)
 	emblem_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	emblem_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var drone_tex: Texture2D = UITheme.load_icon("res://assets/sprites/units/player_drone.png")
@@ -132,12 +141,29 @@ func _ensure_built() -> void:
 	title_vb.add_theme_constant_override("separation", 2)
 	hdr_hb.add_child(title_vb)
 
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 8)
+	title_vb.add_child(title_row)
+
 	_title_lbl = Label.new()
 	_title_lbl.text = "MInd"
 	_title_lbl.add_theme_font_override("font", UITheme.get_font_bold())
 	_title_lbl.add_theme_font_size_override("font_size", 32)
 	_title_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
-	title_vb.add_child(_title_lbl)
+	_title_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
+	_title_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	title_row.add_child(_title_lbl)
+
+	var ver_pill := PanelContainer.new()
+	ver_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ver_pill.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color(0.14, 0.21, 0.28, 0.92), Color(UITheme.COL_FOCUS, 0.65), 1, 7, 2))
+	var ver_lbl := Label.new()
+	ver_lbl.text = "v8.0"
+	ver_lbl.add_theme_font_size_override("font_size", 11)
+	ver_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
+	UITheme.apply_mono_font(ver_lbl)
+	ver_pill.add_child(ver_lbl)
+	title_row.add_child(ver_pill)
 
 	_sub_lbl = Label.new()
 	_sub_lbl.text = "CHIẾN TRƯỜNG CÔNG NGHIỆP · PHÒNG THỦ 3 LỚP"
@@ -148,13 +174,21 @@ func _ensure_built() -> void:
 
 	root_vb.add_child(_make_divider())
 
-	# Seed Selector Row (clean HBoxContainer, no nested PanelContainer)
+	# Sleek Seed Pill Row
+	var seed_pill := PanelContainer.new()
+	seed_pill.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(
+		Color(0.050, 0.075, 0.106, 0.90),
+		Color(UITheme.COL_BORDER, 0.85),
+		1, 10, 6, 4, 2, 1.0, 0.30
+	))
+	root_vb.add_child(seed_pill)
+
 	var seed_hb := HBoxContainer.new()
 	seed_hb.add_theme_constant_override("separation", 8)
-	root_vb.add_child(seed_hb)
+	seed_pill.add_child(seed_hb)
 
 	var seed_lbl := Label.new()
-	seed_lbl.text = "Seed Bản Đồ:"
+	seed_lbl.text = "Seed:"
 	seed_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_lbl.add_theme_font_size_override("font_size", 12)
 	seed_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
@@ -178,9 +212,9 @@ func _ensure_built() -> void:
 	seed_hb.add_child(_seed_spin)
 
 	var btn_rand := Button.new()
-	btn_rand.text = "Ngẫu nhiên"
-	btn_rand.custom_minimum_size = Vector2(88, 30)
-	UITheme.style_button(btn_rand, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 12)
+	btn_rand.text = "⟳ Ngẫu nhiên"
+	btn_rand.custom_minimum_size = Vector2(102, 30)
+	UITheme.style_button(btn_rand, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER_TECH, 12)
 	btn_rand.pressed.connect(func() -> void:
 		_seed_spin.value = _rng.randi_range(1, 999999)
 	)
@@ -188,21 +222,23 @@ func _ensure_built() -> void:
 
 	root_vb.add_child(_make_divider())
 
-	# Tier 1: Primary CTA (Moss Green)
+	# Tier 1: Glossy Primary CTA (Patina Emerald with subtle diagonal shimmer sweep)
 	_btn_campaign = Button.new()
-	_btn_campaign.text = "Chơi Chiến Dịch (Sinh Tồn)"
-	_btn_campaign.custom_minimum_size = Vector2(0, 42)
+	_btn_campaign.text = "Chơi Chiến Dịch"
+	_btn_campaign.custom_minimum_size = Vector2(0, 44)
 	UITheme.style_primary_cta(_btn_campaign, 14)
+	UITheme.Fx.attach_shader_sheen(_btn_campaign, 0.90, true, Color(0.72, 1.0, 0.94, 0.34), 0.14, 0.22)
 	_btn_campaign.pressed.connect(func() -> void:
 		play_campaign_requested.emit(get_seed_value())
 	)
 	root_vb.add_child(_btn_campaign)
 
-	# Tier 2: Secondary Mode Buttons
+	# Tier 2: Machined Secondary Mode Buttons
 	_btn_sandbox = Button.new()
-	_btn_sandbox.text = "Chơi Sandbox (Mở Toàn Bộ)"
+	_btn_sandbox.text = "Chơi Tự Do"
 	_btn_sandbox.custom_minimum_size = Vector2(0, 38)
-	UITheme.style_button(_btn_sandbox, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 13)
+	UITheme.style_button(_btn_sandbox, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER_TECH, 13)
+	UITheme.Fx.attach_shader_sheen(_btn_sandbox, 0.55, false, Color(0.84, 0.92, 1.0, 0.18))
 	_btn_sandbox.pressed.connect(func() -> void:
 		play_sandbox_requested.emit(get_seed_value())
 	)
@@ -226,7 +262,7 @@ func _ensure_built() -> void:
 	_btn_database.text = "Cơ Sở Dữ Liệu Lõi"
 	_btn_database.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_database.custom_minimum_size = Vector2(0, 34)
-	UITheme.style_button(_btn_database, UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 12)
+	UITheme.style_button(_btn_database, Color(0.088, 0.125, 0.172, 0.92), UITheme.COL_BORDER, 12)
 	_btn_database.pressed.connect(func() -> void:
 		open_database_requested.emit()
 	)
@@ -236,7 +272,7 @@ func _ensure_built() -> void:
 	_btn_settings.text = "Cài Đặt"
 	_btn_settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_settings.custom_minimum_size = Vector2(0, 34)
-	UITheme.style_button(_btn_settings, UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 12)
+	UITheme.style_button(_btn_settings, Color(0.088, 0.125, 0.172, 0.92), UITheme.COL_BORDER, 12)
 	_btn_settings.pressed.connect(func() -> void:
 		open_settings_requested.emit()
 	)
@@ -244,7 +280,7 @@ func _ensure_built() -> void:
 
 	# Tier 4: Subtle Danger Quit
 	_btn_quit = Button.new()
-	_btn_quit.text = "Thoát"
+	_btn_quit.text = "Thoát Game"
 	_btn_quit.custom_minimum_size = Vector2(0, 32)
 	UITheme.style_danger_button(_btn_quit, 12)
 	_btn_quit.pressed.connect(func() -> void:
@@ -254,7 +290,7 @@ func _ensure_built() -> void:
 
 	root_vb.add_child(_make_divider())
 
-	# Plain Hotkey Hints Footer (no nested PanelContainer)
+	# Plain Hotkey Hints Footer
 	_footer_lbl = Label.new()
 	_footer_lbl.text = "Phím tắt: WASD Drone · R/F Xoay · M Bản đồ · Space Tạm dừng · Q Tự bắn"
 	_footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -302,13 +338,16 @@ func _update_responsive_layout() -> void:
 	if _planet_preview_wrap != null and is_instance_valid(_planet_preview_wrap):
 		var dio_left: float = left_pad + target_w + 20.0
 		var dio_w: float = maxf(240.0, vp.x - dio_left - 24.0)
-		var g_sz: float = clampf(minf(dio_w, vp.y - 80.0), 220.0, 560.0)
+		var g_sz: float = clampf(minf(dio_w, vp.y - 104.0), 220.0, 560.0)
 		var gx: float = dio_left + (dio_w - g_sz) * 0.5
-		var gy: float = (vp.y - g_sz) * 0.5
+		var gy: float = (vp.y - g_sz) * 0.5 - 8.0
 		_planet_preview_wrap.position = Vector2(gx, gy)
 		_planet_preview_wrap.size = Vector2(g_sz, g_sz)
 		if _planet_preview != null and is_instance_valid(_planet_preview):
 			_planet_preview.custom_minimum_size = Vector2(g_sz - 12.0, g_sz - 12.0)
+		if _globe_caption_lbl != null and is_instance_valid(_globe_caption_lbl):
+			_globe_caption_lbl.position = Vector2(gx, gy + g_sz + 8.0)
+			_globe_caption_lbl.size = Vector2(g_sz, 22.0)
 
 
 func _try_mount_planet_preview() -> void:
@@ -333,6 +372,17 @@ func _try_mount_planet_preview() -> void:
 	_planet_preview_wrap.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_planet_preview_wrap.add_child(_planet_preview)
 	add_child(_planet_preview_wrap)
+
+	_globe_caption_lbl = Label.new()
+	_globe_caption_lbl.name = "GlobeDragCaption"
+	_globe_caption_lbl.text = "Kéo xoay 360°"
+	_globe_caption_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_globe_caption_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_globe_caption_lbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_globe_caption_lbl.add_theme_font_size_override("font_size", 12)
+	_globe_caption_lbl.add_theme_color_override("font_color", Color(UITheme.COL_TEXT_MUTED, 0.88))
+	add_child(_globe_caption_lbl)
+
 	_sync_planet_preview_seed(get_seed_value())
 
 
@@ -350,293 +400,208 @@ func _sync_planet_preview_seed(seed_val: int) -> void:
 
 
 class _CyberBackdropCanvas extends Control:
-	const NODE_COUNT: int = 12
-	const LINK_DIST: float = 130.0
-	const COL_VIGNETTE_CORE := Color("#1E2833")
-	const COL_VIGNETTE_EDGE := Color("#0C1015")
-	const COL_SLATE_GROUND := Color("#60766D")
-	const COL_ROCK_CORE := Color("#1E2A34")
-	const COL_ROCK_STEP := Color("#2C3A47")
-	const COL_ROCK_EDGE := Color("#5D6E7C")
-	const COL_ROCK_BEVEL := Color("#E2ECF2")
-	const COL_ROCK_SHADOW := Color("#151D24")
-	const COL_WIRE_COPPER := Color("#C87654")
-	const COL_WIRE_HIGHLIGHT := Color("#E8A080")
+	# Deep orbital space & atmospheric backdrop framing the 3D PlanetGlobePreview (UI v8.0)
+	const STAR_COUNT: int = 128
+	const DUST_COUNT: int = 14
+	const COL_SPACE_EDGE := Color("#070C12")
+	const COL_SPACE_MID := Color("#0B121B")
+	const COL_ATMO_CORE := Color("#162638")
+	const COL_ATMO_RIM := Color("#233D58")
 
 	var menu_card_right_px: float = 468.0
 	var _time: float = 0.0
-	var _nodes: Array[Dictionary] = []
-	var _tex_cache: Dictionary = {}
-	var _textures_loaded: bool = false
+	var _stars: Array[Dictionary] = []
+	var _dust: Array[Dictionary] = []
+	var _tex_atmo_glow: GradientTexture2D = null
+	var _tex_globe_halo: GradientTexture2D = null
+	var _tex_warm_bloom: GradientTexture2D = null
+
+	func _make_radial_glow(col_inner: Color, col_mid: Color, col_edge: Color, mid_pos: float = 0.45) -> GradientTexture2D:
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, mid_pos, 1.0])
+		grad.colors = PackedColorArray([col_inner, col_mid, col_edge])
+		var gtex := GradientTexture2D.new()
+		gtex.width = 512
+		gtex.height = 512
+		gtex.fill = GradientTexture2D.FILL_RADIAL
+		gtex.fill_from = Vector2(0.5, 0.5)
+		gtex.fill_to = Vector2(1.0, 0.5)
+		gtex.gradient = grad
+		return gtex
 
 	func _init() -> void:
 		var rng := RandomNumberGenerator.new()
-		rng.seed = 20261227
-		for _i: int in range(NODE_COUNT):
-			_nodes.append({
-				"pos": Vector2(rng.randf_range(0.38, 0.98), rng.randf_range(0.06, 0.94)),
-				"vel": Vector2(rng.randf_range(-0.008, 0.008), rng.randf_range(-0.007, 0.007)),
-				"size": rng.randf_range(2.0, 3.0),
+		rng.seed = 20261231
+		for _i: int in range(STAR_COUNT):
+			var bright: bool = rng.randf() > 0.84
+			var tint_roll: float = rng.randf()
+			var col := Color("#E8F2FF")
+			if tint_roll < 0.22:
+				col = Color("#FFD6B0")
+			elif tint_roll < 0.44:
+				col = Color("#9FD4FF")
+			_stars.append({
+				"pos": Vector2(rng.randf(), rng.randf()),
+				"size": rng.randf_range(1.6, 2.7) if bright else rng.randf_range(0.9, 1.5),
+				"phase": rng.randf_range(0.0, TAU),
+				"speed": rng.randf_range(0.7, 2.2),
+				"alpha": rng.randf_range(0.45, 0.90) if bright else rng.randf_range(0.18, 0.52),
+				"color": col,
+				"cross": bright,
+			})
+		for _j: int in range(DUST_COUNT):
+			_dust.append({
+				"pos": Vector2(rng.randf_range(0.32, 1.0), rng.randf()),
+				"vel": Vector2(rng.randf_range(-0.005, 0.005), rng.randf_range(-0.006, 0.004)),
+				"size": rng.randf_range(1.5, 2.6),
 				"phase": rng.randf_range(0.0, TAU),
 			})
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_ensure_diorama_textures()
-
-	func _ensure_diorama_textures() -> void:
-		if _textures_loaded:
-			return
-		_textures_loaded = true
-		var paths: Dictionary = {
-			"grass_a": "res://assets/tiles/biome_plains_forest_a.png",
-			"grass_b": "res://assets/tiles/biome_plains_forest_b.png",
-			"grass_c": "res://assets/tiles/biome_plains_forest_c.png",
-			"slate_a": "res://assets/tiles/biome_rocky_hills_a.png",
-			"water_deep": "res://assets/tiles/water_deep.png",
-			"shore_w": "res://assets/tiles/water_shore_w.png",
-			"shore_n": "res://assets/tiles/water_shore_n.png",
-			"shore_s": "res://assets/tiles/water_shore_s.png",
-			"dep_iron": "res://assets/tiles/deposit_iron_ore.png",
-			"dep_copper": "res://assets/tiles/deposit_copper_ore.png",
-			"C1": "res://assets/sprites/buildings/C1_idle.png",
-			"K1": "res://assets/sprites/buildings/K1_idle.png",
-			"M1": "res://assets/sprites/buildings/M1_idle.png",
-			"V1": "res://assets/sprites/buildings/V1_idle.png",
-			"T1b": "res://assets/sprites/buildings/T1b_idle.png",
-			"W1": "res://assets/sprites/buildings/W1_idle.png",
-			"D2a": "res://assets/sprites/buildings/D2a_idle.png",
-			"drone": "res://assets/sprites/units/player_drone.png",
-		}
-		for k_var: Variant in paths.keys():
-			_tex_cache[k_var] = UITheme.load_icon(str(paths[k_var]))
+		_tex_atmo_glow = _make_radial_glow(
+			Color(0.11, 0.21, 0.32, 0.85),
+			Color(0.055, 0.105, 0.165, 0.42),
+			Color(0.027, 0.047, 0.071, 0.0),
+			0.42
+		)
+		_tex_globe_halo = _make_radial_glow(
+			Color(0.24, 0.50, 0.74, 0.30),
+			Color(0.12, 0.28, 0.45, 0.11),
+			Color(0.05, 0.12, 0.20, 0.0),
+			0.48
+		)
+		_tex_warm_bloom = _make_radial_glow(
+			Color(0.76, 0.45, 0.30, 0.085),
+			Color(0.45, 0.24, 0.16, 0.030),
+			Color(0.15, 0.08, 0.06, 0.0),
+			0.46
+		)
 
 	func step_animation(delta: float) -> void:
 		_time += delta
-		for n: Dictionary in _nodes:
-			var p: Vector2 = (n["pos"] as Vector2) + (n["vel"] as Vector2) * delta
-			if p.x < 0.36:
+		for d: Dictionary in _dust:
+			var p: Vector2 = (d["pos"] as Vector2) + (d["vel"] as Vector2) * delta
+			if p.x < 0.28:
 				p.x = 1.02
 			elif p.x > 1.02:
-				p.x = 0.36
-			if p.y < -0.04:
-				p.y = 1.04
-			elif p.y > 1.04:
-				p.y = -0.04
-			n["pos"] = p
+				p.x = 0.28
+			if p.y < -0.02:
+				p.y = 1.02
+			elif p.y > 1.02:
+				p.y = -0.02
+			d["pos"] = p
 		queue_redraw()
 
-	func _draw_tex(key: String, rect: Rect2, mod: Color = Color.WHITE) -> void:
-		var tex: Texture2D = _tex_cache.get(key, null) as Texture2D
-		if tex != null:
-			draw_texture_rect(tex, rect, false, mod)
-
-	func _is_diorama_rock(gx: int, gy: int, cols: int, rows: int, anchor_col: int = 9, anchor_row: int = 5) -> bool:
-		# Sculpted Nordic canyon ridges framing upper/lower edges and far corners around the open centerpiece
-		if gy <= 1 and (gx <= anchor_col - 5 or gx >= cols - 3):
-			return true
-		if gy == 2 and (gx <= anchor_col - 7 or gx >= cols - 2):
-			return true
-		if gy >= rows - 2 and (gx <= anchor_col - 6 or gx >= cols - 3):
-			return true
-		if gy >= anchor_row + 5 and gx <= anchor_col - 6:
-			return true
-		if gy <= anchor_row - 5 and gx >= anchor_col + 5:
-			return true
-		return false
-
-	func _draw_catenary(p0: Vector2, p1: Vector2, sag: float, col: Color, hl_col: Color) -> void:
-		var segs: int = 12
-		var pts := PackedVector2Array()
-		for s: int in range(segs + 1):
-			var t: float = float(s) / float(segs)
-			var pt: Vector2 = p0.lerp(p1, t)
-			pt.y += sin(t * PI) * sag
-			pts.append(pt)
-		draw_polyline(pts, Color(0.04, 0.06, 0.08, 0.45), 3.0, false)
-		draw_polyline(pts, col, 1.8, false)
-		draw_polyline(pts, hl_col, 1.0, false)
-
 	func _draw() -> void:
-		_ensure_diorama_textures()
 		var vp: Vector2 = size
 		if vp.x <= 0.0 or vp.y <= 0.0:
 			return
 
-		# 1. Full-bleed Nordic Slate FoW backdrop
-		draw_rect(Rect2(Vector2.ZERO, vp), COL_VIGNETTE_EDGE, true)
+		# 1. Deep orbital midnight-navy base
+		draw_rect(Rect2(Vector2.ZERO, vp), COL_SPACE_EDGE, true)
 
-		var dio_left: float = maxf(menu_card_right_px + 12.0, vp.x * 0.38)
-		var dio_w: float = maxf(240.0, vp.x - dio_left)
-		var dio_center := Vector2(dio_left + dio_w * 0.50, vp.y * 0.50)
+		var dio_left: float = maxf(menu_card_right_px + 20.0, vp.x * 0.36)
+		var dio_w: float = maxf(240.0, vp.x - dio_left - 24.0)
+		var center := Vector2(dio_left + dio_w * 0.50, vp.y * 0.50 - 8.0)
 
-		# 2. Cool slate radial atmosphere centered on diorama
-		var max_diag: float = vp.length() * 0.65
-		var layers: int = 8
-		for i: int in range(layers):
-			var t: float = float(layers - i) / float(layers)
-			var r: float = max_diag * t
-			var col: Color = COL_VIGNETTE_EDGE.lerp(COL_VIGNETTE_CORE, (1.0 - t) * 0.90 + 0.10)
-			draw_circle(dio_center, r, col)
+		# 2. Smooth radial atmospheric glow (GradientTexture2D — zero concentric banding!)
+		var atmo_r: float = maxf(vp.x, vp.y) * 0.62
+		if _tex_atmo_glow != null:
+			draw_texture_rect(_tex_atmo_glow, Rect2(center - Vector2(atmo_r, atmo_r), Vector2(atmo_r * 2.0, atmo_r * 2.0)), false)
 
-		# 3. Full-bleed pixel-art Nordic Canyon diorama across viewport (100% edge-to-edge 0..vp.x, 0..vp.y)
-		var tile_px: float = 48.0 if vp.x >= 1600.0 else 36.0
-		var grid_cols: int = int(ceil(vp.x / tile_px)) + 2
-		var grid_rows: int = int(ceil(vp.y / tile_px)) + 2
-		var anchor_col: int = int(ceil(dio_center.x / tile_px))
-		var anchor_row: int = int(ceil(dio_center.y / tile_px))
-		var grid_origin := Vector2(
-			floor(dio_center.x - float(anchor_col) * tile_px),
-			floor(dio_center.y - float(anchor_row) * tile_px)
-		)
-		var half_w: float = maxf(7.5, float(grid_cols) * 0.55)
-		var half_h: float = maxf(5.5, float(grid_rows) * 0.58)
+		# Very faint warm distant horizon glow far right-bottom
+		var warm_pt := center + Vector2(dio_w * 0.34, vp.y * 0.28)
+		var warm_r: float = minf(dio_w, vp.y) * 0.62
+		if _tex_warm_bloom != null:
+			draw_texture_rect(_tex_warm_bloom, Rect2(warm_pt - Vector2(warm_r, warm_r), Vector2(warm_r * 2.0, warm_r * 2.0)), false)
 
-		for gy: int in range(grid_rows):
-			for gx: int in range(grid_cols):
-				var t_rect := Rect2(grid_origin + Vector2(float(gx) * tile_px, float(gy) * tile_px), Vector2(tile_px, tile_px))
-				if t_rect.position.x > vp.x or t_rect.position.y > vp.y or t_rect.end.x < 0.0 or t_rect.end.y < 0.0:
-					continue
+		# Tight soft cerulean halo directly behind the 3D Planet Globe
+		var globe_r: float = clampf(minf(dio_w, vp.y - 104.0), 220.0, 560.0) * 0.46
+		var halo_r: float = globe_r * 1.65
+		if _tex_globe_halo != null:
+			draw_texture_rect(_tex_globe_halo, Rect2(center - Vector2(halo_r, halo_r), Vector2(halo_r * 2.0, halo_r * 2.0)), false)
 
-				var dx_c: float = (float(gx) + 0.5 - float(anchor_col)) / half_w
-				var dy_c: float = (float(gy) + 0.5 - float(anchor_row)) / half_h
-				var dist_n: float = sqrt(dx_c * dx_c + dy_c * dy_c)
-				# FoW darkening near outer edges
-				var edge_fade: float = clampf(1.0 - maxf(0.0, dist_n - 0.60) / 0.65, 0.20, 0.96)
-				var tint := Color(0.92, 0.95, 0.98, edge_fade)
+		# 3. Crisp multi-size twinkle stars
+		for s: Dictionary in _stars:
+			var sp: Vector2 = s["pos"] as Vector2
+			var pt := Vector2(sp.x * vp.x, sp.y * vp.y)
+			var sz: float = float(s["size"])
+			var ph: float = float(s["phase"])
+			var spd: float = float(s["speed"])
+			var base_a: float = float(s["alpha"])
+			var twinkle: float = 0.68 + 0.32 * sin(_time * spd + ph)
+			var scol: Color = s["color"] as Color
+			draw_circle(pt, sz, Color(scol.r, scol.g, scol.b, base_a * twinkle))
+			if bool(s["cross"]) and twinkle > 0.80:
+				var arm: float = sz * 2.6
+				var ca: float = base_a * twinkle * 0.38
+				draw_line(pt - Vector2(arm, 0.0), pt + Vector2(arm, 0.0), Color(scol.r, scol.g, scol.b, ca), 1.0)
+				draw_line(pt - Vector2(0.0, arm), pt + Vector2(0.0, arm), Color(scol.r, scol.g, scol.b, ca), 1.0)
 
-				if _is_diorama_rock(gx, gy, grid_cols, grid_rows, anchor_col, anchor_row):
-					var deep: bool = _is_diorama_rock(gx - 1, gy, grid_cols, grid_rows, anchor_col, anchor_row) and _is_diorama_rock(gx + 1, gy, grid_cols, grid_rows, anchor_col, anchor_row) and _is_diorama_rock(gx, gy - 1, grid_cols, grid_rows, anchor_col, anchor_row) and _is_diorama_rock(gx, gy + 1, grid_cols, grid_rows, anchor_col, anchor_row)
-					var r_col: Color = COL_ROCK_CORE if deep else COL_ROCK_EDGE
-					draw_rect(t_rect, Color(r_col.r, r_col.g, r_col.b, edge_fade), true)
-					if not deep:
-						draw_rect(Rect2(t_rect.position, Vector2(t_rect.size.x, 3.0)), Color(COL_ROCK_BEVEL, 0.65 * edge_fade), true)
-						draw_rect(Rect2(t_rect.position, Vector2(3.0, t_rect.size.y)), Color(COL_ROCK_BEVEL, 0.50 * edge_fade), true)
-						draw_rect(Rect2(t_rect.position + Vector2(3.0, 3.0), t_rect.size - Vector2(6.0, 6.0)), Color(COL_ROCK_STEP, 0.55 * edge_fade), true)
-					continue
+		# 4. Calibrated orbital rings & longitude reticle framing the globe
+		var ring_inner: float = globe_r * 1.15
+		var ring_outer: float = globe_r * 1.32
+		draw_arc(center, ring_inner, 0.0, TAU, 96, Color(UITheme.COL_BORDER_TECH, 0.24), 1.0)
+		draw_arc(center, ring_outer, 0.0, TAU, 96, Color(UITheme.COL_FOCUS, 0.14), 1.0)
 
-				# SE cast shadow from adjacent rock wall NW
-				if _is_diorama_rock(gx - 1, gy - 1, grid_cols, grid_rows, anchor_col, anchor_row) or _is_diorama_rock(gx, gy - 1, grid_cols, grid_rows, anchor_col, anchor_row):
-					draw_rect(t_rect, Color(COL_ROCK_SHADOW, 0.40 * edge_fade), true)
+		# Rotating broken orbital telemetry arcs
+		var rot_a: float = _time * 0.06
+		for seg: int in range(4):
+			var sa: float = rot_a + float(seg) * (TAU / 4.0)
+			draw_arc(center, ring_inner + 6.0, sa, sa + 0.42, 18, Color(UITheme.COL_FOCUS_LIGHT, 0.24), 1.3)
+		var rot_b: float = -_time * 0.045
+		for seg2: int in range(3):
+			var sb: float = rot_b + float(seg2) * (TAU / 3.0)
+			draw_arc(center, ring_outer + 8.0, sb, sb + 0.55, 22, Color(0.50, 0.72, 0.88, 0.16), 1.0)
 
-				if gx >= anchor_col + 3 and gy >= anchor_row - 2 and gy <= anchor_row + 4:
-					if gx == anchor_col + 3:
-						_draw_tex("shore_w", t_rect, tint)
-					else:
-						_draw_tex("water_deep", t_rect, tint)
-				else:
-					var h_idx: int = posmod(gx * 7 + gy * 13, 4)
-					var g_key: String = "slate_a" if h_idx == 3 else ("grass_a" if h_idx == 0 else ("grass_b" if h_idx == 1 else "grass_c"))
-					_draw_tex(g_key, t_rect, tint)
-					if not (_tex_cache.get(g_key, null) is Texture2D):
-						draw_rect(t_rect, Color(COL_SLATE_GROUND, edge_fade), true)
+		# Faint calibrated degree ticks around outer ring
+		for ti: int in range(24):
+			var ang: float = float(ti) * (TAU / 24.0)
+			var major: bool = (ti % 6 == 0)
+			var t0: Vector2 = center + Vector2(cos(ang), sin(ang)) * (ring_outer - (6.0 if major else 3.0))
+			var t1: Vector2 = center + Vector2(cos(ang), sin(ang)) * (ring_outer + (6.0 if major else 3.0))
+			draw_line(t0, t1, Color(UITheme.COL_FOCUS_LIGHT if major else UITheme.COL_BORDER_TECH, 0.34 if major else 0.18), 1.2 if major else 1.0)
 
-				# Ore deposits
-				if (gx == anchor_col - 5 or gx == anchor_col - 4) and (gy == anchor_row - 2 or gy == anchor_row - 1):
-					_draw_tex("dep_iron", t_rect, tint)
-				elif (gx == anchor_col - 5 or gx == anchor_col - 4) and (gy == anchor_row + 2 or gy == anchor_row + 3):
-					_draw_tex("dep_copper", t_rect, tint)
+		# Subtle orbital corner telemetry brackets framing the globe sector
+		var br_half: float = ring_outer + 26.0
+		var br_len: float = 20.0
+		var br_col := Color(UITheme.COL_FOCUS, 0.26)
+		var bx0: float = maxf(dio_left, center.x - br_half)
+		var bx1: float = minf(vp.x - 16.0, center.x + br_half)
+		var by0: float = maxf(18.0, center.y - br_half * 0.86)
+		var by1: float = minf(vp.y - 38.0, center.y + br_half * 0.86)
+		if bx1 - bx0 > 120.0 and by1 - by0 > 120.0:
+			draw_line(Vector2(bx0, by0), Vector2(bx0 + br_len, by0), br_col, 1.2)
+			draw_line(Vector2(bx0, by0), Vector2(bx0, by0 + br_len), br_col, 1.2)
+			draw_line(Vector2(bx1, by0), Vector2(bx1 - br_len, by0), br_col, 1.2)
+			draw_line(Vector2(bx1, by0), Vector2(bx1, by0 + br_len), br_col, 1.2)
+			draw_line(Vector2(bx0, by1), Vector2(bx0 + br_len, by1), br_col, 1.2)
+			draw_line(Vector2(bx0, by1), Vector2(bx0, by1 - br_len), br_col, 1.2)
+			draw_line(Vector2(bx1, by1), Vector2(bx1 - br_len, by1), br_col, 1.2)
+			draw_line(Vector2(bx1, by1), Vector2(bx1, by1 - br_len), br_col, 1.2)
 
-		# 3b. Diorama structures anchored around (anchor_col, anchor_row)
-		var ent_tint := Color(0.97, 0.98, 1.0, 0.98)
-		var ac := float(anchor_col)
-		var ar := float(anchor_row)
-		_draw_tex("C1", Rect2(grid_origin + Vector2((ac - 2.0) * tile_px, (ar - 2.0) * tile_px), Vector2(5.0 * tile_px, 5.0 * tile_px)), ent_tint)
-		_draw_tex("K1", Rect2(grid_origin + Vector2((ac - 5.0) * tile_px, (ar - 2.0) * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
-		_draw_tex("V1", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar - 2.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("V1", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar - 1.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("M1", Rect2(grid_origin + Vector2((ac - 5.0) * tile_px, (ar + 1.0) * tile_px), Vector2(2.0 * tile_px, 2.0 * tile_px)), ent_tint)
-		_draw_tex("V1", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar + 1.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("D2a", Rect2(grid_origin + Vector2((ac - 6.0) * tile_px, ar * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("D2a", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar - 3.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("D2a", Rect2(grid_origin + Vector2((ac - 3.0) * tile_px, (ar + 3.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		# 5. Subtle drifting orbital motes
+		for d: Dictionary in _dust:
+			var dp: Vector2 = d["pos"] as Vector2
+			var dsz: float = float(d["size"])
+			var dph: float = float(d["phase"])
+			var da: float = 0.14 + 0.08 * sin(_time * 1.1 + dph)
+			draw_circle(Vector2(dp.x * vp.x, dp.y * vp.y), dsz, Color(UITheme.COL_FOCUS_LIGHT, da))
 
-		for wx_off: int in [-2, -1, 0, 1, 2]:
-			_draw_tex("T1b", Rect2(grid_origin + Vector2((ac + float(wx_off)) * tile_px, (ar - 3.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
-		_draw_tex("W1", Rect2(grid_origin + Vector2(ac * tile_px, (ar - 4.0) * tile_px), Vector2(tile_px, tile_px)), ent_tint)
+		# Subtle left-side scrim separating command card from space background
+		var scrim_w: float = minf(vp.x * 0.42, menu_card_right_px + 60.0)
+		draw_rect(Rect2(Vector2.ZERO, Vector2(scrim_w, vp.y)), Color(0.025, 0.040, 0.062, 0.36), true)
 
-		# Copper catenary power cables connecting D2a poles <-> C1 Core
-		var pole_nw := grid_origin + Vector2((ac - 2.5) * tile_px, (ar - 2.75) * tile_px)
-		var pole_sw := grid_origin + Vector2((ac - 2.5) * tile_px, (ar + 3.25) * tile_px)
-		var pole_w := grid_origin + Vector2((ac - 5.5) * tile_px, (ar + 0.25) * tile_px)
-		var core_hub := grid_origin + Vector2((ac + 0.5) * tile_px, (ar + 0.2) * tile_px)
-		_draw_catenary(pole_w, pole_nw, tile_px * 0.28, Color(COL_WIRE_COPPER, 0.78), Color(COL_WIRE_HIGHLIGHT, 0.55))
-		_draw_catenary(pole_w, pole_sw, tile_px * 0.30, Color(COL_WIRE_COPPER, 0.78), Color(COL_WIRE_HIGHLIGHT, 0.55))
-		_draw_catenary(pole_nw, core_hub, tile_px * 0.26, Color(COL_WIRE_COPPER, 0.72), Color(COL_WIRE_HIGHLIGHT, 0.50))
-
-		# Subtle 3-tone pixel smoke puffs rising from M1 smelter
-		for puff_i: int in range(3):
-			var phase: float = fmod(_time * 0.45 + float(puff_i) * 0.33, 1.0)
-			var puff_pos := grid_origin + Vector2((ac - 3.6) * tile_px + sin(_time + float(puff_i)) * 4.0, (ar + 1.2) * tile_px - phase * tile_px * 1.4)
-			var puff_r: float = lerpf(4.0, 9.0, phase)
-			var puff_a: float = (1.0 - phase) * 0.48
-			draw_circle(puff_pos, puff_r, Color("#4E5B69", puff_a))
-			draw_circle(puff_pos - Vector2(1.5, 1.5), puff_r * 0.55, Color("#82919E", puff_a))
-
-		# Gentle hovering PlayerDrone above C1
-		var bob_y: float = sin(_time * 1.8) * 4.0
-		var drone_sz: float = tile_px * 1.15
-		var drone_pos := grid_origin + Vector2((ac + 0.5) * tile_px - drone_sz * 0.5, (ar + 0.2) * tile_px + bob_y)
-		draw_circle(drone_pos + Vector2(drone_sz * 0.5, drone_sz * 0.72), drone_sz * 0.34, Color(0.04, 0.05, 0.07, 0.42))
-		_draw_tex("drone", Rect2(drone_pos, Vector2(drone_sz, drone_sz)), Color.WHITE)
-
-		# Slate FoW gradient separating left command card from right diorama
-		var sep_w: float = maxf(64.0, dio_left * 0.16)
-		draw_rect(Rect2(Vector2.ZERO, Vector2(dio_left - sep_w * 0.4, vp.y)), Color(0.047, 0.063, 0.082, 0.74), true)
-
-		# 4. Subtle cartographic copper grid & compass rings over diorama
-		var step_minor: float = 48.0
-		var grid_col := Color(UITheme.COL_FOCUS, 0.06)
-		var x: float = 0.0
-		while x < vp.x:
-			draw_line(Vector2(x, 0.0), Vector2(x, vp.y), grid_col, 1.0)
-			x += step_minor
-		var y: float = 0.0
-		while y < vp.y:
-			draw_line(Vector2(0.0, y), Vector2(vp.x, y), grid_col, 1.0)
-			y += step_minor
-
-		var max_r: float = minf(dio_w, vp.y) * 0.44
-		for ring_idx: int in range(1, 3):
-			var rr: float = max_r * (float(ring_idx) / 2.0)
-			draw_arc(dio_center, rr, 0.0, TAU, 72, Color(UITheme.COL_FOCUS, 0.10), 1.0)
-
-		var rot_a: float = _time * 0.08
-		for seg: int in range(3):
-			var sa: float = rot_a + float(seg) * (TAU / 3.0)
-			draw_arc(dio_center, max_r * 0.82, sa, sa + 0.50, 20, Color(UITheme.COL_FOCUS, 0.18), 1.4)
-
-		# Subtle drifting map pins
-		var pts_px: Array[Vector2] = []
-		for n: Dictionary in _nodes:
-			var np: Vector2 = n["pos"] as Vector2
-			pts_px.append(Vector2(np.x * vp.x, np.y * vp.y))
-
-		for i: int in range(pts_px.size()):
-			for j: int in range(i + 1, pts_px.size()):
-				var d: float = pts_px[i].distance_to(pts_px[j])
-				if d < LINK_DIST:
-					var la: float = (1.0 - d / LINK_DIST) * 0.10
-					draw_line(pts_px[i], pts_px[j], Color(UITheme.COL_FOCUS, la), 1.0)
-
-		for i: int in range(_nodes.size()):
-			var nd: Dictionary = _nodes[i]
-			var sz: float = float(nd["size"])
-			var ph: float = float(nd["phase"])
-			var na: float = 0.16 + 0.06 * (0.5 + 0.5 * sin(_time * 1.4 + ph))
-			var p: Vector2 = pts_px[i]
-			draw_rect(Rect2(p - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(UITheme.COL_FOCUS_LIGHT, na), true)
-
-		# Subtle bottom-right caption (WCAG AA #8EA0AD)
-		var ui_font: Font = UITheme.get_font_regular()
+		# Minimal bottom-right telemetry label
+		var ui_font: Font = UITheme.get_font_mono()
 		draw_string(
 			ui_font,
-			Vector2(vp.x - 340.0, vp.y - 16.0),
-			"Hẻm núi Bắc Âu · Sa bàn 3 lớp · Sẵn sàng triển khai",
+			Vector2(vp.x - 360.0, vp.y - 16.0),
+			"SECTOR 01 · ORBITAL SCAN · v8.0",
 			HORIZONTAL_ALIGNMENT_RIGHT,
-			320.0,
+			340.0,
 			11,
-			Color(UITheme.COL_TEXT_MUTED, 0.90)
+			Color(UITheme.COL_TEXT_MUTED, 0.68)
 		)

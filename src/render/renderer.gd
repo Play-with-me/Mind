@@ -5,6 +5,7 @@ extends Node2D
 # Implements DESIGN.md v5.0, ENGINE_SPEC.md v5.0, and contracts/SIM_API.md.
 
 const TopologyResolver := preload("res://src/render/topology_resolver.gd")
+const SurfaceGlossHelper := preload("res://src/render/surface_gloss_helper.gd")
 
 const TILE_SIZE: float = 32.0
 const TILE_PX: int = 32
@@ -193,14 +194,18 @@ var _terrain_veil: ColorRect = null
 var _terrain_fx_node: _DrawRelayNode = null
 var _layer0_node: _DrawRelayNode = null
 var _l1_shadow_node: _DrawRelayNode = null
+var _layer1_decals_node: _DrawRelayNode = null
 var _layer1_node: _DrawRelayNode = null
+var _layer1_overlay_node: _DrawRelayNode = null
 var _layer0_ghost_node: _DrawRelayNode = null
+var _layer1_actor_shadows_node: _DrawRelayNode = null
 var _layer1_actors_node: _DrawRelayNode = null
 var _top_gauges_node: _DrawRelayNode = null
 var _emissive_node: _DrawRelayNode = null
 var _l2_shadow_node: _DrawRelayNode = null
 var _layer2_node: _DrawRelayNode = null
 var _fog_sprite: Sprite2D = null
+var _gloss_helper: SurfaceGlossHelper = null
 
 var _terrain_chunks: Array[Sprite2D] = []
 var _terrain_shader_rect: ColorRect = null
@@ -235,6 +240,7 @@ var _anim_time: float = 0.0
 # Precomputed power link cache (rebuilt when entity count changes)
 var _cached_power_links: Array[Dictionary] = []
 var _cached_power_entity_count: int = -1
+var _frame_belt_items: Array = []
 var _frame_fluid_snap: Dictionary = {}
 var _frame_turret_angles: Dictionary = {}
 var _turret_recoil: Dictionary = {}
@@ -257,6 +263,12 @@ var _prev_unit_hp: Dictionary = {}
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ensure_layers_created()
+
+
+func _exit_tree() -> void:
+	if _gloss_helper != null:
+		_gloss_helper.dispose()
+		_gloss_helper = null
 
 
 func set_world(p_world: SimWorld) -> void:
@@ -319,6 +331,18 @@ func set_dynamic_lights_enabled(enabled: bool) -> void:
 				l.visible = false
 
 
+func set_gloss_enabled(enabled: bool) -> void:
+	if _gloss_helper == null:
+		_gloss_helper = SurfaceGlossHelper.new()
+	_gloss_helper.set_gloss_enabled(enabled)
+
+
+func is_gloss_enabled() -> bool:
+	if _gloss_helper == null:
+		return true
+	return _gloss_helper.is_gloss_enabled()
+
+
 func trigger_light_flash(
 	world_pos: Vector2,
 	col: Color,
@@ -357,6 +381,11 @@ func _process(delta: float) -> void:
 	_step_light_flashes(delta)
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("anim_time", _anim_time)
+	var cam_world_pos: Vector2 = Vector2.ZERO
+	if camera != null and is_instance_valid(camera):
+		cam_world_pos = camera.get_screen_center_position() if camera.has_method("get_screen_center_position") else camera.global_position
+	if _gloss_helper != null:
+		_gloss_helper.update_uniforms(cam_world_pos, get_effective_view_mode() == ViewMode.PIPE_XRAY, _terrain_shader_mat)
 	if world == null:
 		return
 	if _terrain_dirty:
@@ -365,6 +394,7 @@ func _process(delta: float) -> void:
 	_apply_view_mode_modulation()
 	_update_fog_texture()
 	_update_dynamic_lights()
+	_frame_belt_items = _query_belt_items()
 	if world.has_method("get_fluid_snapshot"):
 		_frame_fluid_snap = world.call("get_fluid_snapshot") as Dictionary
 	else:
@@ -601,9 +631,18 @@ func _ensure_layers_created() -> void:
 	_terrain_fx_node = _make_relay("TerrainFxZ02", 2, _draw_terrain_waves_and_lava_fx)
 	_layer0_node = _make_relay("Layer0PipesZ10", 10, _draw_layer0_exposed)
 	_l1_shadow_node = _make_relay("Layer1ShadowsZ20", 20, _draw_l1_shadows)
+	_gloss_helper = SurfaceGlossHelper.new()
+	var gloss_mat: ShaderMaterial = _gloss_helper.setup_material()
+	_layer1_decals_node = _make_relay("Layer1GroundDecalsZ29", 29, _draw_layer1_decals)
 	_layer1_node = _make_relay("Layer1GroundZ30", 30, _draw_layer1_ground)
+	if gloss_mat != null:
+		_layer1_node.material = gloss_mat
+	_layer1_overlay_node = _make_relay("Layer1GroundOverlayZ31", 31, _draw_layer1_ground_overlay)
 	_layer0_ghost_node = _make_relay("Layer0OverlayZ32", 32, _draw_layer0_under_or_xray)
+	_layer1_actor_shadows_node = _make_relay("Layer1ActorShadowsZ34", 34, _draw_layer1_actor_shadows)
 	_layer1_actors_node = _make_relay("Layer1ActorsZ35", 35, _draw_layer1_actors)
+	if gloss_mat != null:
+		_layer1_actors_node.material = gloss_mat
 	_top_gauges_node = _make_relay("TopGaugesZ40", 40, _draw_top_gauges_and_warnings)
 	_emissive_node = _make_relay("EmissiveZ45", 45, _draw_emissive_layer)
 	var emissive_mat := CanvasItemMaterial.new()
@@ -697,8 +736,11 @@ func _queue_redraw_layers() -> void:
 	_terrain_fx_node.queue_redraw()
 	_layer0_node.queue_redraw()
 	_l1_shadow_node.queue_redraw()
+	_layer1_decals_node.queue_redraw()
 	_layer1_node.queue_redraw()
+	_layer1_overlay_node.queue_redraw()
 	_layer0_ghost_node.queue_redraw()
+	_layer1_actor_shadows_node.queue_redraw()
 	_layer1_actors_node.queue_redraw()
 	_top_gauges_node.queue_redraw()
 	_emissive_node.queue_redraw()
@@ -716,7 +758,10 @@ func _apply_view_mode_modulation() -> void:
 			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 0.35)
 			# Layer 1 dimmed to 40% & desaturated in PIPE_XRAY
+			_layer1_decals_node.modulate = Color(0.65, 0.72, 0.80, 0.40)
 			_layer1_node.modulate = Color(0.65, 0.72, 0.80, 0.40)
+			_layer1_overlay_node.modulate = Color(0.65, 0.72, 0.80, 0.40)
+			_layer1_actor_shadows_node.modulate = Color(0.75, 0.80, 0.86, 0.45)
 			_layer1_actors_node.modulate = Color(0.75, 0.80, 0.86, 0.55)
 			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_emissive_node.modulate = Color(1.0, 1.0, 1.0, 0.15)
@@ -727,7 +772,10 @@ func _apply_view_mode_modulation() -> void:
 			_terrain_veil.visible = false
 			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 0.35)
 			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 0.75)
+			_layer1_decals_node.modulate = Color(0.90, 0.90, 0.92, 0.75)
 			_layer1_node.modulate = Color(0.90, 0.90, 0.92, 0.75)
+			_layer1_overlay_node.modulate = Color(0.90, 0.90, 0.92, 0.75)
+			_layer1_actor_shadows_node.modulate = Color(1.0, 1.0, 1.0, 0.85)
 			_layer1_actors_node.modulate = Color(1.0, 1.0, 1.0, 0.85)
 			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 0.20)
 			_emissive_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
@@ -738,7 +786,10 @@ func _apply_view_mode_modulation() -> void:
 			_terrain_veil.visible = false
 			_layer0_node.modulate = Color(1.0, 1.0, 1.0, 0.90)
 			_l1_shadow_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_layer1_decals_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_layer1_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_layer1_overlay_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_layer1_actor_shadows_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_layer1_actors_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_layer0_ghost_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			_emissive_node.modulate = Color(1.0, 1.0, 1.0, 1.0)
@@ -957,6 +1008,7 @@ func rebuild_terrain_cache() -> void:
 		_terrain_shader_mat.set_shader_parameter("biome_pad_frac", pad_frac)
 		_terrain_shader_mat.set_shader_parameter("deposit_pad_frac", pad_frac)
 		_terrain_shader_mat.set_shader_parameter("anim_time", _anim_time)
+		_terrain_shader_mat.set_shader_parameter("gloss_strength", 1.0 if (is_gloss_enabled() and get_effective_view_mode() != ViewMode.PIPE_XRAY) else 0.0)
 
 
 func _detect_terrain_tile_px() -> int:
@@ -1767,12 +1819,12 @@ func _get_building_top_rotation(bid: String, is_active: bool) -> float:
 	return _anim_time * (2.5 if is_active else 0.35)
 
 
-func _draw_layer1_ground(canvas: CanvasItem) -> void:
+func _draw_layer1_decals(canvas: CanvasItem) -> void:
 	if world == null:
 		return
 	var cull: Rect2 = _get_cull_rect()
 
-	# Gravel roads & V15 pontoon deck tiles on terrain (under belts/ground units)
+	# Gravel roads & V15 pontoon deck tiles on terrain (unshaded Z=29, under belts/buildings)
 	if world.grid != null and world.grid.width > 0 and world.grid.height > 0:
 		var min_tx: int = clampi(int(floor(cull.position.x / TILE_SIZE)), 0, world.grid.width - 1)
 		var max_tx: int = clampi(int(floor(cull.end.x / TILE_SIZE)), 0, world.grid.width - 1)
@@ -1802,37 +1854,67 @@ func _draw_layer1_ground(canvas: CanvasItem) -> void:
 	if capture_hide_entities:
 		return
 
-	var underpass_ents: Array[Dictionary] = []
+	# Underpass belt items (must render beneath V4/V5/T8 on Z=30/Z=31)
+	for item_var: Variant in _frame_belt_items:
+		var item: Dictionary = item_var as Dictionary
+		if not bool(item.get("is_underpass", false)):
+			continue
+		var wpos: Vector2 = item.get("world_pos", Vector2.ZERO) as Vector2
+		if not cull.has_point(wpos):
+			continue
+		var tile := Vector2i(int(floor(wpos.x / TILE_SIZE)), int(floor(wpos.y / TILE_SIZE)))
+		if not _is_tile_explored_or_visible(tile):
+			continue
+		_draw_belt_item(canvas, wpos, str(item.get("resource_id", "stone")), false)
+
+	# Belts (V1/V3/V12) including 8-frame strip treads stay on unshaded Z=29 (zero strip UV bleed).
 	for ent_var: Variant in world.entities.values():
 		var ent: Dictionary = ent_var as Dictionary
 		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_GROUND:
 			continue
+		var bid: String = str(ent.get("building_id", ""))
+		if not (bid in ["V1", "V3", "V12"]):
+			continue
 		var rect: Rect2 = _entity_world_rect(ent)
 		if not rect.intersects(cull) or not _is_entity_revealed(ent):
 			continue
+		_draw_ground_building_body(canvas, ent, rect, "all")
+
+
+func _draw_layer1_ground(canvas: CanvasItem) -> void:
+	# GLOSSED relay (Z=30): strictly single-sprite ground building bodies & spinning _top.png rotors!
+	if world == null or capture_hide_entities:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_GROUND:
+			continue
 		var bid: String = str(ent.get("building_id", ""))
-		if bid in ["V4", "V5", "T8"]:
-			underpass_ents.append({ "ent": ent, "rect": rect })
-		else:
-			_draw_ground_building(canvas, ent, rect)
+		if bid in ["V1", "V3", "V12"] or bid in WALL_ATLAS_BUILDINGS:
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		_draw_ground_building_body(canvas, ent, rect, "sprites")
 
-	if not underpass_ents.is_empty():
-		var belt_items: Array = _query_belt_items()
-		for item_var: Variant in belt_items:
-			var item: Dictionary = item_var as Dictionary
-			if not bool(item.get("is_underpass", false)):
-				continue
-			var wpos: Vector2 = item.get("world_pos", Vector2.ZERO) as Vector2
-			if not cull.has_point(wpos):
-				continue
-			var tile := Vector2i(int(floor(wpos.x / TILE_SIZE)), int(floor(wpos.y / TILE_SIZE)))
-			if not _is_tile_explored_or_visible(tile):
-				continue
-			var rid: String = str(item.get("resource_id", "stone"))
-			_draw_belt_item(canvas, wpos, rid, false)
 
-		for u_item: Dictionary in underpass_ents:
-			_draw_ground_building(canvas, u_item["ent"] as Dictionary, u_item["rect"] as Rect2)
+func _draw_layer1_ground_overlay(canvas: CanvasItem) -> void:
+	# Unshaded relay (Z=31): 4x4 wall atlases, procedural fallbacks, arrows, badges, bridge beams, diodes.
+	if world == null or capture_hide_entities:
+		return
+	var cull: Rect2 = _get_cull_rect()
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		if int(ent.get("layer", 1)) != SimWorld.Layer.LAYER_GROUND:
+			continue
+		var bid: String = str(ent.get("building_id", ""))
+		if bid in ["V1", "V3", "V12"]:
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		_draw_ground_building_body(canvas, ent, rect, "overlay")
 
 
 func _draw_pontoon_tile(canvas: CanvasItem, rect: Rect2) -> void:
@@ -1884,19 +1966,23 @@ func _draw_enemy_portal_ring(canvas: CanvasItem, pos: Vector2, radius: float, ui
 
 
 func _draw_ground_building(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
-	_draw_ground_building_body(canvas, ent, rect)
+	_draw_ground_building_body(canvas, ent, rect, "all")
 
 
-func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2) -> void:
+func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2, pass_mode: String = "all") -> void:
 	var bid: String = str(ent.get("building_id", ""))
 	var dir: int = posmod(int(ent.get("dir", 0)), 4)
 	var origin: Vector2i = ent.get("origin", Vector2i.ZERO) as Vector2i
 	var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
 	var eid: int = int(ent.get("entity_id", -1))
 	var flash_ratio: float = _get_entity_flash_ratio(eid)
+	var draw_sprites: bool = (pass_mode == "all" or pass_mode == "sprites")
+	var draw_overlay: bool = (pass_mode == "all" or pass_mode == "overlay")
 
-	# 4x4 Ortho Wall Atlas (T1a, T1b, T2, T3, T6a, T7a, T10a)
+	# 4x4 Ortho Wall Atlas (T1a, T1b, T2, T3, T6a, T7a, T10a) — unshaded overlay only
 	if bid in WALL_ATLAS_BUILDINGS:
+		if not draw_overlay:
+			return
 		var w_atlas: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_atlas.png" % bid)
 		if w_atlas != null:
 			var w_mask: int = TopologyResolver.resolve_wall_mask(world, origin)
@@ -1935,44 +2021,48 @@ func _draw_ground_building_body(canvas: CanvasItem, ent: Dictionary, rect: Rect2
 
 	if tex != null:
 		var center_px: Vector2 = rect.get_center()
-		if bid in DIRECTIONAL_SPRITE_BUILDINGS:
-			var rot_rad: float = float(dir) * PI * 0.5
-			var rot_rect := Rect2(-rect.size * 0.5, rect.size)
-			canvas.draw_set_transform(center_px, rot_rad, Vector2.ONE)
-			canvas.draw_texture_rect(tex, rot_rect, false)
-			if tread_tex != null:
-				if tread_is_8frame:
-					_draw_belt_tread_8frame_local(canvas, bid, rect.size, tread_tex)
-				else:
-					_draw_belt_tread_local(canvas, bid, rect.size, tread_tex)
-			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		else:
-			canvas.draw_texture_rect(tex, rect, false)
+		if draw_sprites:
+			if bid in DIRECTIONAL_SPRITE_BUILDINGS:
+				var rot_rad: float = float(dir) * PI * 0.5
+				var rot_rect := Rect2(-rect.size * 0.5, rect.size)
+				canvas.draw_set_transform(center_px, rot_rad, Vector2.ONE)
+				canvas.draw_texture_rect(tex, rot_rect, false)
+				if tread_tex != null:
+					if tread_is_8frame:
+						_draw_belt_tread_8frame_local(canvas, bid, rect.size, tread_tex)
+					else:
+						_draw_belt_tread_local(canvas, bid, rect.size, tread_tex)
+				canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				canvas.draw_texture_rect(tex, rect, false)
 
-		var top_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_top.png" % bid)
-		if top_tex != null:
-			var top_rot: float = _get_building_top_rotation(bid, is_active)
-			var top_rect := Rect2(-rect.size * 0.5, rect.size)
-			canvas.draw_set_transform(center_px, top_rot, Vector2.ONE)
-			canvas.draw_texture_rect(top_tex, top_rect, false)
-			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var top_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_top.png" % bid)
+			if top_tex != null:
+				var top_rot: float = _get_building_top_rotation(bid, is_active)
+				var top_rect := Rect2(-rect.size * 0.5, rect.size)
+				canvas.draw_set_transform(center_px, top_rot, Vector2.ONE)
+				canvas.draw_texture_rect(top_tex, top_rect, false)
+				canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-		if is_belt:
-			_draw_belt_dock_collars(canvas, bid, rect, dir, belt_topo)
-			if tread_tex == null:
-				_draw_belt_flow_chevrons_shaped(canvas, bid, rect, dir, belt_topo, false)
-		elif bid == "V5" or bid == "V7":
-			_draw_logistics_diegetic_badge(canvas, bid, ent, rect)
-			_draw_building_directional_arrow(canvas, bid, rect, dir)
-		elif bid == "V6":
-			_draw_v6_bridge_beam(canvas, eid, ent, rect, false)
-			_draw_building_directional_arrow(canvas, bid, rect, dir)
-		elif bid == "D4":
-			_draw_d4_diode_arrow(canvas, rect, dir)
-		else:
-			_draw_building_directional_arrow(canvas, bid, rect, dir)
+		if draw_overlay:
+			if is_belt:
+				_draw_belt_dock_collars(canvas, bid, rect, dir, belt_topo)
+				if tread_tex == null:
+					_draw_belt_flow_chevrons_shaped(canvas, bid, rect, dir, belt_topo, false)
+			elif bid == "V5" or bid == "V7":
+				_draw_logistics_diegetic_badge(canvas, bid, ent, rect)
+				_draw_building_directional_arrow(canvas, bid, rect, dir)
+			elif bid == "V6":
+				_draw_v6_bridge_beam(canvas, eid, ent, rect, false)
+				_draw_building_directional_arrow(canvas, bid, rect, dir)
+			elif bid == "D4":
+				_draw_d4_diode_arrow(canvas, rect, dir)
+			else:
+				_draw_building_directional_arrow(canvas, bid, rect, dir)
 		return
 
+	if not draw_overlay:
+		return
 	_draw_ground_building_procedural(canvas, ent, rect, bid, dir, is_active)
 	if is_belt:
 		_draw_belt_dock_collars(canvas, bid, rect, dir, belt_topo)
@@ -2463,14 +2553,13 @@ func _draw_building_directional_arrow(canvas: CanvasItem, bid: String, rect: Rec
 # ==============================================================================
 # LAYER 1 ACTORS: BELT ITEMS, ROTATING TURRETS, GROUND UNITS (Z=35)
 # ==============================================================================
-func _draw_layer1_actors(canvas: CanvasItem) -> void:
+func _draw_layer1_actor_shadows(canvas: CanvasItem) -> void:
+	# Unshaded relay (Z=34): belt-item shadows, wakes, portal rings, shell casings & procedural fallbacks.
 	if world == null or capture_hide_entities:
 		return
 	var cull: Rect2 = _get_cull_rect()
 
-	# 1. Belt items from Dept 2 snapshot (Dictionary or Array) + V6 bridge transits
-	var belt_items: Array = _query_belt_items()
-	for item_var: Variant in belt_items:
+	for item_var: Variant in _frame_belt_items:
 		var item: Dictionary = item_var as Dictionary
 		if bool(item.get("is_underpass", false)):
 			continue
@@ -2481,9 +2570,9 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		if not _is_tile_explored_or_visible(tile):
 			continue
 		var rid: String = str(item.get("resource_id", "stone"))
-		_draw_belt_item(canvas, wpos, rid, bool(item.get("is_bridge_transit", false)))
+		var is_bridge: bool = bool(item.get("is_bridge_transit", false))
+		_draw_belt_item(canvas, wpos, rid, is_bridge, "unshaded")
 
-	# 2. Rotating Turret Barrels (W1, W3..W9) with firing recoil + brass shell casings
 	for ent_var: Variant in world.entities.values():
 		var ent: Dictionary = ent_var as Dictionary
 		var bid: String = str(ent.get("building_id", ""))
@@ -2495,7 +2584,7 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 		var eid: int = int(ent.get("entity_id", -1))
 		var angle: float = float(_frame_turret_angles.get(eid, ent.get("turret_angle", float(int(ent.get("dir", 0))) * PI * 0.5)))
 		var recoil_px: float = float(_turret_recoil.get(eid, 0.0))
-		_draw_turret_barrel(canvas, bid, rect.get_center(), angle, recoil_px, _get_entity_flash_ratio(eid))
+		_draw_turret_barrel(canvas, bid, rect.get_center(), angle, recoil_px, _get_entity_flash_ratio(eid), "unshaded")
 
 	for c_dict: Dictionary in _shell_casings:
 		var c_pos: Vector2 = c_dict["pos"] as Vector2
@@ -2503,16 +2592,69 @@ func _draw_layer1_actors(canvas: CanvasItem) -> void:
 			var alpha_c: float = clampf(float(c_dict["ttl"]) / 0.32, 0.0, 1.0)
 			canvas.draw_rect(Rect2(c_pos - Vector2(1.0, 0.75), Vector2(2.0, 1.5)), Color(COL_WARN, alpha_c))
 
-	# 3. Ground Combat Units & Ground Enemies (if CombatSystem is attached)
 	if world.combat_system != null:
-		_draw_combat_actors(canvas, cull, false)
+		_draw_combat_actors(canvas, cull, false, "unshaded")
 
 
-func _draw_belt_item(canvas: CanvasItem, wpos: Vector2, resource_id: String, is_bridge_transit: bool) -> void:
+func _draw_layer1_actors(canvas: CanvasItem) -> void:
+	# GLOSSED relay (Z=35): strictly single-sprite belt item icons, turret barrel PNGs & unit/enemy PNGs!
+	if world == null or capture_hide_entities:
+		return
+	var cull: Rect2 = _get_cull_rect()
+
+	for item_var: Variant in _frame_belt_items:
+		var item: Dictionary = item_var as Dictionary
+		if bool(item.get("is_underpass", false)):
+			continue
+		var wpos: Vector2 = item.get("world_pos", Vector2.ZERO) as Vector2
+		if not cull.has_point(wpos):
+			continue
+		var tile := Vector2i(int(floor(wpos.x / TILE_SIZE)), int(floor(wpos.y / TILE_SIZE)))
+		if not _is_tile_explored_or_visible(tile):
+			continue
+		var rid: String = str(item.get("resource_id", "stone"))
+		_draw_belt_item(canvas, wpos, rid, bool(item.get("is_bridge_transit", false)), "sprites")
+
+	for ent_var: Variant in world.entities.values():
+		var ent: Dictionary = ent_var as Dictionary
+		var bid: String = str(ent.get("building_id", ""))
+		if not bid.begins_with("W") or bid == "W2":
+			continue
+		var rect: Rect2 = _entity_world_rect(ent)
+		if not rect.intersects(cull) or not _is_entity_revealed(ent):
+			continue
+		var eid: int = int(ent.get("entity_id", -1))
+		var angle: float = float(_frame_turret_angles.get(eid, ent.get("turret_angle", float(int(ent.get("dir", 0))) * PI * 0.5)))
+		var recoil_px: float = float(_turret_recoil.get(eid, 0.0))
+		_draw_turret_barrel(canvas, bid, rect.get_center(), angle, recoil_px, _get_entity_flash_ratio(eid), "sprites")
+
+	if world.combat_system != null:
+		_draw_combat_actors(canvas, cull, false, "sprites")
+
+
+func _get_resource_icon_texture(resource_id: String, size_px: float) -> Texture2D:
+	var tex: Texture2D = null
+	if size_px <= 16.0:
+		tex = _load_optional_texture("res://assets/icons/resources/%s_belt.png" % resource_id)
+	if tex == null:
+		tex = _load_optional_texture("res://assets/icons/resources/%s.png" % resource_id)
+	return tex
+
+
+func _draw_belt_item(canvas: CanvasItem, wpos: Vector2, resource_id: String, is_bridge_transit: bool, pass_mode: String = "all") -> void:
 	var shadow_off: Vector2 = Vector2(2.0, 3.0) if is_bridge_transit else Vector2(1.0, 1.0)
 	var shadow_alpha: float = 0.32 if is_bridge_transit else 0.42
-	_draw_resource_icon(canvas, wpos + shadow_off, resource_id, 16.0, Color(0.05, 0.07, 0.09, shadow_alpha))
-	_draw_resource_icon(canvas, wpos, resource_id, 16.0, Color.WHITE)
+	if pass_mode == "all":
+		_draw_resource_icon(canvas, wpos + shadow_off, resource_id, 16.0, Color(0.05, 0.07, 0.09, shadow_alpha))
+		_draw_resource_icon(canvas, wpos, resource_id, 16.0, Color.WHITE)
+		return
+	var tex: Texture2D = _get_resource_icon_texture(resource_id, 16.0)
+	if pass_mode == "unshaded":
+		_draw_resource_icon(canvas, wpos + shadow_off, resource_id, 16.0, Color(0.05, 0.07, 0.09, shadow_alpha))
+		if tex == null:
+			_draw_resource_icon(canvas, wpos, resource_id, 16.0, Color.WHITE)
+	elif pass_mode == "sprites" and tex != null:
+		canvas.draw_texture_rect(tex, Rect2(wpos - Vector2(8.0, 8.0), Vector2(16.0, 16.0)), false, Color.WHITE)
 
 
 func _query_belt_items() -> Array:
@@ -2592,16 +2734,20 @@ func _compute_belt_item_world_pos(center: Vector2, from_dir: int, exit_dir: int,
 	return p0 * (inv * inv) + center * (2.0 * inv * t) + p2 * (t * t)
 
 
-func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float, recoil_px: float = 0.0, flash_ratio: float = 0.0) -> void:
+func _draw_turret_barrel(canvas: CanvasItem, bid: String, center: Vector2, angle: float, recoil_px: float = 0.0, flash_ratio: float = 0.0, pass_mode: String = "all") -> void:
 	var draw_center: Vector2 = center - Vector2.from_angle(angle) * recoil_px
 	var t_tex: Texture2D = _load_optional_texture("res://assets/sprites/buildings/%s_turret.png" % bid)
 	if t_tex != null:
+		if pass_mode == "unshaded":
+			return
 		var base_tur: float = float(LOGICAL_TURRET_PX.get(bid, 36.0))
 		var t_size: Vector2 = _get_logical_draw_size(t_tex, Vector2(base_tur, base_tur))
 		var t_rect := Rect2(-t_size * 0.5, t_size)
 		canvas.draw_set_transform(draw_center, angle, Vector2.ONE)
 		canvas.draw_texture_rect(t_tex, t_rect, false)
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if pass_mode == "sprites":
 		return
 	var dir_v := Vector2(cos(angle), sin(angle))
 	var perp := Vector2(-dir_v.y, dir_v.x)
@@ -3430,10 +3576,12 @@ func _draw_player_drone(canvas: CanvasItem) -> void:
 	canvas.draw_circle(pos, 2.0, Color("#F8FAFC"))
 
 
-func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> void:
+func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool, pass_mode: String = "all") -> void:
 	var cs: Variant = world.combat_system
 	if cs == null:
 		return
+	var draw_unshaded: bool = (pass_mode == "all" or pass_mode == "unshaded")
+	var draw_sprites: bool = (pass_mode == "all" or pass_mode == "sprites")
 
 	# Friendly RTS units
 	var units_list: Array = _get_combat_array(cs, "get_units_snapshot", "units")
@@ -3450,15 +3598,18 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		var uid_str: String = str(u.get("unit_id_str", u.get("type_id", "")))
 		var u_ang: float = float(_unit_angles.get(uid, 0.0))
 		var u_base: float = float(u.get("size_px", 20.0))
-		if uid_str in NAVAL_UNIT_IDS:
+		if draw_unshaded and (uid_str in NAVAL_UNIT_IDS):
 			_draw_naval_wake(canvas, pos, u_ang, u_base, uid)
 		var u_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % uid_str) if not uid_str.is_empty() else null
 		if u_tex != null:
-			var sz: Vector2 = _get_logical_draw_size(u_tex, Vector2(u_base, u_base))
-			var ur := Rect2(-sz * 0.5, sz)
-			canvas.draw_set_transform(pos, u_ang, Vector2.ONE)
-			canvas.draw_texture_rect(u_tex, ur, false)
-			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if draw_sprites:
+				var sz: Vector2 = _get_logical_draw_size(u_tex, Vector2(u_base, u_base))
+				var ur := Rect2(-sz * 0.5, sz)
+				canvas.draw_set_transform(pos, u_ang, Vector2.ONE)
+				canvas.draw_texture_rect(u_tex, ur, false)
+				canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			continue
+		if not draw_unshaded:
 			continue
 		var size_px: float = float(u.get("size_px", 20.0))
 		var half: float = size_px * 0.5
@@ -3486,17 +3637,21 @@ func _draw_combat_actors(canvas: CanvasItem, cull: Rect2, air_pass: bool) -> voi
 		var e_flash: float = _get_enemy_flash_ratio(e_uid)
 		var e_ang: float = float(_enemy_angles.get(e_uid, 0.0))
 		var e_base: float = float(e.get("size_px", 18.0))
-		if eid_str in NAVAL_UNIT_IDS:
-			_draw_naval_wake(canvas, pos, e_ang, e_base, e_uid)
-		elif eid_str == "enemy_portal":
-			_draw_enemy_portal_ring(canvas, pos, maxf(14.0, e_base * 0.58), e_uid)
+		if draw_unshaded:
+			if eid_str in NAVAL_UNIT_IDS:
+				_draw_naval_wake(canvas, pos, e_ang, e_base, e_uid)
+			elif eid_str == "enemy_portal":
+				_draw_enemy_portal_ring(canvas, pos, maxf(14.0, e_base * 0.58), e_uid)
 		var e_tex: Texture2D = _load_optional_texture("res://assets/sprites/units/%s.png" % eid_str) if not eid_str.is_empty() else null
 		if e_tex != null:
-			var esz: Vector2 = _get_logical_draw_size(e_tex, Vector2(e_base, e_base))
-			var er := Rect2(-esz * 0.5, esz)
-			canvas.draw_set_transform(pos, e_ang, Vector2.ONE)
-			canvas.draw_texture_rect(e_tex, er, false)
-			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if draw_sprites:
+				var esz: Vector2 = _get_logical_draw_size(e_tex, Vector2(e_base, e_base))
+				var er := Rect2(-esz * 0.5, esz)
+				canvas.draw_set_transform(pos, e_ang, Vector2.ONE)
+				canvas.draw_texture_rect(e_tex, er, false)
+				canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			continue
+		if not draw_unshaded:
 			continue
 		if eid_str == "enemy_portal":
 			var p_half: float = maxf(12.0, e_base * 0.5)

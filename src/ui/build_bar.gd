@@ -247,7 +247,8 @@ func _ensure_built() -> void:
 
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	custom_minimum_size = Vector2(0.0, 116.0)
-	add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER, 1, 6, 4))
+	add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_PANEL, UITheme.COL_BORDER_TECH, 1, 7, 5, 5, 16, 4.0, 0.56))
+	UITheme.Fx.attach_panel_sheen(self, 0.085, true, false)
 
 	var outer_vb := VBoxContainer.new()
 	outer_vb.add_theme_constant_override("separation", 4)
@@ -384,8 +385,8 @@ func _ensure_built() -> void:
 	_tooltip_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_tooltip_panel.custom_minimum_size = Vector2(340.0, 0.0)
 	_tooltip_panel.size = Vector2(360.0, 120.0)
-	_tooltip_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 10, 8))
-	UITheme.attach_cyber_brackets(_tooltip_panel, UITheme.COL_FOCUS, 6.0, 1.0, 1.0)
+	_tooltip_panel.add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 10, 8, 16))
+	UITheme.Fx.attach_panel_sheen(_tooltip_panel, 0.08, true, true)
 	_tooltip_panel.visible = false
 	_tooltip_panel.resized.connect(_clamp_tooltip_to_viewport)
 	add_child(_tooltip_panel)
@@ -528,8 +529,10 @@ func _rebuild_items() -> void:
 
 		var slot_style: StyleBox = _make_card_style(bid == selected_building_id, unlocked, can_afford or not buildable)
 		slot_btn.add_theme_stylebox_override("normal", slot_style)
-		slot_btn.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 4, 3))
-		slot_btn.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 2, 4, 3))
+		slot_btn.add_theme_stylebox_override("hover", UITheme.Fx.make_button_style(Color("#203040"), UITheme.COL_FOCUS_LIGHT, 1, 4, 3, "hover", 3, 5))
+		slot_btn.add_theme_stylebox_override("pressed", UITheme.Fx.make_button_style(Color("#1A2734"), UITheme.COL_FOCUS_LIGHT, 2, 4, 3, "pressed", 3, 1))
+		UITheme.Fx.attach_panel_sheen(slot_btn, 0.11 if (bid == selected_building_id) else 0.055, bid == selected_building_id, bid == selected_building_id)
+		UITheme.Fx.attach_hover_polish(slot_btn, Color(1.06, 1.06, 1.09, 1.0))
 
 		var card_vb := VBoxContainer.new()
 		card_vb.add_theme_constant_override("separation", 1)
@@ -704,7 +707,9 @@ func _refresh_selection_visuals() -> void:
 				var bid: String = str(b.get_meta("bid", ""))
 				var unl: bool = bool(b.get_meta("unlocked", true))
 				var aff: bool = bool(b.get_meta("affordable", true))
-				b.add_theme_stylebox_override("normal", _make_card_style(bid == selected_building_id, unl, aff))
+				var is_sel: bool = (bid == selected_building_id)
+				b.add_theme_stylebox_override("normal", _make_card_style(is_sel, unl, aff))
+				UITheme.Fx.attach_panel_sheen(b, 0.11 if is_sel else 0.055, is_sel, is_sel)
 	_refresh_tool_visibility()
 
 
@@ -756,10 +761,11 @@ func _refresh_tool_visibility() -> void:
 
 func _make_card_style(selected: bool, unlocked: bool, affordable: bool) -> StyleBox:
 	if selected:
-		return UITheme.make_slot_style(true, affordable)
+		var sel_border: Color = UITheme.COL_FOCUS_LIGHT if affordable else UITheme.COL_ERR
+		return UITheme.Fx.make_glass_style(Color("#203042"), sel_border, 2, 4, 3, 4, 8, 2.0, 0.48)
 	if not unlocked:
-		return UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 4, 3)
-	return UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER_TECH, 1, 4, 3)
+		return UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.65), 1, 4, 3, 3, 1, 1.0, 0.22)
+	return UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER_TECH, 0.88), 1, 4, 3, 3, 3, 1.0, 0.30)
 
 
 func _refresh_orientation_label() -> void:

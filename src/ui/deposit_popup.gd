@@ -83,8 +83,8 @@ func _ensure_built() -> void:
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	custom_minimum_size = Vector2(CARD_WIDTH, 0.0)
-	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 9))
-	UITheme.attach_cyber_brackets(self, UITheme.COL_FOCUS, 6.0, 1.0, 1.0)
+	add_theme_stylebox_override("panel", UITheme.make_elevated_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 9, 16))
+	UITheme.Fx.attach_panel_sheen(self, 0.085, true, true)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
@@ -99,7 +99,8 @@ func _ensure_built() -> void:
 	var icon_bg := PanelContainer.new()
 	icon_bg.custom_minimum_size = Vector2(36, 36)
 	icon_bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon_bg.add_theme_stylebox_override("panel", UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 2, 2))
+	icon_bg.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER_TECH, 1, 2, 2, 3, 2, 1.0, 0.28))
+	UITheme.Fx.attach_panel_sheen(icon_bg, 0.09, false, false)
 	hdr.add_child(icon_bg)
 
 	_icon_rect = TextureRect.new()
@@ -210,13 +211,15 @@ func _populate_content(tile: Vector2i, res_id: String) -> void:
 
 	var can_hand_mine: bool = (state_str == "solid") and world.can_drone_mine_resource(res_id)
 	if can_hand_mine:
-		_mine_badge.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 7, 4))
+		_mine_badge.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(Color("#17312E"), UITheme.COL_OK.lightened(0.1), 1, 7, 4, 3, 2, 1.0, 0.25))
+		UITheme.Fx.attach_panel_sheen(_mine_badge, 0.08, false, false)
 		_mine_lbl.text = "✓ Drone đào tay được"
 		_mine_lbl.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 		_mine_hint_lbl.text = "Giữ chuột trái (≤ 6 ô)"
 		_mine_hint_lbl.visible = true
 	else:
-		_mine_badge.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color("#2E2417"), UITheme.COL_WARN, 1, 7, 4))
+		_mine_badge.add_theme_stylebox_override("panel", UITheme.Fx.make_glass_style(Color("#2F2316"), UITheme.COL_WARN, 1, 7, 4, 3, 2, 1.0, 0.25))
+		UITheme.Fx.attach_panel_sheen(_mine_badge, 0.08, false, false)
 		_mine_lbl.text = "✕ Drone không đào tay được"
 		_mine_lbl.add_theme_color_override("font_color", UITheme.COL_WARN)
 		_mine_hint_lbl.text = "Cần công trình khai thác chuyên dụng"

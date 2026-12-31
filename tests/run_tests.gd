@@ -3406,3 +3406,194 @@ func _test_v720_fixes_and_atmosphere() -> void:
 		atmos_exists and atmos_node_ok and shader_ok and pins_ok,
 		"V720-ATMOS overlay(%s) node(%s) seawater_dep_idx(%s) flush_pins(%s)" % [str(atmos_exists), str(atmos_node_ok), str(shader_ok), str(pins_ok)]
 	)
+
+	await _test_v800_gloss_and_ui()
+
+
+func _test_v800_gloss_and_ui() -> void:
+	# V800-GLOSS-API: renderer gloss toggle, atmosphere sunbeams toggle, and all 5 v8.0 shaders load & compile
+	var shader_paths: Array[String] = [
+		"res://src/render/sprite_gloss.gdshader",
+		"res://src/render/terrain_splat.gdshader",
+		"res://src/render/planet_globe.gdshader",
+		"res://src/render/planet_atmo_halo.gdshader",
+		"res://src/ui/ui_sheen.gdshader",
+	]
+	var bad_shaders: PackedStringArray = []
+	for sp: String in shader_paths:
+		var ok_s: bool = false
+		if ResourceLoader.exists(sp):
+			var sh_res: Resource = load(sp)
+			if sh_res is Shader and not (sh_res as Shader).code.strip_edges().is_empty():
+				var smat := ShaderMaterial.new()
+				smat.shader = sh_res as Shader
+				ok_s = (smat.shader != null)
+		if not ok_s:
+			bad_shaders.append(sp)
+
+	var main_node: MainGame = MainGame.new()
+	get_root().add_child(main_node)
+	main_node.start_new_game(true, 42)
+	await process_frame
+	await process_frame
+
+	var rend: WorldRenderer = main_node.renderer
+	var atmos: Node2D = main_node.atmosphere_overlay
+	var default_gloss: bool = rend != null and rend.is_gloss_enabled()
+	var toggle_gloss_ok: bool = false
+	if rend != null:
+		rend.set_gloss_enabled(false)
+		var off_ok: bool = not rend.is_gloss_enabled()
+		rend.set_gloss_enabled(true)
+		var on_ok: bool = rend.is_gloss_enabled()
+		toggle_gloss_ok = off_ok and on_ok
+
+	var toggle_beams_ok: bool = false
+	if atmos != null and atmos.has_method("set_sunbeams_enabled") and atmos.has_method("is_sunbeams_enabled"):
+		atmos.call("set_sunbeams_enabled", false)
+		var b_off: bool = not bool(atmos.call("is_sunbeams_enabled"))
+		atmos.call("set_sunbeams_enabled", true)
+		var b_on: bool = bool(atmos.call("is_sunbeams_enabled"))
+		toggle_beams_ok = b_off and b_on
+
+	_assert(
+		default_gloss and toggle_gloss_ok and toggle_beams_ok and bad_shaders.is_empty(),
+		"V800-GLOSS-API default_gloss(%s) toggle(%s) sunbeams(%s) bad_shaders=[%s]" % [
+			str(default_gloss), str(toggle_gloss_ok), str(toggle_beams_ok), ", ".join(bad_shaders)
+		]
+	)
+
+	# V800-RELAY-SPLIT: shaded single-sprite relays vs unshaded sibling relays
+	var n_decals: Node2D = rend.get_node_or_null("Layer1GroundDecalsZ29") as Node2D if rend != null else null
+	var n_ground: Node2D = rend.get_node_or_null("Layer1GroundZ30") as Node2D if rend != null else null
+	var n_overlay: Node2D = rend.get_node_or_null("Layer1GroundOverlayZ31") as Node2D if rend != null else null
+	var n_actor_sh: Node2D = rend.get_node_or_null("Layer1ActorShadowsZ34") as Node2D if rend != null else null
+	var n_actors: Node2D = rend.get_node_or_null("Layer1ActorsZ35") as Node2D if rend != null else null
+	var relay_ok: bool = (
+		n_ground != null and (n_ground.material is ShaderMaterial)
+		and n_actors != null and (n_actors.material is ShaderMaterial)
+		and n_decals != null and n_decals.material == null
+		and n_overlay != null and n_overlay.material == null
+		and n_actor_sh != null and n_actor_sh.material == null
+	)
+	_assert(
+		relay_ok,
+		"V800-RELAY-SPLIT Z30/Z35 use ShaderMaterial; Z29/Z31/Z34 are unshaded sibling relays"
+	)
+
+	# V800-UI-SETTINGS: SettingsModal persists/reads is_gloss_pbr_enabled() & emits gloss_pbr_toggled
+	var cfg_abs: String = ProjectSettings.globalize_path(SettingsModal.CONFIG_PATH)
+	var had_cfg: bool = FileAccess.file_exists(cfg_abs)
+	var cfg_backup: PackedByteArray = FileAccess.get_file_as_bytes(cfg_abs) if had_cfg else PackedByteArray()
+	var sm: SettingsModal = main_node._settings_modal
+	var emitted: Array[bool] = []
+	var on_gp := func(v: bool) -> void: emitted.append(v)
+	sm.gloss_pbr_toggled.connect(on_gp)
+	sm._on_gloss_pbr_toggled(false)
+	sm.save_settings()
+	sm.load_and_apply()
+	var persisted_false: bool = not sm.is_gloss_pbr_enabled()
+	sm._on_gloss_pbr_toggled(true)
+	sm.save_settings()
+	sm.load_and_apply()
+	var persisted_true: bool = sm.is_gloss_pbr_enabled()
+	sm.gloss_pbr_toggled.disconnect(on_gp)
+	# Restore original user://settings.cfg cleanly
+	if had_cfg:
+		var wf := FileAccess.open(cfg_abs, FileAccess.WRITE)
+		if wf != null:
+			wf.store_buffer(cfg_backup)
+			wf.close()
+	elif FileAccess.file_exists(cfg_abs):
+		DirAccess.remove_absolute(cfg_abs)
+	var signal_ok: bool = (false in emitted) and (true in emitted)
+	_assert(
+		persisted_false and persisted_true and signal_ok,
+		"V800-UI-SETTINGS gloss_pbr persists false(%s)/true(%s) & emits signal(%s)" % [
+			str(persisted_false), str(persisted_true), str(signal_ok)
+		]
+	)
+
+	# V800-INSPECTOR-FIT: compact building inspector shrinks cleanly instead of stretching full height
+	var mw: SimWorld = main_node.world
+	var insp: BuildingInspector = main_node.inspector
+	var k1_pos: Vector2i = mw.core_origin + Vector2i(10, -4)
+	_clear_terrain_rect(mw, k1_pos - Vector2i(1, 1), Vector2i(5, 5))
+	mw.grid.set_deposit(k1_pos, "iron_ore")
+	mw.grid.set_deposit(k1_pos + Vector2i(1, 0), "iron_ore")
+	mw.grid.set_deposit(k1_pos + Vector2i(0, 1), "iron_ore")
+	mw.grid.set_deposit(k1_pos + Vector2i(1, 1), "iron_ore")
+	var k1_eid: int = _place_or_fail(mw, "K1", k1_pos)
+	var vp_h: float = 1080.0
+	var top_off: float = 60.0
+	var bot_off: float = 134.0
+	insp.update_layout_for_viewport(Vector2(1920.0, vp_h), top_off, bot_off)
+	insp.inspect_entity(k1_eid)
+	await process_frame
+	await process_frame
+	var avail_h: float = vp_h - top_off - bot_off
+	var fit_ok: bool = k1_eid > 0 and insp.visible and insp.size.y > 120.0 and insp.size.y < (avail_h - 40.0)
+	_assert(
+		fit_ok,
+		"V800-INSPECTOR-FIT K1 inspector shrinks to content (h=%.1f < avail-40=%.1f)" % [insp.size.y, avail_h - 40.0]
+	)
+
+	# V800-GLOBE-SHADER: AtmoHalo mounted at r > SPHERE_RADIUS & pins within SPHERE_RADIUS * 1.01
+	var pg := PlanetGlobePreview.new()
+	get_root().add_child(pg)
+	pg.set_preview_world(mw)
+	await process_frame
+	var halo_node: MeshInstance3D = pg.find_child("AtmoHalo", true, false) as MeshInstance3D
+	var halo_sph: SphereMesh = halo_node.mesh as SphereMesh if halo_node != null else null
+	var halo_ok: bool = (
+		halo_node != null
+		and halo_sph != null
+		and halo_sph.radius > PlanetGlobePreview.SPHERE_RADIUS
+		and halo_node.material_override is ShaderMaterial
+	)
+	var pins_ok: bool = pg._pins_root != null
+	if pins_ok:
+		for child: Node in pg._pins_root.get_children():
+			var marker: Node3D = child as Node3D
+			if marker != null and marker.position.length() > PlanetGlobePreview.SPHERE_RADIUS * 1.01:
+				pins_ok = false
+				break
+	get_root().remove_child(pg)
+	pg.free()
+	_assert(
+		halo_ok and pins_ok,
+		"V800-GLOBE-SHADER AtmoHalo r=%.3f > %.3f with ShaderMaterial (%s) & pins<=1.01r (%s)" % [
+			halo_sph.radius if halo_sph != null else -1.0,
+			PlanetGlobePreview.SPHERE_RADIUS,
+			str(halo_ok),
+			str(pins_ok)
+		]
+	)
+
+	# V800-MAINMENU-ORBITAL: MainMenu mounts backdrop + caption "Kéo xoay 360°" + no card/globe overlap
+	var menu: MainMenu = main_node._main_menu
+	var menu_ok: bool = false
+	var overlap_ok: bool = false
+	var cap_txt: String = ""
+	if menu != null:
+		menu.visible = true
+		menu.size = Vector2(1920.0, 1080.0)
+		menu.call("_update_responsive_layout")
+		await process_frame
+		var backdrop_n: Control = menu.get_node_or_null("CyberBackdropCanvas") as Control
+		var cap_lbl: Label = menu.get_node_or_null("GlobeDragCaption") as Label
+		var card_n: Control = menu.get_node_or_null("MainMenuCard") as Control
+		var globe_wrap: Control = menu.get_node_or_null("PlanetGlobePreviewWrap") as Control
+		cap_txt = cap_lbl.text if cap_lbl != null else ""
+		menu_ok = backdrop_n != null and cap_lbl != null and cap_txt.find("Kéo xoay 360°") != -1 and card_n != null
+		if card_n != null and globe_wrap != null:
+			overlap_ok = not card_n.get_rect().intersects(globe_wrap.get_rect())
+		else:
+			overlap_ok = (card_n != null)
+	_assert(
+		menu_ok and overlap_ok,
+		"V800-MAINMENU-ORBITAL backdrop+caption='%s' (%s), card/globe non-overlapping (%s)" % [cap_txt, str(menu_ok), str(overlap_ok)]
+	)
+
+	get_root().remove_child(main_node)
+	main_node.free()

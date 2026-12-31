@@ -1,17 +1,17 @@
 class_name UITheme
 extends RefCounted
 
-# Nordic Slate & Copper Clockwork UI Theme & Palette Constants (UI v6.0 / sRGB WCAG 2.1 AA/AAA)
-# Hybrid StyleBoxFlat (micro-widgets, semantic fills, tabs) + StyleBoxTexture (major frames, NINE_SLICE_MARGIN=6).
+# Nordic Slate & Copper Machined-Glass UI Theme & Palette Constants (UI v8.0 / sRGB WCAG 2.1 AA/AAA)
+# Resolution-independent StyleBoxFlat glass-metal bevels with real soft drop shadows & crisp corners.
 
-const COL_BG_BACKDROP := Color("#0C1015")
-const COL_BG_BACKDROP_DIM := Color(0.047, 0.063, 0.082, 0.88)
-const COL_BG_SLOT := Color("#121820")
-const COL_BG_PANEL := Color(0.090, 0.118, 0.149, 0.95) # #171E26 @ 0.95 opacity
-const COL_BG_ELEVATED := Color("#222B34")
-const COL_BG_HOVER := Color("#2D3844")
-const COL_BORDER := Color("#384757") # Nordic slate 1px default
-const COL_BORDER_TECH := Color("#4C5E70") # Hairline dividers
+const COL_BG_BACKDROP := Color("#090E15")
+const COL_BG_BACKDROP_DIM := Color(0.032, 0.048, 0.072, 0.80)
+const COL_BG_SLOT := Color(0.060, 0.086, 0.118, 0.94) # Recessed smoked slate inset
+const COL_BG_PANEL := Color(0.086, 0.122, 0.165, 0.90) # Translucent machined slate glass
+const COL_BG_ELEVATED := Color("#1E2936")
+const COL_BG_HOVER := Color("#293849")
+const COL_BORDER := Color("#3D5166") # Cool steel-slate rim
+const COL_BORDER_TECH := Color("#546D85") # Machined bevel hairline dividers
 const COL_FOCUS := Color("#C87654") # Brushed copper (border/selected/active ONLY!)
 const COL_FOCUS_LIGHT := Color("#E8A88A") # Highlight copper text (7.11:1 WCAG AAA on S2)
 const COL_TEXT_PRIMARY := Color("#E8EEF2") # 12.26:1 AAA
@@ -35,6 +35,7 @@ const UI_TEX_BTN_NORMAL := "res://assets/ui/btn_cyber_normal.png"
 const UI_TEX_BTN_HOVER := "res://assets/ui/btn_cyber_hover.png"
 const UI_TEX_BTN_ACTIVE := "res://assets/ui/btn_cyber_active.png"
 const NINE_SLICE_MARGIN: float = 6.0
+const Fx = preload("res://src/ui/ui_surface_fx.gd")
 
 const COL_TIER_0 := Color("#B8C5CE")
 const COL_TIER_1 := Color("#E8A88A")
@@ -223,13 +224,25 @@ static func make_flat_style(
 	sb.border_color = border
 	sb.border_blend = false
 	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(0)
-	sb.anti_aliasing = false
+	sb.set_corner_radius_all(3 if (bw > 0 and pad_v >= 2) else 2)
+	sb.anti_aliasing = true
+	sb.anti_aliasing_size = 0.8
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
 	sb.content_margin_bottom = pad_v
 	return sb
+
+
+static func make_elevated_panel_style(
+	bg: Color = COL_BG_ELEVATED,
+	border: Color = COL_FOCUS,
+	bw: int = 1,
+	pad_h: int = 14,
+	pad_v: int = 12,
+	shadow_sz: int = 16
+) -> StyleBoxFlat:
+	return Fx.make_glass_style(bg, border, bw, pad_h, pad_v, 5, shadow_sz, 6.0, 0.58)
 
 
 static func make_panel_style(
@@ -239,17 +252,13 @@ static func make_panel_style(
 	pad_h: int = 10,
 	pad_v: int = 8
 ) -> StyleBox:
-	if bw > 0 and bg.a > 0.10 and _is_neutral_surface(bg):
-		var nine_path: String = _pick_panel_texture(bg)
-		var sbt: StyleBoxTexture = _make_nine_slice_style(nine_path, _border_tint(border), pad_h, pad_v)
-		if sbt != null:
-			return sbt
-	var sb: StyleBoxFlat = make_flat_style(bg, border, bw, pad_h, pad_v)
-	if bw > 0 and bg.a > 0.10 and not bg.is_equal_approx(COL_BG_SLOT):
-		sb.shadow_color = Color(0.02, 0.03, 0.05, 0.40)
-		sb.shadow_size = 2
-		sb.shadow_offset = Vector2(0, 2)
-	return sb
+	if bw > 0 and bg.a > 0.10:
+		var is_major: bool = not bg.is_equal_approx(COL_BG_SLOT)
+		var sh_sz: int = 12 if is_major else 4
+		var sh_y: float = 4.0 if is_major else 2.0
+		var sh_a: float = 0.50 if is_major else 0.30
+		return Fx.make_glass_style(bg, border, bw, pad_h, pad_v, 4 if is_major else 3, sh_sz, sh_y, sh_a)
+	return make_flat_style(bg, border, bw, pad_h, pad_v)
 
 
 static func make_button_style(
@@ -258,50 +267,57 @@ static func make_button_style(
 	bw: int = 1,
 	pad_h: int = 10,
 	pad_v: int = 5,
-	tex_override: String = ""
+	_tex_override: String = ""
 ) -> StyleBox:
-	if bw > 0 and bg.a > 0.10 and pad_v > 3 and _is_neutral_surface(bg):
-		var tex_path: String = tex_override if not tex_override.is_empty() else UI_TEX_BTN_NORMAL
-		var sbt: StyleBoxTexture = _make_nine_slice_style(tex_path, _border_tint(border), pad_h, pad_v)
-		if sbt != null:
-			return sbt
-	return make_flat_style(bg, border, bw, pad_h, pad_v)
+	var st: String = "normal"
+	if _tex_override == UI_TEX_BTN_HOVER:
+		st = "hover"
+	elif _tex_override == UI_TEX_BTN_ACTIVE:
+		st = "pressed"
+	return Fx.make_button_style(bg, border, bw, pad_h, pad_v, st, 3, 4 if pad_v > 3 else 2)
 
 
 static func make_primary_cta_style(state: String = "normal", pad_h: int = 12, pad_v: int = 6) -> StyleBoxFlat:
 	match state:
 		"hover":
-			return make_flat_style(Color("#325853"), COL_OK_TEXT, 1, pad_h, pad_v)
+			return Fx.make_button_style(Color("#2D635B"), COL_OK_TEXT, 1, pad_h, pad_v, "hover", 4, 8)
 		"pressed":
-			return make_flat_style(Color("#1D3431"), COL_OK_TEXT, 2, pad_h, pad_v)
+			return Fx.make_button_style(Color("#1A3834"), COL_OK_TEXT, 2, pad_h, pad_v, "pressed", 4, 2)
 		"disabled":
-			return make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.6), 1, pad_h, pad_v)
+			return Fx.make_button_style(COL_BG_SLOT, Color(COL_BORDER, 0.55), 1, pad_h, pad_v, "disabled", 4, 0)
 		_:
-			return make_flat_style(Color("#264440"), COL_OK, 1, pad_h, pad_v)
+			return Fx.make_button_style(Color("#214B45"), COL_OK.lightened(0.14), 1, pad_h, pad_v, "normal", 4, 7)
 
 
 static func make_danger_btn_style(state: String = "normal", pad_h: int = 10, pad_v: int = 5) -> StyleBoxFlat:
 	match state:
 		"hover":
-			return make_flat_style(Color("#3B2120"), COL_ERR_TEXT, 1, pad_h, pad_v)
+			return Fx.make_button_style(Color("#472322"), COL_ERR_TEXT, 1, pad_h, pad_v, "hover", 3, 6)
 		"pressed":
-			return make_flat_style(Color("#221212"), COL_ERR_TEXT, 2, pad_h, pad_v)
+			return Fx.make_button_style(Color("#261212"), COL_ERR_TEXT, 2, pad_h, pad_v, "pressed", 3, 1)
 		"disabled":
-			return make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.6), 1, pad_h, pad_v)
+			return Fx.make_button_style(COL_BG_SLOT, Color(COL_BORDER, 0.55), 1, pad_h, pad_v, "disabled", 3, 0)
 		_:
-			return make_flat_style(Color("#2B1918"), Color(COL_ERR, 0.72), 1, pad_h, pad_v)
+			return Fx.make_button_style(Color("#2E1A1A"), Color(COL_ERR, 0.78), 1, pad_h, pad_v, "normal", 3, 4)
 
 
 static func make_tab_style(active: bool, pad_h: int = 8, pad_v: int = 2) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_BG_ELEVATED if active else Color(0, 0, 0, 0)
+	sb.bg_color = Color(0.15, 0.21, 0.28, 0.88) if active else Color(0, 0, 0, 0)
 	sb.border_blend = false
-	sb.set_corner_radius_all(0)
-	sb.anti_aliasing = false
+	sb.corner_radius_top_left = 3
+	sb.corner_radius_top_right = 3
+	sb.corner_radius_bottom_left = 0
+	sb.corner_radius_bottom_right = 0
+	sb.anti_aliasing = true
 	sb.set_border_width_all(0)
 	if active:
+		sb.border_width_top = 1
 		sb.border_width_bottom = 2
-		sb.border_color = COL_FOCUS
+		sb.border_color = COL_FOCUS_LIGHT
+		sb.shadow_color = Color(COL_FOCUS.r, COL_FOCUS.g, COL_FOCUS.b, 0.22)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(0, 1)
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
@@ -311,13 +327,10 @@ static func make_tab_style(active: bool, pad_h: int = 8, pad_v: int = 2) -> Styl
 
 static func make_slot_style(selected: bool, affordable: bool = true) -> StyleBox:
 	if selected:
-		var sel_border: Color = COL_FOCUS if affordable else COL_ERR
-		var sbt: StyleBoxTexture = _make_nine_slice_style(UI_TEX_CARD_SELECTED, _border_tint(sel_border), 6, 6)
-		if sbt != null:
-			return sbt
-		return make_flat_style(COL_BG_ELEVATED, sel_border, 2, 6, 6)
-	var border_col: Color = COL_BORDER if affordable else Color(COL_ERR, 0.55)
-	return make_flat_style(COL_BG_SLOT, border_col, 1, 6, 6)
+		var sel_border: Color = COL_FOCUS_LIGHT if affordable else COL_ERR
+		return Fx.make_glass_style(Color("#1F2D3C"), sel_border, 2, 5, 4, 4, 7, 2.0, 0.45)
+	var border_col: Color = Color(COL_BORDER_TECH, 0.85) if affordable else Color(COL_ERR, 0.58)
+	return Fx.make_glass_style(COL_BG_SLOT, border_col, 1, 5, 4, 3, 2, 1.0, 0.28)
 
 
 static func style_button(
@@ -341,6 +354,7 @@ static func style_button(
 	var dis_sb: StyleBox = make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.55), 1, 10, 5)
 	btn.add_theme_stylebox_override("disabled", dis_sb)
 	btn.add_theme_stylebox_override("focus", make_button_style(bg, COL_FOCUS, 2, 10, 5, UI_TEX_BTN_HOVER))
+	Fx.attach_hover_polish(btn, Color(1.06, 1.07, 1.10, 1.0))
 
 
 static func style_primary_cta(btn: Button, font_size: int = 14) -> void:
@@ -359,6 +373,7 @@ static func style_primary_cta(btn: Button, font_size: int = 14) -> void:
 	btn.add_theme_stylebox_override("pressed", make_primary_cta_style("pressed"))
 	btn.add_theme_stylebox_override("disabled", make_primary_cta_style("disabled"))
 	btn.add_theme_stylebox_override("focus", make_primary_cta_style("hover"))
+	Fx.attach_hover_polish(btn, Color(1.08, 1.12, 1.10, 1.0))
 
 
 static func style_danger_button(btn: Button, font_size: int = 12) -> void:
@@ -376,6 +391,7 @@ static func style_danger_button(btn: Button, font_size: int = 12) -> void:
 	btn.add_theme_stylebox_override("pressed", make_danger_btn_style("pressed"))
 	btn.add_theme_stylebox_override("disabled", make_danger_btn_style("disabled"))
 	btn.add_theme_stylebox_override("focus", make_danger_btn_style("hover"))
+	Fx.attach_hover_polish(btn, Color(1.10, 1.04, 1.04, 1.0))
 
 
 static func attach_cyber_brackets(
@@ -557,14 +573,14 @@ static func _build_pixel_theme() -> Theme:
 	t.set_icon("unchecked_disabled", "CheckBox", cb_unchecked)
 	t.set_icon("checked_disabled", "CheckBox", cb_checked)
 
-	# HSlider (4px crisp StyleBoxFlat track + pixel brass grabber)
-	var slider_bg: StyleBoxFlat = make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 0, 0)
+	# HSlider (4px crisp glass track + machined copper grabber)
+	var slider_bg: StyleBoxFlat = Fx.make_gloss_bar_bg(COL_BORDER, 2)
 	slider_bg.content_margin_top = 3
 	slider_bg.content_margin_bottom = 3
-	var slider_fill: StyleBoxFlat = make_flat_style(COL_FOCUS, COL_FOCUS, 0, 0, 0)
+	var slider_fill: StyleBoxFlat = Fx.make_gloss_bar_fill(COL_FOCUS, 2)
 	slider_fill.content_margin_top = 3
 	slider_fill.content_margin_bottom = 3
-	var slider_fill_hl: StyleBoxFlat = make_flat_style(COL_FOCUS_LIGHT, COL_FOCUS_LIGHT, 0, 0, 0)
+	var slider_fill_hl: StyleBoxFlat = Fx.make_gloss_bar_fill(COL_FOCUS_LIGHT, 2)
 	slider_fill_hl.content_margin_top = 3
 	slider_fill_hl.content_margin_bottom = 3
 	t.set_stylebox("slider", "HSlider", slider_bg)
@@ -573,10 +589,10 @@ static func _build_pixel_theme() -> Theme:
 	t.set_icon("grabber", "HSlider", _get_slider_grabber_icon(false))
 	t.set_icon("grabber_highlight", "HSlider", _get_slider_grabber_icon(true))
 
-	# Scrollbars (sleek compact crisp StyleBoxFlat)
-	var scroll_track: StyleBoxFlat = make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 2, 2)
-	var grabber_norm: StyleBoxFlat = make_flat_style(Color("#3E4E5E"), COL_BORDER_TECH, 1, 2, 2)
-	var grabber_hov: StyleBoxFlat = make_flat_style(COL_TEXT_MUTED, COL_FOCUS, 1, 2, 2)
+	# Scrollbars (sleek compact glass tracks)
+	var scroll_track: StyleBoxFlat = make_flat_style(COL_BG_SLOT, Color(COL_BORDER, 0.72), 1, 2, 2)
+	var grabber_norm: StyleBoxFlat = make_flat_style(Color("#3C5064"), COL_BORDER_TECH, 1, 2, 2)
+	var grabber_hov: StyleBoxFlat = make_flat_style(Color("#5C748C"), COL_FOCUS, 1, 2, 2)
 	var grabber_prs: StyleBoxFlat = make_flat_style(COL_FOCUS, COL_FOCUS_LIGHT, 1, 2, 2)
 	for sb_type: String in ["VScrollBar", "HScrollBar"]:
 		t.set_stylebox("scroll", sb_type, scroll_track)
@@ -586,7 +602,7 @@ static func _build_pixel_theme() -> Theme:
 		t.set_stylebox("grabber_pressed", sb_type, grabber_prs)
 
 	# TooltipPanel & TooltipLabel
-	t.set_stylebox("panel", "TooltipPanel", make_panel_style(COL_BG_ELEVATED, COL_FOCUS, 1, 8, 6))
+	t.set_stylebox("panel", "TooltipPanel", make_elevated_panel_style(COL_BG_ELEVATED, COL_FOCUS, 1, 9, 7, 14))
 	t.set_color("font_color", "TooltipLabel", COL_TEXT_PRIMARY)
 	t.set_font_size("font_size", "TooltipLabel", 12)
 
@@ -601,9 +617,9 @@ static func _build_pixel_theme() -> Theme:
 		t.set_stylebox("tab_unselected", tab_type, make_tab_style(false, 12, 6))
 		t.set_stylebox("tab_hovered", tab_type, make_flat_style(COL_BG_HOVER, Color(0, 0, 0, 0), 0, 12, 6))
 
-	# ProgressBar (crisp StyleBoxFlat)
-	t.set_stylebox("background", "ProgressBar", make_flat_style(COL_BG_SLOT, COL_BORDER, 1, 0, 0))
-	t.set_stylebox("fill", "ProgressBar", make_flat_style(COL_OK, COL_OK, 0, 0, 0))
+	# ProgressBar (glossy machined glass bar)
+	t.set_stylebox("background", "ProgressBar", Fx.make_gloss_bar_bg(COL_BORDER, 2))
+	t.set_stylebox("fill", "ProgressBar", Fx.make_gloss_bar_fill(COL_OK, 2))
 	t.set_color("font_color", "ProgressBar", COL_TEXT_PRIMARY)
 	t.set_font_size("font_size", "ProgressBar", 11)
 
