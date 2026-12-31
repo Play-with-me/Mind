@@ -611,7 +611,7 @@ func _rebuild_map_image() -> void:
 
 	var fog_grid: PackedByteArray = world.get_fog_grid()
 	var total_tiles: int = w * h
-	var has_fog: bool = fog_grid.size() == total_tiles
+	var has_fog: bool = (not world.sandbox_mode) and (fog_grid.size() == total_tiles)
 
 	# 1. Base Biome + Terrain + Fog pass (sequential RGBA8 buffer write)
 	if has_fog:
@@ -853,8 +853,9 @@ class _MinimapCanvas extends Control:
 					var fog_g: PackedByteArray = world.get_fog_grid()
 					var gw: int = world.grid.width
 					var gh: int = world.grid.height
-					var has_fog_g: bool = fog_g.size() == gw * gh
+					var has_fog_g: bool = (not world.sandbox_mode) and (fog_g.size() == gw * gh)
 					var crimson := Color("#E03E36")
+					var radar_ring := Color("#B85A52", 0.78)
 					for e_item: Variant in en_var as Array:
 						var e: Dictionary = e_item as Dictionary
 						if str(e.get("enemy_id", "")) != "enemy_portal" or float(e.get("hp", 0.0)) <= 0.0:
@@ -868,8 +869,11 @@ class _MinimapCanvas extends Control:
 								clampf(epos.x / map_px.x, 0.0, 1.0) * size.x,
 								clampf(epos.y / map_px.y, 0.0, 1.0) * size.y
 							)
-							draw_arc(p_pt, 4.5, 0.0, TAU, 16, crimson, 1.5)
-							draw_circle(p_pt, 2.0, Color("#FF8A80"))
+							if efog == SimWorld.FogState.VISIBLE:
+								draw_arc(p_pt, 4.5, 0.0, TAU, 16, crimson, 1.5)
+								draw_circle(p_pt, 2.0, Color("#FF8A80"))
+							else:
+								draw_arc(p_pt, 4.5, 0.0, TAU, 16, radar_ring, 1.2)
 
 		# Camera viewport rectangle (burnished brass 1px)
 		if camera != null and is_instance_valid(camera):

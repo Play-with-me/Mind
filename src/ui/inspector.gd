@@ -57,6 +57,9 @@ var _transfer_feedback_lbl: Label = null
 var _core_count_labels: Dictionary = {} # rid -> Label
 var _storage_picker: OptionButton = null
 var _controls_box: VBoxContainer = null
+var _root_vb: VBoxContainer = null
+var _body_vb: VBoxContainer = null
+var _scroll_hint_lbl: Label = null
 var _btn_deconstruct: Button = null
 
 var _refresh_acc: float = 0.0
@@ -123,6 +126,12 @@ func update_layout_for_viewport(vp_size: Vector2, top_offset: float, bottom_offs
 	offset_top = clamped_top
 	offset_bottom = clamped_bottom
 	custom_minimum_size = Vector2(panel_w, 0.0)
+	var is_compact_h: bool = (vp.y < 680.0)
+	if _root_vb != null:
+		_root_vb.add_theme_constant_override("separation", 4 if is_compact_h else 6)
+	if _body_vb != null:
+		_body_vb.add_theme_constant_override("separation", 5 if is_compact_h else 8)
+	call_deferred("_update_scroll_hint")
 
 
 func _process(delta: float) -> void:
@@ -135,6 +144,7 @@ func _process(delta: float) -> void:
 	if _refresh_acc >= 0.2:
 		_refresh_acc = 0.0
 		_refresh_live_stats()
+		_update_scroll_hint()
 
 
 func _get_vp_size() -> Vector2:
@@ -155,12 +165,13 @@ func _ensure_built() -> void:
 	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 8))
 	UITheme.attach_cyber_brackets(self, UITheme.COL_FOCUS, 8.0, 1.0, 1.0)
 
-	var root_vb := VBoxContainer.new()
-	root_vb.add_theme_constant_override("separation", 6)
-	root_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vb.custom_minimum_size = Vector2.ZERO
-	add_child(root_vb)
+	_root_vb = VBoxContainer.new()
+	_root_vb.add_theme_constant_override("separation", 6)
+	_root_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_root_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root_vb.custom_minimum_size = Vector2.ZERO
+	add_child(_root_vb)
+	var root_vb: VBoxContainer = _root_vb
 
 	# Header
 	var hdr := HBoxContainer.new()
@@ -221,11 +232,12 @@ func _ensure_built() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root_vb.add_child(_scroll)
 
-	var body_vb := VBoxContainer.new()
-	body_vb.custom_minimum_size = Vector2.ZERO
-	body_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_vb.add_theme_constant_override("separation", 8)
-	_scroll.add_child(body_vb)
+	_body_vb = VBoxContainer.new()
+	_body_vb.custom_minimum_size = Vector2.ZERO
+	_body_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body_vb.add_theme_constant_override("separation", 8)
+	_scroll.add_child(_body_vb)
+	var body_vb: VBoxContainer = _body_vb
 
 	_warnings_box = VBoxContainer.new()
 	_warnings_box.custom_minimum_size = Vector2.ZERO
@@ -289,6 +301,14 @@ func _ensure_built() -> void:
 	_controls_box.add_theme_constant_override("separation", 6)
 	body_vb.add_child(_controls_box)
 
+	_scroll_hint_lbl = Label.new()
+	_scroll_hint_lbl.text = "↓ Cuộn xuống để nạp tài nguyên"
+	_scroll_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_scroll_hint_lbl.add_theme_font_size_override("font_size", 11)
+	_scroll_hint_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
+	_scroll_hint_lbl.visible = false
+	root_vb.add_child(_scroll_hint_lbl)
+
 	# Pinned Bottom Danger Action Bar
 	_btn_deconstruct = Button.new()
 	_btn_deconstruct.text = "Phá công trình (Hoàn 70%)"
@@ -303,6 +323,41 @@ func _ensure_built() -> void:
 				close_inspector()
 	)
 	root_vb.add_child(_btn_deconstruct)
+
+
+static func _parse_cost_dict(raw: Variant) -> Dictionary:
+	if raw is Dictionary:
+		return (raw as Dictionary).duplicate()
+	var out: Dictionary = {}
+	if raw is Array:
+		for item_var: Variant in raw as Array:
+			if item_var is Dictionary:
+				var item: Dictionary = item_var as Dictionary
+				var rid: String = str(item.get("resource_id", item.get("id", "")))
+				var amt: int = int(item.get("amount", 0))
+				if not rid.is_empty() and amt > 0:
+					out[rid] = int(out.get(rid, 0)) + amt
+	return out
+
+
+func _apply_compact_transfer_btn_styles(btn: Button, bg: Color, border: Color) -> void:
+	var n_sb := UITheme.make_flat_style(bg, border, 1, 3, 1)
+	var h_sb := UITheme.make_flat_style(bg.lightened(0.08), UITheme.COL_FOCUS, 1, 3, 1)
+	var p_sb := UITheme.make_flat_style(bg.darkened(0.08), UITheme.COL_FOCUS, 1, 3, 1)
+	var d_sb := UITheme.make_flat_style(UITheme.COL_BG_SLOT, UITheme.COL_BORDER, 1, 3, 1)
+	for st: String in ["normal", "focus"]:
+		btn.add_theme_stylebox_override(st, n_sb)
+	btn.add_theme_stylebox_override("hover", h_sb)
+	btn.add_theme_stylebox_override("pressed", p_sb)
+	btn.add_theme_stylebox_override("disabled", d_sb)
+
+
+func _update_scroll_hint() -> void:
+	if _scroll == null or _scroll_hint_lbl == null:
+		return
+	var vsb: VScrollBar = _scroll.get_v_scroll_bar()
+	var needs_scroll: bool = (vsb != null and vsb.max_value > _scroll.size.y + 4.0)
+	_scroll_hint_lbl.visible = visible and needs_scroll and (vsb == null or vsb.value < vsb.max_value - _scroll.size.y - 4.0)
 
 
 func _style_selectable_btn(btn: Button, selected: bool, pad_h: int = 8, pad_v: int = 5) -> void:
@@ -479,7 +534,10 @@ func _rebuild_static_controls() -> void:
 				if rdefs is Dictionary and (rdefs as Dictionary).has(uid):
 					var rdef: Dictionary = (rdefs as Dictionary)[uid] as Dictionary
 					u_label = str(rdef.get("name_vi", uid))
-					var c_dict: Dictionary = rdef.get("cost_resources", rdef.get("upgrade_cost", {})) as Dictionary
+					var raw_cost: Variant = rdef.get("upgrade_cost") if (bid == "R6" and rdef.has("upgrade_cost")) else rdef.get("cost_resources", rdef.get("upgrade_cost", {}))
+					var c_dict: Dictionary = _parse_cost_dict(raw_cost)
+					if c_dict.is_empty() and bid == "R6" and rdef.has("cost_resources"):
+						c_dict = _parse_cost_dict(rdef.get("cost_resources"))
 					if not c_dict.is_empty():
 						var c_parts: PackedStringArray = []
 						for ck_var: Variant in c_dict.keys():
@@ -614,25 +672,27 @@ func _rebuild_transfer_controls() -> void:
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.custom_minimum_size = Vector2.ZERO
 		lbl.clip_text = true
-		lbl.text = "%s (%d)" % [r_name, int(core_inv.get(rid, 0))]
-		lbl.add_theme_font_size_override("font_size", 13)
+		var core_amt: int = int(core_inv.get(rid, 0))
+		lbl.text = "%s (%d)" % [r_name, core_amt]
+		lbl.tooltip_text = "%s (%d)" % [r_name, core_amt]
+		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
 		UITheme.apply_mono_font(lbl)
 		row.add_child(lbl)
 		_core_count_labels[rid] = lbl
 
 		var b1 := _make_btn("+1", UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER)
-		b1.custom_minimum_size = Vector2(34, 22)
+		b1.custom_minimum_size = Vector2(38, 24)
 		b1.size_flags_horizontal = Control.SIZE_SHRINK_END
-		b1.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 3, 1))
+		_apply_compact_transfer_btn_styles(b1, UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER)
 		b1.tooltip_text = "Nạp 1 %s từ C1 Core vào máy" % r_name
 		b1.pressed.connect(func() -> void: _do_transfer_to_entity(rid, 1))
 		row.add_child(b1)
 
 		var b5 := _make_btn("+5", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
-		b5.custom_minimum_size = Vector2(34, 22)
+		b5.custom_minimum_size = Vector2(38, 24)
 		b5.size_flags_horizontal = Control.SIZE_SHRINK_END
-		b5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 3, 1))
+		_apply_compact_transfer_btn_styles(b5, Color("#192D2B"), UITheme.COL_OK)
 		b5.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 		b5.tooltip_text = "Nạp 5 %s từ C1 Core vào máy" % r_name
 		b5.pressed.connect(func() -> void: _do_transfer_to_entity(rid, 5))
@@ -697,7 +757,10 @@ func _get_transfer_input_candidates(ent: Dictionary) -> Array[String]:
 				if not rdefs.has(uid):
 					continue
 				var rdef: Dictionary = rdefs[uid] as Dictionary
-				var c_dict: Dictionary = rdef.get("cost_resources", rdef.get("upgrade_cost", {})) as Dictionary
+				var raw_c: Variant = rdef.get("upgrade_cost") if (bid == "R6" and rdef.has("upgrade_cost")) else rdef.get("cost_resources", rdef.get("upgrade_cost", {}))
+				var c_dict: Dictionary = _parse_cost_dict(raw_c)
+				if c_dict.is_empty() and bid == "R6" and rdef.has("cost_resources"):
+					c_dict = _parse_cost_dict(rdef.get("cost_resources"))
 				for ck_var: Variant in c_dict.keys():
 					var rid: String = str(ck_var)
 					if not rid.is_empty() and not seen.has(rid) and not SimPorts.is_resource_fluid(world, rid) and _is_resource_known(rid):

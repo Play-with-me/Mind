@@ -225,6 +225,15 @@ func bind_world_signals(world: SimWorld) -> void:
 		world.game_over.connect(_on_game_over)
 
 
+func prewarm_sfx(sfx_id: String) -> void:
+	_ensure_initialized()
+	if not sfx_defs.has(sfx_id):
+		return
+	var def: Dictionary = sfx_defs[sfx_id] as Dictionary
+	var should_loop: bool = bool(def.get("loop", false))
+	_get_stream(str(def.get("path", "")), should_loop)
+
+
 func play_sfx(sfx_id: String, world_pos: Vector2 = Vector2.INF) -> void:
 	_ensure_initialized()
 	if _muted or not is_inside_tree() or not sfx_defs.has(sfx_id):

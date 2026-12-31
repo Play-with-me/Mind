@@ -42,6 +42,7 @@ const TERRAIN_DEPOSIT_IDS: Array[String] = [
 ]
 const WATER_DEP_IDX: int = 17
 const LAVA_DEP_IDX: int = 21
+const SEAWATER_DEP_IDX: int = 26
 const TERRAIN_DEPOSIT_ATLAS_COLS: int = 6
 const TERRAIN_DEPOSIT_ATLAS_ROWS: int = 5
 const NAVAL_UNIT_IDS: Array[String] = [
@@ -283,6 +284,7 @@ func set_world(p_world: SimWorld) -> void:
 	if world != null and world.grid != null:
 		rebuild_terrain_cache()
 		_update_fog_texture()
+	_prewarm_belt_textures()
 
 
 func trigger_hit_flash(id: int) -> void:
@@ -947,6 +949,7 @@ func rebuild_terrain_cache() -> void:
 		var wood_idx_val: int = TERRAIN_DEPOSIT_IDS.find("wood")
 		var wood_dep_idx: int = (wood_idx_val + 1) if wood_idx_val >= 0 else -1
 		_terrain_shader_mat.set_shader_parameter("water_dep_idx", WATER_DEP_IDX)
+		_terrain_shader_mat.set_shader_parameter("seawater_dep_idx", SEAWATER_DEP_IDX)
 		_terrain_shader_mat.set_shader_parameter("lava_dep_idx", LAVA_DEP_IDX)
 		_terrain_shader_mat.set_shader_parameter("wood_dep_idx", wood_dep_idx)
 		_terrain_shader_mat.set_shader_parameter("biome_atlas_cells", Vector2(4.0, float(TERRAIN_BIOME_IDS.size())))
@@ -1677,7 +1680,7 @@ func _draw_l1_shadows(canvas: CanvasItem) -> void:
 		var ent: Dictionary = item["ent"] as Dictionary
 		var rect: Rect2 = item["rect"] as Rect2
 		var bid: String = str(ent.get("building_id", ""))
-		if bid in ["V1", "V3", "V12", "T4a", "T4b"]:
+		if bid in ["V1", "V3", "V12", "T4a", "T4b", "V15"]:
 			continue
 		var is_active: bool = bool(ent.get("is_crafting", ent.get("active", false)))
 		var tex: Texture2D = _get_building_texture(bid, is_active)
@@ -1698,6 +1701,8 @@ func _draw_l1_shadows(canvas: CanvasItem) -> void:
 
 		# Pass B (penumbra, outer soft silhouette)
 		_draw_silhouette_shadow(canvas, tex, top_tex, center_px + penumbra_off, local_rect, body_rot, top_rot, COL_L1_SHADOW_PENUMBRA)
+		# Pass AO (tight grounded contact occlusion)
+		_draw_silhouette_shadow(canvas, tex, top_tex, center_px + Vector2(0.0, 1.5), local_rect, body_rot, top_rot, Color(0.055, 0.075, 0.095, 0.44))
 		# Pass A (umbra, crisp grounded silhouette)
 		_draw_silhouette_shadow(canvas, tex, top_tex, center_px + umbra_off, local_rect, body_rot, top_rot, COL_L1_SHADOW)
 
@@ -3951,6 +3956,21 @@ func _asset_exists(path: String) -> bool:
 		return true
 	var abs_path: String = ProjectSettings.globalize_path(path)
 	return FileAccess.file_exists(path) or FileAccess.file_exists(abs_path)
+
+
+func _prewarm_belt_textures() -> void:
+	var belt_ids: Array[String] = ["V1", "V3", "V12"]
+	var suffixes: Array[String] = [
+		"_idle", "_idle_emissive", "_emissive",
+		"_bend_l", "_bend_l_emissive", "_bend_r", "_bend_r_emissive",
+		"_t_l", "_t_l_emissive", "_t_r", "_t_r_emissive",
+		"_cross", "_cross_emissive", "_dock", "_dock_emissive",
+		"_tread", "_tread_straight", "_tread_bend_l", "_tread_bend_r",
+		"_tread_t_l", "_tread_t_r", "_tread_cross",
+	]
+	for bid: String in belt_ids:
+		for sfx: String in suffixes:
+			_load_optional_texture("res://assets/sprites/buildings/%s%s.png" % [bid, sfx])
 
 
 func _load_optional_texture(path: String) -> Texture2D:

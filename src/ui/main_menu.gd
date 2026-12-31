@@ -330,7 +330,7 @@ func _try_mount_planet_preview() -> void:
 	_planet_preview_wrap.name = "PlanetGlobePreviewWrap"
 	_planet_preview_wrap.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_planet_preview_wrap.mouse_filter = Control.MOUSE_FILTER_STOP
-	_planet_preview_wrap.add_theme_stylebox_override("panel", UITheme.make_flat_style(Color(UITheme.COL_BG_PANEL, 0.38), UITheme.COL_BORDER_TECH, 1, 6, 6))
+	_planet_preview_wrap.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_planet_preview_wrap.add_child(_planet_preview)
 	add_child(_planet_preview_wrap)
 	_sync_planet_preview_seed(get_seed_value())

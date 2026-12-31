@@ -28,6 +28,7 @@ var renderer: WorldRenderer = null
 var overlay: LayerOverlay = null
 var hud: GameHUD = null
 var build_bar: BuildBar = null
+var minimap: Control = null
 var tech_tree: TechTreePanel = null
 var inspector: BuildingInspector = null
 var deposit_popup: Control = null
@@ -456,6 +457,12 @@ func _on_lmb_pressed(screen_pos: Vector2, shift_pressed: bool = false) -> void:
 		if g_eid == -1 and not dep.is_empty() and world.can_drone_mine_resource(dep):
 			if world.drone.is_in_mine_range(tile):
 				_pending_mine_tile = tile
+			else:
+				var now_ms: int = Time.get_ticks_msec()
+				if now_ms - _last_range_toast_ms >= 3000:
+					_last_range_toast_ms = now_ms
+					if hud != null:
+						hud.show_toast("Quá tầm đào tay (> 6 ô) — bay Drone lại gần để đào", UITheme.COL_WARN)
 
 
 func _on_lmb_drag(screen_pos: Vector2) -> void:
@@ -1004,7 +1011,24 @@ func _show_deposit_popup_at(tile: Vector2i, screen_pos: Vector2) -> bool:
 	var vp: Viewport = get_viewport()
 	var vp_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1280.0, 720.0)
 	var s: float = _get_ui_scale()
-	return bool(deposit_popup.call("show_for_tile", tile, screen_pos / s, vp_size / s))
+	var logical_vp: Vector2 = vp_size / s
+	var avoid_rects: Array[Rect2] = []
+	if hud != null and hud.has_method("get_top_bar_bottom"):
+		var top_b: float = float(hud.call("get_top_bar_bottom"))
+		if top_b > 0.0:
+			avoid_rects.append(Rect2(0.0, 0.0, logical_vp.x, top_b + 4.0))
+	if build_bar != null and build_bar.visible:
+		avoid_rects.append(Rect2(build_bar.position, build_bar.size))
+	if minimap != null and minimap.visible:
+		var mm_w: float = 0.0
+		if minimap.has_method("get_reserved_width"):
+			mm_w = float(minimap.call("get_reserved_width"))
+		var mm_b: float = 0.0
+		if minimap.has_method("get_reserved_bottom"):
+			mm_b = float(minimap.call("get_reserved_bottom"))
+		if mm_w > 0.0 and mm_b > 0.0:
+			avoid_rects.append(Rect2(logical_vp.x - mm_w, 0.0, mm_w, mm_b + 4.0))
+	return bool(deposit_popup.call("show_for_tile", tile, screen_pos / s, logical_vp, avoid_rects))
 
 
 func _hide_deposit_popup() -> void:

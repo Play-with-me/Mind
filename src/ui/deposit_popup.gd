@@ -37,7 +37,7 @@ func set_world(p_world: SimWorld) -> void:
 	hide_popup()
 
 
-func show_for_tile(tile: Vector2i, ui_pos: Vector2, logical_vp: Vector2) -> bool:
+func show_for_tile(tile: Vector2i, ui_pos: Vector2, logical_vp: Vector2, avoid_rects: Array = []) -> bool:
 	_ensure_built()
 	if world == null or world.grid == null or not world.grid.in_bounds(tile):
 		hide_popup()
@@ -54,7 +54,7 @@ func show_for_tile(tile: Vector2i, ui_pos: Vector2, logical_vp: Vector2) -> bool
 	_showing_tile = tile
 	_populate_content(tile, res_id)
 	visible = true
-	_position_card(ui_pos, logical_vp)
+	_position_card(ui_pos, logical_vp, avoid_rects)
 	return true
 
 
@@ -78,6 +78,10 @@ func _ensure_built() -> void:
 
 	z_index = 45
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	custom_minimum_size = Vector2(CARD_WIDTH, 0.0)
 	add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_BG_PANEL, UITheme.COL_FOCUS, 1, 10, 9))
 	UITheme.attach_cyber_brackets(self, UITheme.COL_FOCUS, 6.0, 1.0, 1.0)
@@ -114,12 +118,14 @@ func _ensure_built() -> void:
 	_title_lbl.add_theme_font_size_override("font_size", 15)
 	_title_lbl.add_theme_font_override("font", UITheme.get_font_bold())
 	_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+	_title_lbl.custom_minimum_size = Vector2(maxf(120.0, CARD_WIDTH - 96.0), 0.0)
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_vb.add_child(_title_lbl)
 
 	_subtitle_lbl = Label.new()
 	_subtitle_lbl.add_theme_font_size_override("font_size", 12)
 	_subtitle_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_SECONDARY)
+	_subtitle_lbl.custom_minimum_size = Vector2(maxf(120.0, CARD_WIDTH - 96.0), 0.0)
 	title_vb.add_child(_subtitle_lbl)
 
 	var btn_x := Button.new()
@@ -157,6 +163,7 @@ func _ensure_built() -> void:
 	_extractors_lbl = Label.new()
 	_extractors_lbl.add_theme_font_size_override("font_size", 13)
 	_extractors_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT_PRIMARY)
+	_extractors_lbl.custom_minimum_size = Vector2(CARD_WIDTH - 24.0, 0.0)
 	_extractors_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_extractors_lbl)
 
@@ -164,6 +171,7 @@ func _ensure_built() -> void:
 	_stats_lbl = Label.new()
 	_stats_lbl.add_theme_font_size_override("font_size", 12)
 	_stats_lbl.add_theme_color_override("font_color", UITheme.COL_FOCUS_LIGHT)
+	_stats_lbl.custom_minimum_size = Vector2(CARD_WIDTH - 24.0, 0.0)
 	_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UITheme.apply_mono_font(_stats_lbl)
 	vb.add_child(_stats_lbl)
@@ -216,7 +224,7 @@ func _populate_content(tile: Vector2i, res_id: String) -> void:
 
 	var extractors: Array[String] = _find_matching_extractors(tile, res_id, r_def)
 	if extractors.is_empty():
-		_extractors_lbl.text = "Công trình: Không có máy phù hợp"
+		_extractors_lbl.text = "Công trình: Chưa có máy phù hợp"
 	else:
 		_extractors_lbl.text = "Cần: " + " · ".join(PackedStringArray(extractors))
 
@@ -227,8 +235,18 @@ func _populate_content(tile: Vector2i, res_id: String) -> void:
 	_stats_lbl.text = "Độ giàu tại %s: ×%.2f · Core: %d" % [biome_name, mult, core_cnt]
 
 
+func _is_building_unlocked_for_popup(def: Dictionary) -> bool:
+	if world == null or world.sandbox_mode:
+		return true
+	var req: String = str(def.get("tech_node_id", def.get("tech_node", "")))
+	if req.is_empty():
+		return true
+	return world.unlocked_techs.has(req)
+
+
 func _find_matching_extractors(tile: Vector2i, res_id: String, r_def: Dictionary) -> Array[String]:
 	var out: Array[String] = []
+	var has_locked_more: bool = false
 	var is_deep: bool = world.grid.is_deep_ocean_tile(tile)
 	var is_shallow: bool = world.grid.is_shallow_water_tile(tile)
 	var is_water: bool = world.grid.is_water_tile(tile) or is_shallow or is_deep
@@ -236,14 +254,26 @@ func _find_matching_extractors(tile: Vector2i, res_id: String, r_def: Dictionary
 	if res_id == "seawater":
 		for code: String in ["M17", "V15", "R7"]:
 			if world.buildings_by_id.has(code):
-				var nm: String = str((world.buildings_by_id[code] as Dictionary).get("name_vi", code))
-				out.append("[%s] %s" % [code, nm])
+				var sdef: Dictionary = world.buildings_by_id[code] as Dictionary
+				if _is_building_unlocked_for_popup(sdef):
+					var nm: String = str(sdef.get("name_vi", code))
+					out.append("[%s] %s" % [code, nm])
+				else:
+					has_locked_more = true
+		if has_locked_more:
+			out.append("Thêm máy khai thác trên Cây Công nghệ [T]")
 		return out
 
 	if res_id in ["crude_oil", "natural_gas"] and is_deep:
 		if world.buildings_by_id.has("K10"):
-			var nm10: String = str((world.buildings_by_id["K10"] as Dictionary).get("name_vi", "Giàn khoan Dầu ngoài khơi"))
-			out.append("★ [%s] %s" % ["K10", nm10])
+			var k10def: Dictionary = world.buildings_by_id["K10"] as Dictionary
+			if _is_building_unlocked_for_popup(k10def):
+				var nm10: String = str(k10def.get("name_vi", "Giàn khoan Dầu ngoài khơi"))
+				out.append("★ [%s] %s" % ["K10", nm10])
+			else:
+				has_locked_more = true
+		if has_locked_more:
+			out.append("Thêm máy khai thác trên Cây Công nghệ [T]")
 		return out
 
 	var state_str: String = str(r_def.get("state", "solid"))
@@ -270,12 +300,18 @@ func _find_matching_extractors(tile: Vector2i, res_id: String, r_def: Dictionary
 
 		if res_id == "water":
 			if "water" in terrains or "water_edge" in terrains or bid in ["K3", "K6"]:
-				out.append("[%s] %s" % [bid, b_name])
+				if _is_building_unlocked_for_popup(def):
+					out.append("[%s] %s" % [bid, b_name])
+				else:
+					has_locked_more = true
 			continue
 
 		if res_id == "lava":
 			if "lava_edge" in terrains or "lava" in terrains or bid == "K7":
-				out.append("[%s] %s" % [bid, b_name])
+				if _is_building_unlocked_for_popup(def):
+					out.append("[%s] %s" % [bid, b_name])
+				else:
+					has_locked_more = true
 			continue
 
 		# Terrain match for water/deep ocean vs land
@@ -285,10 +321,11 @@ func _find_matching_extractors(tile: Vector2i, res_id: String, r_def: Dictionary
 		elif not ("ground" in terrains) and not terrains.is_empty():
 			continue
 
-		# Deposit tag match
+		# Deposit tag match (D-03: require requires_deposit for generic solid fallback)
 		var tag_match: bool = false
 		if dep_tags.is_empty():
-			tag_match = (state_str == "solid")
+			var req_dep: bool = bool(placement.get("requires_deposit", def.get("requires_deposit", false)))
+			tag_match = req_dep and (state_str == "solid")
 		else:
 			if res_id in ["crude_oil", "natural_gas"] and "hydrocarbon" in dep_tags:
 				tag_match = true
@@ -314,8 +351,13 @@ func _find_matching_extractors(tile: Vector2i, res_id: String, r_def: Dictionary
 		if state_str == "solid" and max_h < hardness:
 			continue
 
-		out.append("[%s] %s" % [bid, b_name])
+		if _is_building_unlocked_for_popup(def):
+			out.append("[%s] %s" % [bid, b_name])
+		else:
+			has_locked_more = true
 
+	if has_locked_more:
+		out.append("Thêm máy khai thác trên Cây Công nghệ [T]")
 	return out
 
 
@@ -343,22 +385,51 @@ func _get_biome_name_vi(biome_id: String) -> String:
 		_: return biome_id
 
 
-func _position_card(ui_pos: Vector2, logical_vp: Vector2) -> void:
+func _position_card(ui_pos: Vector2, logical_vp: Vector2, avoid_rects: Array = []) -> void:
 	var vp: Vector2 = logical_vp if (logical_vp.x > 0.0 and logical_vp.y > 0.0) else Vector2(1280.0, 720.0)
+	var content_w: float = CARD_WIDTH - 24.0
+	if _title_lbl != null:
+		_title_lbl.custom_minimum_size = Vector2(maxf(120.0, CARD_WIDTH - 96.0), 0.0)
+	if _subtitle_lbl != null:
+		_subtitle_lbl.custom_minimum_size = Vector2(maxf(120.0, CARD_WIDTH - 96.0), 0.0)
+	if _extractors_lbl != null:
+		_extractors_lbl.custom_minimum_size = Vector2(content_w, 0.0)
+	if _stats_lbl != null:
+		_stats_lbl.custom_minimum_size = Vector2(content_w, 0.0)
 	custom_minimum_size = Vector2(CARD_WIDTH, 0.0)
+	size = Vector2(CARD_WIDTH, 120.0)
 	var min_sz: Vector2 = get_combined_minimum_size()
-	var cw: float = maxf(CARD_WIDTH, min_sz.x)
-	var ch: float = maxf(96.0, min_sz.y)
+	var cw: float = clampf(min_sz.x, CARD_WIDTH, 320.0)
+	var max_ch: float = minf(280.0, maxf(110.0, vp.y - 190.0))
+	var ch: float = clampf(min_sz.y, 96.0, max_ch)
+	set_deferred("size", Vector2(cw, ch))
 	size = Vector2(cw, ch)
 
-	var px: float = ui_pos.x + OFFSET_DEFAULT.x
-	var py: float = ui_pos.y + OFFSET_DEFAULT.y
-	if px + cw + 8.0 > vp.x:
-		px = ui_pos.x - cw - OFFSET_DEFAULT.x
-	if py + ch + 8.0 > vp.y:
-		py = ui_pos.y - ch - OFFSET_DEFAULT.y
+	var max_x: float = maxf(8.0, vp.x - cw - 8.0)
+	var max_y: float = maxf(8.0, vp.y - ch - 8.0)
+	var candidates: Array[Vector2] = [
+		Vector2(clampf(ui_pos.x + OFFSET_DEFAULT.x, 8.0, max_x), clampf(ui_pos.y + OFFSET_DEFAULT.y, 8.0, max_y)),
+		Vector2(clampf(ui_pos.x - cw - OFFSET_DEFAULT.x, 8.0, max_x), clampf(ui_pos.y + OFFSET_DEFAULT.y, 8.0, max_y)),
+		Vector2(clampf(ui_pos.x + OFFSET_DEFAULT.x, 8.0, max_x), clampf(ui_pos.y - ch - OFFSET_DEFAULT.y, 8.0, max_y)),
+		Vector2(clampf(ui_pos.x - cw - OFFSET_DEFAULT.x, 8.0, max_x), clampf(ui_pos.y - ch - OFFSET_DEFAULT.y, 8.0, max_y)),
+	]
+	if avoid_rects.is_empty():
+		position = candidates[0]
+		return
 
-	position = Vector2(
-		clampf(px, 8.0, maxf(8.0, vp.x - cw - 8.0)),
-		clampf(py, 8.0, maxf(8.0, vp.y - ch - 8.0))
-	)
+	var best_pos: Vector2 = candidates[0]
+	var best_overlap: float = INF
+	for cand: Vector2 in candidates:
+		var crect := Rect2(cand, Vector2(cw, ch))
+		var overlap_area: float = 0.0
+		for rv: Variant in avoid_rects:
+			if rv is Rect2:
+				var inter: Rect2 = crect.intersection(rv as Rect2)
+				if inter.size.x > 0.0 and inter.size.y > 0.0:
+					overlap_area += inter.size.x * inter.size.y
+		if overlap_area < best_overlap:
+			best_overlap = overlap_area
+			best_pos = cand
+			if overlap_area <= 0.01:
+				break
+	position = best_pos

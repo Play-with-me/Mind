@@ -3267,3 +3267,142 @@ func _test_v710_ui_and_mining() -> void:
 		scale_ok and collapsed_ok and rot_hidden_ok,
 		"V710-UX SettingsModal ui_scale persists/scales _ui_root (%s), Minimap collapses (%s), BuildBar._btn_rotate hidden when unselected (%s)" % [str(scale_ok), str(collapsed_ok), str(rot_hidden_ok)]
 	)
+
+	await _test_v720_fixes_and_atmosphere()
+
+
+func _test_v720_fixes_and_atmosphere() -> void:
+	var main_node: MainGame = MainGame.new()
+	get_root().add_child(main_node)
+	main_node.start_new_game(true, 42)
+	await process_frame
+	await process_frame
+
+	var mw: SimWorld = main_node.world
+	var insp: BuildingInspector = main_node.inspector
+	var hud: GameHUD = main_node.hud
+	var bb: BuildBar = main_node.build_bar
+	var dp: DepositPopupCard = main_node.deposit_popup
+
+	# V720-D01: R1 / R3 / coastal R7 Inspector crash fix + unit buttons + transfer controls
+	var p_r1: Vector2i = mw.core_origin + Vector2i(14, 0)
+	var p_r3: Vector2i = mw.core_origin + Vector2i(20, 0)
+	var p_r7: Vector2i = mw.core_origin + Vector2i(28, 0)
+	_clear_terrain_rect(mw, p_r1 - Vector2i(1, 1), Vector2i(24, 8))
+	for dy: int in range(4):
+		mw.grid.set_water_depth(p_r7 + Vector2i(4, dy), true, false)
+	var eid_r1: int = _place_or_fail(mw, "R1", p_r1)
+	var eid_r3: int = _place_or_fail(mw, "R3", p_r3)
+	var eid_r7: int = _place_or_fail(mw, "R7", p_r7)
+	var d01_ok: bool = eid_r1 > 0 and eid_r3 > 0 and eid_r7 > 0
+	var plus5_btn: Button = null
+	for eid: int in [eid_r1, eid_r3, eid_r7]:
+		if eid <= 0:
+			continue
+		insp.inspect_entity(eid)
+		await process_frame
+		var ctrl_btns: Array[Button] = []
+		_collect_buttons_recursive(insp._controls_box, ctrl_btns)
+		if not insp.visible or ctrl_btns.is_empty() or insp._transfer_box.get_child_count() <= 0:
+			d01_ok = false
+		if plus5_btn == null:
+			var tr_btns: Array[Button] = []
+			_collect_buttons_recursive(insp._transfer_box, tr_btns)
+			for b: Button in tr_btns:
+				if b.text.strip_edges() == "+5":
+					plus5_btn = b
+					break
+	_assert(
+		d01_ok,
+		"V720-D01 R1/R3/R7 Inspector visible, unit buttons & transfer controls present (eids=%d,%d,%d)" % [eid_r1, eid_r3, eid_r7]
+	)
+
+	# V720-D07: +5 button padding & minimum width
+	var d07_ok: bool = false
+	if plus5_btn != null:
+		var sb_n: StyleBoxFlat = plus5_btn.get_theme_stylebox("normal") as StyleBoxFlat
+		var sb_h: StyleBoxFlat = plus5_btn.get_theme_stylebox("hover") as StyleBoxFlat
+		d07_ok = (
+			sb_n != null and sb_h != null
+			and sb_n.content_margin_left <= 4.0 and sb_h.content_margin_left <= 4.0
+			and plus5_btn.custom_minimum_size.x >= 36.0
+		)
+	_assert(d07_ok, "V720-D07 Inspector '+5' button has content_margin_left<=4 on normal/hover and min_w>=36")
+
+	# V720-D02/D03: DepositPopupCard seawater height & extractor filter for iron_ore / stone
+	var t_dep: Vector2i = mw.core_origin + Vector2i(-8, 0)
+	mw.fog.grid[t_dep.y * mw.grid.width + t_dep.x] = FogOfWar.VISIBLE
+	mw.grid.set_deposit(t_dep, "seawater")
+	var dp_sea_ok: bool = dp.show_for_tile(t_dep, Vector2(200, 200), Vector2(1920, 1080))
+	await process_frame
+	var sea_h: float = dp.size.y
+	mw.grid.set_deposit(t_dep, "iron_ore")
+	dp.show_for_tile(t_dep, Vector2(200, 200), Vector2(1920, 1080))
+	var iron_txt: String = dp._extractors_lbl.text if dp._extractors_lbl != null else ""
+	mw.grid.set_deposit(t_dep, "stone")
+	dp.show_for_tile(t_dep, Vector2(200, 200), Vector2(1920, 1080))
+	var stone_txt: String = dp._extractors_lbl.text if dp._extractors_lbl != null else ""
+	var d03_ok: bool = (
+		iron_txt.find("K5") == -1 and iron_txt.find("K6") == -1
+		and stone_txt.find("K5") == -1 and stone_txt.find("K6") == -1
+	)
+	_assert(
+		dp_sea_ok and sea_h <= 320.0 and d03_ok,
+		"V720-D02/D03 DepositPopup seawater h=%.1f<=320 (%s), iron/stone exclude K5/K6 (%s)" % [sea_h, str(dp_sea_ok), str(d03_ok)]
+	)
+
+	# V720-D08: Esc closes Kho popup
+	var d08_ok: bool = hud._core_popup != null
+	if d08_ok:
+		hud._core_popup.visible = true
+		hud._input(_make_key_event(KEY_ESCAPE))
+		d08_ok = not hud._core_popup.visible
+	_assert(d08_ok, "V720-D08 KEY_ESCAPE closes hud._core_popup")
+
+	# V720-D09/D10: BuildBar fixed X-width across V/R/C + slot min width >=96 + height <=132
+	bb._select_group("V")
+	await process_frame
+	var w_v: float = bb.size.x
+	bb._select_group("R")
+	await process_frame
+	var w_r: float = bb.size.x
+	bb._select_group("C")
+	await process_frame
+	var w_c: float = bb.size.x
+	var slot_w_ok: bool = not bb._slot_entries.is_empty()
+	for entry: Dictionary in bb._slot_entries:
+		var sbtn: Button = entry.get("button") as Button
+		if sbtn == null or sbtn.custom_minimum_size.x < 96.0:
+			slot_w_ok = false
+			break
+	_assert(
+		absf(w_v - w_r) <= 2.0 and absf(w_v - w_c) <= 2.0 and slot_w_ok and bb.size.y <= 132.0,
+		"V720-D09/D10 BuildBar steady width V=%.1f R=%.1f C=%.1f, slot_min_x>=96 (%s), h=%.1f<=132" % [w_v, w_r, w_c, str(slot_w_ok), bb.size.y]
+	)
+
+	# V720-ATMOS: AtmosphereOverlay script + MainGame node + terrain_splat seawater_dep_idx + flush globe pins
+	var atmos_path: String = "res://src/render/atmosphere_overlay.gd"
+	var atmos_exists: bool = ResourceLoader.exists(atmos_path) and load(atmos_path) != null
+	var atmos_node_ok: bool = main_node.get("atmosphere_overlay") != null
+	var shader_txt: String = FileAccess.get_file_as_string("res://src/render/terrain_splat.gdshader")
+	var shader_ok: bool = shader_txt.find("seawater_dep_idx") != -1
+	var pg: PlanetGlobePreview = PlanetGlobePreview.new()
+	get_root().add_child(pg)
+	pg.set_preview_world(mw)
+	await process_frame
+	var pins_ok: bool = pg._pins_root != null
+	if pins_ok:
+		for child: Node in pg._pins_root.get_children():
+			var marker: Node3D = child as Node3D
+			if marker != null and marker.position.length() > PlanetGlobePreview.SPHERE_RADIUS * 1.01:
+				pins_ok = false
+				break
+	get_root().remove_child(pg)
+	pg.free()
+
+	get_root().remove_child(main_node)
+	main_node.free()
+	_assert(
+		atmos_exists and atmos_node_ok and shader_ok and pins_ok,
+		"V720-ATMOS overlay(%s) node(%s) seawater_dep_idx(%s) flush_pins(%s)" % [str(atmos_exists), str(atmos_node_ok), str(shader_ok), str(pins_ok)]
+	)

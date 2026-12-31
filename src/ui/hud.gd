@@ -140,6 +140,15 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not _ui_built or not is_visible_in_tree():
 		return
+	if _core_popup != null and _core_popup.visible and event is InputEventKey:
+		var ckev: InputEventKey = event as InputEventKey
+		if ckev.pressed and not ckev.echo and ckev.keycode == KEY_ESCAPE:
+			_core_popup.visible = false
+			_update_overlay_anchors(_last_vp_size)
+			var cvp: Viewport = get_viewport()
+			if cvp != null:
+				cvp.set_input_as_handled()
+			return
 	if _system_popover != null and _system_popover.visible:
 		if event is InputEventKey:
 			var kev: InputEventKey = event as InputEventKey
@@ -585,6 +594,13 @@ func _ensure_built() -> void:
 	_wave_dir_label.visible = false
 	center_row2.add_child(_wave_dir_label)
 
+	_center_dot_sep = Label.new()
+	_center_dot_sep.text = "·"
+	_center_dot_sep.add_theme_font_size_override("font_size", 13)
+	_center_dot_sep.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
+	_center_dot_sep.visible = false
+	center_row2.add_child(_center_dot_sep)
+
 	_portal_label = Label.new()
 	_portal_label.text = ""
 	_portal_label.add_theme_font_size_override("font_size", 13)
@@ -592,13 +608,6 @@ func _ensure_built() -> void:
 	_portal_label.visible = false
 	UITheme.apply_mono_font(_portal_label)
 	center_row2.add_child(_portal_label)
-
-	_center_dot_sep = Label.new()
-	_center_dot_sep.text = "·"
-	_center_dot_sep.add_theme_font_size_override("font_size", 13)
-	_center_dot_sep.add_theme_color_override("font_color", UITheme.COL_TEXT_MUTED)
-	_center_dot_sep.visible = false
-	center_row2.add_child(_center_dot_sep)
 
 	_unit_cap_label = Label.new()
 	_unit_cap_label.text = "Quân: 0/4"
@@ -920,11 +929,6 @@ func _update_overlay_anchors(vp_size: Vector2) -> void:
 	_pause_banner.offset_bottom = banner_top + 30.0
 
 	var toast_top: float = banner_top + 36.0
-	_toast_panel.offset_left = -240.0
-	_toast_panel.offset_right = 240.0
-	_toast_panel.offset_top = toast_top
-	_toast_panel.offset_bottom = toast_top + 30.0
-
 	var pop_top: float = _top_bar_bottom + 6.0
 	var max_pop_h: float = clampf(vp_size.y - pop_top - 148.0, 140.0, 470.0)
 	var max_pop_w: float = minf(640.0, maxf(300.0, vp_size.x - 24.0))
@@ -935,6 +939,27 @@ func _update_overlay_anchors(vp_size: Vector2) -> void:
 	_core_popup.custom_minimum_size = Vector2(max_pop_w, max_pop_h)
 	_core_popup.position = Vector2(8.0, pop_top)
 	_core_popup.size = Vector2(max_pop_w, max_pop_h)
+
+	if _core_popup != null and _core_popup.visible:
+		var right_space: float = vp_size.x - (8.0 + max_pop_w + 16.0)
+		if right_space >= 280.0:
+			var t_w: float = minf(440.0, right_space - 8.0)
+			var cx: float = 8.0 + max_pop_w + 12.0 + (right_space - t_w) * 0.5 - vp_size.x * 0.5
+			_toast_panel.offset_left = cx
+			_toast_panel.offset_right = cx + t_w
+			_toast_panel.offset_top = toast_top
+			_toast_panel.offset_bottom = toast_top + 30.0
+		else:
+			var fallback_top: float = maxf(toast_top, vp_size.y - 168.0)
+			_toast_panel.offset_left = -220.0
+			_toast_panel.offset_right = 220.0
+			_toast_panel.offset_top = fallback_top
+			_toast_panel.offset_bottom = fallback_top + 30.0
+	else:
+		_toast_panel.offset_left = -240.0
+		_toast_panel.offset_right = 240.0
+		_toast_panel.offset_top = toast_top
+		_toast_panel.offset_bottom = toast_top + 30.0
 
 	if _system_popover != null and _cluster_right != null:
 		var sys_w: float = 204.0
@@ -1199,7 +1224,7 @@ func _refresh_core_popup() -> void:
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.texture = UITheme.load_icon("res://assets/icons/resources/%s.png" % rid)
-		ic.modulate = Color(1, 1, 1, 1) if amt > 0 else Color(0.72, 0.78, 0.84, 0.70)
+		ic.modulate = Color(1, 1, 1, 1) if amt > 0 else Color(0.84, 0.88, 0.92, 0.85)
 		row.add_child(ic)
 
 		var text_col: Color = UITheme.COL_WARN if amt >= cap else (UITheme.COL_TEXT_PRIMARY if amt > 0 else UITheme.COL_TEXT_SECONDARY)

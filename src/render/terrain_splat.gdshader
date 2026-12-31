@@ -15,6 +15,7 @@ uniform sampler2D deposit_atlas : source_color, filter_nearest, repeat_disable;
 uniform vec2 map_size_tiles = vec2(128.0, 128.0);
 uniform float anim_time = 0.0;
 uniform int water_dep_idx = 17;
+uniform int seawater_dep_idx = 26;
 uniform int lava_dep_idx = 21;
 uniform int wood_dep_idx = -1;
 
@@ -364,16 +365,20 @@ void fragment() {
 		col = render_rock_wall(tc, max_tc, tile_pos, local_uv, max(1, wall_darkness), open_n, open_e, open_s, open_w, col);
 	} else {
 		// Liquid & deposit layers on open ground
-		if (dep_idx == water_dep_idx) {
+		if (dep_idx == water_dep_idx || dep_idx == seawater_dep_idx) {
 			int dep_nw = unpack_dep_idx(fetch_data(tc + ivec2(-1, -1), max_tc).g);
 			int dep_ne = unpack_dep_idx(fetch_data(tc + ivec2(1, -1), max_tc).g);
 			int dep_sw = unpack_dep_idx(fetch_data(tc + ivec2(-1, 1), max_tc).g);
 			int dep_se = unpack_dep_idx(fetch_data(tc + ivec2(1, 1), max_tc).g);
+			int nw_w = (dep_nw == water_dep_idx || dep_nw == seawater_dep_idx) ? dep_idx : dep_nw;
+			int ne_w = (dep_ne == water_dep_idx || dep_ne == seawater_dep_idx) ? dep_idx : dep_ne;
+			int sw_w = (dep_sw == water_dep_idx || dep_sw == seawater_dep_idx) ? dep_idx : dep_sw;
+			int se_w = (dep_se == water_dep_idx || dep_se == seawater_dep_idx) ? dep_idx : dep_se;
 
 			float wave_x = sin(tile_pos.y * 5.0 + anim_time * 1.35 + tile_pos.x * 1.8) * 0.028;
 			float wave_y = cos(tile_pos.x * 4.2 + anim_time * 1.05 - tile_pos.y * 1.4) * 0.024;
 			vec2 w_uv = clamp(local_uv + vec2(wave_x, wave_y), vec2(0.0), vec2(1.0));
-			vec3 w_col = sample_deposit_raw(water_dep_idx - 1, w_uv).rgb;
+			vec3 w_col = sample_deposit_raw(dep_idx - 1, w_uv).rgb;
 
 			float r1 = value_noise(tile_pos * 2.6 + vec2(anim_time * 0.30, -anim_time * 0.16));
 			float r2 = value_noise(tile_pos * 4.8 + vec2(-anim_time * 0.24, anim_time * 0.32));
@@ -381,9 +386,16 @@ void fragment() {
 			w_col = mix(COL_WATER_DEEP, w_col, 0.80);
 			w_col = mix(w_col, COL_WATER_CYBER, ripple * 0.18);
 
-			bool has_edge = (shore_mask != 0) || (dep_nw != water_dep_idx) || (dep_ne != water_dep_idx) || (dep_sw != water_dep_idx) || (dep_se != water_dep_idx);
+			// 2D stylized diagonal sky-reflection shimmer bands (subtle, low contrast, zero Bloom risk)
+			float diag = tile_pos.x * 0.85 + tile_pos.y * 0.55;
+			float band_a = sin(diag * 0.90 - anim_time * 0.55 + r1 * 1.4);
+			float band_b = sin(diag * 1.95 - anim_time * 0.38 - r2 * 1.1);
+			float shimmer = smoothstep(0.76, 0.98, band_a * 0.65 + band_b * 0.35);
+			w_col = mix(w_col, COL_WATER_FOAM, shimmer * 0.14);
+
+			bool has_edge = (shore_mask != 0) || (nw_w != dep_idx) || (ne_w != dep_idx) || (sw_w != dep_idx) || (se_w != dep_idx);
 			if (has_edge) {
-				float s_dist = compute_rounded_shore_sdf(water_dep_idx, local_uv, shore_mask, dep_nw, dep_ne, dep_sw, dep_se);
+				float s_dist = compute_rounded_shore_sdf(dep_idx, local_uv, shore_mask, nw_w, ne_w, sw_w, se_w);
 				float foam_n = (value_noise(tile_pos * 6.5 + vec2(anim_time * 0.35, 0.0)) - 0.5) * 0.04;
 				float sd = s_dist + foam_n;
 				float crest = 0.115 + 0.022 * sin(anim_time * 2.0 + tile_noise * 6.283 + (tile_pos.x + tile_pos.y) * 1.4);
@@ -510,5 +522,6 @@ void fragment() {
 		}
 	}
 
+	col = clamp(col, vec3(0.0), vec3(1.0));
 	COLOR = vec4(col, 1.0);
 }

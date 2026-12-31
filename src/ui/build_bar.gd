@@ -90,6 +90,7 @@ var _btn_scroll_right: Button = null
 var _items_scroll: ScrollContainer = null
 var _items_box: HBoxContainer = null
 var _slot_entries: Array[Dictionary] = []
+var _max_tab_slot_count: int = 0
 
 var _orient_lbl: Label = null # Hidden state alias preserved for tests (P2:1435)
 var _btn_rotate: Button = null
@@ -211,7 +212,8 @@ func update_layout_for_viewport(vp_size: Vector2) -> void:
 	if _btn_deconstruct != null:
 		_btn_deconstruct.text = "Phá [X]"
 
-	var slots_w: float = float(_slot_entries.size()) * 92.0 + 62.0 + 18.0
+	var stable_count: int = maxi(_slot_entries.size(), _max_tab_slot_count)
+	var slots_w: float = float(stable_count) * 102.0 + 62.0 + 18.0
 	var tabs_w: float = 480.0
 	if _tabs_inner != null:
 		var inner_w: float = _tabs_inner.get_combined_minimum_size().x
@@ -452,6 +454,7 @@ func _rebuild_items() -> void:
 	if show_gravel_card:
 		unlocked_counts["V"] = int(unlocked_counts.get("V", 0)) + 1
 
+	_max_tab_slot_count = 0
 	var first_visible_gid: String = ""
 	for g: Dictionary in GROUPS:
 		var gid: String = str(g["id"])
@@ -461,6 +464,8 @@ func _rebuild_items() -> void:
 				show_tab = false
 			else:
 				show_tab = int(unlocked_counts.get(gid, 0)) > 0
+		if show_tab:
+			_max_tab_slot_count = maxi(_max_tab_slot_count, int(unlocked_counts.get(gid, 0)))
 		if _tab_buttons.has(gid):
 			(_tab_buttons[gid] as Button).visible = show_tab
 		if show_tab and first_visible_gid.is_empty():
@@ -516,7 +521,7 @@ func _rebuild_items() -> void:
 		var slot_btn := Button.new()
 		slot_btn.focus_mode = Control.FOCUS_NONE
 		slot_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		slot_btn.custom_minimum_size = Vector2(88, 76)
+		slot_btn.custom_minimum_size = Vector2(98, 76)
 		slot_btn.set_meta("bid", bid)
 		slot_btn.set_meta("unlocked", unlocked)
 		slot_btn.set_meta("affordable", can_afford or not buildable)
@@ -554,7 +559,7 @@ func _rebuild_items() -> void:
 		var hk_lbl := Label.new()
 		var short_code: String = "Sỏi" if bid == "gravel_road" else bid
 		hk_lbl.text = ("%d·%s" % [slot_idx + 1, short_code]) if slot_idx < 9 else short_code
-		hk_lbl.custom_minimum_size = Vector2(26, 44)
+		hk_lbl.custom_minimum_size = Vector2(36, 44)
 		hk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		hk_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		hk_lbl.clip_text = true

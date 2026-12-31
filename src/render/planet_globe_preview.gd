@@ -96,8 +96,8 @@ func _ensure_scene() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#4E6272")
-	env.ambient_light_energy = 0.65
+	env.ambient_light_color = Color("#607688")
+	env.ambient_light_energy = 0.95
 	_world_env = WorldEnvironment.new()
 	_world_env.environment = env
 	_viewport.add_child(_world_env)
@@ -219,7 +219,8 @@ func set_preview_world(p_world: SimWorld) -> void:
 			if use_fow:
 				var f_state: int = p_world.fog.get_state(tile)
 				if f_state == FogOfWar.UNEXPLORED:
-					img.set_pixel(x, y, Color("#0C1015"))
+					var is_graticule: bool = (x % 16 == 0) or (y % 16 == 0)
+					img.set_pixel(x, y, Color("#2D3F4F") if is_graticule else Color("#1D2A36"))
 					continue
 			if p_world.grid.is_rock_wall_tile(tile):
 				col = Color("#3A4550")
@@ -385,21 +386,25 @@ func _rebuild_pins() -> void:
 		var p: Dictionary = p_var as Dictionary
 		var uv: Vector2 = p.get("uv", Vector2(0.5, 0.5)) as Vector2
 		var p_type: String = str(p.get("type", "portal"))
-		var surface_pos: Vector3 = _uv_to_sphere(uv, SPHERE_RADIUS * 1.03)
+		var surface_pos: Vector3 = _uv_to_sphere(uv, SPHERE_RADIUS * 1.002)
+		var normal: Vector3 = surface_pos.normalized()
 
 		var marker := MeshInstance3D.new()
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		if p_type == "core":
 			var box := BoxMesh.new()
-			box.size = Vector3(0.085, 0.085, 0.085)
+			box.size = Vector3(0.058, 0.058, 0.058)
 			marker.mesh = box
 			mat.albedo_color = COL_PIN_CORE
-			marker.rotation_degrees = Vector3(0.0, 45.0, 45.0)
+			var ref_up: Vector3 = Vector3.UP if absf(normal.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+			var tangent_x: Vector3 = ref_up.cross(normal).normalized()
+			var tangent_z: Vector3 = normal.cross(tangent_x).normalized()
+			marker.basis = Basis(tangent_x, normal, tangent_z).rotated(normal, PI * 0.25)
 		else:
 			var dot := SphereMesh.new()
-			dot.radius = 0.042
-			dot.height = 0.084
+			dot.radius = 0.025
+			dot.height = 0.050
 			dot.radial_segments = 10
 			dot.rings = 6
 			marker.mesh = dot

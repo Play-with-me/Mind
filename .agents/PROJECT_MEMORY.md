@@ -1,16 +1,23 @@
 # Project Memory — c:\MInd
 
-## Current Branch & Overhaul State (`v7.1` — UI SCALE + MINDUSTRY MINING + ORE POPUP COMPLETE)
-- **Active Branch:** `feat/v7-earth-planet` (branched from `feat/v6.1-standardize` `@ 3602d3d`; all prior branches `main`, `feat/mindustry-overhaul`, `feat/visual-overhaul`, `feat/earthy-diorama`, `feat/v6-nordic-canyon`, `feat/v6.1-standardize` preserved untouched).
-- **Frozen Directories (0 lines changed):** `assets/audio/*` (`58/58 PASS`), `src/render/*`, `src/combat/*`.
-- **v7.0 Foundation (`79885cd`):** `192×128` 3D-sphere planet, `12` biomes, `70` resources (`27` base), `90` buildings (`83` GDD), `58` recipes, `34` tech nodes, `20` waves, naval combat & portals, `SAVE_VERSION = 3`, `MANIFEST v4.0.0` (`951` paths, `8.54 MB`).
-- **v7.0.1 Stabilization & VFX (`9e20608`):** Fixed camera follow (`P0-01`), robot/ship/W10/W9 inputs (`P0-02/P0-03`), `R7` navigable-water check & no resource burn, `V13` deep ocean, L0 `V5/V6` X-Ray & `overflow`, `MiningOrbVfx` (3-layer HDR mining laser + Bezier flying orbs + Core pulse + `+N`), HDR `vfx_manager.gd`, `glow_bloom = 0.0`, 3D globe FoW masking, redrew `M17`.
-- **v7.1 UI Readability, Mindustry Mining Restriction & Ore Popup:**
-  - **Data & Sim (`dept-1/2`):** Added `drone_mineable` flag to all 70 resources (`true` strictly for `wood, stone, clay`; `67` `false`), fixed `quartz.physics.mine_hardness` `1 → 2`, updated `can_drone_mine_resource()` in `sim_world.gd`, guaranteed starter `clay` patch near `C1 Core` in `map_gen.gd`.
-  - **UI Scale & Declutter (`dept-4b`):** New `src/ui/deposit_popup.gd` (`DepositPopupCard`, `z_index=45`, blocks `UNEXPLORED`, `seawater`/`water` fallback, `[K10]` offshore hint, drone-mineable badge, richness + Core count, close `✕`, clamped inside `logical_vp`). `settings_modal.gd` + `main.gd` added `ui_scale` (`1.0 / 1.15 / 1.30`) via `_ui_root`. `hud.gd` scaled to `13–14px` / `22px` icons, smart resource strip (`wood/stone/clay` + recent gain flash + `1.2k`), upgraded `Kho (N)` popup (auto-height Campaign, search + category filter `>12`), moved `[Q] Tự bắn` into `[≡]` popover, hid `Gọi Sóng` during active combat, dynamic popover anchor. `minimap_panel.gd` enlarged to `192×128` (`168×112` on `<=1360`) + 1-click `−` collapse pill. `build_bar.gd` `88×76` cards w/ `38×38` icon & short Vietnamese names (`h=120<=132`), contextual `_btn_rotate`, moved `gravel_road` into tab `V`. `input_controller.gd` `0.12s` hold-to-mine RTS drag guard + click-to-inspect prioritizing ground deposits over buried L0 pipes. `inspector.gd` `13px` / `22px` icons / `328–352px` wide + underlying ore row on `K*`.
-- **Final Verification Gate (`v7.1`):**
-  - `godot --headless --import`: `EXIT=0` (`DepositPopupCard` registered)
-  - `validate_data.ps1 -RunMutationCheck`: **`5/5 RED-PROOF PASS`** (`70/27/12/90/83/58/34`)
+## Current Branch & Overhaul State (`v7.2` — PLAYTEST FIXES + 2D ATMOSPHERE COMPLETE)
+- **Active Branch:** `feat/v7-earth-planet` (branched from `feat/v6.1-standardize` `@ 3602d3d`; all prior branches preserved untouched).
+- **Frozen Directories (0 lines changed in v7.2):** `data/*`, `src/sim/*`, `src/combat/*`, `assets/audio/*` (`58/58 PASS`).
+- **Prior Milestones:** `v7.0` (`79885cd`: `192×128` 3D-sphere planet, 12 biomes, 70 res, 90 bldgs, naval/portals) → `v7.0.1` (`9e20608`: camera follow, robot/W10 inputs, L0 X-Ray, `MiningOrbVfx`, HDR VFX, `M17`) → `v7.1` (`fc75dcb`: UI scale `100/115/130%`, smart resource bar + `Kho`, `192×128` minimap w/ collapse, `BuildBar` VN names, `wood/stone/clay` hand-mining limit, `DepositPopupCard`).
+- **v7.2 Fixes & 2D Atmosphere (`dept-4a`, `dept-4b`, `dept-6`):**
+  - **Playtest Bug Fixes (`D-01` → `D-16`):**
+    - `D-01` (P0): `inspector.gd` shared `_parse_cost_dict()` supporting `Array` & `Dictionary` (fixes `R1/R3/R4/R6/R7` crash).
+    - `D-02/D-03` (P1): `deposit_popup.gd` locked wrapped label widths + `clip_contents` + height clamp (`seawater`: `2696 → 218 px`) + `avoid_rects` + `requires_deposit` guard (drops `K5/K6` from ores) + unlocked-only Campaign list.
+    - `D-04/D-05` (P1): `planet_globe_preview.gd` slate `#1D2A36` + lat/lon graticule `#2D3F4F` for `UNEXPLORED` (zero FoW spoiler), ambient `0.95`, flush tangent pins (`1.002×`).
+    - `D-06/D-07/D-08` (P1): `inspector.gd` compact scroll hint (`115%/130%`) + `+1/+5` padding `(3,1)` on ALL 5 button states (`38×24`); `hud.gd` `KEY_ESCAPE` closes `Kho` before Pause.
+    - `D-09..D-16` (P2/P3): `build_bar.gd` fixed `_max_tab_slot_count` width (`V=R=C=1140.0`, `0` X-jump) + `98×76` cards (`hk_lbl 36px` fits `1·T1a/2·T1b`); `hud.gd` `_center_dot_sep` between dir/portal + toast dodges `Kho`; `minimap_panel.gd` full Sandbox reveal + hollow radar ring; `input_controller.gd` out-of-range hand-mine toast; `main_menu.gd` removed 1px globe frame; `renderer.gd` + `audio_manager.gd` pre-warmed `V1/V3/V12` textures & `build_place` SFX.
+  - **2D Atmosphere (Zero `hint_screen_texture`, zero back-buffer copy):**
+    - New `src/render/atmosphere_overlay.gd` (`z=64`): world-space `BLEND_MODE_MUL` NW→SE drifting soft cloud shadows + subtle biome Color Grade (`alpha<=0.065`) + camera-tracked vignette (`<=0.22`), faded out during `PIPE_XRAY`.
+    - `terrain_splat.gdshader`: added `seawater_dep_idx = 26` so both `water` & `seawater` get 2D diagonal sky-reflection shimmer bands + `clamp(col, 0.0, 1.0)` HDR guard.
+    - `renderer.gd`: tight contact AO rim under non-flat buildings (`offset=(0,1.5)`).
+- **Final Verification Gate (`v7.2`):**
+  - `godot --headless --import`: `EXIT=0` (`AtmosphereOverlay` registered)
+  - `validate_data.ps1 -RunMutationCheck`: **`5/5 RED-PROOF PASS`**
   - `self_check.gd`: **`54/54 PASS`**
-  - `run_tests.gd`: **`266/266 PASS`, `0 FAIL`**, **`QA-P01 = 2.298 ms/tick`**, `P2 layout` `0px` overlap at `1280×720`, `1920×1080`, `2560×1080`, `V710-UX` green.
-- **Next Step:** User manual playtest via `PlayMInd.bat` (check readability, `100%/115%/130%` UI scale, smart resource bar + `Kho`, minimap collapse, `BuildBar` Vietnamese names, `wood/stone/clay`-only hand mining, floating ore popup near cursor). Merge `feat/v7-earth-planet` into `main` when approved.
+  - `run_tests.gd`: **`272/272 PASS`, `0 FAIL`**, **`QA-P01 = 2.982 ms/tick`**, `V720-D01..D10` & `V720-ATMOS` green.
+- **Next Step:** User manual playtest via `PlayMInd.bat` (check `R1/R3/R7` → RTS/Naval, `DepositPopupCard`, `[M] 3D` globe, `115%` Inspector, `BuildBar` X stability, cloud shadows + ocean shimmer + contact AO). Merge `feat/v7-earth-planet` into `main` when approved.

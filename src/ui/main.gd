@@ -20,6 +20,7 @@ var renderer: WorldRenderer = null
 var overlay: LayerOverlay = null
 var vfx_manager: Node2D = null
 var mining_orb_vfx: Node2D = null
+var atmosphere_overlay: Node2D = null
 var audio: AudioManager = null
 var _world_env: WorldEnvironment = null
 var hud: GameHUD = null
@@ -151,6 +152,7 @@ func start_new_game(sandbox: bool, seed_val: int = 42) -> void:
 	_sync_modal_state()
 	_relayout_ui()
 	audio.set_paused_ducking(false)
+	audio.prewarm_sfx("build_place")
 	audio.play_bgm("bgm_industrial_calm")
 
 
@@ -193,6 +195,7 @@ func continue_saved_game() -> void:
 	_sync_modal_state()
 	_relayout_ui()
 	audio.set_paused_ducking(false)
+	audio.prewarm_sfx("build_place")
 	audio.play_bgm("bgm_industrial_calm")
 	hud.show_toast("Đã tải bản lưu thành công!", UITheme.COL_OK_TEXT)
 
@@ -250,6 +253,14 @@ func _bind_world_to_subsystems() -> void:
 			var built_cb := Callable(mining_orb_vfx, "on_building_constructed")
 			if not world.is_connected("building_constructed", built_cb):
 				world.connect("building_constructed", built_cb)
+
+	if atmosphere_overlay != null:
+		if atmosphere_overlay.has_method("set_world"):
+			atmosphere_overlay.call("set_world", world)
+		if atmosphere_overlay.has_method("set_camera"):
+			atmosphere_overlay.call("set_camera", camera)
+		if atmosphere_overlay.has_method("set_renderer"):
+			atmosphere_overlay.call("set_renderer", renderer)
 
 	hud.set_world(world)
 	build_bar.set_world(world)
@@ -329,6 +340,16 @@ func _build_scene_graph() -> void:
 				mining_orb_vfx.z_index = 63
 				add_child(mining_orb_vfx)
 
+	if ResourceLoader.exists("res://src/render/atmosphere_overlay.gd"):
+		var atmo_script: Script = ResourceLoader.load("res://src/render/atmosphere_overlay.gd") as Script
+		if atmo_script != null:
+			var atmo_inst: Variant = atmo_script.new()
+			if atmo_inst is Node2D:
+				atmosphere_overlay = atmo_inst as Node2D
+				atmosphere_overlay.name = "AtmosphereOverlay"
+				atmosphere_overlay.z_index = 64
+				add_child(atmosphere_overlay)
+
 	audio = AudioManager.new()
 	audio.name = "AudioManager"
 	add_child(audio)
@@ -398,6 +419,7 @@ func _build_scene_graph() -> void:
 	input_ctrl.overlay = overlay
 	input_ctrl.hud = hud
 	input_ctrl.build_bar = build_bar
+	input_ctrl.minimap = minimap
 	input_ctrl.tech_tree = tech_tree
 	input_ctrl.inspector = inspector
 	input_ctrl.deposit_popup = deposit_popup
