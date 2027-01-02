@@ -717,7 +717,11 @@ func _rebuild_transfer_controls() -> void:
 			vb.add_child(st_hb)
 			var btn_s1 := _make_btn("Nạp +1", UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER)
 			btn_s1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn_s1.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 6, 4))
+			btn_s1.add_theme_stylebox_override("normal", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_BORDER, 1, 4, 3))
+			btn_s1.add_theme_stylebox_override("hover", UITheme.make_flat_style(UITheme.COL_BG_HOVER, UITheme.COL_FOCUS, 1, 4, 3))
+			btn_s1.add_theme_stylebox_override("pressed", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED.darkened(0.08), UITheme.COL_FOCUS, 1, 4, 3))
+			btn_s1.add_theme_stylebox_override("focus", UITheme.make_flat_style(UITheme.COL_BG_ELEVATED, UITheme.COL_FOCUS, 1, 4, 3))
+			btn_s1.add_theme_stylebox_override("disabled", UITheme.make_flat_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.55), 1, 4, 3))
 			btn_s1.pressed.connect(func() -> void:
 				if _storage_picker != null and _storage_picker.selected >= 0:
 					_do_transfer_to_entity(str(_storage_picker.get_item_metadata(_storage_picker.selected)), 1)
@@ -726,7 +730,11 @@ func _rebuild_transfer_controls() -> void:
 
 			var btn_s5 := _make_btn("Nạp +5", UITheme.COL_BG_ELEVATED, UITheme.COL_OK)
 			btn_s5.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn_s5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 6, 4))
+			btn_s5.add_theme_stylebox_override("normal", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK, 1, 4, 3))
+			btn_s5.add_theme_stylebox_override("hover", UITheme.make_flat_style(Color("#223D3A"), UITheme.COL_OK_TEXT, 1, 4, 3))
+			btn_s5.add_theme_stylebox_override("pressed", UITheme.make_flat_style(Color("#122220"), UITheme.COL_OK_TEXT, 1, 4, 3))
+			btn_s5.add_theme_stylebox_override("focus", UITheme.make_flat_style(Color("#192D2B"), UITheme.COL_OK_TEXT, 1, 4, 3))
+			btn_s5.add_theme_stylebox_override("disabled", UITheme.make_flat_style(UITheme.COL_BG_SLOT, Color(UITheme.COL_BORDER, 0.55), 1, 4, 3))
 			btn_s5.add_theme_color_override("font_color", UITheme.COL_OK_TEXT)
 			btn_s5.pressed.connect(func() -> void:
 				if _storage_picker != null and _storage_picker.selected >= 0:

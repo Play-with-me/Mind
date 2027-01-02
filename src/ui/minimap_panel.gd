@@ -836,47 +836,55 @@ class _MinimapCanvas extends Control:
 		# Wave radar ping indicator & living enemy_portal markers
 		if world.combat_system != null:
 			var has_radar: bool = false
-			var active_e: int = 0
+			var has_active_wave_enemy: bool = false
+			var enemies_arr: Array = []
+			if world.combat_system.has_method("get_enemies_snapshot"):
+				var en_var: Variant = world.combat_system.call("get_enemies_snapshot")
+				if en_var is Array:
+					enemies_arr = en_var as Array
+					for e_item: Variant in enemies_arr:
+						var e: Dictionary = e_item as Dictionary
+						if str(e.get("enemy_id", "")) != "enemy_portal" and float(e.get("hp", 0.0)) > 0.0:
+							has_active_wave_enemy = true
+							break
+
 			var dir_v: Variant = Vector2i.ZERO
 			if world.combat_system.has_method("get_combat_snapshot"):
 				var snap_var: Variant = world.combat_system.call("get_combat_snapshot")
 				if snap_var is Dictionary:
 					var snap: Dictionary = snap_var as Dictionary
-					active_e = int(snap.get("active_enemies", 0))
 					has_radar = bool(snap.get("has_radar", false))
 					dir_v = snap.get("next_wave_direction", Vector2i.ZERO)
-					if (has_radar or active_e > 0) and dir_v is Vector2i and (dir_v as Vector2i) != Vector2i.ZERO:
+					if (has_radar or has_active_wave_enemy) and dir_v is Vector2i and (dir_v as Vector2i) != Vector2i.ZERO:
 						var dv: Vector2 = Vector2(dir_v as Vector2i).normalized()
 						var ping_pt: Vector2 = size * 0.5 + dv * (minf(size.x, size.y) * 0.45)
 						draw_circle(ping_pt, 3.5, UITheme.COL_ERR_ICON)
 
-			if world.combat_system.has_method("get_enemies_snapshot"):
-				var en_var: Variant = world.combat_system.call("get_enemies_snapshot")
-				if en_var is Array:
-					var fog_g: PackedByteArray = world.get_fog_grid()
-					var gw: int = world.grid.width
-					var gh: int = world.grid.height
-					var has_fog_g: bool = (not world.sandbox_mode) and (fog_g.size() == gw * gh)
-					var crimson := Color("#E03E36")
-					var radar_ring := Color("#B85A52", 0.78)
-					for e_item: Variant in en_var as Array:
-						var e: Dictionary = e_item as Dictionary
-						if str(e.get("enemy_id", "")) != "enemy_portal" or float(e.get("hp", 0.0)) <= 0.0:
-							continue
-						var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
-						var etx: int = clampi(int(floor(epos.x / SimWorld.TILE_SIZE)), 0, gw - 1)
-						var ety: int = clampi(int(floor(epos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
-						var efog: int = int(fog_g[ety * gw + etx]) if has_fog_g else SimWorld.FogState.VISIBLE
-						if efog == SimWorld.FogState.VISIBLE or has_radar:
-							var p_pt := Vector2(
-								clampf(epos.x / map_px.x, 0.0, 1.0) * size.x,
-								clampf(epos.y / map_px.y, 0.0, 1.0) * size.y
-							)
-							if efog == SimWorld.FogState.VISIBLE:
-								draw_arc(p_pt, 4.5, 0.0, TAU, 16, crimson, 1.5)
-								draw_circle(p_pt, 2.0, Color("#FF8A80"))
-							else:
-								draw_arc(p_pt, 4.5, 0.0, TAU, 16, radar_ring, 1.2)
+			if not enemies_arr.is_empty():
+				var fog_g: PackedByteArray = world.get_fog_grid()
+				var gw: int = world.grid.width
+				var gh: int = world.grid.height
+				var has_fog_g: bool = (not world.sandbox_mode) and (fog_g.size() == gw * gh)
+				var crimson := Color("#E03E36")
+				var radar_ring := Color("#B85A52", 0.78)
+				for e_item: Variant in enemies_arr:
+					var e: Dictionary = e_item as Dictionary
+					if str(e.get("enemy_id", "")) != "enemy_portal" or float(e.get("hp", 0.0)) <= 0.0:
+						continue
+					var epos: Vector2 = e.get("position", Vector2.ZERO) as Vector2
+					var etx: int = clampi(int(floor(epos.x / SimWorld.TILE_SIZE)), 0, gw - 1)
+					var ety: int = clampi(int(floor(epos.y / SimWorld.TILE_SIZE)), 0, gh - 1)
+					var efog: int = int(fog_g[ety * gw + etx]) if has_fog_g else SimWorld.FogState.VISIBLE
+					if efog == SimWorld.FogState.VISIBLE or has_radar:
+						var p_pt := Vector2(
+							clampf(epos.x / map_px.x, 0.0, 1.0) * size.x,
+							clampf(epos.y / map_px.y, 0.0, 1.0) * size.y
+						)
+						if efog == SimWorld.FogState.VISIBLE:
+							draw_arc(p_pt, 4.5, 0.0, TAU, 16, crimson, 1.5)
+							draw_circle(p_pt, 2.0, Color("#FF8A80"))
+						else:
+							draw_arc(p_pt, 4.5, 0.0, TAU, 16, radar_ring, 1.2)
 
 		# Camera viewport rectangle (burnished brass 1px)
 		if camera != null and is_instance_valid(camera):

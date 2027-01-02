@@ -245,6 +245,12 @@ func _run_test_b_4way_junction_fairness() -> void:
 		)
 		var v2_l: int = w.execute_build_plan("V2", l_org, left_dir)
 		var v2_r: int = w.execute_build_plan("V2", r_org, right_dir)
+		# Feed K1 starter wood fuel genuinely so it mines iron_ore across all 4 rotations
+		if k1_eid != -1:
+			var k1_ent: Dictionary = w.entities[k1_eid] as Dictionary
+			var k1_in: Dictionary = k1_ent.get("input_buffer", {}) as Dictionary
+			k1_in["wood"] = 20
+			k1_ent["input_buffer"] = k1_in
 		# Explicitly set V5 mode to split
 		if v5_eid != -1:
 			w.set_building_mode(v5_eid, "split")
@@ -257,9 +263,8 @@ func _run_test_b_4way_junction_fairness() -> void:
 		_record("Test B (4-Way Mirrored Fairness)", false, "One or more rotated layouts failed placement")
 		return
 
-	# Step 300 ticks (~5s) — note K1 outputs 0.8/s -> wait 600 ticks so ~5 items per quad flow through V5
-	# Wait: prompt asks 300 ticks; let's check both! Actually K1 is slow (0.8/s -> 4 items in 5s = 300 ticks)
-	for _t: int in range(300):
+	# Step 600 ticks (~10s) so ~8 items per fueled K1 flow through V5 into both V2 bins
+	for _t: int in range(600):
 		w.step_tick()
 
 	var totals: Array[int] = []
@@ -284,7 +289,7 @@ func _run_test_b_4way_junction_fairness() -> void:
 	_record(
 		"Test B (4-Way Mirrored Fairness)",
 		ok,
-		"300t throughput [%s] | min=%d max=%d delta=%.1f%%" % [", ".join(summary_parts), min_tot, max_tot, delta_pct]
+		"600t throughput [%s] | min=%d max=%d delta=%.1f%%" % [", ".join(summary_parts), min_tot, max_tot, delta_pct]
 	)
 
 
@@ -309,18 +314,22 @@ func _run_test_c_refund_conservation() -> void:
 		var tid: String = str(tid_var)
 		w.revealed_techs[tid] = true
 		w.unlocked_techs[tid] = true
-	# Seed Core with abundant materials for multi-tier builds
-	w.core_capacity = 50000
+	# Seed Core well below BASE_CORE_CAPACITY (1000) so _recompute_core_capacity() never clamps refunds!
 	for rid_var: Variant in w.resources_by_id.keys():
 		var res_def: Dictionary = w.resources_by_id[rid_var] as Dictionary
 		if str(res_def.get("state", "solid")) == "solid":
-			w.core_inventory[str(rid_var)] = 5000
+			w.core_inventory[str(rid_var)] = 200
 
 	var spot: Vector2i = Vector2i(20, 20)
-	_clear_rect(w, spot - Vector2i(2, 2), Vector2i(18, 12))
-	w.drone.position = Vector2(spot.x * 32.0 + 64.0, spot.y * 32.0 + 64.0)
+	_clear_rect(w, spot - Vector2i(2, 2), Vector2i(14, 14))
+	w.drone.position = Vector2((spot.x + 3.0) * 32.0, (spot.y + 2.0) * 32.0)
 
+	# Compact 2x3 cluster so every building sits comfortably inside Drone build range
 	var test_bids: Array[String] = ["V1", "T1b", "V2", "M1", "D5", "W1"]
+	var cluster_offsets: Array[Vector2i] = [
+		Vector2i(0, 0), Vector2i(2, 0), Vector2i(4, 0),
+		Vector2i(0, 3), Vector2i(3, 3), Vector2i(6, 3),
+	]
 	var errors: Array[String] = []
 	var checked: int = 0
 
@@ -334,7 +343,8 @@ func _run_test_c_refund_conservation() -> void:
 			continue
 
 		var inv_before: Dictionary = w.core_inventory.duplicate()
-		var tile: Vector2i = spot + Vector2i(i * 3, 0)
+		var tile: Vector2i = spot + cluster_offsets[i]
+		w.drone.position = Vector2((float(tile.x) + 1.0) * 32.0, (float(tile.y) + 1.0) * 32.0)
 		var eid: int = w.execute_build_plan(bid, tile, SimWorld.Direction.EAST)
 		if eid == -1:
 			errors.append("Failed to build %s at %s" % [bid, str(tile)])
@@ -377,7 +387,9 @@ func _run_test_c_refund_conservation() -> void:
 	var bp_inv_before: Dictionary = w.core_inventory.duplicate()
 	var bp_def: Dictionary = w.buildings_by_id.get("M1", {}) as Dictionary
 	var bp_cost: Dictionary = _parse_cost(bp_def.get("build_cost", []))
-	var pid: int = w.queue_build("M1", spot + Vector2i(0, 5), SimWorld.Direction.EAST)
+	var bp_tile: Vector2i = spot + Vector2i(0, 6)
+	w.drone.position = Vector2((float(bp_tile.x) + 1.0) * 32.0, (float(bp_tile.y) + 1.0) * 32.0)
+	var pid: int = w.queue_build("M1", bp_tile, SimWorld.Direction.EAST)
 	if pid > 0:
 		for _t: int in range(5):
 			w.step_tick()
@@ -404,6 +416,14 @@ func _run_test_c_refund_conservation() -> void:
 		errors.is_empty(),
 		"checked %d tiers + partial blueprint cancel | errors=%d %s" % [checked, errors.size(), "; ".join(errors)]
 	)
+
+	# Separate informational check: Core-Full Cap Guard
+	var prev_stone: int = int(w.core_inventory.get("stone", 0))
+	var cap: int = w.get_core_capacity()
+	w.core_inventory["stone"] = cap
+	var ins_at_cap: int = w.core_try_insert("stone", 10)
+	w.core_inventory["stone"] = prev_stone
+	print("[INFO] Core-Full Cap Guard — core_try_insert('stone', 10) returned %d at capacity %d" % [ins_at_cap, cap])
 
 
 func _parse_cost(cost_var: Variant) -> Dictionary:
@@ -477,21 +497,41 @@ func _run_test_e_10k_soak_and_heavy_saveload() -> void:
 		return
 	var combat: CombatSystem = w.combat_system as CombatSystem
 
-	# Build compact live factory + power + fluids + defenses near Core
+	# Build compact live factory + power + fluids + reinforced fortress ring around Core
 	var co: Vector2i = w.core_origin
-	var clear_org: Vector2i = co - Vector2i(12, 12)
-	_clear_rect(w, clear_org, Vector2i(30, 30))
+	var clear_org: Vector2i = co - Vector2i(13, 12)
+	_clear_rect(w, clear_org, Vector2i(26, 24))
 	# Re-preserve Core entity itself (already placed on map; _clear_rect doesn't touch layer_ground)
 
-	# 1. Power + Mining -> Belt -> Core
-	w.execute_build_plan("D5", co + Vector2i(-6, -2), SimWorld.Direction.EAST)
-	w.execute_build_plan("D5", co + Vector2i(-6, 1), SimWorld.Direction.EAST)
-	w.execute_build_plan("D2b", co + Vector2i(-4, 0), SimWorld.Direction.EAST)
+	# 1. Power (2x D1 fuel gens for 24/7 180kW + 6x D5 solar = 324kW peak + 2x D3 batteries + Layer-2 D2b grid)
+	var fuel_gens: Array[int] = []
+	for d1_off: Vector2i in [Vector2i(-6, -5), Vector2i(-6, 4)]:
+		var d1_eid: int = w.execute_build_plan("D1", co + d1_off, SimWorld.Direction.EAST)
+		if d1_eid != -1:
+			fuel_gens.append(d1_eid)
+			var d1_ent: Dictionary = w.entities[d1_eid] as Dictionary
+			d1_ent["input_buffer"] = { "coal": 40 }
+	for d5_off: Vector2i in [
+		Vector2i(-6, -2), Vector2i(-6, 1),
+		Vector2i(-3, 6), Vector2i(0, 6), Vector2i(3, 6), Vector2i(6, 6),
+	]:
+		w.execute_build_plan("D5", co + d5_off, SimWorld.Direction.EAST)
+	for d3_off: Vector2i in [Vector2i(2, -6), Vector2i(4, -6)]:
+		w.execute_build_plan("D3", co + d3_off, SimWorld.Direction.EAST)
+	for d2b_off: Vector2i in [
+		Vector2i(-4, 0), Vector2i(6, 0), Vector2i(2, -4),
+		Vector2i(2, 6), Vector2i(-5, 5), Vector2i(8, 2),
+	]:
+		w.execute_build_plan("D2b", co + d2b_off, SimWorld.Direction.EAST, SimWorld.Layer.LAYER_AIR)
+
+	# Mining -> Belt -> Core
 	w.grid.set_deposit(co + Vector2i(-9, 0), "iron_ore")
 	w.grid.set_deposit(co + Vector2i(-8, 0), "iron_ore")
 	w.grid.set_deposit(co + Vector2i(-9, 1), "iron_ore")
 	w.grid.set_deposit(co + Vector2i(-8, 1), "iron_ore")
-	w.execute_build_plan("K1", co + Vector2i(-9, 0), SimWorld.Direction.EAST)
+	var k1_soak: int = w.execute_build_plan("K1", co + Vector2i(-9, 0), SimWorld.Direction.EAST)
+	if k1_soak != -1:
+		(w.entities[k1_soak] as Dictionary)["input_buffer"] = { "wood": 40 }
 	for px: int in range(-7, 0):
 		w.execute_build_plan("V1", co + Vector2i(px, 0), SimWorld.Direction.EAST)
 
@@ -502,15 +542,42 @@ func _run_test_e_10k_soak_and_heavy_saveload() -> void:
 	w.execute_build_plan("V8a", co + Vector2i(0, -5), SimWorld.Direction.SOUTH, SimWorld.Layer.LAYER_FLUID)
 	w.execute_build_plan("V10", co + Vector2i(0, -4), SimWorld.Direction.SOUTH, SimWorld.Layer.LAYER_FLUID)
 
-	# 3. Ring of T7b walls & W1/W3 turrets around Core so Wave-20 stress survives cleanly
-	for off: Vector2i in [
-		Vector2i(-2, -3), Vector2i(6, -3), Vector2i(-2, 7), Vector2i(6, 7),
-		Vector2i(7, 2), Vector2i(-3, 2),
-	]:
-		var teid: int = w.execute_build_plan("W1", co + off, SimWorld.Direction.EAST)
-		if teid != -1:
-			var tent: Dictionary = w.entities[teid] as Dictionary
-			tent["input_buffer"] = { "stone": 500 }
+	# 3. Reinforced defense ring: T7a walls, T9 repair projectors, W3/W4/W6/W1 turrets
+	for wx: int in range(-11, 11):
+		w.execute_build_plan("T7a", co + Vector2i(wx, -10), SimWorld.Direction.EAST)
+		w.execute_build_plan("T7a", co + Vector2i(wx, 9), SimWorld.Direction.EAST)
+	for wy: int in range(-9, 9):
+		w.execute_build_plan("T7a", co + Vector2i(-11, wy), SimWorld.Direction.EAST)
+		w.execute_build_plan("T7a", co + Vector2i(10, wy), SimWorld.Direction.EAST)
+
+	var repair_eids: Array[int] = []
+	for t9_off: Vector2i in [Vector2i(-2, 1), Vector2i(5, 1)]:
+		var r_eid: int = w.execute_build_plan("T9", co + t9_off, SimWorld.Direction.EAST)
+		if r_eid != -1:
+			repair_eids.append(r_eid)
+			(w.entities[r_eid] as Dictionary)["input_buffer"] = { "water": 20 }
+
+	var defense_turrets: Array[Dictionary] = []
+	for w3_off: Vector2i in [Vector2i(-3, -3), Vector2i(5, -3), Vector2i(-3, 3), Vector2i(5, 3)]:
+		var eid3: int = w.execute_build_plan("W3", co + w3_off, SimWorld.Direction.EAST)
+		if eid3 != -1:
+			defense_turrets.append({ "eid": eid3, "ammo": "steel", "cap": 30, "coolant": "water" })
+			(w.entities[eid3] as Dictionary)["input_buffer"] = { "steel": 30, "water": 10 }
+	for w4_off: Vector2i in [Vector2i(-1, -3), Vector2i(2, -3), Vector2i(-3, -5), Vector2i(6, -5)]:
+		var eid4: int = w.execute_build_plan("W4", co + w4_off, SimWorld.Direction.EAST)
+		if eid4 != -1:
+			defense_turrets.append({ "eid": eid4, "ammo": "lead_ingot", "cap": 30, "coolant": "water" })
+			(w.entities[eid4] as Dictionary)["input_buffer"] = { "lead_ingot": 30, "water": 10 }
+	for w6_off: Vector2i in [Vector2i(-4, 1), Vector2i(7, -2), Vector2i(7, 1), Vector2i(7, 3)]:
+		var eid6: int = w.execute_build_plan("W6", co + w6_off, SimWorld.Direction.EAST)
+		if eid6 != -1:
+			defense_turrets.append({ "eid": eid6, "ammo": "explosive", "cap": 20, "coolant": "water" })
+			(w.entities[eid6] as Dictionary)["input_buffer"] = { "explosive": 20, "water": 10 }
+	for w1_off: Vector2i in [Vector2i(5, 0), Vector2i(-1, 1), Vector2i(0, 5), Vector2i(4, 5)]:
+		var eid1: int = w.execute_build_plan("W1", co + w1_off, SimWorld.Direction.EAST)
+		if eid1 != -1:
+			defense_turrets.append({ "eid": eid1, "ammo": "iron_ingot", "cap": 20, "coolant": "" })
+			(w.entities[eid1] as Dictionary)["input_buffer"] = { "iron_ingot": 20 }
 
 	# Keep Core stocked for ammo/tests, keep drone safe near Core
 	w.drone.position = Vector2((co.x + 2) * 32.0, (co.y + 2) * 32.0)
@@ -523,6 +590,30 @@ func _run_test_e_10k_soak_and_heavy_saveload() -> void:
 	var inv_checks: int = 0
 
 	for t: int in range(1, 10001):
+		# Keep turrets & fuel generators supplied during prolonged Wave 1-20 soak
+		if t % 60 == 0:
+			for dt_rec: Dictionary in defense_turrets:
+				var teid: int = int(dt_rec["eid"])
+				if w.entities.has(teid):
+					var tent: Dictionary = w.entities[teid] as Dictionary
+					var tib: Dictionary = tent.get("input_buffer", {}) as Dictionary
+					tib[str(dt_rec["ammo"])] = int(dt_rec["cap"])
+					var cid: String = str(dt_rec["coolant"])
+					if not cid.is_empty():
+						tib[cid] = 10
+					tent["input_buffer"] = tib
+			for g_eid: int in fuel_gens:
+				if w.entities.has(g_eid):
+					var gent: Dictionary = w.entities[g_eid] as Dictionary
+					var gib: Dictionary = gent.get("input_buffer", {}) as Dictionary
+					gib["coal"] = 40
+					gent["input_buffer"] = gib
+			for r_eid: int in repair_eids:
+				if w.entities.has(r_eid):
+					var rent: Dictionary = w.entities[r_eid] as Dictionary
+					var rib: Dictionary = rent.get("input_buffer", {}) as Dictionary
+					rib["water"] = 20
+					rent["input_buffer"] = rib
 		# Advance waves steadily so we reach/stress Wave-20 within 10,000 ticks
 		if t % 350 == 1 and combat.wave_manager.in_prep:
 			combat.wave_manager.call_next_wave_early(w)

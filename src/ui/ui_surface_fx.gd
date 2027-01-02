@@ -188,7 +188,7 @@ static func attach_panel_sheen(
 	panel.set_meta("_fx_sheen_intensity", clampf(intensity, 0.0, 0.35))
 	panel.set_meta("_fx_sheen_accent", accent_rim)
 	panel.set_meta("_fx_sheen_glint", draw_sweep_line)
-	if not bool(panel.get_meta("_fx_sheen_bound", false)):
+	if not (panel.has_meta("_fx_sheen_bound") and bool(panel.get_meta("_fx_sheen_bound"))):
 		panel.set_meta("_fx_sheen_bound", true)
 		panel.draw.connect(func() -> void:
 			if not is_instance_valid(panel):
@@ -196,9 +196,9 @@ static func attach_panel_sheen(
 			var sz: Vector2 = panel.size
 			if sz.x < 12.0 or sz.y < 12.0:
 				return
-			var alpha: float = float(panel.get_meta("_fx_sheen_intensity", 0.08))
-			var is_acc: bool = bool(panel.get_meta("_fx_sheen_accent", false))
-			var has_glint: bool = bool(panel.get_meta("_fx_sheen_glint", false))
+			var alpha: float = float(panel.get_meta("_fx_sheen_intensity")) if panel.has_meta("_fx_sheen_intensity") else 0.08
+			var is_acc: bool = bool(panel.get_meta("_fx_sheen_accent")) if panel.has_meta("_fx_sheen_accent") else false
+			var has_glint: bool = bool(panel.get_meta("_fx_sheen_glint")) if panel.has_meta("_fx_sheen_glint") else false
 
 			# Soft upper smoked-glass reflection band (faint, silky brushed-glass feel)
 			var top_h: float = maxf(4.0, sz.y * 0.44)
@@ -317,13 +317,13 @@ static func attach_bar_sheen(bar: ProgressBar) -> void:
 
 
 static func attach_hover_polish(btn: Button, lift_color: Color = Color(1.08, 1.08, 1.10, 1.0)) -> void:
-	if btn == null or bool(btn.get_meta("_fx_hover_bound", false)):
+	if btn == null or (btn.has_meta("_fx_hover_bound") and bool(btn.get_meta("_fx_hover_bound"))):
 		return
 	btn.set_meta("_fx_hover_bound", true)
 	btn.mouse_entered.connect(func() -> void:
 		if not is_instance_valid(btn) or btn.disabled:
 			return
-		var prev_tw: Variant = btn.get_meta("_fx_hover_tw", null)
+		var prev_tw: Variant = btn.get_meta("_fx_hover_tw") if btn.has_meta("_fx_hover_tw") else null
 		if prev_tw is Tween and (prev_tw as Tween).is_valid():
 			(prev_tw as Tween).kill()
 		var tw: Tween = btn.create_tween()
@@ -334,7 +334,7 @@ static func attach_hover_polish(btn: Button, lift_color: Color = Color(1.08, 1.0
 	btn.mouse_exited.connect(func() -> void:
 		if not is_instance_valid(btn):
 			return
-		var prev_tw: Variant = btn.get_meta("_fx_hover_tw", null)
+		var prev_tw: Variant = btn.get_meta("_fx_hover_tw") if btn.has_meta("_fx_hover_tw") else null
 		if prev_tw is Tween and (prev_tw as Tween).is_valid():
 			(prev_tw as Tween).kill()
 		var tw: Tween = btn.create_tween()

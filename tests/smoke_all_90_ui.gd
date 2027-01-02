@@ -277,6 +277,14 @@ func _check_inspector_all_90(world: SimWorld, inspector: Control) -> void:
 			unplaceable.append(bid)
 			errors.append("Unplaceable building: %s" % bid)
 			continue
+		if not world.entities.has(eid):
+			# Terrain-only structures (e.g. V15 pontoon deck) set grid flags instead of spawning an entity
+			if bid == "V15" and world.grid.is_pontoon_tile(test_spot):
+				world.grid.set_pontoon(test_spot, false)
+				checked_pairs += UI_SCALES.size()
+				continue
+			errors.append("Placed building %s returned non-entity eid=%d" % [bid, eid])
+			continue
 
 		for s: float in UI_SCALES:
 			_set_main_ui_scale(s)
@@ -304,11 +312,41 @@ func _check_inspector_all_90(world: SimWorld, inspector: Control) -> void:
 		if eid != world.core_entity_id:
 			world.destroy_entity(eid)
 
+	var error_summary: String = ""
+	if not errors.is_empty():
+		var by_bid: Dictionary = {}
+		for err_msg: String in errors:
+			var bkey: String = err_msg.get_slice(" ", 0)
+			if err_msg.begins_with("Unplaceable building: "):
+				bkey = err_msg.trim_prefix("Unplaceable building: ")
+			var arr: Array = by_bid.get(bkey, []) as Array
+			arr.append(err_msg)
+			by_bid[bkey] = arr
+		var sorted_bkeys: Array = by_bid.keys()
+		sorted_bkeys.sort()
+		var grouped_lines: Array[String] = []
+		var shown: int = 0
+		for bk_var: Variant in sorted_bkeys:
+			if shown >= 40:
+				break
+			var bk: String = str(bk_var)
+			var errs_for_b: Array = by_bid[bk] as Array
+			var take: Array[String] = []
+			for em_var: Variant in errs_for_b:
+				if shown >= 40:
+					break
+				take.append(str(em_var))
+				shown += 1
+			grouped_lines.append("[%s] %s" % [bk, "; ".join(take)])
+		error_summary = " | ".join(grouped_lines)
+		if errors.size() > shown:
+			error_summary += " ... (+%d more)" % (errors.size() - shown)
+
 	_record(
 		"Inspector All %d Buildings x 3 Scales" % bids.size(),
 		errors.is_empty(),
 		"checked=%d unplaceable=%d(%s) errors=%d %s" % [
 			checked_pairs, unplaceable.size(), ",".join(unplaceable), errors.size(),
-			"; ".join(errors.slice(0, 12))
+			error_summary
 		]
 	)

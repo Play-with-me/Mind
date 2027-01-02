@@ -1,23 +1,23 @@
 # Project Memory — c:\MInd
 
-## Current Branch & Overhaul State (`v8.0` — GLOSS PBR 2D/3D + FULL UI OVERHAUL COMPLETE)
+## Current Branch & Overhaul State (`v8.0.1` — QA v2.0 + P0 FLOWFIELD FREEZE FIX COMPLETE)
 - **Active Branch:** `feat/v8-gloss-ui` (branched from `feat/v7-earth-planet` `@ dcc07c1`; all prior branches preserved untouched).
-- **Frozen Directories (0 lines changed in v8.0):** `data/*`, `src/sim/*`, `src/combat/*`, `assets/audio/*` (`58/58 PASS`).
-- **Prior Milestones:** `v7.0` (`79885cd`) → `v7.0.1` (`9e20608`) → `v7.1` (`fc75dcb`) → `v7.2` (`dcc07c1`: Playtest fixes + 2D cloud shadows/biome tint/contact AO, `272/272 PASS`).
-- **v8.0 Gloss PBR & Full Outside→Inside UI Overhaul (`bbaaa98`):**
-  - **2D/3D Gloss & 12 Video Keywords (`dept-4a`):**
-    - Split clean sprite relays in `renderer.gd` (`Layer1GroundDecalsZ29`/`Layer1GroundOverlayZ31`/`Layer1ActorShadowsZ34` unshaded; `Layer1GroundZ30`/`Layer1ActorsZ35` gloss-shaded).
-    - New `src/render/sprite_gloss.gdshader` + `surface_gloss_helper.gd`: world-space Jacobian normal (`dFdx`/`dFdy`, fixed NW 315° sun across rotations), outline guard (`luma < 0.06`), Nordic material roughness tiers (copper/steel/glass vs matte stone/wood), parallax HDRI sheen, `void light()` for `PointLight2D` pool, hard-clamp `<= 1.12` (below Bloom `1.20`), auto-off in `PIPE_XRAY`.
-    - Upgraded `terrain_splat.gdshader` (smooth Nordic water gradient, sky-reflection ribbons, NW wave glints, wet shore rim, subtle ore/ice facet glint, lava/flora rim), `atmosphere_overlay.gd` (soft NW→SE diagonal volumetric sunbeams `<= 0.055`), `vfx_manager.gd` (speed-streak trails within `MAX_PARTICLES <= 420`).
-    - Upgraded `planet_globe_preview.gd` + `planet_globe.gdshader` + `planet_atmo_halo.gdshader`: `128×64` smooth blended seed map, 3D FBM domain-warp coasts (0% FoW spoiler), silky PBR ocean (`ROUGHNESS=0.28, SPECULAR=0.52`), drifting clouds, Fresnel rim + `AtmoHalo` (`r=1.07`), night fill `#162436`, sphere pins `r=0.032/0.022` at `1.005*R`.
-  - **UI Assets & Outside→Inside Metallic-Glass UI (`dept-5-art` + `dept-4b`):**
-    - `tools/blender_forge/gen_nordic_ui.py` + 12/12 `assets/ui/*.png` (`0 ALPHA_FRINGE`, `0% Bayer`, flat `[6..57]` core, 6px machined slate/copper bevels, polished 20×20 HUD icons) + `DESIGN.md §10`.
-    - New `src/ui/ui_sheen.gdshader` + `ui_surface_fx.gd`: wide silky Gaussian sheen (`<= 0.065`), soft drop shadows, glossy `ProgressBar` highlights, `SettingsModal` toggle `Độ bóng 2D PBR & Tia nắng` (`gloss_pbr` persisted in `settings.cfg`), wired to `renderer`/`atmosphere_overlay` & `vfx_manager.set_renderer()`.
-    - `main_menu.gd`: smooth `GradientTexture2D` deep orbital backdrop (0 banding) + stars + reticle framing glowing 3D globe + smoked-glass menu card.
-    - `inspector.gd`: `_clear_children()` + synchronous `_fit_height_to_content()` eliminating empty black void (`K1=389px`, `T1b=281px`, `M1=752px`, accurate `_scroll_hint_lbl`), keeping `+1/+5` `StyleBoxFlat`.
-    - Preserved all 8 `run_tests.gd` UI/layout/Bloom invariants (`_right_grid==5`, `BuildBar` child tree & fixed width, `Minimap<=204×140`, `DepositPopup<=320`, `glow_hdr_threshold=1.20`, `glow_bloom=0.0`).
-- **Final Verification Gate (`v8.0`):**
-  - `godot --headless --import`: `EXIT=0` · `validate_data.ps1 -RunMutationCheck`: `EXIT=0` · `self_check.gd`: `EXIT=0` · `--check-only` (16 `.gd`): `0` errors
-  - `run_tests.gd`: **`278 passed, 0 failed`**, **`QA-P01 = 2.877 ms/tick`**, all 6 `V800-*` PASS
-  - Live Vulkan captures (`qa-reports/screenshots/v8_final/`, 9 PNGs): **`vulkan_stderr.log = 0 B`**, visually verified at `high` resolution.
-- **Next Step:** User manual playtest via `PlayMInd.bat` (check `MainMenu` 3D globe, `C1/K1/M1/V8a` gloss & water close-up, `K1/M1` Inspector, `Settings` PBR toggle, `[Tab]` X-Ray). Merge `feat/v8-gloss-ui` into `main` when approved.
+- **Prior Milestones:** `v7.0` (`79885cd`) → `v7.0.1` (`9e20608`) → `v7.1` (`fc75dcb`) → `v7.2` (`dcc07c1`, `272/272`) → `v8.0` (`bbaaa98`/`70f5a97`: 2D/3D Gloss PBR + UI overhaul, `278/278`) → QA v2.0 (`3426211`).
+- **v8.0.1 Fixes (`dept-4b`, `dept-4a`, `dept-6`, + P0 `flow_field.gd`):**
+  - **P0 Freeze Fix (`src/combat/flow_field.gd`):** Upgraded `dist_grid`/`tile_costs`/`_heap_dists` from `PackedFloat32Array` to `PackedFloat64Array` + `DIST_EPS = 1e-4` (killed infinite Dijkstra oscillation when sealing Core behind walls at `dist > ~1024`).
+  - **QA8-01 (`ui_surface_fx.gd`, `ui_theme.gd`, `build_bar.gd`):** Guarded every `get_meta(..., default)` with `has_meta()` (`0` runtime hover `STDERR`).
+  - **QA8-02 (`minimap_panel.gd`):** Gated `ping_pt` on `(has_radar or has_active_wave_enemy)` ignoring dormant `enemy_portal`s (Campaign T0 FoW clean).
+  - **QA8-04 (`inspector.gd`):** Matched `StyleBoxFlat` horiz margin `4.0` on all 5 states for `V2`/`V14` `Nạp +1`/`Nạp +5`.
+  - **QA8-05 (`renderer.gd`, `input_controller.gd`, `main_menu.gd`):** Removed 10 dead `has_method`/`.call` fallbacks.
+  - **QA8-06 (`planet_globe.gdshader`, `bot_runner.py`):** Ocean `rough=0.36, spec=0.38`, `night_fill=#1B2E42`; `utf-8-sig` JSON read in `bot_runner.py`.
+  - **QA v2.0 Upgrades (`tests/*`):** `static_contract_lint.py` (adds `unsafe_get_meta_default`), `soak_invariants_v2.gd` (fixed B/C/E fixtures, 10k ticks + 10× Heavy Save/Load), `smoke_all_90_ui.gd` (handles `V15` pontoon flag), `run_tests.gd` (adds `V801-HOVER-META`, `V801-MINIMAP-FOW`, `V801-V14-PAD`).
+- **Frozen Directories (0 lines changed in v8.0.1):** `data/*`, `src/sim/*`, `assets/*`, `project.godot`, `DESIGN.md`.
+- **Final Verification Gate (`v8.0.1`):**
+  - `static_contract_lint.py`: **`EXIT 0` (`HIGH=0 MED=0 INFO=0 CLEAN`)**
+  - `validate_data.ps1 -RunMutationCheck`: **`EXIT 0` (`5/5 RED-PROOF`)**
+  - `self_check.gd`: **`EXIT 0` (`54/54 PASS`)**
+  - `soak_invariants_v2.gd`: **`EXIT 0` (`5/5 PASS`, `10,000` ticks, `10×` Save/Load, `delta=0.0%`, `avg=3.571ms, p95=5.463ms`)**
+  - `smoke_all_90_ui.gd`: **`EXIT 0` (`2/2 PASS`, `270/270`, `0` errors, `0` orphans)**
+  - `run_tests.gd`: **`EXIT 0` (`281 passed, 0 failed`, `QA-P01 = 3.740 ms/tick`)**
+  - Live Vulkan `V801-SBTM-02` (`1280×720`): **`actions=18, failed=0, dead_clicks=0, 0 runtime errors`** (only 251B exit leak warning).
+- **Next Step:** User 15-min manual playtest via `PlayMInd.bat` (Save→Continue, RTS, Naval, audio, IME Telex/VNI). Merge `feat/v8-gloss-ui` into `main` when approved.

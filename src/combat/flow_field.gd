@@ -5,6 +5,7 @@ extends RefCounted
 # Recomputes ONLY when world.grid.grid_obstacle_version (or map/core dimensions) changes.
 
 const INF_DIST: float = 1e15
+const DIST_EPS: float = 1e-4
 const WALL_BASE_PENALTY: float = 1000.0
 const WATER_PENALTY: float = 0.6
 const LAVA_PENALTY: float = 2.5
@@ -35,13 +36,13 @@ var _cached_core_origin: Vector2i = Vector2i(-1, -1)
 var _cached_core_size: Vector2i = Vector2i.ZERO
 var _recompute_count: int = 0
 
-var dist_grid: PackedFloat32Array = PackedFloat32Array()
+var dist_grid: PackedFloat64Array = PackedFloat64Array()
 var flow_vecs: PackedVector2Array = PackedVector2Array()
-var tile_costs: PackedFloat32Array = PackedFloat32Array()
+var tile_costs: PackedFloat64Array = PackedFloat64Array()
 
 # Pre-allocated binary min-heap arrays for zero-GC recompute
 var _heap_nodes: PackedInt32Array = PackedInt32Array()
-var _heap_dists: PackedFloat32Array = PackedFloat32Array()
+var _heap_dists: PackedFloat64Array = PackedFloat64Array()
 var _heap_size: int = 0
 
 
@@ -175,7 +176,7 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 		var u: int = _heap_nodes[0]
 		var u_dist: float = _heap_dists[0]
 		_heap_pop()
-		if u_dist > dist_grid[u]:
+		if u_dist > dist_grid[u] + DIST_EPS:
 			continue
 
 		var ux: int = u % width
@@ -188,28 +189,28 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 			v = u + 1
 			if tile_costs[v] < INF_DIST * 0.5:
 				nd = u_dist + tile_costs[v]
-				if nd < dist_grid[v]:
+				if nd + DIST_EPS < dist_grid[v]:
 					dist_grid[v] = nd
 					_heap_push(v, nd)
 		if ux - 1 >= 0:
 			v = u - 1
 			if tile_costs[v] < INF_DIST * 0.5:
 				nd = u_dist + tile_costs[v]
-				if nd < dist_grid[v]:
+				if nd + DIST_EPS < dist_grid[v]:
 					dist_grid[v] = nd
 					_heap_push(v, nd)
 		if uy + 1 < height:
 			v = u + width
 			if tile_costs[v] < INF_DIST * 0.5:
 				nd = u_dist + tile_costs[v]
-				if nd < dist_grid[v]:
+				if nd + DIST_EPS < dist_grid[v]:
 					dist_grid[v] = nd
 					_heap_push(v, nd)
 		if uy - 1 >= 0:
 			v = u - width
 			if tile_costs[v] < INF_DIST * 0.5:
 				nd = u_dist + tile_costs[v]
-				if nd < dist_grid[v]:
+				if nd + DIST_EPS < dist_grid[v]:
 					dist_grid[v] = nd
 					_heap_push(v, nd)
 
@@ -219,7 +220,7 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 				v = u + width + 1
 				if tile_costs[v] < INF_DIST * 0.5:
 					nd = u_dist + tile_costs[v] * SQRT2
-					if nd < dist_grid[v]:
+					if nd + DIST_EPS < dist_grid[v]:
 						dist_grid[v] = nd
 						_heap_push(v, nd)
 		if ux - 1 >= 0 and uy + 1 < height:
@@ -227,7 +228,7 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 				v = u + width - 1
 				if tile_costs[v] < INF_DIST * 0.5:
 					nd = u_dist + tile_costs[v] * SQRT2
-					if nd < dist_grid[v]:
+					if nd + DIST_EPS < dist_grid[v]:
 						dist_grid[v] = nd
 						_heap_push(v, nd)
 		if ux + 1 < width and uy - 1 >= 0:
@@ -235,7 +236,7 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 				v = u - width + 1
 				if tile_costs[v] < INF_DIST * 0.5:
 					nd = u_dist + tile_costs[v] * SQRT2
-					if nd < dist_grid[v]:
+					if nd + DIST_EPS < dist_grid[v]:
 						dist_grid[v] = nd
 						_heap_push(v, nd)
 		if ux - 1 >= 0 and uy - 1 >= 0:
@@ -243,7 +244,7 @@ func _rebuild(world: SimWorld, defense_blocks: DefenseBlocks) -> void:
 				v = u - width - 1
 				if tile_costs[v] < INF_DIST * 0.5:
 					nd = u_dist + tile_costs[v] * SQRT2
-					if nd < dist_grid[v]:
+					if nd + DIST_EPS < dist_grid[v]:
 						dist_grid[v] = nd
 						_heap_push(v, nd)
 

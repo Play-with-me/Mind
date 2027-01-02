@@ -299,7 +299,7 @@ def read_json_safe(path: Path) -> Any | None:
     if not path.exists():
         return None
     try:
-        txt = path.read_text(encoding="utf-8")
+        txt = path.read_text(encoding="utf-8-sig")
         if not txt.strip():
             return None
         return json.loads(txt)
@@ -517,7 +517,7 @@ def cmd_host(args: argparse.Namespace) -> int:
 def _load_actions_arg(actions_arg: str) -> list[dict[str, Any]]:
     candidate = Path(actions_arg)
     if candidate.exists() and candidate.is_file():
-        data = json.loads(candidate.read_text(encoding="utf-8"))
+        data = json.loads(candidate.read_text(encoding="utf-8-sig"))
     else:
         data = json.loads(actions_arg)
     if isinstance(data, list):

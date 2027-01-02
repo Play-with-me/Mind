@@ -409,17 +409,17 @@ static func attach_cyber_brackets(
 	ctrl.set_meta("_cyber_bracket_color", Color(COL_FOCUS, 0.24))
 	ctrl.set_meta("_cyber_bracket_len", minf(arm_len, 6.0))
 	ctrl.set_meta("_cyber_bracket_inset", inset)
-	if not bool(ctrl.get_meta("_cyber_brackets_bound", false)):
+	if not (ctrl.has_meta("_cyber_brackets_bound") and bool(ctrl.get_meta("_cyber_brackets_bound"))):
 		ctrl.set_meta("_cyber_brackets_bound", true)
 		ctrl.draw.connect(func() -> void:
-			if not is_instance_valid(ctrl) or not bool(ctrl.get_meta("_cyber_bracket_enabled", false)):
+			if not is_instance_valid(ctrl) or not (ctrl.has_meta("_cyber_bracket_enabled") and bool(ctrl.get_meta("_cyber_bracket_enabled"))):
 				return
 			var sz: Vector2 = ctrl.size
 			if sz.x < 16.0 or sz.y < 16.0:
 				return
-			var col: Color = ctrl.get_meta("_cyber_bracket_color", Color(COL_FOCUS, 0.24)) as Color
-			var l: float = minf(float(ctrl.get_meta("_cyber_bracket_len", 6.0)), minf(sz.x, sz.y) * 0.20)
-			var pad: float = float(ctrl.get_meta("_cyber_bracket_inset", 1.0))
+			var col: Color = (ctrl.get_meta("_cyber_bracket_color") as Color) if ctrl.has_meta("_cyber_bracket_color") else Color(COL_FOCUS, 0.24)
+			var l: float = minf(float(ctrl.get_meta("_cyber_bracket_len")) if ctrl.has_meta("_cyber_bracket_len") else 6.0, minf(sz.x, sz.y) * 0.20)
+			var pad: float = float(ctrl.get_meta("_cyber_bracket_inset")) if ctrl.has_meta("_cyber_bracket_inset") else 1.0
 			ctrl.draw_line(Vector2(pad, pad), Vector2(pad + l, pad), col, 1.0)
 			ctrl.draw_line(Vector2(pad, pad), Vector2(pad, pad + l), col, 1.0)
 			ctrl.draw_line(Vector2(sz.x - pad, pad), Vector2(sz.x - pad - l, pad), col, 1.0)

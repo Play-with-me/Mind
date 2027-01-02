@@ -704,9 +704,9 @@ func _refresh_selection_visuals() -> void:
 		for c: Node in _items_box.get_children():
 			if c is Button:
 				var b: Button = c as Button
-				var bid: String = str(b.get_meta("bid", ""))
-				var unl: bool = bool(b.get_meta("unlocked", true))
-				var aff: bool = bool(b.get_meta("affordable", true))
+				var bid: String = str(b.get_meta("bid")) if b.has_meta("bid") else ""
+				var unl: bool = bool(b.get_meta("unlocked")) if b.has_meta("unlocked") else true
+				var aff: bool = bool(b.get_meta("affordable")) if b.has_meta("affordable") else true
 				var is_sel: bool = (bid == selected_building_id)
 				b.add_theme_stylebox_override("normal", _make_card_style(is_sel, unl, aff))
 				UITheme.Fx.attach_panel_sheen(b, 0.11 if is_sel else 0.055, is_sel, is_sel)

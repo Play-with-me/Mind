@@ -3597,3 +3597,120 @@ func _test_v800_gloss_and_ui() -> void:
 
 	get_root().remove_child(main_node)
 	main_node.free()
+
+	await _test_v801_qa_fixes()
+
+
+func _find_buttons_by_text(root_node: Node, wanted_texts: Array[String], out: Dictionary) -> void:
+	if root_node is Button:
+		var btn: Button = root_node as Button
+		if btn.text in wanted_texts:
+			out[btn.text] = btn
+	for ch: Node in root_node.get_children():
+		_find_buttons_by_text(ch, wanted_texts, out)
+
+
+func _test_v801_qa_fixes() -> void:
+	# V801-HOVER-META: UISurfaceFx.attach_hover_polish guards _fx_hover_tw with has_meta()
+	var fx_src: String = FileAccess.get_file_as_string("res://src/ui/ui_surface_fx.gd")
+	var fx_guarded: bool = fx_src.find("has_meta(\"_fx_hover_tw\")") != -1 and fx_src.find("get_meta(\"_fx_hover_tw\",") == -1
+	var hover_btn := Button.new()
+	get_root().add_child(hover_btn)
+	UISurfaceFx.attach_hover_polish(hover_btn)
+	hover_btn.mouse_entered.emit()
+	hover_btn.mouse_exited.emit()
+	await process_frame
+	var hover_meta_set: bool = hover_btn.has_meta("_fx_hover_tw")
+	if hover_meta_set:
+		var tw_var: Variant = hover_btn.get_meta("_fx_hover_tw")
+		if tw_var is Tween and (tw_var as Tween).is_valid():
+			(tw_var as Tween).kill()
+	get_root().remove_child(hover_btn)
+	hover_btn.free()
+	_assert(
+		fx_guarded and hover_meta_set,
+		"V801-HOVER-META ui_surface_fx guarded=%s and _fx_hover_tw created cleanly=%s" % [str(fx_guarded), str(hover_meta_set)]
+	)
+
+	# V801-MINIMAP-FOW: Campaign mode suppresses wave ping when has_radar=false and only dormant enemy_portals exist
+	var mm_src: String = FileAccess.get_file_as_string("res://src/ui/minimap_panel.gd")
+	var mm_filters_portals: bool = (
+		mm_src.find("has_active_wave_enemy") != -1
+		and mm_src.find("!= \"enemy_portal\"") != -1
+		and mm_src.find("(has_radar or has_active_wave_enemy)") != -1
+	)
+	var cw: SimWorld = _make_clean_world(8012, Vector2i(128, 128), true, true)
+	cw.set_sandbox_mode(false)
+	var combat: CombatSystem = cw.combat_system as CombatSystem
+	# State 1: has_radar=false, only dormant enemy_portal(s)
+	var snap1: Dictionary = combat.get_combat_snapshot()
+	var s1_radar: bool = bool(snap1.get("has_radar", false))
+	var s1_portals: int = int((snap1.get("portals", {}) as Dictionary).get("remaining", 0))
+	var s1_non_portal: int = combat.enemy_manager.get_non_portal_active_count()
+	var ping_s1: bool = s1_radar or (s1_non_portal > 0)
+	# State 2: has_radar=true (radar active -> ping allowed)
+	combat._last_has_radar = true
+	var snap2: Dictionary = combat.get_combat_snapshot()
+	var ping_s2: bool = bool(snap2.get("has_radar", false)) or (combat.enemy_manager.get_non_portal_active_count() > 0)
+	# State 3: has_radar=false, living non-portal enemy -> ping active
+	combat._last_has_radar = false
+	var spawn_px: Vector2 = Vector2(float(cw.core_origin.x + 12) * SimWorld.TILE_SIZE, float(cw.core_origin.y + 2) * SimWorld.TILE_SIZE)
+	var e_id: int = combat.enemy_manager.spawn_enemy(cw, "swarmer_ground", spawn_px)
+	var s3_non_portal: int = combat.enemy_manager.get_non_portal_active_count()
+	var ping_s3: bool = bool(combat.get_combat_snapshot().get("has_radar", false)) or (s3_non_portal > 0)
+	_assert(
+		mm_filters_portals and not ping_s1 and s1_portals > 0 and s1_non_portal == 0 and ping_s2 and e_id > 0 and ping_s3,
+		"V801-MINIMAP-FOW filter=%s | s1_suppressed=%s(portals=%d,active=%d) | s2_radar=%s | s3_enemy=%s(cnt=%d)" % [
+			str(mm_filters_portals), str(not ping_s1), s1_portals, s1_non_portal, str(ping_s2), str(ping_s3), s3_non_portal
+		]
+	)
+
+	# V801-V14-PAD: V14 Inspector "Nạp +1" and "Nạp +5" have identical normal/hover StyleBoxFlat horiz margins <= 4.0
+	var main_node: MainGame = MainGame.new()
+	get_root().add_child(main_node)
+	main_node.start_new_game(true, 42)
+	await process_frame
+	await process_frame
+	var mw: SimWorld = main_node.world
+	var insp: BuildingInspector = main_node.inspector
+	var v14_pos: Vector2i = mw.core_origin + Vector2i(mw.core_size.x, 0)
+	_clear_terrain_rect(mw, v14_pos - Vector2i(1, 1), Vector2i(6, 6))
+	var v14_eid: int = _place_or_fail(mw, "V14", v14_pos)
+	insp.inspect_entity(v14_eid)
+	await process_frame
+	await process_frame
+	var found_btns: Dictionary = {}
+	_find_buttons_by_text(insp, ["Nạp +1", "Nạp +5"], found_btns)
+	var pad_ok: bool = (v14_eid > 0 and found_btns.has("Nạp +1") and found_btns.has("Nạp +5"))
+	var pad_details: PackedStringArray = []
+	for lbl_txt: String in ["Nạp +1", "Nạp +5"]:
+		if not found_btns.has(lbl_txt):
+			pad_ok = false
+			pad_details.append("%s=MISSING" % lbl_txt)
+			continue
+		var b: Button = found_btns[lbl_txt] as Button
+		var sb_n: StyleBox = b.get_theme_stylebox("normal")
+		var sb_h: StyleBox = b.get_theme_stylebox("hover")
+		if not (sb_n is StyleBoxFlat) or not (sb_h is StyleBoxFlat):
+			pad_ok = false
+			pad_details.append("%s=NOT_FLAT" % lbl_txt)
+			continue
+		var n_f: StyleBoxFlat = sb_n as StyleBoxFlat
+		var h_f: StyleBoxFlat = sb_h as StyleBoxFlat
+		var ok_b: bool = (
+			absf(n_f.content_margin_left - h_f.content_margin_left) < 0.01
+			and absf(n_f.content_margin_right - h_f.content_margin_right) < 0.01
+			and n_f.content_margin_left <= 4.0
+			and n_f.content_margin_right <= 4.0
+		)
+		if not ok_b:
+			pad_ok = false
+		pad_details.append("%s(n=%.1f/%.1f,h=%.1f/%.1f)" % [
+			lbl_txt, n_f.content_margin_left, n_f.content_margin_right, h_f.content_margin_left, h_f.content_margin_right
+		])
+	get_root().remove_child(main_node)
+	main_node.free()
+	_assert(
+		pad_ok,
+		"V801-V14-PAD %s" % ", ".join(pad_details)
+	)

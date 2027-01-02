@@ -2716,9 +2716,6 @@ func _query_belt_items() -> Array:
 						"is_bridge_transit": true,
 					})
 			return list
-	var belts_prop: Variant = world.get("belts")
-	if belts_prop != null and belts_prop is Object and (belts_prop as Object).has_method("get_items_snapshot"):
-		return (belts_prop as Object).call("get_items_snapshot") as Array
 	return []
 
 

@@ -391,12 +391,6 @@ func _sync_planet_preview_seed(seed_val: int) -> void:
 		return
 	if _planet_preview.has_method("preview_seed"):
 		_planet_preview.call("preview_seed", seed_val)
-	elif _planet_preview.has_method("set_seed"):
-		_planet_preview.call("set_seed", seed_val)
-	elif _planet_preview.has_method("generate_from_seed"):
-		_planet_preview.call("generate_from_seed", seed_val)
-	elif _planet_preview.has_method("set_preview_seed"):
-		_planet_preview.call("set_preview_seed", seed_val)
 
 
 class _CyberBackdropCanvas extends Control:

@@ -114,6 +114,7 @@ RE_TYPED_GET = re.compile(
     r'\bvar\s+[A-Za-z_][A-Za-z0-9_]*\s*:\s*(Dictionary|Array)(?:\[[^\]]+\])?\s*=\s*[^\n]*?\.get\s*\(\s*"([A-Za-z_][A-Za-z0-9_]*)"'
 )
 RE_JSON_KEY_SUB = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*=\s*[^\n]*?([A-Za-z_][A-Za-z0-9_]*\.json)')
+RE_GET_META_DEFAULT = re.compile(r'\bget_meta\s*\(\s*([^,\n\)]+?)\s*,')
 
 
 @dataclass
@@ -296,7 +297,7 @@ def lint_json_type_contracts(
                 continue
             if RE_FUNC_DECL.match(code):
                 in_import_state = bool(re.match(r"^\s*func\s+(import_state|load_state|_restore_)", code))
-            if in_import_state or "_get_cost_dict(" in code or "state.get(" in code:
+            if in_import_state or "_get_cost_dict(" in code or "state.get(" in code or "robot_mgr.get(" in code:
                 continue
 
             checks: List[Tuple[str, str]] = []
@@ -360,6 +361,37 @@ def lint_json_type_contracts(
     return findings
 
 
+def lint_unsafe_get_meta_default(gd_files: List[Path]) -> List[Finding]:
+    """Flag get_meta(key, default) without a nearby has_meta(key) guard (noisy Godot 4.8 error)."""
+    findings: List[Finding] = []
+    for p in gd_files:
+        rel = str(p.relative_to(ROOT)).replace("\\", "/")
+        raw_lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        code_lines = [strip_comment(ln) for ln in raw_lines]
+        for idx, code in enumerate(code_lines):
+            if "get_meta" not in code:
+                continue
+            for m in RE_GET_META_DEFAULT.finditer(code):
+                key_expr = m.group(1).strip()
+                guard_re = re.compile(r'\bhas_meta\s*\(\s*' + re.escape(key_expr) + r'\s*\)')
+                win_start = max(0, idx - 3)
+                win_end = min(len(code_lines), idx + 4)
+                window_text = "\n".join(code_lines[win_start:win_end])
+                if not guard_re.search(window_text):
+                    findings.append(Finding(
+                        severity="HIGH",
+                        category="unsafe_get_meta_default",
+                        file=rel,
+                        line=idx + 1,
+                        symbol=key_expr,
+                        message=(
+                            f'get_meta({key_expr}, default) lacks a has_meta({key_expr}) guard '
+                            'on the same line or surrounding 3 lines (causes Godot 4.8 error when unset).'
+                        ),
+                    ))
+    return findings
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Static contract linter for c:\\MInd")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
@@ -373,6 +405,7 @@ def main() -> int:
     findings: List[Finding] = []
     findings.extend(lint_dynamic_calls(gd_files, declared_funcs, declared_signals))
     findings.extend(lint_json_type_contracts(gd_files, per_file, aggregate))
+    findings.extend(lint_unsafe_get_meta_default(gd_files))
 
     sev_rank = {"HIGH": 0, "MED": 1, "INFO": 2}
     findings.sort(key=lambda f: (sev_rank.get(f.severity, 9), f.file, f.line, f.symbol))

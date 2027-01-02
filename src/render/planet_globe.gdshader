@@ -14,7 +14,7 @@ uniform vec2 tex_pixel_size = vec2(0.0078125, 0.015625);
 uniform vec3 sun_dir_world = vec3(0.55, 0.47, 0.69);
 uniform float cloud_speed = 0.020;
 uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.42;
-uniform vec3 night_fill_color : source_color = vec3(0.086, 0.141, 0.212); // #162436
+uniform vec3 night_fill_color : source_color = vec3(0.106, 0.180, 0.259); // #1B2E42
 uniform vec3 atmo_day_color : source_color = vec3(0.36, 0.72, 0.94);
 uniform vec3 atmo_twilight_color : source_color = vec3(0.92, 0.56, 0.36);
 
@@ -146,8 +146,8 @@ void fragment() {
 	float spec = 0.22;
 	rough = mix(rough, 0.30, is_ice);
 	spec = mix(spec, 0.56, is_ice);
-	rough = mix(rough, 0.28, is_ocean);
-	spec = mix(spec, 0.52, is_ocean);
+	rough = mix(rough, 0.36, is_ocean);
+	spec = mix(spec, 0.38, is_ocean);
 	rough = mix(rough, 0.92, cloud_alpha * 0.85);
 	spec = mix(spec, 0.14, cloud_alpha * 0.85);
 	rough = mix(rough, 0.94, is_fow);
@@ -164,7 +164,7 @@ void fragment() {
 	vec3 limb_col = mix(atmo_day_color * 0.35, atmo_day_color * 1.05, day_mask);
 	limb_col = mix(limb_col, atmo_twilight_color, twilight * 0.55);
 
-	// Midnight-blue hemisphere fill so the dark side is rich #162436, NEVER pitch black
+	// Midnight-blue hemisphere fill so the dark side is rich #1B2E42, NEVER pitch black
 	float night_mask = 1.0 - smoothstep(-0.35, 0.25, ndl);
 	vec3 night_fill = mix(final_albedo * 0.22, night_fill_color * (0.78 + 0.30 * (1.0 - is_fow)), 0.72) * night_mask;
 

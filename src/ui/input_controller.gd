@@ -887,8 +887,6 @@ func _is_building_unlocked(bid: String) -> bool:
 		return false
 	if world.sandbox_mode:
 		return true
-	if world.has_method("is_building_unlocked"):
-		return bool(world.call("is_building_unlocked", bid))
 	var def: Dictionary = world.buildings_by_id.get(bid, {}) as Dictionary
 	if def.is_empty():
 		return false
