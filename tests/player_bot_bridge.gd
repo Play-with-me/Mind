@@ -7,8 +7,32 @@ extends SceneTree
 #   --trace <json_path> --out <out_dir>
 
 const TARGET_SIZE := Vector2i(1280, 720)
+const MIN_WINDOW_SIZE := Vector2i(320, 240)
 const STARTUP_WAIT_FRAMES := 8
 
+const VALID_BUTTONS := ["left", "right", "middle", "lmb", "rmb", "mmb"]
+const VALID_SCROLL_DIRS := ["up", "down"]
+const ACTION_HINTS := {
+	"wheel": "use 'scroll' with x, y, direction ('up'|'down')",
+	"key": "use 'key_tap' or 'key_hold' with key",
+	"rclick": "use 'click' with x, y, button='right'",
+	"lclick": "use 'click' with x, y, button='left'",
+	"move": "not supported; use 'click', 'hold_mouse', 'drag', or 'scroll'",
+}
+const ACTION_ALLOWED_KEYS := {
+	"click": ["type", "x", "y", "button", "shift"],
+	"hold_mouse": ["type", "x", "y", "button", "duration_s", "shift"],
+	"drag": ["type", "x1", "y1", "x2", "y2", "button", "steps", "duration_s", "keys_during"],
+	"scroll": ["type", "x", "y", "direction", "steps"],
+	"key_tap": ["type", "key"],
+	"key_hold": ["type", "key", "duration_s"],
+	"wait": ["type", "seconds", "frames"],
+	"screenshot": ["type", "name"],
+	"resize": ["type", "width", "height"],
+	"quit": ["type"],
+}
+
+var _target_size: Vector2i = TARGET_SIZE
 var _main_node: Node = null
 var _mouse_pos: Vector2 = Vector2(640.0, 360.0)
 var _mouse_mask: int = 0
@@ -65,11 +89,30 @@ func _initialize() -> void:
 
 
 func _configure_window_1280x720() -> void:
+	_configure_window_size(TARGET_SIZE)
+
+
+func _configure_window_size(size: Vector2i) -> void:
+	_target_size = size
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
 	DisplayServer.window_set_position(Vector2i(0, 0))
-	DisplayServer.window_set_size(TARGET_SIZE)
-	get_root().size = TARGET_SIZE
-	get_root().content_scale_size = TARGET_SIZE
+	DisplayServer.window_set_size(size)
+	get_root().size = size
+	get_root().content_scale_size = size
+
+
+func _clamp_window_size(requested: Vector2i) -> Vector2i:
+	var screen_idx: int = DisplayServer.window_get_current_screen()
+	var usable: Rect2i = DisplayServer.screen_get_usable_rect(screen_idx)
+	var max_w: int = usable.size.x
+	var max_h: int = usable.size.y
+	if max_w <= 0 or max_h <= 0:
+		var scr_sz: Vector2i = DisplayServer.screen_get_size(screen_idx)
+		max_w = scr_sz.x if scr_sz.x > 0 else maxi(requested.x, TARGET_SIZE.x)
+		max_h = scr_sz.y if scr_sz.y > 0 else maxi(requested.y, TARGET_SIZE.y)
+	var min_w: int = mini(MIN_WINDOW_SIZE.x, max_w)
+	var min_h: int = mini(MIN_WINDOW_SIZE.y, max_h)
+	return Vector2i(clampi(requested.x, min_w, max_w), clampi(requested.y, min_h, max_h))
 
 
 func _parse_args(args: PackedStringArray) -> Dictionary:
@@ -132,15 +175,55 @@ func _run_session_mode(session_dir: String) -> void:
 			if typeof(cmd_data) == TYPE_DICTIONARY:
 				var cmd_dict: Dictionary = cmd_data as Dictionary
 				var cmd_id: int = int(cmd_dict.get("cmd_id", next_cmd_id))
-				var actions_raw: Variant = cmd_dict.get("actions", [])
-				var actions: Array = actions_raw as Array if typeof(actions_raw) == TYPE_ARRAY else []
+				var actions_raw: Variant = cmd_dict.get("actions", null)
+				var validation_errors: Array[String] = []
+				var actions: Array = []
+				if typeof(actions_raw) != TYPE_ARRAY:
+					validation_errors.append("INVALID_ACTION_SCHEMA: cmd_%04d 'actions' must be an array" % cmd_id)
+				else:
+					actions = actions_raw as Array
+					validation_errors = _validate_actions(actions, "cmd_%04d" % cmd_id)
+
+				var res_path: String = session_dir.path_join("result_%04d.json" % cmd_id)
+				if not validation_errors.is_empty():
+					for err_msg: String in validation_errors:
+						printerr("[SCHEMA_ERROR] %s" % err_msg)
+					_write_json_atomic(res_path, {
+						"cmd_id": cmd_id,
+						"ok": false,
+						"status": "error",
+						"errors": validation_errors,
+						"png": "",
+						"screenshots": [],
+						"frame_count": 0,
+						"frame_ms_p95": 0.0,
+						"wall_ms": 0.0,
+						"quitting": false,
+						"width": int(_last_img_size.x),
+						"height": int(_last_img_size.y),
+					})
+					_write_json_atomic(session_dir.path_join("status.json"), {
+						"state": "ready",
+						"step": cmd_id,
+						"png": "",
+						"width": int(_last_img_size.x),
+						"height": int(_last_img_size.y),
+						"pid": OS.get_process_id(),
+					})
+					Engine.time_scale = 0.0
+					next_cmd_id = cmd_id + 1
+					await process_frame
+					continue
 
 				Engine.time_scale = 1.0
 				_frame_times_ms.clear()
-				_last_frame_usec = Time.get_ticks_usec()
+				var step_start_usec: int = Time.get_ticks_usec()
+				_last_frame_usec = step_start_usec
 
 				var exec_info: Dictionary = await _execute_actions(actions, session_dir)
 				var screenshots: Array = exec_info.get("screenshots", []) as Array
+				var exec_errors: Array = exec_info.get("errors", []) as Array
+				var ok: bool = exec_errors.is_empty()
 
 				var final_png_name: String = ""
 				if not _quit_requested:
@@ -148,15 +231,18 @@ func _run_session_mode(session_dir: String) -> void:
 					final_png_name = "step_%02d.png" % cmd_id
 					_capture_png(session_dir.path_join(final_png_name))
 
+				var wall_ms: float = snappedf(float(Time.get_ticks_usec() - step_start_usec) / 1000.0, 0.001)
 				var p95_ms: float = _compute_p95(_frame_times_ms)
-				var res_path: String = session_dir.path_join("result_%04d.json" % cmd_id)
 				_write_json_atomic(res_path, {
 					"cmd_id": cmd_id,
-					"status": "ok",
+					"ok": ok,
+					"status": "ok" if ok else "error",
+					"errors": exec_errors,
 					"png": final_png_name,
 					"screenshots": screenshots,
 					"frame_count": _frame_times_ms.size(),
 					"frame_ms_p95": snappedf(p95_ms, 0.001),
+					"wall_ms": wall_ms,
 					"quitting": _quit_requested,
 					"width": int(_last_img_size.x),
 					"height": int(_last_img_size.y),
@@ -189,97 +275,311 @@ func _run_trace_mode(trace_path: String, out_dir: String) -> void:
 
 	var step_results: Array[Dictionary] = []
 	var all_frame_times: Array[float] = []
+	var trace_failed: bool = false
 
 	if typeof(trace_data) == TYPE_DICTIONARY and (trace_data as Dictionary).has("steps"):
 		var steps: Array = (trace_data as Dictionary)["steps"] as Array
 		for idx: int in range(steps.size()):
 			var step_obj: Dictionary = steps[idx] as Dictionary
 			var cmd_id: int = int(step_obj.get("cmd_id", idx + 1))
-			var actions: Array = step_obj.get("actions", []) as Array
+			var actions_raw: Variant = step_obj.get("actions", null)
+			var val_errors: Array[String] = []
+			var actions: Array = []
+			if typeof(actions_raw) != TYPE_ARRAY:
+				val_errors.append("INVALID_ACTION_SCHEMA: step %d 'actions' must be an array" % cmd_id)
+			else:
+				actions = actions_raw as Array
+				val_errors = _validate_actions(actions, "step_%d" % cmd_id)
+			if not val_errors.is_empty():
+				trace_failed = true
+				for err_msg: String in val_errors:
+					printerr("[SCHEMA_ERROR] %s" % err_msg)
+				step_results.append({
+					"cmd_id": cmd_id,
+					"ok": false,
+					"status": "error",
+					"errors": val_errors,
+					"png": "",
+					"screenshots": [],
+					"frame_count": 0,
+					"frame_ms_p95": 0.0,
+					"wall_ms": 0.0,
+					"quitting": false,
+				})
+				break
 			_frame_times_ms.clear()
-			_last_frame_usec = Time.get_ticks_usec()
+			var step_start_usec: int = Time.get_ticks_usec()
+			_last_frame_usec = step_start_usec
 			var exec_info: Dictionary = await _execute_actions(actions, out_dir)
+			var exec_errors: Array = exec_info.get("errors", []) as Array
+			var ok: bool = exec_errors.is_empty()
+			if not ok:
+				trace_failed = true
 			var png_name: String = ""
 			if not _quit_requested:
 				await _wait_frames(2)
 				png_name = "step_%02d.png" % cmd_id
 				_capture_png(out_dir.path_join(png_name))
+			var wall_ms: float = snappedf(float(Time.get_ticks_usec() - step_start_usec) / 1000.0, 0.001)
 			var p95_ms: float = _compute_p95(_frame_times_ms)
 			for ft: float in _frame_times_ms:
 				all_frame_times.append(ft)
 			step_results.append({
 				"cmd_id": cmd_id,
+				"ok": ok,
+				"status": "ok" if ok else "error",
+				"errors": exec_errors,
 				"png": png_name,
 				"screenshots": exec_info.get("screenshots", []),
 				"frame_count": _frame_times_ms.size(),
 				"frame_ms_p95": snappedf(p95_ms, 0.001),
+				"wall_ms": wall_ms,
 				"quitting": _quit_requested,
 			})
-			if _quit_requested:
+			if _quit_requested or not ok:
 				break
 	else:
 		var flat_actions: Array = []
 		if typeof(trace_data) == TYPE_ARRAY:
 			flat_actions = trace_data as Array
 		elif typeof(trace_data) == TYPE_DICTIONARY:
-			flat_actions = (trace_data as Dictionary).get("actions", []) as Array
-		_frame_times_ms.clear()
-		_last_frame_usec = Time.get_ticks_usec()
-		var exec_info: Dictionary = await _execute_actions(flat_actions, out_dir)
-		var png_name: String = ""
-		if not _quit_requested:
-			await _wait_frames(2)
-			png_name = "step_01.png"
-			_capture_png(out_dir.path_join(png_name))
-		var p95_ms: float = _compute_p95(_frame_times_ms)
-		for ft: float in _frame_times_ms:
-			all_frame_times.append(ft)
-		step_results.append({
-			"cmd_id": 1,
-			"png": png_name,
-			"screenshots": exec_info.get("screenshots", []),
-			"frame_count": _frame_times_ms.size(),
-			"frame_ms_p95": snappedf(p95_ms, 0.001),
-			"quitting": _quit_requested,
-		})
+			var flat_raw: Variant = (trace_data as Dictionary).get("actions", [])
+			if typeof(flat_raw) == TYPE_ARRAY:
+				flat_actions = flat_raw as Array
+			else:
+				trace_failed = true
+		var val_errors: Array[String] = _validate_actions(flat_actions, "step_1")
+		if trace_failed or not val_errors.is_empty():
+			trace_failed = true
+			if val_errors.is_empty():
+				val_errors.append("INVALID_ACTION_SCHEMA: trace 'actions' must be an array")
+			for err_msg: String in val_errors:
+				printerr("[SCHEMA_ERROR] %s" % err_msg)
+			step_results.append({
+				"cmd_id": 1,
+				"ok": false,
+				"status": "error",
+				"errors": val_errors,
+				"png": "",
+				"screenshots": [],
+				"frame_count": 0,
+				"frame_ms_p95": 0.0,
+				"wall_ms": 0.0,
+				"quitting": false,
+			})
+		else:
+			_frame_times_ms.clear()
+			var step_start_usec: int = Time.get_ticks_usec()
+			_last_frame_usec = step_start_usec
+			var exec_info: Dictionary = await _execute_actions(flat_actions, out_dir)
+			var exec_errors: Array = exec_info.get("errors", []) as Array
+			var ok: bool = exec_errors.is_empty()
+			if not ok:
+				trace_failed = true
+			var png_name: String = ""
+			if not _quit_requested:
+				await _wait_frames(2)
+				png_name = "step_01.png"
+				_capture_png(out_dir.path_join(png_name))
+			var wall_ms: float = snappedf(float(Time.get_ticks_usec() - step_start_usec) / 1000.0, 0.001)
+			var p95_ms: float = _compute_p95(_frame_times_ms)
+			for ft: float in _frame_times_ms:
+				all_frame_times.append(ft)
+			step_results.append({
+				"cmd_id": 1,
+				"ok": ok,
+				"status": "ok" if ok else "error",
+				"errors": exec_errors,
+				"png": png_name,
+				"screenshots": exec_info.get("screenshots", []),
+				"frame_count": _frame_times_ms.size(),
+				"frame_ms_p95": snappedf(p95_ms, 0.001),
+				"wall_ms": wall_ms,
+				"quitting": _quit_requested,
+			})
 
 	_write_json_atomic(out_dir.path_join("replay_results.json"), {
 		"trace": trace_path,
+		"ok": not trace_failed,
 		"initial_png": step0_name,
 		"steps": step_results,
 		"overall_frame_ms_p95": snappedf(_compute_p95(all_frame_times), 0.001),
 		"width": int(_last_img_size.x),
 		"height": int(_last_img_size.y),
 	})
-	print("[BRIDGE] Replay finished: %d steps written to %s" % [step_results.size(), out_dir])
+	print("[BRIDGE] Replay finished: %d steps (ok=%s) written to %s" % [step_results.size(), str(not trace_failed), out_dir])
+	if trace_failed:
+		_cleanup_and_quit(1)
+
+
+func _is_json_number(v: Variant) -> bool:
+	var t: int = typeof(v)
+	return (t == TYPE_INT or t == TYPE_FLOAT) and is_finite(float(v))
+
+
+func _is_json_int(v: Variant) -> bool:
+	if not _is_json_number(v):
+		return false
+	var fv: float = float(v)
+	return floor(fv) == fv
+
+
+func _is_valid_key_name(key_name: Variant) -> bool:
+	if typeof(key_name) != TYPE_STRING:
+		return false
+	var norm: String = str(key_name).strip_edges().to_lower()
+	return not norm.is_empty() and _key_map.has(norm)
+
+
+func _validate_actions(actions: Array, ctx: String) -> Array[String]:
+	var errors: Array[String] = []
+	for idx: int in range(actions.size()):
+		var prefix: String = "%s[%d]" % [ctx, idx]
+		var item: Variant = actions[idx]
+		if typeof(item) != TYPE_DICTIONARY:
+			errors.append("INVALID_ACTION_SCHEMA: %s must be an object/dictionary" % prefix)
+			continue
+		var act: Dictionary = item as Dictionary
+		if not act.has("type"):
+			if act.has("action"):
+				errors.append("INVALID_ACTION_SCHEMA: %s missing required 'type' field (do not use 'action')" % prefix)
+			else:
+				errors.append("INVALID_ACTION_SCHEMA: %s missing required 'type' field" % prefix)
+			continue
+		var raw_type: Variant = act["type"]
+		if typeof(raw_type) != TYPE_STRING or str(raw_type).strip_edges().is_empty():
+			errors.append("INVALID_ACTION_SCHEMA: %s 'type' must be a non-empty string" % prefix)
+			continue
+		var kind: String = str(raw_type).strip_edges().to_lower()
+		if not ACTION_ALLOWED_KEYS.has(kind):
+			var hint: String = str(ACTION_HINTS.get(kind, ""))
+			if not hint.is_empty():
+				errors.append("UNKNOWN_ACTION_TYPE: %s unsupported type '%s' (%s)" % [prefix, kind, hint])
+			else:
+				errors.append("UNKNOWN_ACTION_TYPE: %s unsupported type '%s'" % [prefix, kind])
+			continue
+
+		var allowed: Array = ACTION_ALLOWED_KEYS[kind] as Array
+		for k: Variant in act.keys():
+			var ks: String = str(k)
+			if not allowed.has(ks):
+				errors.append("INVALID_ACTION_SCHEMA: %s unexpected field '%s' for action '%s'" % [prefix, ks, kind])
+
+		match kind:
+			"click":
+				if not act.has("x") or not _is_json_number(act["x"]):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'click' requires numeric 'x'" % prefix)
+				if not act.has("y") or not _is_json_number(act["y"]):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'click' requires numeric 'y'" % prefix)
+				if act.has("button"):
+					if typeof(act["button"]) != TYPE_STRING or not VALID_BUTTONS.has(str(act["button"]).strip_edges().to_lower()):
+						errors.append("INVALID_ACTION_SCHEMA: %s invalid 'button' value '%s'" % [prefix, str(act["button"])])
+				if act.has("shift") and typeof(act["shift"]) != TYPE_BOOL:
+					errors.append("INVALID_ACTION_SCHEMA: %s 'shift' must be a boolean" % prefix)
+			"hold_mouse":
+				if not act.has("x") or not _is_json_number(act["x"]):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'hold_mouse' requires numeric 'x'" % prefix)
+				if not act.has("y") or not _is_json_number(act["y"]):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'hold_mouse' requires numeric 'y'" % prefix)
+				if act.has("button"):
+					if typeof(act["button"]) != TYPE_STRING or not VALID_BUTTONS.has(str(act["button"]).strip_edges().to_lower()):
+						errors.append("INVALID_ACTION_SCHEMA: %s invalid 'button' value '%s'" % [prefix, str(act["button"])])
+				if act.has("duration_s") and (not _is_json_number(act["duration_s"]) or float(act["duration_s"]) <= 0.0):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'duration_s' must be a number > 0" % prefix)
+				if act.has("shift") and typeof(act["shift"]) != TYPE_BOOL:
+					errors.append("INVALID_ACTION_SCHEMA: %s 'shift' must be a boolean" % prefix)
+			"drag":
+				for coord: String in ["x1", "y1", "x2", "y2"]:
+					if not act.has(coord) or not _is_json_number(act[coord]):
+						errors.append("INVALID_ACTION_SCHEMA: %s 'drag' requires numeric '%s'" % [prefix, coord])
+				if act.has("button"):
+					if typeof(act["button"]) != TYPE_STRING or not VALID_BUTTONS.has(str(act["button"]).strip_edges().to_lower()):
+						errors.append("INVALID_ACTION_SCHEMA: %s invalid 'button' value '%s'" % [prefix, str(act["button"])])
+				if act.has("steps") and (not _is_json_int(act["steps"]) or int(act["steps"]) < 2):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'steps' must be an integer >= 2" % prefix)
+				if act.has("duration_s") and (not _is_json_number(act["duration_s"]) or float(act["duration_s"]) <= 0.0):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'duration_s' must be a number > 0" % prefix)
+				if act.has("keys_during"):
+					if typeof(act["keys_during"]) != TYPE_ARRAY:
+						errors.append("INVALID_ACTION_SCHEMA: %s 'keys_during' must be an array of key names" % prefix)
+					else:
+						for k_raw: Variant in act["keys_during"] as Array:
+							if not _is_valid_key_name(k_raw):
+								errors.append("UNKNOWN_KEY_NAME: %s unsupported key '%s' in 'keys_during'" % [prefix, str(k_raw)])
+			"scroll":
+				if not act.has("x") or not _is_json_number(act["x"]):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'scroll' requires numeric 'x'" % prefix)
+				if not act.has("y") or not _is_json_number(act["y"]):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'scroll' requires numeric 'y'" % prefix)
+				if not act.has("direction") or typeof(act["direction"]) != TYPE_STRING or not VALID_SCROLL_DIRS.has(str(act["direction"]).strip_edges().to_lower()):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'scroll' requires 'direction' in ['up', 'down']" % prefix)
+				if act.has("steps") and (not _is_json_int(act["steps"]) or int(act["steps"]) < 1):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'steps' must be an integer >= 1" % prefix)
+			"key_tap":
+				if not act.has("key") or typeof(act["key"]) != TYPE_STRING or str(act["key"]).strip_edges().is_empty():
+					errors.append("INVALID_ACTION_SCHEMA: %s 'key_tap' requires string 'key'" % prefix)
+				elif not _is_valid_key_name(act["key"]):
+					errors.append("UNKNOWN_KEY_NAME: %s unsupported key '%s'" % [prefix, str(act["key"])])
+			"key_hold":
+				if not act.has("key") or typeof(act["key"]) != TYPE_STRING or str(act["key"]).strip_edges().is_empty():
+					errors.append("INVALID_ACTION_SCHEMA: %s 'key_hold' requires string 'key'" % prefix)
+				elif not _is_valid_key_name(act["key"]):
+					errors.append("UNKNOWN_KEY_NAME: %s unsupported key '%s'" % [prefix, str(act["key"])])
+				if act.has("duration_s") and (not _is_json_number(act["duration_s"]) or float(act["duration_s"]) <= 0.0):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'duration_s' must be a number > 0" % prefix)
+			"wait":
+				var has_secs: bool = act.has("seconds")
+				var has_frames: bool = act.has("frames")
+				if not has_secs and not has_frames:
+					errors.append("INVALID_ACTION_SCHEMA: %s 'wait' requires 'seconds' (>= 0) and/or 'frames' (int >= 1)" % prefix)
+				if has_secs and (not _is_json_number(act["seconds"]) or float(act["seconds"]) < 0.0):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'seconds' must be a number >= 0" % prefix)
+				if has_frames and (not _is_json_int(act["frames"]) or int(act["frames"]) < 1):
+					errors.append("INVALID_ACTION_SCHEMA: %s 'frames' must be an integer >= 1" % prefix)
+			"screenshot":
+				if act.has("name"):
+					if typeof(act["name"]) != TYPE_STRING:
+						errors.append("INVALID_ACTION_SCHEMA: %s 'name' must be a string" % prefix)
+					else:
+						var sname: String = str(act["name"]).strip_edges()
+						if sname.is_empty() or sname.contains("/") or sname.contains("\\") or sname.contains(".."):
+							errors.append("INVALID_ACTION_SCHEMA: %s invalid screenshot 'name' '%s'" % [prefix, sname])
+			"resize":
+				if not act.has("width") or not _is_json_int(act["width"]) or int(act["width"]) <= 0:
+					errors.append("INVALID_ACTION_SCHEMA: %s 'resize' requires positive integer 'width'" % prefix)
+				if not act.has("height") or not _is_json_int(act["height"]) or int(act["height"]) <= 0:
+					errors.append("INVALID_ACTION_SCHEMA: %s 'resize' requires positive integer 'height'" % prefix)
+			"quit":
+				pass
+	return errors
 
 
 func _execute_actions(actions: Array, out_dir: String) -> Dictionary:
 	var screenshots: Array[String] = []
+	var errors: Array[String] = []
 	for item: Variant in actions:
 		if typeof(item) != TYPE_DICTIONARY:
-			continue
+			var msg: String = "INVALID_ACTION_SCHEMA: action entry must be an object/dictionary"
+			printerr("[SCHEMA_ERROR] %s" % msg)
+			errors.append(msg)
+			break
 		var act: Dictionary = item as Dictionary
-		var kind: String = str(act.get("type", act.get("action", ""))).to_lower()
+		var kind: String = str(act.get("type", "")).strip_edges().to_lower()
 		match kind:
-			"move":
-				var pos: Vector2 = _png_to_window_pos(float(act.get("x", 0.0)), float(act.get("y", 0.0)))
-				_move_mouse_to(pos, bool(act.get("shift", false)))
-				await _wait_frames(2)
 			"click":
-				var pos: Vector2 = _png_to_window_pos(float(act.get("x", 0.0)), float(act.get("y", 0.0)))
+				var pos: Vector2 = _png_to_window_pos(float(act["x"]), float(act["y"]))
 				var btn: MouseButton = _parse_mouse_button(str(act.get("button", "left")))
 				var shift: bool = bool(act.get("shift", false))
 				await _action_click(pos, btn, shift)
 			"hold_mouse":
-				var pos: Vector2 = _png_to_window_pos(float(act.get("x", 0.0)), float(act.get("y", 0.0)))
+				var pos: Vector2 = _png_to_window_pos(float(act["x"]), float(act["y"]))
 				var btn: MouseButton = _parse_mouse_button(str(act.get("button", "left")))
 				var dur: float = maxf(float(act.get("duration_s", 1.0)), 0.05)
 				var shift: bool = bool(act.get("shift", false))
 				await _action_hold_mouse(pos, btn, dur, shift)
 			"drag":
-				var p1: Vector2 = _png_to_window_pos(float(act.get("x1", 0.0)), float(act.get("y1", 0.0)))
-				var p2: Vector2 = _png_to_window_pos(float(act.get("x2", 0.0)), float(act.get("y2", 0.0)))
+				var p1: Vector2 = _png_to_window_pos(float(act["x1"]), float(act["y1"]))
+				var p2: Vector2 = _png_to_window_pos(float(act["x2"]), float(act["y2"]))
 				var btn: MouseButton = _parse_mouse_button(str(act.get("button", "left")))
 				var steps: int = maxi(int(act.get("steps", 12)), 2)
 				var dur: float = maxf(float(act.get("duration_s", 0.5)), 0.05)
@@ -287,33 +587,62 @@ func _execute_actions(actions: Array, out_dir: String) -> Dictionary:
 				var keys_during: Array = keys_raw as Array if typeof(keys_raw) == TYPE_ARRAY else []
 				await _action_drag(p1, p2, btn, steps, dur, keys_during)
 			"scroll":
-				var pos: Vector2 = _png_to_window_pos(float(act.get("x", 640.0)), float(act.get("y", 360.0)))
-				var dir_str: String = str(act.get("direction", "up")).to_lower()
+				var pos: Vector2 = _png_to_window_pos(float(act["x"]), float(act["y"]))
+				var dir_str: String = str(act["direction"]).strip_edges().to_lower()
 				var steps: int = maxi(int(act.get("steps", 2)), 1)
 				await _action_scroll(pos, dir_str, steps)
 			"key_tap":
-				var key_name: String = str(act.get("key", ""))
-				await _action_key_tap(key_name)
+				var key_name: String = str(act["key"])
+				var ok_key: bool = await _action_key_tap(key_name)
+				if not ok_key:
+					errors.append("UNKNOWN_KEY_NAME: unsupported key '%s'" % key_name)
+					break
 			"key_hold":
-				var key_name: String = str(act.get("key", ""))
+				var key_name: String = str(act["key"])
 				var dur: float = maxf(float(act.get("duration_s", 1.0)), 0.05)
-				await _action_key_hold(key_name, dur)
+				var ok_key: bool = await _action_key_hold(key_name, dur)
+				if not ok_key:
+					errors.append("UNKNOWN_KEY_NAME: unsupported key '%s'" % key_name)
+					break
 			"wait":
-				var secs: float = maxf(float(act.get("seconds", 1.0)), 0.0)
-				await _wait_wall_seconds(secs)
+				if act.has("seconds"):
+					await _wait_wall_seconds(maxf(float(act["seconds"]), 0.0))
+				if act.has("frames"):
+					await _wait_frames(int(act["frames"]))
 			"screenshot":
-				var shot_name: String = str(act.get("name", "shot"))
+				var shot_name: String = str(act.get("name", "shot")).strip_edges()
 				if not shot_name.to_lower().ends_with(".png"):
 					shot_name += ".png"
 				await _wait_frames(2)
 				_capture_png(out_dir.path_join(shot_name))
 				screenshots.append(shot_name)
+			"resize":
+				var req_size := Vector2i(int(act["width"]), int(act["height"]))
+				await _action_resize(req_size)
 			"quit":
 				_quit_requested = true
 				break
 			_:
-				printerr("[BRIDGE WARN] Unknown action type: %s" % kind)
-	return {"screenshots": screenshots}
+				var err_msg: String = "UNKNOWN_ACTION_TYPE: unsupported type '%s'" % kind
+				printerr("[SCHEMA_ERROR] %s" % err_msg)
+				errors.append(err_msg)
+				break
+	return {"screenshots": screenshots, "errors": errors}
+
+
+func _action_resize(requested: Vector2i) -> void:
+	var clamped: Vector2i = _clamp_window_size(requested)
+	_configure_window_size(clamped)
+	await _wait_frames(2)
+	var vp_size: Vector2i = get_root().size
+	if vp_size.x > 0 and vp_size.y > 0:
+		_last_img_size = Vector2(float(vp_size.x), float(vp_size.y))
+	else:
+		_last_img_size = Vector2(float(clamped.x), float(clamped.y))
+	_mouse_pos = Vector2(
+		clampf(_mouse_pos.x, 0.0, maxf(_last_img_size.x - 1.0, 0.0)),
+		clampf(_mouse_pos.y, 0.0, maxf(_last_img_size.y - 1.0, 0.0))
+	)
 
 
 func _action_click(pos: Vector2, btn: MouseButton, shift: bool) -> void:
@@ -397,18 +726,22 @@ func _action_scroll(pos: Vector2, dir_str: String, steps: int) -> void:
 		await _wait_frames(1)
 
 
-func _action_key_tap(key_name: String) -> void:
-	_send_key(key_name, true)
+func _action_key_tap(key_name: String) -> bool:
+	if not _send_key(key_name, true):
+		return false
 	await _wait_frames(2)
 	_send_key(key_name, false)
 	await _wait_frames(2)
+	return true
 
 
-func _action_key_hold(key_name: String, duration_s: float) -> void:
-	_send_key(key_name, true)
+func _action_key_hold(key_name: String, duration_s: float) -> bool:
+	if not _send_key(key_name, true):
+		return false
 	await _wait_wall_seconds(duration_s)
 	_send_key(key_name, false)
 	await _wait_frames(2)
+	return true
 
 
 func _png_to_window_pos(x: float, y: float) -> Vector2:
@@ -457,11 +790,11 @@ func _send_mouse_button(win_pos: Vector2, btn: MouseButton, is_pressed: bool, sh
 	Input.parse_input_event(ev)
 
 
-func _send_key(key_name: String, is_pressed: bool) -> void:
+func _send_key(key_name: String, is_pressed: bool) -> bool:
 	var norm: String = key_name.strip_edges().to_lower()
 	if not _key_map.has(norm):
-		printerr("[BRIDGE WARN] Unsupported key: %s" % key_name)
-		return
+		printerr("[SCHEMA_ERROR] UNKNOWN_KEY_NAME: unsupported key '%s'" % key_name)
+		return false
 	var spec: Dictionary = _key_map[norm] as Dictionary
 	var kc: Key = spec["keycode"] as Key
 	var pkc: Key = spec["physical_keycode"] as Key
@@ -487,6 +820,7 @@ func _send_key(key_name: String, is_pressed: bool) -> void:
 	ev.ctrl_pressed = _ctrl_held
 	ev.alt_pressed = _alt_held
 	Input.parse_input_event(ev)
+	return true
 
 
 func _parse_mouse_button(btn_str: String) -> MouseButton:
@@ -607,6 +941,10 @@ func _init_key_map() -> void:
 		var dch: String = str(d)
 		var dkc: Key = (KEY_0 + d) as Key
 		_key_map[dch] = {"keycode": dkc, "physical_keycode": dkc, "unicode": 48 + d}
+	for f: int in range(12):
+		var fname: String = "f%d" % (f + 1)
+		var fkc: Key = (KEY_F1 + f) as Key
+		_key_map[fname] = {"keycode": fkc, "physical_keycode": fkc, "unicode": 0}
 	_key_map["tab"] = {"keycode": KEY_TAB, "physical_keycode": KEY_TAB, "unicode": 0}
 	_key_map["space"] = {"keycode": KEY_SPACE, "physical_keycode": KEY_SPACE, "unicode": 32}
 	_key_map["escape"] = {"keycode": KEY_ESCAPE, "physical_keycode": KEY_ESCAPE, "unicode": 0}
@@ -620,6 +958,8 @@ func _init_key_map() -> void:
 	_key_map["enter"] = {"keycode": KEY_ENTER, "physical_keycode": KEY_ENTER, "unicode": 0}
 	_key_map["return"] = {"keycode": KEY_ENTER, "physical_keycode": KEY_ENTER, "unicode": 0}
 	_key_map["backspace"] = {"keycode": KEY_BACKSPACE, "physical_keycode": KEY_BACKSPACE, "unicode": 0}
+	_key_map["delete"] = {"keycode": KEY_DELETE, "physical_keycode": KEY_DELETE, "unicode": 0}
+	_key_map["del"] = {"keycode": KEY_DELETE, "physical_keycode": KEY_DELETE, "unicode": 0}
 	_key_map["up"] = {"keycode": KEY_UP, "physical_keycode": KEY_UP, "unicode": 0}
 	_key_map["down"] = {"keycode": KEY_DOWN, "physical_keycode": KEY_DOWN, "unicode": 0}
 	_key_map["left"] = {"keycode": KEY_LEFT, "physical_keycode": KEY_LEFT, "unicode": 0}
@@ -628,6 +968,16 @@ func _init_key_map() -> void:
 	_key_map["-"] = {"keycode": KEY_MINUS, "physical_keycode": KEY_MINUS, "unicode": 45}
 	_key_map["equal"] = {"keycode": KEY_EQUAL, "physical_keycode": KEY_EQUAL, "unicode": 61}
 	_key_map["="] = {"keycode": KEY_EQUAL, "physical_keycode": KEY_EQUAL, "unicode": 61}
+	_key_map["bracketleft"] = {"keycode": KEY_BRACKETLEFT, "physical_keycode": KEY_BRACKETLEFT, "unicode": 91}
+	_key_map["["] = {"keycode": KEY_BRACKETLEFT, "physical_keycode": KEY_BRACKETLEFT, "unicode": 91}
+	_key_map["bracketright"] = {"keycode": KEY_BRACKETRIGHT, "physical_keycode": KEY_BRACKETRIGHT, "unicode": 93}
+	_key_map["]"] = {"keycode": KEY_BRACKETRIGHT, "physical_keycode": KEY_BRACKETRIGHT, "unicode": 93}
+	_key_map["comma"] = {"keycode": KEY_COMMA, "physical_keycode": KEY_COMMA, "unicode": 44}
+	_key_map[","] = {"keycode": KEY_COMMA, "physical_keycode": KEY_COMMA, "unicode": 44}
+	_key_map["period"] = {"keycode": KEY_PERIOD, "physical_keycode": KEY_PERIOD, "unicode": 46}
+	_key_map["."] = {"keycode": KEY_PERIOD, "physical_keycode": KEY_PERIOD, "unicode": 46}
+	_key_map["slash"] = {"keycode": KEY_SLASH, "physical_keycode": KEY_SLASH, "unicode": 47}
+	_key_map["/"] = {"keycode": KEY_SLASH, "physical_keycode": KEY_SLASH, "unicode": 47}
 
 
 func _cleanup_and_quit(code: int) -> void:

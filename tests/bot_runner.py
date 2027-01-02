@@ -29,6 +29,255 @@ GODOT_CMD = Path(r"C:\Users\kyuu4\AppData\Local\Programs\Godot\godot.cmd")
 BRIDGE_SCRIPT = "res://tests/player_bot_bridge.gd"
 
 INTERACTIVE_ACTION_TYPES = {"click", "hold_mouse", "drag", "key_tap", "key_hold"}
+VALID_BUTTONS = {"left", "right", "middle", "lmb", "rmb", "mmb"}
+VALID_SCROLL_DIRS = {"up", "down"}
+
+VALID_KEYS: frozenset[str] = frozenset(
+    list("abcdefghijklmnopqrstuvwxyz")
+    + [str(d) for d in range(10)]
+    + [f"f{i}" for i in range(1, 13)]
+    + [
+        "tab", "escape", "esc", "space", "enter", "return",
+        "backspace", "delete", "del",
+        "up", "down", "left", "right",
+        "shift", "lshift", "rshift", "ctrl", "control", "alt",
+        "-", "minus", "=", "equal",
+        "[", "bracketleft", "]", "bracketright",
+        ",", "comma", ".", "period", "/", "slash",
+    ]
+)
+
+ACTION_HINTS: dict[str, str] = {
+    "wheel": "use 'scroll' with x, y, direction ('up'|'down')",
+    "key": "use 'key_tap' or 'key_hold' with key",
+    "rclick": "use 'click' with x, y, button='right'",
+    "lclick": "use 'click' with x, y, button='left'",
+    "move": "not supported; use 'click', 'hold_mouse', 'drag', or 'scroll'",
+}
+
+ACTION_ALLOWED_KEYS: dict[str, frozenset[str]] = {
+    "click": frozenset({"type", "x", "y", "button", "shift"}),
+    "hold_mouse": frozenset({"type", "x", "y", "button", "duration_s", "shift"}),
+    "drag": frozenset({"type", "x1", "y1", "x2", "y2", "button", "steps", "duration_s", "keys_during"}),
+    "scroll": frozenset({"type", "x", "y", "direction", "steps"}),
+    "key_tap": frozenset({"type", "key"}),
+    "key_hold": frozenset({"type", "key", "duration_s"}),
+    "wait": frozenset({"type", "seconds", "frames"}),
+    "screenshot": frozenset({"type", "name"}),
+    "resize": frozenset({"type", "width", "height"}),
+    "quit": frozenset({"type"}),
+}
+
+
+def _is_number(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+
+
+def _is_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def _is_valid_key(val: Any) -> bool:
+    return isinstance(val, str) and val.strip().lower() in VALID_KEYS
+
+
+def validate_actions(actions: Any, ctx: str = "actions") -> list[str]:
+    errors: list[str] = []
+    if not isinstance(actions, list):
+        return [f"INVALID_ACTION_SCHEMA: {ctx} must be an array"]
+    for idx, item in enumerate(actions):
+        prefix = f"{ctx}[{idx}]"
+        if not isinstance(item, dict):
+            errors.append(f"INVALID_ACTION_SCHEMA: {prefix} must be an object/dictionary")
+            continue
+        if "type" not in item:
+            if "action" in item:
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} missing required 'type' field (do not use 'action')")
+            else:
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} missing required 'type' field")
+            continue
+        raw_type = item["type"]
+        if not isinstance(raw_type, str) or not raw_type.strip():
+            errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'type' must be a non-empty string")
+            continue
+        kind = raw_type.strip().lower()
+        if kind not in ACTION_ALLOWED_KEYS:
+            hint = ACTION_HINTS.get(kind, "")
+            if hint:
+                errors.append(f"UNKNOWN_ACTION_TYPE: {prefix} unsupported type '{kind}' ({hint})")
+            else:
+                errors.append(f"UNKNOWN_ACTION_TYPE: {prefix} unsupported type '{kind}'")
+            continue
+
+        allowed = ACTION_ALLOWED_KEYS[kind]
+        for k in item.keys():
+            if k not in allowed:
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} unexpected field '{k}' for action '{kind}'")
+
+        if kind == "click":
+            if "x" not in item or not _is_number(item["x"]):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'click' requires numeric 'x'")
+            if "y" not in item or not _is_number(item["y"]):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'click' requires numeric 'y'")
+            if "button" in item and (not isinstance(item["button"], str) or item["button"].strip().lower() not in VALID_BUTTONS):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} invalid 'button' value '{item['button']}'")
+            if "shift" in item and not isinstance(item["shift"], bool):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'shift' must be a boolean")
+        elif kind == "hold_mouse":
+            if "x" not in item or not _is_number(item["x"]):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'hold_mouse' requires numeric 'x'")
+            if "y" not in item or not _is_number(item["y"]):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'hold_mouse' requires numeric 'y'")
+            if "button" in item and (not isinstance(item["button"], str) or item["button"].strip().lower() not in VALID_BUTTONS):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} invalid 'button' value '{item['button']}'")
+            if "duration_s" in item and (not _is_number(item["duration_s"]) or float(item["duration_s"]) <= 0.0):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'duration_s' must be a number > 0")
+            if "shift" in item and not isinstance(item["shift"], bool):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'shift' must be a boolean")
+        elif kind == "drag":
+            for coord in ("x1", "y1", "x2", "y2"):
+                if coord not in item or not _is_number(item[coord]):
+                    errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'drag' requires numeric '{coord}'")
+            if "button" in item and (not isinstance(item["button"], str) or item["button"].strip().lower() not in VALID_BUTTONS):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} invalid 'button' value '{item['button']}'")
+            if "steps" in item and (not _is_int(item["steps"]) or int(item["steps"]) < 2):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'steps' must be an integer >= 2")
+            if "duration_s" in item and (not _is_number(item["duration_s"]) or float(item["duration_s"]) <= 0.0):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'duration_s' must be a number > 0")
+            if "keys_during" in item:
+                if not isinstance(item["keys_during"], list):
+                    errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'keys_during' must be an array of key names")
+                else:
+                    for k_raw in item["keys_during"]:
+                        if not _is_valid_key(k_raw):
+                            errors.append(f"UNKNOWN_KEY_NAME: {prefix} unsupported key '{k_raw}' in 'keys_during'")
+        elif kind == "scroll":
+            if "x" not in item or not _is_number(item["x"]):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'scroll' requires numeric 'x'")
+            if "y" not in item or not _is_number(item["y"]):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'scroll' requires numeric 'y'")
+            if "direction" not in item or not isinstance(item["direction"], str) or item["direction"].strip().lower() not in VALID_SCROLL_DIRS:
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'scroll' requires 'direction' in ['up', 'down']")
+            if "steps" in item and (not _is_int(item["steps"]) or int(item["steps"]) < 1):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'steps' must be an integer >= 1")
+        elif kind == "key_tap":
+            if "key" not in item or not isinstance(item["key"], str) or not item["key"].strip():
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'key_tap' requires string 'key'")
+            elif not _is_valid_key(item["key"]):
+                errors.append(f"UNKNOWN_KEY_NAME: {prefix} unsupported key '{item['key']}'")
+        elif kind == "key_hold":
+            if "key" not in item or not isinstance(item["key"], str) or not item["key"].strip():
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'key_hold' requires string 'key'")
+            elif not _is_valid_key(item["key"]):
+                errors.append(f"UNKNOWN_KEY_NAME: {prefix} unsupported key '{item['key']}'")
+            if "duration_s" in item and (not _is_number(item["duration_s"]) or float(item["duration_s"]) <= 0.0):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'duration_s' must be a number > 0")
+        elif kind == "wait":
+            has_secs = "seconds" in item
+            has_frames = "frames" in item
+            if not has_secs and not has_frames:
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'wait' requires 'seconds' (>= 0) and/or 'frames' (int >= 1)")
+            if has_secs and (not _is_number(item["seconds"]) or float(item["seconds"]) < 0.0):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'seconds' must be a number >= 0")
+            if has_frames and (not _is_int(item["frames"]) or int(item["frames"]) < 1):
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'frames' must be an integer >= 1")
+        elif kind == "screenshot":
+            if "name" in item:
+                if not isinstance(item["name"], str):
+                    errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'name' must be a string")
+                else:
+                    sname = item["name"].strip()
+                    if not sname or "/" in sname or "\\" in sname or ".." in sname:
+                        errors.append(f"INVALID_ACTION_SCHEMA: {prefix} invalid screenshot 'name' '{sname}'")
+        elif kind == "resize":
+            if "width" not in item or not _is_int(item["width"]) or int(item["width"]) <= 0:
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'resize' requires positive integer 'width'")
+            if "height" not in item or not _is_int(item["height"]) or int(item["height"]) <= 0:
+                errors.append(f"INVALID_ACTION_SCHEMA: {prefix} 'resize' requires positive integer 'height'")
+    return errors
+
+
+def _build_session_summary(
+    charter: str,
+    steps: list[dict[str, Any]],
+    schema_errors: list[dict[str, Any]],
+    stderr_lines: list[str],
+    stderr_bytes: int,
+) -> dict[str, Any]:
+    actions_total = 0
+    actions_failed = 0
+    dead_clicks = 0
+    screenshots_taken = 0
+    max_frame_ms_p95 = 0.0
+
+    for st in steps:
+        if not isinstance(st, dict):
+            continue
+        acts = st.get("actions", [])
+        if isinstance(acts, list):
+            actions_total += len(acts)
+        if st.get("ok") is False or st.get("errors"):
+            errs = st.get("errors", [])
+            actions_failed += max(1, len(errs) if isinstance(errs, list) else 1)
+        if st.get("dead_click_flag"):
+            dead_clicks += 1
+        if st.get("png"):
+            screenshots_taken += 1
+        extra_shots = st.get("screenshots", [])
+        if isinstance(extra_shots, list):
+            screenshots_taken += len(extra_shots)
+        p95 = float(st.get("frame_ms_p95", 0.0) or 0.0)
+        if p95 > max_frame_ms_p95:
+            max_frame_ms_p95 = p95
+
+    for se in schema_errors:
+        if isinstance(se, dict):
+            errs = se.get("errors", [])
+            n_err = max(1, len(errs) if isinstance(errs, list) else 1)
+            actions_failed += n_err
+            acts = se.get("actions", [])
+            actions_total += len(acts) if isinstance(acts, list) else 1
+
+    unknown_errors = sum(
+        1
+        for ln in stderr_lines
+        if ("UNKNOWN_ACTION_TYPE" in ln or "UNKNOWN_KEY_NAME" in ln or "SCHEMA_ERROR" in ln or "ERROR" in ln or "SCRIPT ERROR" in ln)
+    )
+    for se in schema_errors:
+        if isinstance(se, dict):
+            for err in se.get("errors", []):
+                if "UNKNOWN_" in str(err):
+                    unknown_errors += 1
+
+    return {
+        "charter": charter or "unspecified",
+        "actions_total": actions_total,
+        "actions_failed": actions_failed,
+        "dead_clicks": dead_clicks,
+        "unknown_errors": unknown_errors,
+        "screenshots_taken": screenshots_taken,
+        "stderr_bytes": stderr_bytes,
+        "max_frame_ms_p95": round(max_frame_ms_p95, 3),
+    }
+
+
+def _print_summary_block(label: str, summary: dict[str, Any]) -> None:
+    print(
+        f"[{label}] charter={summary['charter']} "
+        f"actions_total={summary['actions_total']} "
+        f"actions_failed={summary['actions_failed']} "
+        f"dead_clicks={summary['dead_clicks']} "
+        f"unknown_errors={summary['unknown_errors']} "
+        f"screenshots_taken={summary['screenshots_taken']} "
+        f"stderr_bytes={summary['stderr_bytes']} "
+        f"max_frame_ms_p95={summary['max_frame_ms_p95']}"
+    )
+    if summary["screenshots_taken"] == 0:
+        print("[QA_WARN] Session finished with 0 screenshots taken.")
+    if summary["actions_failed"] > 0:
+        print(f"[QA_WARN] Session recorded {summary['actions_failed']} failed action(s).")
+    if summary["stderr_bytes"] > 0:
+        print(f"[QA_WARN] Session produced {summary['stderr_bytes']} byte(s) on stderr.")
 
 
 def get_godot_executable() -> list[str]:
@@ -189,7 +438,15 @@ def cmd_host(args: argparse.Namespace) -> int:
     stderr_log.write_text("", encoding="utf-8")
 
     trace_path = session_dir / "trace.json"
-    atomic_write_json(trace_path, {"version": 1, "steps": []})
+    atomic_write_json(
+        trace_path,
+        {
+            "version": 1,
+            "charter": args.charter or "unspecified",
+            "steps": [],
+            "schema_errors": [],
+        },
+    )
 
     godot_cmd = get_godot_executable() + [
         "--path",
@@ -303,6 +560,22 @@ def cmd_step(args: argparse.Namespace) -> int:
     actions = _load_actions_arg(args.actions)
     prev_step = int(status.get("step", 0))
     cmd_id = prev_step + 1
+
+    schema_errors = validate_actions(actions, f"step_{cmd_id}")
+    if schema_errors:
+        for err_msg in schema_errors:
+            print(f"[SCHEMA_ERROR] {err_msg}", file=sys.stderr, flush=True)
+        trace_path = session_dir / "trace.json"
+        trace_data = read_json_safe(trace_path)
+        if not isinstance(trace_data, dict):
+            trace_data = {"version": 1, "charter": "unspecified", "steps": [], "schema_errors": []}
+        trace_data.setdefault("schema_errors", []).append(
+            {"step_attempted": cmd_id, "actions": actions, "errors": schema_errors}
+        )
+        atomic_write_json(trace_path, trace_data)
+        if args.strict:
+            return 2
+
     prev_png_name = str(status.get("png", f"step_{prev_step:02d}.png"))
     prev_png = session_dir / prev_png_name if prev_png_name else None
 
@@ -329,6 +602,11 @@ def cmd_step(args: argparse.Namespace) -> int:
         print(f"[STEP ERROR] Timed out waiting for {res_path}", file=sys.stderr)
         return 1
 
+    res_ok = bool(result.get("ok", result.get("status", "ok") == "ok"))
+    res_errors = result.get("errors", [])
+    if not isinstance(res_errors, list):
+        res_errors = [str(res_errors)]
+
     png_name = str(result.get("png", ""))
     curr_png = (session_dir / png_name) if png_name else None
     ruler_png: Path | None = None
@@ -343,7 +621,8 @@ def cmd_step(args: argparse.Namespace) -> int:
 
     rms_diff = compute_rms_diff(prev_png, curr_png)
     dead_click_flag = (
-        has_interactive_action(actions)
+        res_ok
+        and has_interactive_action(actions)
         and rms_diff >= 0.0
         and rms_diff < 0.5
         and not bool(result.get("quitting", False))
@@ -355,10 +634,12 @@ def cmd_step(args: argparse.Namespace) -> int:
     trace_path = session_dir / "trace.json"
     trace_data = read_json_safe(trace_path)
     if not isinstance(trace_data, dict):
-        trace_data = {"version": 1, "steps": []}
+        trace_data = {"version": 1, "charter": "unspecified", "steps": [], "schema_errors": []}
     steps_list: list[dict[str, Any]] = trace_data.setdefault("steps", [])
     step_record = {
         "cmd_id": cmd_id,
+        "ok": res_ok,
+        "errors": res_errors,
         "actions": actions,
         "png": png_name,
         "ruler_png": ruler_png.name if ruler_png else "",
@@ -368,21 +649,28 @@ def cmd_step(args: argparse.Namespace) -> int:
         "dead_click_flag": dead_click_flag,
         "frame_count": result.get("frame_count", 0),
         "frame_ms_p95": result.get("frame_ms_p95", 0.0),
+        "wall_ms": result.get("wall_ms", 0.0),
         "new_stderr_lines": new_stderr_lines,
     }
     steps_list.append(step_record)
     atomic_write_json(trace_path, trace_data)
 
-    flag_str = "[SUSPECT_DEAD_CLICK]" if dead_click_flag else "OK"
+    flag_str = "[SUSPECT_DEAD_CLICK]" if dead_click_flag else ("OK" if res_ok else "[BRIDGE_ERROR]")
     print(
-        f"step={cmd_id} png={curr_png} ruler_png={ruler_png} "
+        f"step={cmd_id} ok={res_ok} png={curr_png} ruler_png={ruler_png} "
         f"rms_diff={rms_diff:.4f} dead_click_flag={flag_str} "
         f"frame_ms_p95={result.get('frame_ms_p95', 0.0)} "
+        f"wall_ms={result.get('wall_ms', 0.0)} "
         f"new_stderr_lines={len(new_stderr_lines)}"
     )
+    if res_errors:
+        for err in res_errors:
+            print(f"  [SCHEMA_ERROR] {err}", file=sys.stderr)
     if new_stderr_lines:
         for line in new_stderr_lines:
             print(f"  [STDERR] {line}")
+    if not res_ok and args.strict:
+        return 2
     return 0
 
 
@@ -421,11 +709,23 @@ def cmd_stop(args: argparse.Namespace) -> int:
     trace_path = session_dir / "trace.json"
     trace_data = read_json_safe(trace_path)
     if not isinstance(trace_data, dict):
-        trace_data = {"version": 1, "steps": []}
+        trace_data = {"version": 1, "charter": "unspecified", "steps": [], "schema_errors": []}
 
+    stderr_bytes = stderr_log.stat().st_size if stderr_log.exists() else 0
     stderr_lines = stderr_log.read_text(encoding="utf-8", errors="replace").splitlines() if stderr_log.exists() else []
+    charter = args.charter or str(trace_data.get("charter", "unspecified"))
+    summary = _build_session_summary(
+        charter=charter,
+        steps=trace_data.get("steps", []),
+        schema_errors=trace_data.get("schema_errors", []),
+        stderr_lines=stderr_lines,
+        stderr_bytes=stderr_bytes,
+    )
+    trace_data["charter"] = charter
     trace_data["stderr_line_count"] = len(stderr_lines)
+    trace_data["stderr_bytes"] = stderr_bytes
     trace_data["stderr_lines"] = stderr_lines
+    trace_data["summary"] = summary
     atomic_write_json(trace_path, trace_data)
 
     if args.save_trace:
@@ -436,8 +736,9 @@ def cmd_stop(args: argparse.Namespace) -> int:
     alive_after = is_pid_alive(pid) if pid > 0 else False
     print(
         f"[STOP] Session closed. steps={len(trace_data.get('steps', []))} "
-        f"stderr_lines={len(stderr_lines)} process_alive={alive_after}"
+        f"stderr_lines={len(stderr_lines)} stderr_bytes={stderr_bytes} process_alive={alive_after}"
     )
+    _print_summary_block("SESSION_SUMMARY", summary)
     if stderr_lines:
         for line in stderr_lines:
             print(f"  [STDERR] {line}")
@@ -448,6 +749,28 @@ def cmd_replay(args: argparse.Namespace) -> int:
     trace_path = Path(args.trace).resolve()
     out_dir = Path(args.out).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    trace_data_preflight = read_json_safe(trace_path)
+    preflight_errors: list[str] = []
+    if isinstance(trace_data_preflight, dict) and isinstance(trace_data_preflight.get("steps"), list):
+        for idx, st_obj in enumerate(trace_data_preflight["steps"]):
+            if not isinstance(st_obj, dict):
+                preflight_errors.append(f"INVALID_ACTION_SCHEMA: step[{idx}] must be an object/dictionary")
+                continue
+            cmd_id = int(st_obj.get("cmd_id", idx + 1))
+            preflight_errors.extend(validate_actions(st_obj.get("actions"), f"step_{cmd_id}"))
+    elif isinstance(trace_data_preflight, list):
+        preflight_errors.extend(validate_actions(trace_data_preflight, "trace"))
+    elif isinstance(trace_data_preflight, dict) and "actions" in trace_data_preflight:
+        preflight_errors.extend(validate_actions(trace_data_preflight.get("actions"), "trace"))
+    else:
+        preflight_errors.append(f"INVALID_ACTION_SCHEMA: unable to parse steps/actions from {trace_path}")
+
+    if preflight_errors:
+        for err_msg in preflight_errors:
+            print(f"[SCHEMA_ERROR] {err_msg}", file=sys.stderr)
+        if args.strict:
+            return 2
 
     stdout_log = out_dir / "godot_stdout.log"
     stderr_log = out_dir / "godot_stderr.log"
@@ -475,6 +798,7 @@ def cmd_replay(args: argparse.Namespace) -> int:
     stdout_log.write_text(proc.stdout, encoding="utf-8")
     stderr_log.write_text(proc.stderr, encoding="utf-8")
 
+    stderr_bytes = stderr_log.stat().st_size if stderr_log.exists() else 0
     stderr_lines = [ln for ln in proc.stderr.splitlines() if ln.strip()]
     if proc.returncode != 0:
         print(f"[REPLAY ERROR] Godot exited with code {proc.returncode}", file=sys.stderr)
@@ -488,7 +812,7 @@ def cmd_replay(args: argparse.Namespace) -> int:
         print(f"[REPLAY ERROR] Missing {res_path}", file=sys.stderr)
         return 1
 
-    trace_data = read_json_safe(trace_path)
+    trace_data = trace_data_preflight
     trace_steps = trace_data.get("steps", []) if isinstance(trace_data, dict) else []
 
     init_png = out_dir / str(replay_res.get("initial_png", "step_00.png"))
@@ -500,6 +824,8 @@ def cmd_replay(args: argparse.Namespace) -> int:
     dead_click_count = 0
     for idx, st in enumerate(replay_res.get("steps", [])):
         cmd_id = int(st.get("cmd_id", idx + 1))
+        st_ok = bool(st.get("ok", st.get("status", "ok") == "ok"))
+        st_errors = st.get("errors", [])
         png_name = str(st.get("png", ""))
         curr_png = (out_dir / png_name) if png_name else None
         ruler_png: Path | None = None
@@ -516,7 +842,8 @@ def cmd_replay(args: argparse.Namespace) -> int:
         if idx < len(trace_steps) and isinstance(trace_steps[idx], dict):
             actions = trace_steps[idx].get("actions", [])
         dead_flag = (
-            has_interactive_action(actions)
+            st_ok
+            and has_interactive_action(actions)
             and rms >= 0.0
             and rms < 0.5
             and not bool(st.get("quitting", False))
@@ -526,35 +853,48 @@ def cmd_replay(args: argparse.Namespace) -> int:
 
         summary_steps.append({
             "cmd_id": cmd_id,
+            "ok": st_ok,
+            "errors": st_errors,
+            "actions": actions,
             "png": png_name,
             "ruler_png": ruler_png.name if ruler_png else "",
+            "screenshots": st.get("screenshots", []),
             "rms_diff": rms,
             "dead_click_flag": dead_flag,
             "frame_ms_p95": st.get("frame_ms_p95", 0.0),
+            "wall_ms": st.get("wall_ms", 0.0),
         })
-        flag_str = "[SUSPECT_DEAD_CLICK]" if dead_flag else "OK"
+        flag_str = "[SUSPECT_DEAD_CLICK]" if dead_flag else ("OK" if st_ok else "[BRIDGE_ERROR]")
         print(
-            f"replay step={cmd_id} png={png_name} ruler={ruler_png.name if ruler_png else ''} "
+            f"replay step={cmd_id} ok={st_ok} png={png_name} ruler={ruler_png.name if ruler_png else ''} "
             f"rms_diff={rms:.4f} dead_click={flag_str} frame_ms_p95={st.get('frame_ms_p95', 0.0)}"
         )
         if curr_png is not None and curr_png.exists():
             prev_png = curr_png
 
+    charter = args.charter or (str(trace_data.get("charter", "unspecified")) if isinstance(trace_data, dict) else "unspecified")
+    session_summary = _build_session_summary(
+        charter=charter,
+        steps=summary_steps,
+        schema_errors=[{"actions": [], "errors": preflight_errors}] if preflight_errors else [],
+        stderr_lines=stderr_lines,
+        stderr_bytes=stderr_bytes,
+    )
     summary = {
         "trace": str(trace_path),
         "out_dir": str(out_dir),
+        "charter": charter,
         "overall_frame_ms_p95": replay_res.get("overall_frame_ms_p95", 0.0),
         "dead_click_count": dead_click_count,
         "stderr_line_count": len(stderr_lines),
+        "stderr_bytes": stderr_bytes,
         "stderr_lines": stderr_lines,
+        "summary": session_summary,
         "steps": summary_steps,
     }
     atomic_write_json(out_dir / "replay_summary.json", summary)
-    print(
-        f"[REPLAY DONE] steps={len(summary_steps)} overall_frame_ms_p95={summary['overall_frame_ms_p95']} "
-        f"dead_clicks={dead_click_count} stderr_lines={len(stderr_lines)}"
-    )
-    return 0
+    _print_summary_block("REPLAY_SUMMARY", session_summary)
+    return 0 if bool(replay_res.get("ok", True)) else 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -564,20 +904,35 @@ def build_parser() -> argparse.ArgumentParser:
     p_host = sub.add_parser("host", help="Launch persistent Godot Vulkan window in session mode")
     p_host.add_argument("--session", required=True, help="Session IPC directory")
     p_host.add_argument("--ready-timeout", type=float, default=20.0, help="Seconds to wait for step_00")
+    p_host.add_argument("--charter", default="", help="Optional SBTM charter identifier")
 
     p_step = sub.add_parser("step", help="Send a batch of player actions to running session")
     p_step.add_argument("--session", required=True, help="Session IPC directory")
     p_step.add_argument("--actions", required=True, help="JSON file path or inline JSON array")
     p_step.add_argument("--timeout", type=float, default=60.0, help="Seconds to wait for step result")
+    p_step.add_argument(
+        "--strict",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Fail loud (non-zero) on schema or bridge errors (default: true)",
+    )
 
     p_stop = sub.add_parser("stop", help="Quit Godot cleanly and finalize trace.json")
     p_stop.add_argument("--session", required=True, help="Session IPC directory")
     p_stop.add_argument("--save-trace", default="", help="Optional path to copy final trace.json")
+    p_stop.add_argument("--charter", default="", help="Optional SBTM charter identifier override")
 
     p_replay = sub.add_parser("replay", help="Replay a saved trace.json on a fresh Vulkan window")
     p_replay.add_argument("--trace", required=True, help="Path to trace JSON file")
     p_replay.add_argument("--out", required=True, help="Output directory for replay screenshots & summary")
     p_replay.add_argument("--timeout", type=int, default=180, help="Max replay seconds")
+    p_replay.add_argument("--charter", default="", help="Optional SBTM charter identifier override")
+    p_replay.add_argument(
+        "--strict",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Fail loud (non-zero) on schema or bridge errors (default: true)",
+    )
 
     return parser
 
